@@ -112,7 +112,7 @@ El proyecto guarda una copia completa de cada versión en `VERSIONES/`, para pod
 - `VERSIONES/nueva-version.cmd -Nota "..."` — guarda el estado actual como versión nueva.
 - `VERSIONES/restaurar.cmd -Version v1.00` — vuelve a una versión anterior.
 
-La versión que ve el usuario está en `js/app.js` → `const APP_VERSION` (ahora `2.25`). La caché del service worker es `dantal-v10.3`; `index.html` carga `js/app.js?v=10.3` y `css/estilos.css?v=10.3`. Además, cada `commit` guarda automáticamente una copia fechada en la carpeta `VERSIONES/` del proyecto (índice en `INDICE.md`).
+La versión que ve el usuario está en `js/app.js` → `const APP_VERSION` (ahora `2.26`). La caché del service worker es `dantal-v10.4`; `index.html` carga `js/app.js?v=10.4` y `css/estilos.css?v=10.4`. Además, cada `commit` guarda automáticamente una copia fechada en la carpeta `VERSIONES/` del proyecto (índice en `INDICE.md`).
 
 ## Privacidad y seguridad
 
