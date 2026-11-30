@@ -344,6 +344,32 @@ const numeroSeguro = v => {
   return Number.isFinite(n) ? n : 0;
 };
 
+// La fuente puede declarar explícitamente que no aporta nutrientes:
+// `noDisponible` en el catálogo natural o una nota «sin macros declarados»
+// en el importado. Eso es dato DESCONOCIDO: ni un cero ni una estimación.
+// Se detecta aquí, una sola vez, para que ninguna receta lo dé por calculado.
+const RE_SIN_MACROS = /sin macros declarados/i;
+export function alimentoConDatosDesconocidos(alimento) {
+  if (!alimento) return false;
+  if (RE_SIN_MACROS.test(String(alimento.nota || ''))) return true;
+  return Array.isArray(alimento.noDisponible)
+    && alimento.noDisponible.some(k => NUTRIENTES_MACRO.includes(k));
+}
+
+// Estado nutricional general de una receta, calculado siempre con los datos
+// disponibles en tiempo real (el catálogo comercial puede cargarse después).
+// `estimado` y `desconocido` son categorías distintas: lo estimado se etiqueta
+// como tal; lo desconocido nunca se presenta como calculado ni se cuenta como
+// cero, aunque el catálogo traiga un 0 en el campo.
+export function estadoDatosReceta(receta, resolver = alimentoPorId) {
+  if (receta?.estado === 'incompleto') return 'incompleto';
+  const alimentos = (receta?.ingredientes || []).map(i => resolver(i?.id));
+  if (alimentos.some(a => !a)) return 'incompleto';
+  if (receta?.estado === 'estimado' || alimentos.some(a => a?.estimado)) return 'estimado';
+  if (alimentos.some(alimentoConDatosDesconocidos)) return 'incompleto';
+  return 'calculado';
+}
+
 // Macros de una cantidad concreta de un alimento (o de una lista de ingredientes).
 export function macrosDe(alimento, gramos = 100) {
   if (!alimento) return { ...BASE_MACROS };
@@ -433,17 +459,30 @@ export const RECETAS = [
 // Recetas verificadas importadas (UniTools, CC BY-SA 4.0). Se normalizan
 // aquí para que el resto de la app siga usando `comidas`, `icono` y `pasos`.
 const CLAVES_COMIDA_IMPORTADAS = ['desayuno', 'comida', 'snack', 'cena'];
+// Corrige el estado declarado por la fuente sólo cuando hay evidencia
+// explícita de nutrientes desconocidos en los alimentos ya resueltos. Un
+// alimento aún no cargado NO se marca aquí como incompleto: se resuelve en
+// tiempo real en estadoDatosReceta().
+function estadoDeclaradoReceta(r) {
+  const estado = r?.estado || 'incompleto';
+  if (estado !== 'calculado') return estado;
+  const alimentos = (r?.ingredientes || []).map(i => alimentoPorId(i?.id)).filter(Boolean);
+  // Si hay datos estimados, el clasificador en tiempo real ya los etiqueta
+  // como estimado: no los reclasificamos aquí como incompletos.
+  if (alimentos.some(a => a?.estimado)) return estado;
+  return alimentos.some(alimentoConDatosDesconocidos) ? 'incompleto' : estado;
+}
 function normalizarRecetaImportada(r) {
   const tipo = r.tipoComida == null ? [] : (Array.isArray(r.tipoComida) ? r.tipoComida : [r.tipoComida]);
   const comidas = tipo.map(c => String(c).toLowerCase().trim()).filter(c => CLAVES_COMIDA_IMPORTADAS.includes(c));
-  return {
+  const normalizada = {
     ...r,
     comidas: comidas.length ? comidas : ['comida', 'cena'],
     icono: r.icono || '🍽️',
     pasos: Array.isArray(r.pasos) ? r.pasos : [],
     ingredientes: (r.ingredientes || []).filter(i => i && i.id && Number(i.gramos) > 0),
-    estado: r.estado || 'incompleto',
   };
+  return { ...normalizada, estado: estadoDeclaradoReceta(normalizada) };
 }
 RECETAS.push(...RECETAS_IMPORTADAS.map(normalizarRecetaImportada));
 
@@ -479,9 +518,20 @@ export function categoriasEnEspanol(r) {
   for (const [cat, lista] of Object.entries(CATS_INGREDIENTES)) {
     if (lista.some(id => ids.has(id))) out.add(cat);
   }
-  if ((Number(r.tiempoPrep) || 0) + (Number(r.tiempoCoccion) || 0) <= 20) out.add('rápidas');
+  const tiempo = (Number(r.tiempoPrep) || 0) + (Number(r.tiempoCoccion) || 0);
+  if (tiempo > 0 && tiempo <= 20) out.add('rápidas');
   try {
-    if (resumenReceta(r).total.prot >= 25) out.add('altas en proteínas');
+    const porRacion = resumenRecetaPorRacion(r).total;
+    // Categorías de uso real, derivadas de los datos ya presentes: no inventan
+    // nutrientes ni cambian ingredientes. Requieren macros por RACIÓN.
+    // Preentreno: energía disponible (carbohidratos) con grasa moderada.
+    if (porRacion.carbs >= 40 && porRacion.grasa < 20
+      && (comidas.includes('snack') || comidas.includes('desayuno') || (tiempo > 0 && tiempo <= 30))) {
+      out.add('preentrenos');
+    }
+    // Postentreno: recuperación proteica con grasa moderada.
+    if (porRacion.prot >= 35 && porRacion.grasa < 25) out.add('postentrenos');
+    if (porRacion.prot >= 25) out.add('altas en proteínas');
   } catch { /* receta sin ingredientes utilizables */ }
   return [...out];
 }

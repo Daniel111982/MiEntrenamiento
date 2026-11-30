@@ -9,7 +9,7 @@ import { CUERPO_REAL, ZONA_A_GRUPOS, NOMBRES_GRUPOS } from './cuerpo-real.js';
 import { aplicarAyudas, esconder as esconderAyuda } from './ayudas.js';
 import { volumenSesion, mejorSerie, recordAntes, recordsDeSesion, racha, volumenMuscular, recuperacion, volumenSemanas, recuperacionDiaria, historialCSV } from './stats.js';
 import { MARCA, logoDantal, isotipoCuadrado, cabeceraMarca } from './marca.js';
-import { COMIDAS, CATEGORIAS_ALIMENTO, ALIMENTOS, alimentoPorId, macrosDe, sumarMacros, buscarAlimentos, RECETAS, categoriasEnEspanol, resumenReceta, resumenRecetaPorRacion, sincronizarAlimentosGlobales, cargarCatalogoSupermercados, hayMicros, macrosEntrada, microsEntrada, detalleComercial, alergenosDe, ALERGENOS_UE } from './alimentos.js';
+import { COMIDAS, CATEGORIAS_ALIMENTO, ALIMENTOS, alimentoPorId, macrosDe, sumarMacros, buscarAlimentos, RECETAS, categoriasEnEspanol, resumenReceta, resumenRecetaPorRacion, estadoDatosReceta, sincronizarAlimentosGlobales, cargarCatalogoSupermercados, hayMicros, macrosEntrada, microsEntrada, detalleComercial, alergenosDe, ALERGENOS_UE } from './alimentos.js';
 import { FILTROS_DIETA, clasificarReceta, recetaCumpleDieta, etiquetaDieta } from './dieta.js';
 import { generarInsightsDantal } from './ia.js';
 import {
@@ -82,7 +82,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.24'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.25'; // versión de la app (ver VERSIONES/HISTORIAL.md)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -391,6 +391,7 @@ const UI_INICIAL = {
   recetaBusca: '', recetaCategoria: '', recetaFiltro: '', recetaSoloFavoritas: false, recetaSoloPropias: false,
   recetaDietas: [],
   recetaTipo: '', recetaIng: '', recetaKcalMax: '', recetaProtMin: '', recetaTiempoMax: '',
+  recetaCategoriaActual: '',
   recetaRaciones: {}, // raciones elegidas por receta en la ficha
   recetaBorrador: null,
   coachIgnorados: [], coachIAOk: null,
@@ -4207,17 +4208,9 @@ const todasRecetas = () => [
 const recetaPorId = id => todasRecetas().find(r => r.id === id) || null;
 const recetaEsPropia = id => (estado.recetasPropias || []).some(r => r.id === id);
 const recetaEsFavorita = id => (estado.recetasFavoritas || []).includes(id);
-const recetaEstado = r => {
-  if (r?.estado === 'incompleto') return 'incompleto';
-  // Si falta algún alimento de referencia no podemos afirmar que esté calculado.
-  const alimentos = (r?.ingredientes || []).map(i => alimentoPorId(i.id));
-  if (alimentos.some(a => !a)) return 'incompleto';
-  if (r?.estado === 'estimado') return 'estimado';
-  // Un alimento con macros completados (energía Atwater u otra referencia)
-  // convierte la receta en estimada: nunca la mostramos como dato exacto.
-  if (alimentos.some(a => a?.estimado)) return 'estimado';
-  return 'calculado';
-};
+// El criterio vive en alimentos.js: la biblioteca y las recetas propias se
+// clasifican con la misma regla, incluidos los nutrientes desconocidos.
+const recetaEstado = r => estadoDatosReceta(r);
 function recetaMacros(r) {
   try { return resumenRecetaPorRacion(r).total; } catch { return ceroMacros(); }
 }
@@ -4231,11 +4224,11 @@ const estadoRecetaTexto = estado => ({
     aviso: '⚠️ Valores estimados: la fuente no declara suficientes cantidades o alimentos. Tómalos como orientación, nunca como un dato exacto.',
   },
   incompleto: {
-    titulo: 'Información incompleta',
-    aviso: '⛔ Información incompleta: falta algún alimento de referencia. Los valores pueden quedar por debajo de los reales.',
+    titulo: 'Información incompleta: hay nutrientes desconocidos',
+    aviso: '⛔ Información incompleta: falta algún alimento de referencia o la fuente no declaró nutrientes de algún ingrediente. Los valores pueden quedar por debajo de los reales; lo desconocido nunca se cuenta como cero.',
   },
 }[estado] || { titulo: '', aviso: '' });
-const CATS_FICHA = ['desayunos', 'comidas', 'cenas', 'meriendas', 'ensaladas', 'platos de cuchara', 'carnes', 'pescados', 'vegetarianas'];
+const CATS_FICHA = ['desayunos', 'comidas', 'meriendas', 'preentrenos', 'postentrenos', 'cenas', 'ensaladas', 'platos de cuchara', 'carnes', 'pescados', 'vegetarianas'];
 function categoriasFicha(r) {
   const todas = (r?.categorias || []).filter(c => !/^[A-Z]{2}$/.test(String(c)));
   const destacadas = todas.filter(c => CATS_FICHA.includes(String(c).toLowerCase()));
@@ -4488,28 +4481,86 @@ function planPedirCoach() {
   coachEnviar(q);
 }
 
-function nutricionRecetas() {
-  const dietasActivas = FILTROS_DIETA.filter(f => (ui.recetaDietas || []).includes(f.clave));
-  const q = (ui.recetaBusca || '').trim().toLowerCase();
-  const ing = (ui.recetaIng || '').trim().toLowerCase();
+// Navegación principal de Recetas: seis categorías reales visibles al entrar.
+const RECETA_CATEGORIAS = [
+  { id: 'desayunos', nombre: 'DESAYUNOS', titulo: 'Desayunos', icono: '🌅', comidas: ['desayuno'], cats: ['desayunos'] },
+  { id: 'comidas', nombre: 'COMIDAS', titulo: 'Comidas', icono: '🍽️', comidas: ['comida'], cats: ['comidas'] },
+  { id: 'meriendas', nombre: 'SNACKS / MERIENDAS', titulo: 'Snacks / meriendas', icono: '🍎', comidas: ['snack'], cats: ['meriendas', 'snacks'] },
+  { id: 'preentrenos', nombre: 'PREENTRENO', titulo: 'Preentreno', icono: '⚡', cats: ['preentrenos'] },
+  { id: 'postentrenos', nombre: 'POSTENTRENO', titulo: 'Postentreno', icono: '💪', cats: ['postentrenos'] },
+  { id: 'cenas', nombre: 'CENAS', titulo: 'Cenas', icono: '🌙', comidas: ['cena'], cats: ['cenas'] },
+];
+const LIMITE_RECETAS = 400;
+const normBuscar = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const categoriaRecetaPorId = id => RECETA_CATEGORIAS.find(c => c.id === id) || null;
+
+function recetaEnCategoria(r, id) {
+  const cat = categoriaRecetaPorId(id);
+  if (!cat) return true;
+  const comidas = (r?.comidas || []).map(normBuscar);
+  const cats = (r?.categorias || []).map(normBuscar);
+  return (cat.comidas || []).some(c => comidas.includes(normBuscar(c)))
+    || (cat.cats || []).some(c => cats.includes(normBuscar(c)));
+}
+
+function textoIngredientesReceta(r) {
+  const partes = [];
+  for (const i of (r?.ingredientes || [])) {
+    const a = i?.id ? alimentoPorId(i.id) : null;
+    partes.push(i?.nombre, i?.id, a?.nombre, a?.cat, a ? CATEGORIAS_ALIMENTO[a.cat] : '');
+  }
+  return normBuscar(partes.filter(Boolean).join(' '));
+}
+
+function textoBusquedaReceta(r) {
+  return normBuscar([
+    r?.nombre, r?.descripcion, r?.nota, r?.fuente?.nombre,
+    ...(r?.categorias || []), ...(r?.pasos || []), textoIngredientesReceta(r),
+  ].filter(Boolean).join(' '));
+}
+
+function recetaFiltrosActivos() {
+  const out = [];
+  if (ui.recetaBusca) out.push(`Buscar: ${ui.recetaBusca}`);
+  if (ui.recetaSoloFavoritas) out.push('Favoritas');
+  if (ui.recetaSoloPropias) out.push('Mis recetas');
+  if (ui.recetaTipo) out.push(COMIDAS[ui.recetaTipo]?.nombre || ui.recetaTipo);
+  if (ui.recetaCategoria) out.push(`Categoría: ${ui.recetaCategoria}`);
+  if (ui.recetaIng) out.push(`Ingrediente: ${ui.recetaIng}`);
+  if (ui.recetaKcalMax) out.push(`≤ ${ui.recetaKcalMax} kcal`);
+  if (ui.recetaProtMin) out.push(`≥ ${ui.recetaProtMin} g proteína`);
+  if (ui.recetaTiempoMax) out.push(`≤ ${ui.recetaTiempoMax} min`);
+  const rapidos = { calculadas: 'Calculadas', proteicas: 'Altas en proteína', rapidas: 'Rápidas ≤ 20 min', adelantadas: 'Preparables antes' };
+  if (ui.recetaFiltro) out.push(rápidos[ui.recetaFiltro] || ui.recetaFiltro);
+  for (const f of FILTROS_DIETA) if ((ui.recetaDietas || []).includes(f.clave)) out.push(f.nombre);
+  return out;
+}
+
+function resumenFiltrosHTML(lista) {
+  const activos = recetaFiltrosActivos();
+  const cat = categoriaRecetaPorId(ui.recetaCategoriaActual);
+  return `<b>${activos.length ? activos.map(a => esc(a)).join(' · ') : 'Sin filtros activos'}</b>
+    <span>${lista.length} receta${lista.length === 1 ? '' : 's'}${cat ? ` en ${esc(cat.titulo)}` : ''}</span>`;
+}
+
+function recetasFiltradas() {
+  const q = normBuscar(ui.recetaBusca);
+  const ing = normBuscar(ui.recetaIng);
   const kcalMax = Number(ui.recetaKcalMax);
   const protMin = Number(ui.recetaProtMin);
   const tiempoMax = Number(ui.recetaTiempoMax);
   let lista = todasRecetas();
   if (ui.recetaSoloFavoritas) lista = lista.filter(r => recetaEsFavorita(r.id));
   if (ui.recetaSoloPropias) lista = lista.filter(r => recetaEsPropia(r.id));
+  if (ui.recetaCategoriaActual) lista = lista.filter(r => recetaEnCategoria(r, ui.recetaCategoriaActual));
   if (ui.recetaTipo) lista = lista.filter(r => (r.comidas || []).includes(ui.recetaTipo));
   if (ui.recetaCategoria) {
-    const cat = String(ui.recetaCategoria).toLowerCase();
-    lista = lista.filter(r => (r.categorias || []).some(c => String(c).toLowerCase().includes(cat))
-      || (r.comidas || []).some(c => String(COMIDAS[c]?.nombre || '').toLowerCase().includes(cat)));
+    const cat = normBuscar(ui.recetaCategoria);
+    lista = lista.filter(r => (r.categorias || []).some(c => normBuscar(c).includes(cat))
+      || (r.comidas || []).some(c => normBuscar(COMIDAS[c]?.nombre || '').includes(cat)));
   }
-  if (q) lista = lista.filter(r => String(r.nombre).toLowerCase().includes(q)
-    || (r.ingredientes || []).some(i => String(i.nombre || '').toLowerCase().includes(q)));
-  if (ing) lista = lista.filter(r => (r.ingredientes || []).some(i =>
-    String(i.nombre || '').toLowerCase().includes(ing)
-    || String(i.id || '').toLowerCase().includes(ing)
-    || String(alimentoPorId(i.id)?.nombre || '').toLowerCase().includes(ing)));
+  if (q) lista = lista.filter(r => textoBusquedaReceta(r).includes(q));
+  if (ing) lista = lista.filter(r => textoIngredientesReceta(r).includes(ing));
   if (Number.isFinite(kcalMax) && kcalMax > 0) lista = lista.filter(r => recetaMacros(r).kcal <= kcalMax);
   if (Number.isFinite(protMin) && protMin > 0) lista = lista.filter(r => recetaMacros(r).prot >= protMin);
   if (Number.isFinite(tiempoMax) && tiempoMax > 0) lista = lista.filter(r => {
@@ -4524,69 +4575,183 @@ function nutricionRecetas() {
   });
   if (ui.recetaFiltro === 'adelantadas') lista = lista.filter(r => (r.categorias || []).some(c => /prep|anticip|make/i.test(String(c))));
   // Los filtros dietéticos se aplican con AND: solo pasan las recetas cuyas
-  // tres clasificaciones implicadas están verificadas.
-  for (const { clave } of dietasActivas) lista = lista.filter(r => recetaCumpleDieta(r, clave));
-  // Los códigos de país de UniTools no son categorías útiles para filtrar.
+  // clasificaciones implicadas están verificadas. Lo desconocido nunca es «apta».
+  for (const { clave } of FILTROS_DIETA) {
+    if ((ui.recetaDietas || []).includes(clave)) lista = lista.filter(r => recetaCumpleDieta(r, clave));
+  }
+  return lista;
+}
+
+function recetaCardHTML(r) {
+  const estado = recetaEstado(r);
+  const t = recetaMacros(r);
+  return `<div class="tarjeta receta-card">
+    <a class="receta-titulo" href="#nutricion/receta/${encodeURIComponent(r.id)}">
+      ${r.imagen ? `<img class="receta-foto" src="${esc(r.imagen)}" alt="" loading="lazy" decoding="async">` : ''}
+      <div class="fila"><h2>${r.icono || '🍽️'} ${esc(r.nombre)}</h2><span class="receta-estado ${estado}" title="${estadoRecetaTexto(estado).titulo}">${estado}</span></div>
+      <div class="receta-macros"><span>${fmtNum(t.kcal)} kcal</span><span>${Math.round(t.prot)} g P</span><span>${Math.round(t.carbs)} g C</span><span>${Math.round(t.grasa)} g G</span></div>
+      <div class="receta-dietas">${FILTROS_DIETA.filter(f => recetaCumpleDieta(r, f.clave))
+        .map(f => `<span class="dieta-badge verificada" title="Verificada: ${esc(f.nombre.toLowerCase())}">${f.icono} ${f.nombre}</span>`).join('')}</div>
+      <small class="tenue">Por ración · ${racionesFicha(r)} en la receta</small>
+      <p class="tenue">${(r.comidas || []).map(c => COMIDAS[c]?.nombre).filter(Boolean).join(' · ')}</p>
+    </a>
+    <div class="fila"><button class="icono peq" data-a="recetaFav" data-id="${esc(r.id)}" title="Favorita">${recetaEsFavorita(r.id) ? '⭐' : '☆'}</button>
+      ${recetaEsPropia(r.id) ? `<a class="enlace" href="#nutricion/receta/${encodeURIComponent(r.id)}/editar">Editar</a>` : ''}</div>
+  </div>`;
+}
+
+function recetasResultadosHTML(lista) {
+  const mostradas = Math.min(lista.length, LIMITE_RECETAS);
+  return `<div class="receta-grid">${lista.slice(0, LIMITE_RECETAS).map(recetaCardHTML).join('')
+    || vacioMsg('🔎', 'Sin recetas', 'Prueba con otra búsqueda, cambia de categoría o limpia los filtros.')}</div>
+    ${lista.length > LIMITE_RECETAS ? `<p class="tenue centro">Mostrando ${mostradas} de ${lista.length}. Afina la búsqueda para ver más.</p>` : ''}`;
+}
+
+function botonFiltrosHTML() {
+  const n = recetaFiltrosActivos().length;
+  return `<button class="btn sec peq receta-boton-filtros" data-a="recetaPanelAbrir" aria-label="Abrir filtros" title="Abrir filtros">⚙️ Filtros${n ? ` <span id="recetaFiltrosNumero" class="receta-filtros-num">${n}</span>` : ''}</button>`;
+}
+
+function buscadorRecetasHTML() {
+  return `<label class="campo receta-buscar-principal">
+    <span>🔎 Buscar por nombre, ingrediente, tipo de alimento o descripción</span>
+    <input type="search" id="recetaBuscar" data-a="recetaBuscar" value="${esc(ui.recetaBusca || '')}" placeholder="pollo, arroz, tomate…" autocomplete="off">
+  </label>`;
+}
+
+function recetaPanelFiltrosHTML() {
   const cats = [...new Set(todasRecetas().flatMap(r => r.categorias || []))]
     .filter(c => !/^[A-Z]{2}$/.test(String(c)))
     .sort((a, b) => String(a).localeCompare(String(b), 'es')).slice(0, 60);
-  return pagina({
-    titulo: 'Recetas', sub: 'Biblioteca con macros calculados desde los ingredientes',
-    cuerpo: `
-      ${subnav(SUBNAV_NUTRICION, 'nutricion/recetas')}
-      <div class="tarjeta">
-        <div class="fila"><h2>📚 Biblioteca</h2><span class="tenue">${lista.length} recetas</span></div>
-        <form id="formRecetaBuscar" class="receta-buscar">
-          <label class="campo">Buscar por nombre<input name="q" value="${esc(ui.recetaBusca || '')}" placeholder="pollo, arroz…"></label>
-          <label class="campo">Tipo de comida<select name="tipo"><option value="">Todas</option>${COMIDA_KEYS.map(c =>
-            `<option value="${c}" ${ui.recetaTipo === c ? 'selected' : ''}>${COMIDAS[c].icono} ${COMIDAS[c].nombre}</option>`).join('')}</select></label>
-          <label class="campo">Ingrediente<input name="ing" value="${esc(ui.recetaIng || '')}" placeholder="tomate, pollo…"></label>
-          <label class="campo">Categoría<select name="cat"><option value="">Todas</option>${cats.map(c =>
-            `<option value="${esc(c)}" ${ui.recetaCategoria === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
-          <label class="campo">Calorías máx.<input name="kcal" type="number" min="0" max="5000" step="10" inputmode="numeric" value="${esc(ui.recetaKcalMax || '')}" placeholder="500"></label>
-          <label class="campo">Proteínas mín. (g)<input name="prot" type="number" min="0" max="200" step="1" inputmode="numeric" value="${esc(ui.recetaProtMin || '')}" placeholder="25"></label>
-          <label class="campo">Tiempo máx. (min)<input name="tiempo" type="number" min="0" max="600" step="5" inputmode="numeric" value="${esc(ui.recetaTiempoMax || '')}" placeholder="30"></label>
-          <button class="btn sec" type="submit">Filtrar</button>
-          <button class="btn sec" type="button" data-a="recetaLimpiarFiltros">Limpiar</button>
-        </form>
-        <div class="receta-filtros dieta" id="recetaFiltrosDieta" role="group" aria-label="Filtros dietéticos">
-          ${FILTROS_DIETA.map(f => {
-            const on = dietasActivas.some(a => a.clave === f.clave);
-            return `<button type="button" class="chip ${on ? 'on' : ''}" data-a="recetaDieta" data-v="${f.clave}" aria-pressed="${on}" title="Mostrar solo recetas verificadas como ${esc(f.nombre.toLowerCase())}">${f.icono} ${f.nombre}</button>`;
-          }).join('')}
-        </div>
-        <p class="receta-filtros-activos" id="recetaResumenFiltros" aria-live="polite">
-          <b>${dietasActivas.length ? dietasActivas.map(f => `${f.icono} ${f.nombre}`).join(' · ') : 'Sin filtros dietéticos activos'}</b>
-          <span>${lista.length} receta${lista.length === 1 ? '' : 's'} cumplen la selección</span>
-        </p>
-        <div class="receta-filtros">
-          ${[['', 'Todas'], ['calculadas', 'Calculadas'], ['proteicas', 'Altas en proteína'], ['rapidas', 'Rápidas ≤ 20 min'], ['adelantadas', 'Preparables antes']]
-            .map(([v, t]) => `<button class="chip ${ui.recetaFiltro === v ? 'on' : ''}" data-a="recetaFiltro" data-v="${v}">${t}</button>`).join('')}
-          <button class="chip ${ui.recetaSoloFavoritas ? 'on' : ''}" data-a="recetaFavFiltro">⭐ Favoritas</button>
-          <button class="chip ${ui.recetaSoloPropias ? 'on' : ''}" data-a="recetaPropiasFiltro">✍️ Mis recetas</button>
-          <a class="btn peq" href="#nutricion/recetas/nueva">＋ Nueva receta</a>
-        </div>
-        <p class="tenue">Macros <b>por ración</b>. Las etiquetas distinguen lo <b>calculado</b> de los ingredientes, lo <b>estimado</b> y la <b>información incompleta</b>: las estimaciones nunca se presentan como valores exactos. Los filtros dietéticos solo incluyen recetas <b>verificadas</b> a partir de ingredientes y declaraciones; una clasificación <b>desconocida</b> nunca se muestra como apta y no sustituye la lectura de la etiqueta en el caso de celiaquía. Recetas importadas de UniTools (CC BY-SA 4.0), adaptadas con alimentos verificados de USDA FoodData Central (CC0) y Open Food Facts (ODbL).</p>
+  return `
+    <div class="receta-filtros-fondo" data-a="recetaPanelCerrar" aria-hidden="true"></div>
+    <aside class="receta-filtros-panel" role="dialog" aria-label="Filtros de recetas" aria-hidden="true">
+      <div class="fila"><h2>⚙️ Filtros</h2><button class="icono peq" data-a="recetaPanelCerrar" aria-label="Cerrar filtros">✕</button></div>
+      <p class="tenue">Se aplican al escribir o al pulsar una opción. No hace falta guardar.</p>
+      <h3>Dieta verificada</h3>
+      <div class="receta-filtros dieta" role="group" aria-label="Filtros dietéticos">
+        ${FILTROS_DIETA.map(f => {
+          const on = (ui.recetaDietas || []).includes(f.clave);
+          return `<button type="button" class="chip ${on ? 'on' : ''}" data-a="recetaDieta" data-v="${f.clave}" aria-pressed="${on}" title="Mostrar solo recetas verificadas como ${esc(f.nombre.toLowerCase())}">${f.icono} ${f.nombre}</button>`;
+        }).join('')}
       </div>
-      <div class="receta-grid">${lista.slice(0, 400).map(r => {
-        const t = recetaMacros(r);
-        return `<div class="tarjeta receta-card">
-          <a class="receta-titulo" href="#nutricion/receta/${encodeURIComponent(r.id)}">
-            ${r.imagen ? `<img class="receta-foto" src="${esc(r.imagen)}" alt="" loading="lazy" decoding="async">` : ''}
-            <div class="fila"><h2>${r.icono || '🍽️'} ${esc(r.nombre)}</h2><span class="receta-estado ${recetaEstado(r)}" title="${estadoRecetaTexto(recetaEstado(r)).titulo}">${recetaEstado(r)}</span></div>
-            <div class="receta-macros"><span>${fmtNum(t.kcal)} kcal</span><span>${Math.round(t.prot)} g P</span><span>${Math.round(t.carbs)} g C</span><span>${Math.round(t.grasa)} g G</span></div>
-            <div class="receta-dietas">${FILTROS_DIETA.filter(f => recetaCumpleDieta(r, f.clave))
-              .map(f => `<span class="dieta-badge verificada" title="Verificada: ${esc(f.nombre.toLowerCase())}">${f.icono} ${f.nombre}</span>`).join('')}</div>
-            <small class="tenue">Por ración · ${racionesFicha(r)} en la receta</small>
-            <p class="tenue">${(r.comidas || []).map(c => COMIDAS[c]?.nombre).filter(Boolean).join(' · ')}</p>
-          </a>
-          <div class="fila"><button class="icono peq" data-a="recetaFav" data-id="${esc(r.id)}" title="Favorita">${recetaEsFavorita(r.id) ? '⭐' : '☆'}</button>
-            ${recetaEsPropia(r.id) ? `<a class="enlace" href="#nutricion/receta/${encodeURIComponent(r.id)}/editar">Editar</a>` : ''}</div>
-        </div>`;
-      }).join('') || vacioMsg('🔎', 'Sin recetas', 'Prueba con otro filtro o crea una receta propia.')}</div>
-      ${lista.length > 300 ? `<p class="tenue centro">Mostrando 300 de ${lista.length}. Afina la búsqueda para ver más.</p>` : ''}
-    `,
+      <h3>Comida y categoría</h3>
+      <label class="campo">Tipo de comida<select data-a="recetaCampo" data-c="tipo"><option value="">Todas</option>${COMIDA_KEYS.map(c =>
+        `<option value="${c}" ${ui.recetaTipo === c ? 'selected' : ''}>${COMIDAS[c].icono} ${COMIDAS[c].nombre}</option>`).join('')}</select></label>
+      <label class="campo">Categoría avanzada<select data-a="recetaCampo" data-c="cat"><option value="">Todas</option>${cats.map(c =>
+        `<option value="${esc(c)}" ${ui.recetaCategoria === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
+      <h3>Ingredientes y valores</h3>
+      <label class="campo">Ingrediente<input data-a="recetaCampo" data-c="ing" value="${esc(ui.recetaIng || '')}" placeholder="tomate, pollo…"></label>
+      <label class="campo">Calorías máx.<input data-a="recetaCampo" data-c="kcal" type="number" min="0" max="5000" step="10" inputmode="numeric" value="${esc(ui.recetaKcalMax || '')}" placeholder="500"></label>
+      <label class="campo">Proteínas mín. (g)<input data-a="recetaCampo" data-c="prot" type="number" min="0" max="200" step="1" inputmode="numeric" value="${esc(ui.recetaProtMin || '')}" placeholder="25"></label>
+      <label class="campo">Tiempo máx. (min)<input data-a="recetaCampo" data-c="tiempo" type="number" min="0" max="600" step="5" inputmode="numeric" value="${esc(ui.recetaTiempoMax || '')}" placeholder="30"></label>
+      <h3>Más opciones</h3>
+      <div class="receta-filtros">
+        ${[['', 'Todas'], ['calculadas', 'Calculadas'], ['proteicas', 'Altas en proteína'], ['rapidas', 'Rápidas ≤ 20 min'], ['adelantadas', 'Preparables antes']]
+          .map(([v, t]) => `<button class="chip ${ui.recetaFiltro === v ? 'on' : ''}" data-a="recetaFiltro" data-v="${v}">${t}</button>`).join('')}
+        <button class="chip ${ui.recetaSoloFavoritas ? 'on' : ''}" data-a="recetaFavFiltro">⭐ Favoritas</button>
+        <button class="chip ${ui.recetaSoloPropias ? 'on' : ''}" data-a="recetaPropiasFiltro">✍️ Mis recetas</button>
+      </div>
+      <div class="botones">
+        <button class="btn sec" data-a="recetaLimpiarFiltros">Limpiar filtros</button>
+        <button class="btn" data-a="recetaPanelCerrar">Cerrar panel</button>
+      </div>
+    </aside>`;
+}
+
+const AVISO_RECETAS = '<p class="tenue aviso-recetas">Macros <b>por ración</b>. Las etiquetas distinguen lo <b>calculado</b>, lo <b>estimado</b> y la <b>información incompleta</b>: lo desconocido nunca se cuenta como cero. Los filtros dietéticos solo incluyen recetas <b>verificadas</b>; una clasificación <b>desconocida</b> nunca se muestra como apta. Recetas importadas de UniTools (CC BY-SA 4.0), adaptadas con alimentos verificados de USDA FoodData Central (CC0) y Open Food Facts (ODbL).</p>';
+
+function recetasInicioHTML() {
+  const todas = todasRecetas();
+  const lista = recetasFiltradas();
+  const hayResultados = Boolean(ui.recetaBusca || recetaFiltrosActivos().length);
+  return `
+    ${subnav(SUBNAV_NUTRICION, 'nutricion/recetas')}
+    <div class="tarjeta receta-portada">
+      <div class="fila">
+        <div><h2>¿Qué vas a cocinar?</h2><p class="tenue">Elige una categoría para ver sus recetas. ${todas.length} recetas disponibles.</p></div>
+        <div class="botones">${botonFiltrosHTML()}<a class="btn peq" href="#nutricion/recetas/nueva">＋ Nueva receta</a></div>
+      </div>
+      ${buscadorRecetasHTML()}
+      <p class="receta-filtros-activos" id="recetaResumenFiltros" aria-live="polite">${resumenFiltrosHTML(lista)}</p>
+    </div>
+    <div class="receta-cats-grid">${RECETA_CATEGORIAS.map(c => {
+      const n = todas.filter(r => recetaEnCategoria(r, c.id)).length;
+      return `<button class="receta-cat-card" data-a="recetaCategoriaIr" data-v="${c.id}" aria-label="Abrir ${esc(c.titulo)}">
+        <span class="receta-cat-icono">${c.icono}</span><b>${c.nombre}</b><small>${n} receta${n === 1 ? '' : 's'}</small>
+      </button>`;
+    }).join('')}</div>
+    <div id="recetaResultados">${hayResultados ? recetasResultadosHTML(lista) : ''}</div>
+    ${AVISO_RECETAS}`;
+}
+
+function recetasCategoriaHTML(cat) {
+  const lista = recetasFiltradas();
+  return `
+    ${subnav(SUBNAV_NUTRICION, 'nutricion/recetas')}
+    <div class="tarjeta receta-portada">
+      <div class="fila">
+        <button class="btn sec peq" data-a="recetaCategoriaIr" data-v="">‹ Todas las categorías</button>
+        <h2 class="receta-cat-activa">${cat.icono} ${esc(cat.titulo)}</h2>
+        <div class="botones">${botonFiltrosHTML()}<a class="btn peq" href="#nutricion/recetas/nueva">＋ Nueva receta</a></div>
+      </div>
+      <div class="chips receta-cambiar-cat" role="group" aria-label="Cambiar de categoría">${RECETA_CATEGORIAS.map(c =>
+        `<button class="chip ${c.id === cat.id ? 'on' : ''}" data-a="recetaCategoriaIr" data-v="${c.id}">${c.icono} ${esc(c.titulo)}</button>`).join('')}</div>
+      ${buscadorRecetasHTML()}
+      <p class="receta-filtros-activos" id="recetaResumenFiltros" aria-live="polite">${resumenFiltrosHTML(lista)}</p>
+    </div>
+    <div id="recetaResultados">${recetasResultadosHTML(lista)}</div>
+    ${AVISO_RECETAS}`;
+}
+
+function nutricionRecetas() {
+  const cat = categoriaRecetaPorId(ui.recetaCategoriaActual);
+  return pagina({
+    titulo: 'Recetas',
+    sub: cat ? `${cat.icono} ${cat.titulo}` : 'Elige una categoría o busca en toda la biblioteca',
+    cuerpo: `${cat ? recetasCategoriaHTML(cat) : recetasInicioHTML()}${recetaPanelFiltrosHTML()}`,
   });
+}
+
+function actualizarResultadosRecetas() {
+  const cont = $('#recetaResultados');
+  if (!cont) return;
+  const lista = recetasFiltradas();
+  const enInicio = !categoriaRecetaPorId(ui.recetaCategoriaActual);
+  cont.innerHTML = (enInicio && !ui.recetaBusca && !recetaFiltrosActivos().length) ? '' : recetasResultadosHTML(lista);
+  const resumen = $('#recetaResumenFiltros');
+  if (resumen) resumen.innerHTML = resumenFiltrosHTML(lista);
+  const abrir = $('.receta-boton-filtros');
+  if (abrir) {
+    abrir.innerHTML = `⚙️ Filtros${recetaFiltrosActivos().length ? ` <span class="receta-filtros-num">${recetaFiltrosActivos().length}</span>` : ''}`;
+  }
+  const dietaChips = document.querySelectorAll('[data-a="recetaDieta"]');
+  dietaChips.forEach(chip => {
+    const on = (ui.recetaDietas || []).includes(chip.dataset.v);
+    chip.classList.toggle('on', on);
+    chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  const opcionesChips = document.querySelectorAll('[data-a="recetaFiltro"], [data-a="recetaFavFiltro"], [data-a="recetaPropiasFiltro"]');
+  opcionesChips.forEach(chip => {
+    const a = chip.dataset.a;
+    const on = a === 'recetaFiltro' ? (chip.dataset.v || '') === (ui.recetaFiltro || '')
+      : a === 'recetaFavFiltro' ? Boolean(ui.recetaSoloFavoritas) : Boolean(ui.recetaSoloPropias);
+    chip.classList.toggle('on', on);
+  });
+  const catChips = document.querySelectorAll('.receta-cambiar-cat [data-a="recetaCategoriaIr"]');
+  catChips.forEach(chip => chip.classList.toggle('on', chip.dataset.v === ui.recetaCategoriaActual));
+}
+
+function actualizarCampoReceta(input) {
+  switch (input.dataset.c) {
+    case 'tipo': ui.recetaTipo = input.value; break;
+    case 'cat': ui.recetaCategoria = input.value; break;
+    case 'ing': ui.recetaIng = input.value; break;
+    case 'kcal': ui.recetaKcalMax = input.value; break;
+    case 'prot': ui.recetaProtMin = input.value; break;
+    case 'tiempo': ui.recetaTiempoMax = input.value; break;
+  }
+  actualizarResultadosRecetas();
 }
 
 function nutricionReceta(id) {
@@ -9003,11 +9168,28 @@ document.addEventListener('click', async ev => {
       ui.recetaRaciones = { ...(ui.recetaRaciones || {}), [r.id]: nuevo };
       render(); break;
     }
+    case 'recetaCategoriaIr':
+      ui.recetaCategoriaActual = String(d.v || '');
+      ui.recetaBusca = '';
+      render(); break;
+    case 'recetaPanelAbrir': {
+      const panel = $('.receta-filtros-panel');
+      if (panel) { panel.classList.add('abierto'); panel.setAttribute('aria-hidden', 'false'); }
+      $('.receta-filtros-fondo')?.classList.add('on');
+      break;
+    }
+    case 'recetaPanelCerrar': {
+      const panel = $('.receta-filtros-panel');
+      if (panel) { panel.classList.remove('abierto'); panel.setAttribute('aria-hidden', 'true'); }
+      $('.receta-filtros-fondo')?.classList.remove('on');
+      break;
+    }
     case 'recetaLimpiarFiltros':
       Object.assign(ui, {
         recetaBusca: '', recetaCategoria: '', recetaTipo: '', recetaIng: '',
         recetaKcalMax: '', recetaProtMin: '', recetaTiempoMax: '', recetaFiltro: '',
         recetaSoloFavoritas: false, recetaSoloPropias: false, recetaDietas: [],
+        recetaCategoriaActual: '',
       });
       render(); break;
     case 'recetaDieta': {
@@ -9016,11 +9198,11 @@ document.addEventListener('click', async ev => {
       const activas = new Set(Array.isArray(ui.recetaDietas) ? ui.recetaDietas : []);
       if (activas.has(clave)) activas.delete(clave); else activas.add(clave);
       ui.recetaDietas = [...activas];
-      render(); break;
+      actualizarResultadosRecetas(); break;
     }
-    case 'recetaFiltro': ui.recetaFiltro = d.v || ''; render(); break;
-    case 'recetaFavFiltro': ui.recetaSoloFavoritas = !ui.recetaSoloFavoritas; render(); break;
-    case 'recetaPropiasFiltro': ui.recetaSoloPropias = !ui.recetaSoloPropias; render(); break;
+    case 'recetaFiltro': ui.recetaFiltro = d.v || ''; actualizarResultadosRecetas(); break;
+    case 'recetaFavFiltro': ui.recetaSoloFavoritas = !ui.recetaSoloFavoritas; actualizarResultadosRecetas(); break;
+    case 'recetaPropiasFiltro': ui.recetaSoloPropias = !ui.recetaSoloPropias; actualizarResultadosRecetas(); break;
     case 'recetaFav': {
       estado.recetasFavoritas = estado.recetasFavoritas || [];
       const idx = estado.recetasFavoritas.indexOf(d.id);
@@ -9854,6 +10036,11 @@ document.addEventListener('input', ev => {
   const t = ev.target, d = t.dataset;
   if (t.name === 'q' && t.closest?.('#formCoach')) {
     guardarBorradorCoach(t.value);
+  } else if (d.a === 'recetaBuscar') {
+    ui.recetaBusca = t.value;
+    actualizarResultadosRecetas();
+  } else if (d.a === 'recetaCampo') {
+    actualizarCampoReceta(t);
   } else if (d.a === 'dato') {
     estado.enCurso.ejercicios[Number(d.i)].series[Number(d.k)][d.c] = t.value === '' ? null : Number(t.value);
     guardar();
@@ -9904,6 +10091,10 @@ document.addEventListener('input', ev => {
 
 document.addEventListener('change', async ev => {
   const t = ev.target;
+  if (t.dataset.a === 'recetaCampo' && t.tagName === 'SELECT') {
+    actualizarCampoReceta(t);
+    return;
+  }
   if (t.dataset.a === 'loginUsuarioNombre') {
     const u = usuarioPorNombre(t.value);
     if (!u) return;
@@ -10085,16 +10276,6 @@ document.addEventListener('submit', async ev => {
     ui.planFecha = fecha; ui.planSemana = lunes(fecha);
     guardar(); cerrarModal(); render(); toast('Copiado al plan');
     return;
-  }
-  if (ev.target.id === 'formRecetaBuscar') {
-    ui.recetaBusca = String(f.get('q') || '');
-    ui.recetaCategoria = String(f.get('cat') || '');
-    ui.recetaTipo = String(f.get('tipo') || '');
-    ui.recetaIng = String(f.get('ing') || '');
-    ui.recetaKcalMax = String(f.get('kcal') || '');
-    ui.recetaProtMin = String(f.get('prot') || '');
-    ui.recetaTiempoMax = String(f.get('tiempo') || '');
-    render(); return;
   }
   if (ev.target.id === 'formRecetaRaciones') {
     const id = ev.target.dataset.id;
