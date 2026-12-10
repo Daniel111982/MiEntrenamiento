@@ -53,14 +53,62 @@ export async function peticion(ruta, { metodo = 'GET', cuerpo, auth = true, cabe
 }
 
 // ---------------------------------------------------------------- Acceso
-export async function registrarNube(correo, clave, nombre) {
-  const d = await peticion('/auth/v1/signup', {
-    metodo: 'POST', auth: false,
-    cuerpo: { email: correo, password: clave, data: { nombre } },
+// Registro controlado por Edge Function (FASE 1B). No usa /auth/v1/signup.
+export async function registrarNube(correo, clave, nombre, codigoBeta = '') {
+  const cuerpo = {
+    email: String(correo || '').trim(),
+    password: String(clave || ''),
+    nombre: String(nombre || '').trim(),
+  };
+  const codigo = String(codigoBeta || '').trim();
+  if (codigo) cuerpo.codigoBeta = codigo;
+  const d = await peticion('/functions/v1/registro', {
+    metodo: 'POST', auth: false, cuerpo,
   });
-  if (d?.access_token) guardarSesion(d);
+  // La Edge Function no devuelve tokens de sesión. El caller decide si
+  // iniciar sesión o mostrar confirmación de correo.
   return d;
 }
+
+// Recuperación de contraseña (cuentas nube). Mensaje neutro en UI: no revela
+// si el correo existe. redirectTo debe apuntar a la app para completar el flujo.
+export async function solicitarRecuperacionNube(correo, redirectTo) {
+  const email = String(correo || '').trim();
+  if (!email) throw new Error('Indica tu correo.');
+  const cuerpo = { email };
+  const redir = String(redirectTo || '').trim();
+  if (redir) cuerpo.redirect_to = redir;
+  return peticion('/auth/v1/recover', { metodo: 'POST', auth: false, cuerpo });
+}
+
+// Establece nueva contraseña usando el access_token de recuperación (sesión temporal).
+export async function actualizarClaveRecuperacionNube(accessToken, password) {
+  const token = String(accessToken || '').trim();
+  const clave = String(password || '');
+  if (!token) throw new Error('El enlace de recuperación no es válido o ha caducado.');
+  if (clave.length < 8) throw new Error('Usa al menos 8 caracteres en la contraseña.');
+  return peticion('/auth/v1/user', {
+    metodo: 'PUT',
+    auth: false,
+    cuerpo: { password: clave },
+    cabeceras: { Authorization: `Bearer ${token}` },
+  });
+}
+
+export const estadoRegistroNube = () =>
+  peticion('/rest/v1/rpc/estado_registro', { metodo: 'POST', auth: false, cuerpo: {} });
+
+export const actualizarConfigRegistroNube = registro_normal_abierto =>
+  peticion('/rest/v1/rpc/actualizar_config_registro', {
+    metodo: 'POST',
+    cuerpo: { p_registro_normal_abierto: Boolean(registro_normal_abierto) },
+  });
+
+export const generarCodigoBetaNube = ({ dias = 30, caducaDias = 30, etiqueta = '', nota = '' } = {}) =>
+  peticion('/functions/v1/beta-codigos', {
+    metodo: 'POST',
+    cuerpo: { dias, caducaDias, etiqueta, nota },
+  });
 
 export async function entrarNube(correo, clave) {
   const d = await peticion('/auth/v1/token?grant_type=password', {
@@ -128,10 +176,9 @@ export async function consultarCoachIA({ mensajes = [], contexto = '' } = {}) {
   return res.texto;
 }
 
-// Canjea un código de invitación beta. Lo valida el SERVIDOR (función
-// canjear_beta) y, si es correcto, pone la fecha de fin en el perfil.
-export const canjearCodigoNube = codigo =>
-  peticion('/rest/v1/rpc/canjear_beta', { metodo: 'POST', cuerpo: { p_codigo: codigo } });
+// Canje beta para cuenta existente autenticada (nuevo sistema hash+pepper).
+export const canjearBetaNube = codigo =>
+  peticion('/functions/v1/beta-canjear', { metodo: 'POST', cuerpo: { codigo } });
 
 // ------------------------------------------------------------- Contenidos
 // Textos globales que publica el dueño (tabla `avisos`). Cualquier cuenta

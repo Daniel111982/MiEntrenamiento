@@ -44,7 +44,9 @@ import {
 import {
   nubeConfigurada, usuarioNube, haySesionNube, registrarNube, entrarNube, refrescarNube, salirNube,
   miPerfilNube, listarPerfilesNube, actualizarPerfilNube, actualizarMiPerfilNube,
-  canjearCodigoNube, leerDatosNube, guardarDatosNube, borrarCuentaNube,
+  estadoRegistroNube, actualizarConfigRegistroNube, generarCodigoBetaNube, canjearBetaNube,
+  solicitarRecuperacionNube, actualizarClaveRecuperacionNube,
+  leerDatosNube, guardarDatosNube, borrarCuentaNube,
   listarContenidosNube, guardarContenidoNube, borrarContenidoNube,
   listarCatalogoNube, guardarCatalogoNube, borrarCatalogoNube, borrarUsuarioAdminNube,
 } from './nube.js';
@@ -128,6 +130,45 @@ const vacio = () => ({
   compraMarcados: {},      // lista de la compra del planificador: { idIngrediente: true }
 });
 const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// --- Identificadores y marcas de las sesiones de entrenamiento -----------
+// Una sesión (en curso o guardada en el historial) conserva siempre el mismo
+// identificador: se reutiliza el que ya tenga y solo se deriva uno cuando falta.
+// En los datos antiguos se parte de la fecha para que cualquier dispositivo
+// calcule el mismo valor y la fusión no duplique la misma sesión.
+const esSesion = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const idSesion = s => {
+  if (typeof s?.id === 'string' && s.id) return s.id;
+  if (typeof s?.id === 'number' && Number.isFinite(s.id)) return String(s.id);
+  const ref = typeof s?.fecha === 'string' ? s.fecha : (s?.inicio ?? '');
+  return `ses-${ref || nuevoId()}`;
+};
+// Completa lo que falte en los datos ya guardados: identificador estable y
+// marca de actualización (en el historial antiguo se usa su propia fecha).
+// No cambia nada si ya están puestos ni altera el formato que viaja a la nube.
+function normalizarSesiones(datos) {
+  if (!esSesion(datos)) return datos;
+  if (Array.isArray(datos.historial)) {
+    datos.historial = datos.historial.map(h => {
+      if (!esSesion(h)) return h;
+      const id = idSesion(h);
+      const marca = typeof h.actualizado === 'string' && h.actualizado
+        ? h.actualizado : (typeof h.fecha === 'string' ? h.fecha : null);
+      if (h.id === id && h.actualizado === marca) return h;
+      return { ...h, id, ...(marca ? { actualizado: marca } : {}) };
+    });
+  }
+  if (esSesion(datos.enCurso)) {
+    const s = datos.enCurso;
+    const id = idSesion(s);
+    const marca = typeof s.actualizado === 'string' && s.actualizado
+      ? s.actualizado : (Number.isFinite(s.inicio) ? new Date(s.inicio).toISOString() : null);
+    if (s.id !== id || s.actualizado !== marca) {
+      datos.enCurso = { ...s, id, ...(marca ? { actualizado: marca } : {}) };
+    }
+  }
+  return datos;
+}
 const AVATARES = [
   '🙂', '😎', '🤠', '🥳', '😺', '🐯', '🦁', '🐻', '🦊', '🐺', '🐼', '🐨', '🐸', '🐵', '🦄', '🐲',
   '💪', '🏋️', '🏃', '🚴', '🧘', '🤸', '⛹️', '🏊', '🥊', '⛷️', '🧗', '🚶', '🤾', '🏄', '🥇', '🏆',
@@ -161,9 +202,155 @@ const modoNube = () => nubeConfigurada();
 // Al abrir la app con una sesión de la nube guardada, se comprueba antes de
 // mostrar nada, para no pedir el acceso si ya se había entrado.
 let arrancandoNube = false;
-// Sincronización de datos con el servidor (Fase 2).
-let nubeGuardarTimer = null;   // espera para no subir en cada tecla
-let nubeSilencio = false;      // evita reenviar mientras se aplican datos del servidor
+// Sincronización de datos con el servidor (Fase 2). Todo el estado de sync es
+// POR CUENTA: una sesión puede cerrarse o cambiar mientras otra operación sigue
+// viva, y nada de la cuenta anterior debe atribuirse a la nueva.
+const nubeTimers = new Map();   // uid -> espera para no subir en cada tecla
+let nubeSilencio = false;       // evita reenviar mientras se aplican datos del servidor
+const nubeSubiendo = new Map(); // uid -> subida en curso (nunca dos a la vez por cuenta)
+// Lecturas correctas de esta sesión de la app, por uid. Sin una lectura correcta
+// previa de ESA cuenta no se sube nada: así un error de lectura nunca se
+// interpreta como "servidor vacío", y un error de una cuenta no bloquea a otra.
+const nubeLecturaOk = new Set();
+// La nube solo se sincroniza cuando la cuenta de la sesión es la cuenta activa
+// del dispositivo. Evita leer o subir datos con una sesión que no le toca.
+const cuentaNubeActiva = uid => Boolean(uid && modoNube() && haySesionNube()
+  && usuarioNube()?.id === uid && usuarioActual()?.id === uid && usuarioActual()?.nube);
+// Marca persistente de sincronización pendiente, por cuenta de la nube.
+// Se escribe al cambiar datos y solo se borra cuando Supabase confirma el guardado.
+const CLAVE_NUBE_PENDIENTE = id => `mientrenamiento:nube-pendiente:${id}`;
+const nubePendienteDe = id => {
+  if (!id) return false;
+  try { return JSON.parse(localStorage.getItem(CLAVE_NUBE_PENDIENTE(id)))?.pendiente === true; }
+  catch { return false; }
+};
+const marcarNubePendiente = (id, motivo = 'cambio-local') => {
+  if (!id) return;
+  try {
+    localStorage.setItem(CLAVE_NUBE_PENDIENTE(id), JSON.stringify({
+      pendiente: true, motivo, ts: new Date().toISOString(),
+    }));
+  } catch { /* sin espacio: la subida seguirá intentándose en esta sesión */ }
+};
+const limpiarNubePendiente = id => {
+  if (!id) return;
+  try { localStorage.removeItem(CLAVE_NUBE_PENDIENTE(id)); } catch { /* da igual */ }
+};
+const nubeMarcaDe = id => {
+  if (!id) return null;
+  try { return JSON.parse(localStorage.getItem(CLAVE_NUBE_PENDIENTE(id))) || null; }
+  catch { return null; }
+};
+
+// --- Base común y conflictos entre dispositivos (Fase 2 · Parte 3) -------
+// Se guarda la última copia que este dispositivo sabe que está en la nube.
+// Compararla con la copia remota permite detectar cambios hechos en otro
+// dispositivo aunque los relojes no coincidan. También es el ancestro común
+// que hace posible una fusión de tres vías sin perder cambios de nadie.
+const CLAVE_NUBE_BASE = id => `mientrenamiento:nube-base:${id}`;
+const CLAVE_NUBE_CONFLICTO = id => `mientrenamiento:nube-conflicto:${id}`;
+const CLAVE_NUBE_RESPALDO = id => `mientrenamiento:nube-respaldo-conflicto:${id}`;
+
+const esObjetoPlano = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const clonarJSON = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+const mismoJSON = (a, b) => {
+  if (a === b) return true;
+  if (typeof a !== typeof b) return false;
+  if (a === null || b === null || typeof a !== 'object') return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+    return a.every((v, i) => mismoJSON(v, b[i]));
+  }
+  if (esObjetoPlano(a) && esObjetoPlano(b)) {
+    const ka = Object.keys(a);
+    if (ka.length !== Object.keys(b).length) return false;
+    return ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && mismoJSON(a[k], b[k]));
+  }
+  return false;
+};
+// El campo técnico `actualizado` no es un dato del usuario: no debe provocar
+// conflictos por sí solo. Se compara el resto del contenido.
+const sinActualizado = d => {
+  if (!esObjetoPlano(d)) return d;
+  const c = { ...d };
+  delete c.actualizado;
+  return c;
+};
+const mismoContenido = (a, b) => mismoJSON(sinActualizado(a), sinActualizado(b));
+const vacioJSON = v => v === undefined || v === null
+  || (Array.isArray(v) && !v.length) || (esObjetoPlano(v) && !Object.keys(v).length);
+const esPrimitivo = v => v === null || ['string', 'number', 'boolean'].includes(typeof v);
+
+function leerBaseNube(id) {
+  if (!id) return null;
+  try {
+    const d = JSON.parse(localStorage.getItem(CLAVE_NUBE_BASE(id)));
+    return d && esObjetoPlano(d.contenido) ? d : null;
+  } catch { return null; }
+}
+function guardarBaseNube(id, contenido) {
+  if (!id || !esObjetoPlano(contenido)) return;
+  try {
+    localStorage.setItem(CLAVE_NUBE_BASE(id), JSON.stringify({
+      guardado: new Date().toISOString(),
+      contenido: clonarJSON(contenido),
+    }));
+  } catch { /* sin espacio: se pedirá confirmación si no se puede comparar */ }
+}
+function limpiarBaseNube(id) {
+  if (!id) return;
+  try { localStorage.removeItem(CLAVE_NUBE_BASE(id)); } catch { /* da igual */ }
+}
+
+function conflictoNubeDe(id) {
+  if (!id) return null;
+  try {
+    const c = JSON.parse(localStorage.getItem(CLAVE_NUBE_CONFLICTO(id)));
+    if (!c || !esObjetoPlano(c.remoto) || !Array.isArray(c.campos)) return null;
+    return c;
+  } catch { return null; }
+}
+function guardarConflictoNube(id, remoto, campos) {
+  if (!id || !esObjetoPlano(remoto)) return null;
+  const registro = {
+    ts: new Date().toISOString(),
+    remoto: clonarJSON(remoto),
+    campos: [...new Set((campos || []).filter(Boolean))].slice(0, 300),
+  };
+  try { localStorage.setItem(CLAVE_NUBE_CONFLICTO(id), JSON.stringify(registro)); }
+  catch { /* sin espacio: se mantiene el bloqueo de subida en esta sesión */ }
+  return registro;
+}
+function limpiarConflictoNube(id) {
+  if (!id) return;
+  try { localStorage.removeItem(CLAVE_NUBE_CONFLICTO(id)); } catch { /* da igual */ }
+}
+// Copia de la versión que pierde al resolver un conflicto. Así una elección
+// explícita del usuario nunca destruye la otra versión sin dejar rastro.
+function guardarRespaldoConflicto(id, lado, contenido) {
+  if (!id || !esObjetoPlano(contenido)) return;
+  try {
+    localStorage.setItem(CLAVE_NUBE_RESPALDO(id), JSON.stringify({
+      ts: new Date().toISOString(), lado, contenido: clonarJSON(contenido),
+    }));
+  } catch { /* sin espacio */ }
+}
+const ETIQUETAS_DATOS = {
+  perfil: 'perfil', plan: 'programa', historial: 'historial', enCurso: 'sesión en curso',
+  misSesiones: 'sesiones propias', videos: 'vídeos', fotos: 'fotos', medidas: 'medidas',
+  actividad: 'actividad', saludUrl: 'salud', saludSync: 'salud', nutricion: 'nutrición',
+  ajustes: 'ajustes', comidas: 'diario de comidas', agua: 'hidratación',
+  ejerciciosPropios: 'ejercicios propios', avisos: 'avisos', carrera: 'carrera',
+  carreraEnCurso: 'carrera en curso', beta: 'beta', metaCorporal: 'meta corporal',
+  menu: 'menú', menuPreferencias: 'preferencias de menú', logrosVistos: 'logros',
+  rgpd: 'consentimiento', coachChat: 'chat del coach', planComidas: 'planificador',
+  recetasPropias: 'recetas propias', recetasFavoritas: 'recetas favoritas',
+  compraMarcados: 'lista de la compra',
+};
+const etiquetasConflicto = campos => [...new Set((campos || []).map(c => {
+  const clave = String(c || '').split(/[.[]/)[0];
+  return ETIQUETAS_DATOS[clave] || clave;
+}).filter(Boolean))];
 // Primera vez en este dispositivo: todavía no hay una cuenta real que se pueda abrir.
 const esCuentaNueva = () => usuarios.lista.length === 1 && !estado.plan && !estado.seguridad
   && !(estado.historial || []).length && usuarioActual().nombre === 'Usuario 1';
@@ -207,6 +394,28 @@ function normalizarRecordatoriosCorporales(r) {
     };
   });
   return salida;
+}
+
+// Las recetas retiradas del catálogo dejan de estar referenciadas por
+// favoritos, preferencias del Coach y planificador. El diario histórico no se toca.
+function depurarReferenciasRecetas(datos) {
+  const activas = new Set([
+    ...RECETAS.map(r => r.id),
+    ...(Array.isArray(datos.recetasPropias) ? datos.recetasPropias.map(r => r?.id) : []),
+  ].filter(Boolean));
+  const esActiva = id => activas.has(String(id));
+  datos.recetasFavoritas = (datos.recetasFavoritas || []).filter(id => esActiva(id));
+  const pref = datos.menuPreferencias || { favoritas: [], excluidas: [] };
+  pref.favoritas = (pref.favoritas || []).filter(id => esActiva(id));
+  pref.excluidas = (pref.excluidas || []).filter(id => esActiva(id));
+  datos.menuPreferencias = pref;
+  for (const dia of Object.values(datos.planComidas || {})) {
+    if (!dia?.comidas) continue;
+    for (const c of COMIDA_KEYS) {
+      dia.comidas[c] = (dia.comidas[c] || []).filter(e => e?.tipo !== 'receta' || esActiva(e.id));
+    }
+  }
+  return datos;
 }
 
 function cargar(id = usuarios.activo) {
@@ -253,7 +462,7 @@ function cargar(id = usuarios.activo) {
       const normal = normalizarRacionesReceta(datos);
       datos.planComidas = normal.planComidas;
       datos.comidas = normal.comidas;
-      return datos;
+      return depurarReferenciasRecetas(normalizarSesiones(datos));
     }
   } catch { /* datos corruptos */ }
   return vacio();
@@ -407,9 +616,26 @@ const UI_INICIAL = {
 };
 
 // Cambia de usuario. Sin `entrar`, la sesión queda bloqueada y se pide la contraseña.
-function cambiarUsuario(id, { entrar: entrarYa = false } = {}) {
+async function cambiarUsuario(id, { entrar: entrarYa = false } = {}) {
   if (id === usuarios.activo) { if (entrarYa) desbloqueado = true; return; }
+  const destino = usuarios.lista.find(x => x.id === id);
+  // La sesión de la nube es única. No se puede cambiar a otra cuenta de la nube
+  // sin volver a entrar: se cierra la sesión actual SIN tocar datos ni marcas
+  // pendientes (cada cuenta conserva los suyos) y se pide el acceso de la nueva.
+  if (modoNube() && destino?.nube && usuarioNube()?.id !== id) {
+    await cerrarNubeDelDispositivo();
+    desbloqueado = false;
+    usuarioLogin = null;
+    ui.recMetodo = null;
+    recuperacionProc.ok = false; recuperacionProc.codigo = null; recuperacionProc.usuario = null;
+    ir('login');
+    toast(`Entra con la cuenta de ${destino.nombre} para cambiar.`, { ms: 7000 });
+    return;
+  }
   guardar();
+  // La lectura correcta de la cuenta que se deja no vale para otra: al volver
+  // a ella se releerá antes de permitir subidas (nunca se borra su marca).
+  if (haySesionNube() && usuarioActual()?.nube) nubeLecturaOk.delete(usuarioActual().id);
   pararDescanso();
   usuarios.activo = id;
   guardarUsuarios();
@@ -425,6 +651,14 @@ function cambiarUsuario(id, { entrar: entrarYa = false } = {}) {
   cerrarModal();
   ir(estado.plan ? 'hoy' : 'bienvenida');
   if (!entrarYa) toast(`Usuario activo: ${usuarioActual().nombre}`);
+  // Si se vuelve a la cuenta cuya sesión de nube sigue abierta, se relee antes
+  // de permitir subidas: la lectura anterior era de otra cuenta.
+  if (cuentaNubeActiva(id)) {
+    sincronizarDatosNube().then(r => {
+      if (r === 'bajado') { render(); toast('Datos actualizados desde la nube ☁️'); }
+      else if (r === 'conflicto') toast('Hay un conflicto entre este dispositivo y la nube: revísalo en Ajustes → Tus datos.', { ms: 9000 });
+    });
+  }
 }
 
 // Inicia sesión con un usuario cuya contraseña ya se ha comprobado.
@@ -620,6 +854,8 @@ const RUTAS = [
   [/^registro$/, registroNube, 'login'],
   [/^beta$/, betaCodigo, 'login'],
   [/^beta\/fin$/, betaFin, 'login'],
+  [/^recuperar-clave$/, recuperarClaveNube, 'login'],
+  [/^recuperar-clave\/nueva$/, nuevaClaveNube, 'login'],
   [/^recuperar$/, recuperar, 'recuperar'],
   [/^usuarios$/, gestorUsuarios, 'ajustes'],
   [/^usuarios\/nuevo$/, usuarioNuevo, 'ajustes'],
@@ -641,11 +877,12 @@ function render() {
     $('.nav').hidden = true;
     return;
   }
+  capturarRecuperacionNubeDesdeUrl();
   let r = ruta();
   if (estaBloqueado()) {
-    // Con cuentas reales, estando fuera solo tienen sentido el acceso y el registro.
+    // Con cuentas reales, estando fuera solo tienen sentido el acceso, registro y recuperación de clave.
     const permitidas = modoNube()
-      ? /^(login|registro|privacidad)$/
+      ? /^(login|registro|recuperar-clave|recuperar-clave\/nueva|privacidad)$/
       : /^(login|recuperar|beta|beta\/fin|privacidad|usuarios|usuarios\/nuevo|usuario\/[\w-]+)$/;
     if (!permitidas.test(r)) r = 'login';
     if (!modoNube() && esCuentaNueva() && r === 'login') r = 'usuarios/nuevo';
@@ -1217,6 +1454,50 @@ const PREGUNTAS_SEG = [
 ];
 // Estado temporal del proceso de recuperación (no se guarda).
 const recuperacionProc = { ok: false, codigo: null, expira: 0, usuario: null };
+// Recuperación de contraseña de cuentas nube (Supabase Auth). Token temporal en memoria, nunca persistido.
+const recuperacionNube = { token: null, tipo: null };
+
+function limpiarRecuperacionNube() {
+  recuperacionNube.token = null;
+  recuperacionNube.tipo = null;
+}
+
+function capturarRecuperacionNubeDesdeUrl() {
+  if (!modoNube()) return false;
+  const fuentes = [];
+  const hashCrudo = String(location.hash || '').replace(/^#/, '');
+  if (hashCrudo.includes('=')) fuentes.push(hashCrudo);
+  const searchCrudo = String(location.search || '').replace(/^\?/, '');
+  if (searchCrudo.includes('=')) fuentes.push(searchCrudo);
+  for (const crudo of fuentes) {
+    const params = new URLSearchParams(crudo);
+    const tipo = String(params.get('type') || '').toLowerCase();
+    const token = String(params.get('access_token') || '').trim();
+    const errorCode = String(params.get('error_code') || params.get('error') || '').trim();
+    const errorDesc = String(params.get('error_description') || '').replace(/\+/g, ' ').trim();
+    if (tipo === 'recovery' && token) {
+      recuperacionNube.token = token;
+      recuperacionNube.tipo = 'recovery';
+      recuperacionNube.error = '';
+      const url = new URL(location.href);
+      url.hash = '#recuperar-clave/nueva';
+      url.search = '';
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+      return true;
+    }
+    if (tipo === 'recovery' && (errorCode || errorDesc)) {
+      recuperacionNube.token = null;
+      recuperacionNube.tipo = 'recovery_error';
+      recuperacionNube.error = errorDesc || 'El enlace de recuperación no es válido o ha caducado.';
+      const url = new URL(location.href);
+      url.hash = '#recuperar-clave/nueva';
+      url.search = '';
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+      return true;
+    }
+  }
+  return false;
+}
 
 // Mapa corporal anatómico: foto base recortada a la silueta y músculos separados.
 const GRUPO_A_ZONA = Object.fromEntries(Object.entries(ZONA_A_GRUPOS).flatMap(([zona, grupos]) => grupos.map(g => [g, zona])));
@@ -4659,7 +4940,7 @@ function recetaPanelFiltrosHTML() {
     </aside>`;
 }
 
-const AVISO_RECETAS = '<p class="tenue aviso-recetas">Macros <b>por ración</b>. Las etiquetas distinguen lo <b>calculado</b>, lo <b>estimado</b> y la <b>información incompleta</b>: lo desconocido nunca se cuenta como cero. Los filtros dietéticos solo incluyen recetas <b>verificadas</b>; una clasificación <b>desconocida</b> nunca se muestra como apta. Recetas importadas de UniTools (CC BY-SA 4.0), adaptadas con alimentos verificados de USDA FoodData Central (CC0) y Open Food Facts (ODbL).</p>';
+const AVISO_RECETAS = '<p class="tenue aviso-recetas">Macros <b>por ración</b>. Las etiquetas distinguen lo <b>calculado</b>, lo <b>estimado</b> y la <b>información incompleta</b>: lo desconocido nunca se cuenta como cero. Los filtros dietéticos solo incluyen recetas <b>verificadas</b>; una clasificación <b>desconocida</b> nunca se muestra como apta. Recetas importadas de UniTools (CC BY-SA 4.0) y propuestas de BioMuscleLab documentadas, adaptadas con alimentos verificados de USDA FoodData Central (CC0) y Open Food Facts (ODbL). Las propuestas BML con cantidades o ingredientes pendientes no se publican como recetas completas.</p>';
 
 function recetasInicioHTML() {
   const todas = todasRecetas();
@@ -4774,6 +5055,7 @@ function nutricionReceta(id) {
         ${r.imagen ? `<img class="receta-foto" src="${esc(r.imagen)}" alt="" loading="lazy" decoding="async">` : ''}
         <div class="fila"><h2>${r.icono || '🍽️'} ${esc(r.nombre)}</h2><span class="receta-estado ${estado}" title="${esc(aviso.titulo)}">${estado}</span></div>
         ${r.descripcion ? `<p>${esc(r.descripcion)}</p>` : ''}
+        ${(r.objetivos || []).length ? `<p class="tenue">Objetivos orientativos: ${esc(r.objetivos.join(', '))}${r.momentoEntrenamiento && r.momentoEntrenamiento !== 'indiferente' ? ` · Momento: ${esc(r.momentoEntrenamiento === 'pre' ? 'preentreno' : 'postentreno')}` : ''}</p>` : ''}
         <div class="chips receta-cats">${categoriasFicha(r).map(c => `<span class="chip on">${esc(c)}</span>`).join('')}</div>
         <div class="receta-dietas ficha" id="recetaDietasFicha" aria-label="Clasificación dietética">
           ${FILTROS_DIETA.map(f => {
@@ -5654,7 +5936,7 @@ async function borrarEjPropio(id) {
   estado.ejerciciosPropios = (estado.ejerciciosPropios || []).filter(x => x.id !== id);
   if (estado.plan) estado.plan.sesiones.forEach(s => { s.ejercicios = s.ejercicios.filter(x => x.id !== id); });
   estado.misSesiones = (estado.misSesiones || []).map(s => ({ ...s, ejercicios: s.ejercicios.filter(x => x.id !== id) }));
-  if (estado.enCurso) estado.enCurso.ejercicios = estado.enCurso.ejercicios.filter(x => x.id !== id);
+  if (estado.enCurso) { estado.enCurso.ejercicios = estado.enCurso.ejercicios.filter(x => x.id !== id); marcarSesionCambiada(); }
   sincronizarPropios();
   guardar();
   ir('ejercicios/mios');
@@ -5683,7 +5965,8 @@ function ajustes() {
         celda('ajustes/avisos', '📣', 'Avisos', 'Respuestas a tus ideas y problemas', 'rojo', avisosSinLeer() ? `${avisosSinLeer()} sin leer` : '') +
         celda('ajustes/recordatorios', '🔔', 'Recordatorios', 'Aviso los días de entrenamiento', 'naranja', estado.ajustes.recordatorio ? estado.ajustes.hora : 'No') +
         (modoNube() ? '' : celda('ajustes/seguridad', '🔒', 'Seguridad', estado.seguridad?.activa ? 'Bloqueo activo con contraseña' : 'Protege la app con una contraseña', 'violeta')) +
-        celda('ajustes/datos', '💾', 'Tus datos', 'Copia de seguridad, CSV y borrado', 'azul') +
+        celda('ajustes/datos', '💾', 'Tus datos', 'Copia de seguridad, CSV y borrado', 'azul',
+          (modoNube() && usuarioNube()?.id && conflictoNubeDe(usuarioNube().id)) ? '⚠️ conflicto' : '') +
         celda('ajustes/privacidad', '🛡️', 'Privacidad y RGPD', 'Política, consentimiento y borrado de cuenta', 'verde', consentimiento(estado) ? 'Aceptada' : 'Pendiente') +
         (modoNube() ? `<button class="celda" data-a="cerrarSesion"><span class="ic rojo">🚪</span><span class="celda-t"><b>Cerrar sesión</b><small>Salir de tu cuenta en este dispositivo</small></span></button>` : ''))}
       ${grupo('Ayuda',
@@ -5746,13 +6029,24 @@ function ajRecordatorios() {
 }
 
 function ajDatos() {
+  const uidNube = usuarioNube()?.id;
+  const conflicto = uidNube ? conflictoNubeDe(uidNube) : null;
+  const camposConflicto = conflicto ? etiquetasConflicto(conflicto.campos) : [];
   return pagina({
     titulo: 'Tus datos', padre: 'ajustes',
     sub: modoNube() ? 'Se guarda en tu dispositivo y se copia a tu cuenta' : 'Todo se guarda solo en este dispositivo',
     cuerpo: `
       ${modoNube() ? grupo('Nube', `
+        ${conflicto ? `<div class="alerta">
+          <b>⚠️ Conflicto entre dispositivos</b>
+          <p class="tenue">Este dispositivo y tu cuenta tienen cambios distintos en: <b>${esc(camposConflicto.join(', ') || 'varios campos')}</b>. No se ha sobrescrito nada: elige qué conservar. La otra copia queda guardada como respaldo.</p>
+          <div class="fila">
+            <button class="btn" data-a="conflictoLocal">Quedarme con este dispositivo</button>
+            <button class="btn sec" data-a="conflictoRemoto">Traer los de la nube</button>
+          </div>
+        </div>` : ''}
         <button class="celda" data-a="syncNube"><span class="ic azul">☁️</span><span class="celda-t"><b>Sincronizar ahora</b><small>Sube y baja tus datos de tu cuenta cuando quieras</small></span></button>
-        <p class="tenue">Tus entrenamientos se guardan en este dispositivo y se copian a tu cuenta para tenerlos en cualquier móvil. Las fotos de progreso se quedan en este dispositivo.</p>`) : ''}
+        <p class="tenue">Tus entrenamientos se guardan en este dispositivo y se copian a tu cuenta para tenerlos en cualquier móvil. Si otro dispositivo cambió lo mismo, te avisará antes de sobrescribir nada. Las fotos de progreso se quedan en este dispositivo.</p>`) : ''}
       ${grupo('Copia de seguridad', `
         <button class="celda" data-a="exportar"><span class="ic azul">⬇️</span><span class="celda-t"><b>Exportar copia</b><small>Archivo JSON con todo: perfil, programa e historial</small></span></button>
         <label class="celda"><span class="ic verde">⬆️</span><span class="celda-t"><b>Importar copia</b><small>Recupera los datos desde un archivo exportado</small></span><input type="file" accept="application/json" data-a="importar" hidden></label>
@@ -5769,6 +6063,81 @@ function ajDatos() {
 let perfilesNube = null;
 let perfilesNubeEstado = 'inicial'; // inicial | cargando | listo | error
 let perfilesNubeError = '';
+
+// Estado de registro (backend autoridad).
+let estadoRegistro = { cargando: false, ok: false, abierto: false, error: '', ts: 0 };
+let enviandoRegistroNube = false;
+
+function sincronizarRegistroNubeUI() {
+  const form = document.getElementById('formNubeRegistro');
+  if (!form) return false;
+  const conocido = estadoRegistro.ok && estadoRegistro.ts > 0;
+  const errorConsulta = Boolean(estadoRegistro.error) && !estadoRegistro.cargando;
+  const cargando = estadoRegistro.cargando || (!conocido && !errorConsulta);
+  const cerrado = conocido && !estadoRegistro.abierto;
+  const abierto = conocido && estadoRegistro.abierto;
+  const bloqueoEnvio = !conocido || errorConsulta || cargando;
+
+  const avisoEstado = document.getElementById('registroEstadoAviso');
+  if (avisoEstado) {
+    avisoEstado.innerHTML = errorConsulta
+      ? `<p class="tenue error">No se ha podido comprobar el estado del registro. ${esc(estadoRegistro.error)} <button type="button" class="enlace" data-a="registroEstadoRecargar">Reintentar</button></p>`
+      : cargando
+        ? `<p class="tenue">Comprobando disponibilidad de registro…</p>`
+        : cerrado
+          ? `<p class="tenue">El registro normal está cerrado. Puedes crear cuenta solo con un <b>código beta válido</b>.</p>`
+          : `<p class="tenue">El registro normal está abierto.</p>`;
+  }
+
+  const intro = document.getElementById('registroIntro');
+  if (intro) intro.textContent = cerrado
+    ? 'Crea tu cuenta beta con el código que te ha facilitado el propietario.'
+    : 'Crea tu cuenta para entrar. Si tienes un código beta, también puedes usarlo aquí.';
+
+  const betaLabel = document.getElementById('labelCodigoBetaRegistro');
+  const betaInput = form.querySelector('[name="codigoBeta"]');
+  if (betaLabel) {
+    betaLabel.textContent = cerrado ? 'Código beta' : `Código beta ${abierto ? '(opcional)' : ''}`;
+  }
+  if (betaInput) {
+    // Móvil: mantener editable durante carga/error para no cerrar teclado ni perder foco.
+    // El envío sigue bloqueado por bloqueoEnvio/submit hasta estado confirmado.
+    betaInput.required = cerrado;
+    betaInput.disabled = false;
+    betaInput.placeholder = 'DNTB-XXXX-XXXX-XXXX';
+    betaInput.autocomplete = 'off';
+    betaInput.spellcheck = false;
+    betaInput.autocapitalize = 'characters';
+  }
+
+  const submit = document.getElementById('btnRegistroNube');
+  if (submit && !enviandoRegistroNube) {
+    submit.disabled = bloqueoEnvio;
+    submit.textContent = cerrado ? 'Crear cuenta beta' : 'Crear cuenta';
+  }
+  return true;
+}
+
+async function cargarEstadoRegistroNube(forzar = false) {
+  if (!modoNube() || !nubeConfigurada()) return estadoRegistro;
+  if (estadoRegistro.cargando) return estadoRegistro;
+  if (!forzar && estadoRegistro.ts && Date.now() - estadoRegistro.ts < 30000) return estadoRegistro;
+  estadoRegistro = { ...estadoRegistro, cargando: true, error: '' };
+  try {
+    const r = await estadoRegistroNube();
+    const abierto = r?.registro_normal_abierto === true;
+    estadoRegistro = { cargando: false, ok: true, abierto, error: '', ts: Date.now() };
+  } catch (e) {
+    estadoRegistro = { cargando: false, ok: false, abierto: false, error: traducirErrorNube(e.message), ts: Date.now() };
+  }
+  const r = ruta();
+  if (r === 'registro') {
+    if (!sincronizarRegistroNubeUI()) render();
+  } else if (r === 'login' || r === 'beta' || r.startsWith('ajustes')) {
+    render();
+  }
+  return estadoRegistro;
+}
 const DIAS_BETA_OPCIONES = [[7, '1 semana'], [14, '2 semanas'], [30, '1 mes'], [90, '3 meses'], [180, '6 meses'], [365, '1 año'], [0, 'Sin límite']];
 
 async function cargarPerfilesNube(forzar = false) {
@@ -5811,30 +6180,45 @@ function filaCuentaNube(p) {
 // Panel de betas con cuentas reales: se gestionan en el servidor.
 function ajBetaNube() {
   if (perfilesNubeEstado === 'inicial') cargarPerfilesNube();
+  if (!estadoRegistro.ts && !estadoRegistro.cargando) cargarEstadoRegistroNube();
   const cuentas = (perfilesNube || []).slice();
   const conBeta = cuentas.filter(p => p.beta);
   const activas = conBeta.filter(p => !p.beta_expira || !estaCaducada(p.beta_expira, hoy()));
-  const codigos = estado.beta?.codigos || [];
   const cargando = perfilesNubeEstado === 'cargando';
+  const codigoUnaVez = ui.codigoBetaUnaVez;
   return pagina({
     titulo: 'Beta testers', padre: 'ajustes', sub: 'Reparte códigos y gestiona los accesos desde el servidor',
     cuerpo: `
       <div class="tarjeta">
         <h2>🎟️ Crear un código</h2>
-        <p class="tenue">Elige cuánto durará el acceso y pasa el código a quien quieras. La persona lo canjea desde <b>Tengo un código beta</b> en la pantalla de acceso. El servidor comprueba el código y activa su cuenta.</p>
+        <p class="tenue">El código se genera en el servidor. Es aleatorio, de un solo uso y con caducidad. <b>Se muestra solo una vez</b>: cópialo y envíalo al tester.</p>
         <div class="chips">
           ${DIAS_BETA_OPCIONES.map(([d, t]) => `<button class="chip" data-a="betaGenerar" data-d="${d}">${t}</button>`).join('')}
         </div>
         <label class="campo">Días personalizados
           <span class="fila"><input type="number" name="betaDiasCustom" min="1" max="3650" placeholder="Por ejemplo: 45" data-a="betaDiasCustom" class="hora"><button class="btn sec" data-a="betaGenerarCustom">Crear</button></span></label>
       </div>
-      ${codigos.length ? grupo('Códigos creados', codigos.map(c => `
-        <div class="celda beta-codigo">
-          <span class="ic violeta">🎟️</span>
-          <span class="celda-t"><b class="mono">${esc(c.codigo)}</b><small>${esc(etiquetaDuracion(c.dias))} · creado el ${fmtCorta(c.creado)}</small></span>
-          <button class="icono peq" data-a="betaCopiar" data-codigo="${esc(c.codigo)}" title="Copiar" aria-label="Copiar código">📋</button>
-          <button class="icono peq" data-a="betaBorrar" data-codigo="${esc(c.codigo)}" title="Borrar" aria-label="Borrar código">🗑️</button>
-        </div>`).join('')) : ''}
+      ${codigoUnaVez ? `<div class="tarjeta ok">
+        <h2>✅ Código generado (mostrar una sola vez)</h2>
+        <p class="tenue">Cópialo ahora. Por seguridad no se guardará en claro.</p>
+        <p class="mono" style="font-size:1.2rem;letter-spacing:.04em;user-select:all">${esc(codigoUnaVez.codigo)}</p>
+        <p class="tenue">${esc(codigoUnaVez.etiqueta || etiquetaDuracion(codigoUnaVez.dias))}${codigoUnaVez.caducaEn ? ` · caduca: ${fmtFechaHora(codigoUnaVez.caducaEn)}` : ''}</p>
+        <div class="botones">
+          <button class="btn" data-a="betaCopiarUnaVez">📋 Copiar código</button>
+          <button class="btn sec" data-a="betaOcultarUnaVez">Ocultar</button>
+        </div>
+      </div>` : ''}
+      <div class="tarjeta">
+        <h2>🚪 Registro normal</h2>
+        <p class="tenue">Controla si cualquier persona puede crear una cuenta normal. El backend es la autoridad; la interfaz solo refleja el estado real.</p>
+        <p><b>Estado:</b> ${estadoRegistro.cargando ? 'Comprobando…' : (!estadoRegistro.ok ? `Error: ${esc(estadoRegistro.error || 'No se pudo comprobar el estado')}` : estadoRegistro.abierto ? 'Abierto' : 'Cerrado (solo beta)')}</p>
+        <div class="botones">
+          <button class="btn sec" data-a="registroEstadoRecargar">🔄 Recargar estado</button>
+          ${estadoRegistro.ok ? (estadoRegistro.abierto
+            ? '<button class="btn rojo" data-a="registroNormalToggle" data-abierto="0">Cerrar registro normal</button>'
+            : '<button class="btn" data-a="registroNormalToggle" data-abierto="1">Abrir registro normal</button>') : ''}
+        </div>
+      </div>
       <div class="tarjeta">
         <h2>👥 Cuentas (${cuentas.length})</h2>
         <p class="tenue">${cargando ? 'Cargando las cuentas del servidor…' : `${activas.length} con acceso activo · ${conBeta.length - activas.length} caducadas`}</p>
@@ -6801,54 +7185,494 @@ const datosLocales = e => {
   return c;
 };
 
+function cancelarTimerNube(uid) {
+  const t = uid ? nubeTimers.get(uid) : null;
+  if (t) { clearTimeout(t); nubeTimers.delete(uid); }
+}
+
+// Cierra la sesión de la nube en este dispositivo SIN tocar datos ni marcas:
+// cada cuenta conserva los suyos para reanudar al volver a entrar. No se espera
+// ni se cancela una subida ya lanzada: terminará (o se abortará sola al ver que
+// su cuenta ya no está activa) y nunca tocará los datos de otra cuenta.
+async function cerrarNubeDelDispositivo() {
+  const uid = usuarioNube()?.id;
+  cancelarTimerNube(uid);
+  if (uid) nubeLecturaOk.delete(uid);
+  try { await salirNube(); } catch { /* la sesión local se cierra igual */ }
+}
+
+// --- Fusión de tres vías para varios dispositivos ------------------------
+// Ancestro (base), lo de este dispositivo (local) y lo de la nube (remoto).
+// Reglas: lo que solo cambió un lado se adopta; si ambos cambiaron lo mismo de
+// forma distinta se marca el campo en conflicto y se conserva lo local. Nunca
+// se descarta un cambio ajeno: los campos en conflicto quedan en el aviso y la
+// copia remota completa se guarda aparte hasta que el usuario decida.
+const copiaDatos = e => clonarJSON(datosLocales(e));
+
+function estadoVacio(d) {
+  if (!esObjetoPlano(d)) return true;
+  return !d.perfil && !d.plan && !(d.historial?.length) && !d.enCurso
+    && !(d.misSesiones?.length) && !Object.keys(d.videos || {}).length && !(d.medidas?.length)
+    && !(d.actividad?.length) && !d.saludUrl && !d.saludSync
+    && !(d.comidas && Object.keys(d.comidas).length) && !(d.agua && Object.keys(d.agua).length)
+    && !(d.ejerciciosPropios?.length) && !(d.avisos?.length) && !d.carrera && !d.carreraEnCurso
+    && !(d.beta?.codigos?.length) && !d.metaCorporal && !d.menu
+    && !(d.planComidas && Object.keys(d.planComidas).length) && !(d.recetasPropias?.length)
+    && !(d.recetasFavoritas?.length) && !(d.logrosVistos?.length) && !d.rgpd
+    && !(d.coachChat?.length) && !(d.compraMarcados && Object.keys(d.compraMarcados).length)
+    && !(d.menuPreferencias?.favoritas?.length || d.menuPreferencias?.excluidas?.length);
+}
+
+// Clave estable para fusionar listas de objetos (historial, medidas, agenda,
+// planificador…). Se prefieren identificadores propios antes que la fecha.
+function claveDeArray(base, local, remoto) {
+  const listas = [base, local, remoto].filter(Array.isArray);
+  const todos = listas.flat();
+  if (!todos.length) return null;
+  for (const clave of ['id', 'entradaId', 'clave', 'fecha']) {
+    if (!todos.every(e => esObjetoPlano(e)
+      && (typeof e[clave] === 'string' || typeof e[clave] === 'number') && e[clave] !== '')) continue;
+    if (listas.every(a => new Set(a.map(e => String(e[clave]))).size === a.length)) return clave;
+  }
+  return null;
+}
+
+// ¿`base` es prefijo de `lista` elemento a elemento? Sirve para listas que solo
+// crecen (p. ej. el chat del coach) cuando no hay clave estable.
+const esPrefijo = (base, lista) => Array.isArray(lista) && lista.length >= base.length
+  && base.every((v, i) => mismoJSON(v, lista[i]));
+
+// Unión sin pérdida por contenido exacto: nunca se descarta un elemento ajeno.
+function unionJSON(local, remoto) {
+  const salida = [...local];
+  for (const v of remoto) if (!salida.some(x => mismoJSON(x, v))) salida.push(v);
+  return salida;
+}
+
+function fusionarConjunto(base, local, remoto) {
+  const b = new Set(base.map(v => JSON.stringify(v)));
+  const l = new Set(local.map(v => JSON.stringify(v)));
+  const r = new Set(remoto.map(v => JSON.stringify(v)));
+  const salida = [];
+  const meter = v => {
+    const k = JSON.stringify(v);
+    if (!salida.some(x => JSON.stringify(x) === k)) salida.push(v);
+  };
+  for (const v of base) {
+    const k = JSON.stringify(v);
+    if (l.has(k) && r.has(k)) meter(v);
+  }
+  for (const v of local) {
+    const k = JSON.stringify(v);
+    if (!b.has(k)) meter(v);
+  }
+  for (const v of remoto) {
+    const k = JSON.stringify(v);
+    if (!b.has(k) && !l.has(k)) meter(v);
+  }
+  return salida;
+}
+
+function fusionarArray(base, local, remoto, clave, ruta, conflictos) {
+  const mapa = arr => {
+    const m = new Map();
+    for (const e of (Array.isArray(arr) ? arr : [])) m.set(String(e?.[clave]), e);
+    return m;
+  };
+  const b = mapa(base), l = mapa(local), r = mapa(remoto);
+  const salida = [];
+  for (const [k, el] of l) {
+    const v = fusionarValor(b.get(k), el, r.get(k), `${ruta}[${clave}=${k}]`, conflictos);
+    if (v !== OMITIR) salida.push(v);
+  }
+  for (const [k, el] of r) {
+    if (l.has(k)) continue;
+    const v = fusionarValor(b.get(k), undefined, el, `${ruta}[${clave}=${k}]`, conflictos);
+    if (v !== OMITIR) salida.push(v);
+  }
+  // El historial se recorre en orden cronológico (stats.js, récords): al
+  // fusionar por identificador se reordena por fecha igual que antes.
+  const orden = ruta === 'historial' ? 'fecha' : clave;
+  if (orden === 'fecha') {
+    salida.sort((x, y) => String(x?.[orden] || '').localeCompare(String(y?.[orden] || '')));
+  }
+  return salida;
+}
+
+function fusionarObjeto(base, local, remoto, ruta, conflictos) {
+  const baseO = esObjetoPlano(base) ? base : {};
+  const claves = new Set([...Object.keys(local), ...Object.keys(remoto)]);
+  const salida = {};
+  for (const k of claves) {
+    const tieneLocal = Object.prototype.hasOwnProperty.call(local, k);
+    const tieneRemoto = Object.prototype.hasOwnProperty.call(remoto, k);
+    if (!tieneLocal && !tieneRemoto) continue;
+    // La marca `actualizado` es técnica: si ambos lados la tienen se conserva
+    // la más reciente en vez de declarar un conflicto por ella.
+    if (k === 'actualizado' && tieneLocal && tieneRemoto
+      && typeof local[k] === 'string' && typeof remoto[k] === 'string') {
+      salida[k] = local[k] > remoto[k] ? local[k] : remoto[k];
+      continue;
+    }
+    const v = fusionarValor(
+      baseO[k],
+      tieneLocal ? local[k] : undefined,
+      tieneRemoto ? remoto[k] : undefined,
+      ruta ? `${ruta}.${k}` : k,
+      conflictos,
+    );
+    if (v !== OMITIR) salida[k] = v;
+  }
+  return salida;
+}
+
+const OMITIR = Symbol('omitir');
+
+function fusionarValor(base, local, remoto, ruta, conflictos) {
+  if (local === undefined && remoto === undefined) return OMITIR;
+  if (mismoJSON(local, remoto)) return local;
+  if (mismoJSON(local, base)) return remoto === undefined ? OMITIR : remoto;
+  if (mismoJSON(remoto, base)) return local === undefined ? OMITIR : local;
+
+  if (esObjetoPlano(local) && esObjetoPlano(remoto)) {
+    return fusionarObjeto(esObjetoPlano(base) ? base : {}, local, remoto, ruta, conflictos);
+  }
+  if (Array.isArray(local) && Array.isArray(remoto)) {
+    if (Array.isArray(base)) {
+      const clave = claveDeArray(base, local, remoto);
+      if (clave) return fusionarArray(base, local, remoto, clave, ruta, conflictos);
+      if (base.every(esPrimitivo) && local.every(esPrimitivo) && remoto.every(esPrimitivo)) {
+        return fusionarConjunto(base, local, remoto);
+      }
+      // Lista que solo crece y el ancestro sigue al principio de ambos lados:
+      // se conservan los elementos añadidos por cada dispositivo.
+      if (esPrefijo(base, local) && esPrefijo(base, remoto)) return unionJSON(local, remoto);
+    } else {
+      const clave = claveDeArray(undefined, local, remoto);
+      if (clave) return fusionarArray(undefined, local, remoto, clave, ruta, conflictos);
+      // Sin ancestro se hace unión por contenido: se conserva todo lo de ambos lados.
+      return unionJSON(local, remoto);
+    }
+  }
+  // Sin ancestro, un lado vacío no debe borrar los datos del otro.
+  if (base === undefined || base === null) {
+    const localVacio = vacioJSON(local), remotoVacio = vacioJSON(remoto);
+    if (localVacio !== remotoVacio) return localVacio ? remoto : local;
+  }
+  conflictos.push(ruta || 'datos');
+  return local === undefined ? OMITIR : local;
+}
+
+function fusionarDatos(base, local, remoto) {
+  const conflictos = [];
+  const resultado = fusionarValor(
+    sinActualizado(base), sinActualizado(local), sinActualizado(remoto), '', conflictos,
+  );
+  const valor = esObjetoPlano(resultado) ? resultado : clonarJSON(sinActualizado(local));
+  valor.actualizado = new Date().toISOString();
+  return { valor, conflictos };
+}
+
+// Aplica en el dispositivo un contenido de la nube (o una fusión), conservando
+// lo que nunca se sube: contraseña local, fotos de técnica y fotos corporales.
+function aplicarContenidoNube(uid, contenido, { actualizado } = {}) {
+  if (!uid || !esObjetoPlano(contenido)) return false;
+  const privado = {
+    seguridad: estado?.seguridad || null,
+    fotos: estado?.fotos || {},
+    progresoFotos: estado?.progresoFotos || {},
+  };
+  nubeSilencio = true;
+  try {
+    estado = normalizarSesiones({ ...vacio(), ...contenido });
+    estado.seguridad = privado.seguridad;
+    estado.fotos = privado.fotos;
+    estado.progresoFotos = privado.progresoFotos;
+    estado.actualizado = actualizado || contenido.actualizado || new Date().toISOString();
+    localStorage.setItem(claveDe(uid), JSON.stringify(estado));
+    ultimoGuardado = { clave: null, texto: null, guardado: null };
+  } catch { /* sin espacio: se conserva lo que ya hubiera */ }
+  finally { nubeSilencio = false; }
+  sincronizarPropios();
+  return true;
+}
+
+// Decide qué hacer con una lectura remota. No escribe nada: solo devuelve el
+// plan que `subirDatosNube` aplicará con las mismas protecciones de cuenta.
+function planificarSincronizacion(uid, local, lectura, base) {
+  const pendiente = nubePendienteDe(uid);
+
+  if (lectura.estado === 'vacio') {
+    if (pendiente || !estadoVacio(local)) return { accion: 'subir', contenido: local };
+    return { accion: 'igual', contenido: null };
+  }
+
+  const remoto = lectura.contenido;
+  if (mismoJSON(local, remoto)) return { accion: 'igual', contenido: remoto };
+
+  if (base && esObjetoPlano(base.contenido)) {
+    if (mismoJSON(remoto, base.contenido)) return { accion: 'subir', contenido: local };
+    if (mismoJSON(local, base.contenido)) return { accion: 'bajar', contenido: remoto };
+    const fusion = fusionarDatos(base.contenido, local, remoto);
+    if (!fusion.conflictos.length) {
+      if (mismoContenido(fusion.valor, remoto)) return { accion: 'bajar', contenido: remoto };
+      return { accion: 'subir', contenido: fusion.valor, aplicar: !mismoContenido(fusion.valor, local) };
+    }
+    return { accion: 'conflicto', contenido: fusion.valor, remoto, conflictos: fusion.conflictos };
+  }
+
+  // Primera sincronización sin ancestro común conocido.
+  if (estadoVacio(local) && estadoVacio(remoto)) return { accion: 'igual', contenido: remoto };
+  if (estadoVacio(local)) return { accion: 'bajar', contenido: remoto };
+  if (estadoVacio(remoto)) return { accion: 'subir', contenido: local };
+  const marca = nubeMarcaDe(uid);
+  const tRemoto = Date.parse(remoto.actualizado || '') || 0;
+  const tLocal = Date.parse(local.actualizado || '') || 0;
+  const tMarca = Date.parse(marca?.ts || '') || 0;
+  // Si la marca es posterior a la última escritura remota, la nube no cambió
+  // desde el cambio local: se puede subir sin pisar nada ajeno.
+  if (pendiente && tRemoto && tMarca && tRemoto <= tMarca) return { accion: 'subir', contenido: local };
+  // Sin cambios locales pendientes, una nube más reciente se adopta.
+  if (!pendiente && tRemoto > tLocal) return { accion: 'bajar', contenido: remoto };
+  const fusion = fusionarDatos(null, local, remoto);
+  if (!fusion.conflictos.length) {
+    if (mismoContenido(fusion.valor, remoto)) return { accion: 'bajar', contenido: remoto };
+    return { accion: 'subir', contenido: fusion.valor, aplicar: !mismoContenido(fusion.valor, local) };
+  }
+  return { accion: 'conflicto', contenido: fusion.valor, remoto, conflictos: fusion.conflictos };
+}
+
 function programarGuardadoNube() {
   if (!modoNube() || nubeSilencio || !haySesionNube() || !usuarioActual()?.nube) return;
-  clearTimeout(nubeGuardarTimer);
-  nubeGuardarTimer = setTimeout(() => { nubeGuardarTimer = null; guardarEnNube(); }, 1500);
+  const uid = usuarioNube()?.id;
+  if (!cuentaNubeActiva(uid)) return;
+  const conflicto = conflictoNubeDe(uid);
+  // La marca se escribe en el acto: si se cierra la app antes de terminar la
+  // subida, se reintentará al volver a abrirla o al recuperar conexión.
+  marcarNubePendiente(uid, conflicto ? 'conflicto' : 'cambio-local');
+  cancelarTimerNube(uid);
+  // Con un conflicto sin resolver no se sube nada automáticamente: se conserva
+  // la marca y se espera a que el usuario elija o a una lectura manual.
+  if (conflicto) return;
+  nubeTimers.set(uid, setTimeout(() => {
+    nubeTimers.delete(uid);
+    if (cuentaNubeActiva(uid)) subirDatosNube();
+  }, 1500));
 }
 
+// Envío protegido de UNA copia concreta a la nube: marca, escribe, guarda la
+// copia confirmada como base común y comprueba que lo local no cambió durante
+// el envío. Devuelve 'subido' | 'cambio' | 'error' | 'otra-cuenta'.
+async function enviarContenidoNube(uid, contenido) {
+  const datos = clonarJSON(contenido);
+  const marca = datos.actualizado || null;
+  marcarNubePendiente(uid, 'subiendo');
+  try {
+    await guardarDatosNube(datos);
+  } catch {
+    // Se conserva la marca para reintentar sin bucles: al recuperar conexión,
+    // al volver a abrir la app o con la sincronización manual.
+    marcarNubePendiente(uid, 'error-subida');
+    return 'error';
+  }
+  // La nube tiene ya esta copia de ESTA cuenta: pasa a ser la base común de
+  // este dispositivo para detectar cambios hechos desde otros dispositivos.
+  guardarBaseNube(uid, datos);
+  if (!cuentaNubeActiva(uid)) { marcarNubePendiente(uid, 'cambio-cuenta'); return 'otra-cuenta'; }
+  // Se comprueba sobre los datos guardados del uid, no sobre quien esté activo.
+  if ((datosUsuario(uid)?.actualizado || null) === marca) {
+    limpiarNubePendiente(uid);
+    return 'subido';
+  }
+  // Cambió algo local durante el envío: el llamador reintenta con lo último.
+  return 'cambio';
+}
+
+// Sincroniza el estado local con la nube. Lee SIEMPRE antes de escribir y
+// compara con la última copia confirmada (base común) para decidir: subir lo
+// local, bajar lo remoto, fusionar los cambios de ambos, o dejar constancia de
+// un conflicto sin sobrescribir nada. Una sola operación a la vez por cuenta.
+// Devuelve 'sin-sesion' | 'otra-cuenta' | 'error' | 'subido' | 'bajado' |
+// 'igual' | 'conflicto'.
+async function subirDatosNube() {
+  if (!modoNube() || !haySesionNube() || !usuarioActual()?.nube) return 'sin-sesion';
+  const uid = usuarioNube()?.id;
+  if (!uid) return 'sin-sesion';
+  // Solo se sincroniza la cuenta que está activa en el dispositivo y con su
+  // sesión: si se ha cambiado de cuenta, la operación no se atribuye a la nueva.
+  if (!cuentaNubeActiva(uid)) return 'otra-cuenta';
+  if (nubeSubiendo.has(uid)) return nubeSubiendo.get(uid);
+  const promesa = (async () => {
+    for (let intento = 0; intento < 3; intento++) {
+      if (!cuentaNubeActiva(uid)) { marcarNubePendiente(uid, 'cambio-cuenta'); return 'otra-cuenta'; }
+      const lectura = await leerDatosNubeSeguro();
+      if (!cuentaNubeActiva(uid)) { marcarNubePendiente(uid, 'cambio-cuenta'); return 'otra-cuenta'; }
+      if (lectura.estado === 'error') {
+        // No se sabe qué hay en el servidor: ni se sobrescribe lo local ni se
+        // sube como si estuviera vacío. La marca pendiente se conserva.
+        nubeLecturaOk.delete(uid);
+        marcarNubePendiente(uid, 'error-lectura');
+        return 'error';
+      }
+      // Lectura correcta de ESTA cuenta: ya se puede actuar con garantías.
+      nubeLecturaOk.add(uid);
+
+      // Un conflicto declarado solo se cierra desde resolverConflictoNube():
+      // ni una sincronización automática ni un reintento lo resuelven
+      // sobrescribiendo.
+      if (conflictoNubeDe(uid)) { marcarNubePendiente(uid, 'conflicto'); return 'conflicto'; }
+
+      const local = datosLocales(estado);
+      const base = leerBaseNube(uid);
+      const plan = planificarSincronizacion(uid, local, lectura, base);
+
+      if (plan.accion === 'igual') {
+        limpiarNubePendiente(uid);
+        if (lectura.estado === 'ok') guardarBaseNube(uid, lectura.contenido);
+        else limpiarBaseNube(uid);
+        return 'igual';
+      }
+      if (plan.accion === 'bajar') {
+        if (!aplicarContenidoNube(uid, plan.contenido)) return 'error';
+        guardarBaseNube(uid, plan.contenido);
+        limpiarNubePendiente(uid);
+        return 'bajado';
+      }
+      if (plan.accion === 'conflicto') {
+        // Se conservan ambos lados: lo local queda con los cambios remotos que
+        // no chocan y la copia remota completa se guarda aparte como constancia.
+        guardarConflictoNube(uid, plan.remoto, plan.conflictos);
+        if (esObjetoPlano(plan.contenido)) aplicarContenidoNube(uid, plan.contenido);
+        marcarNubePendiente(uid, 'conflicto');
+        return 'conflicto';
+      }
+      // plan.accion === 'subir'
+      if (plan.aplicar && !aplicarContenidoNube(uid, plan.contenido)) return 'error';
+      const r = await enviarContenidoNube(uid, plan.contenido);
+      if (r === 'subido') return 'subido';
+      if (r === 'error' || r === 'otra-cuenta') return r;
+      // r === 'cambio': cambió lo local durante el envío; se reintenta abajo.
+      if (!cuentaNubeActiva(uid)) { marcarNubePendiente(uid, 'cambio-cuenta'); return 'otra-cuenta'; }
+    }
+    marcarNubePendiente(uid, 'cambio-local');
+    return 'error';
+  })();
+  nubeSubiendo.set(uid, promesa);
+  try { return await promesa; } finally {
+    if (nubeSubiendo.get(uid) === promesa) nubeSubiendo.delete(uid);
+  }
+}
+
+// Compatibilidad con las llamadas existentes que solo esperan un booleano.
 async function guardarEnNube() {
-  if (!modoNube() || !haySesionNube() || !usuarioActual()?.nube) return false;
-  if (!usuarioNube()?.id) return false;
-  if (!estado.actualizado) estado.actualizado = new Date().toISOString();
-  try { await guardarDatosNube(datosLocales(estado)); return true; }
-  catch { return false; }
+  return (await subirDatosNube()) === 'subido';
 }
 
-// Trae los datos del servidor y decide quién manda según la fecha.
-// Devuelve 'bajado' | 'subido' | 'igual' | 'error' | null.
+// Lectura remota con tres resultados posibles, sin confundir "vacío" con "error":
+//   { estado: 'ok', contenido }  → lectura correcta con datos
+//   { estado: 'vacio' }          → lectura correcta sin registro útil
+//   { estado: 'error', error }   → no se ha podido leer
+async function leerDatosNubeSeguro() {
+  try {
+    const fila = await leerDatosNube();
+    if (!fila) return { estado: 'vacio' };
+    const contenido = fila.contenido;
+    if (!contenido || typeof contenido !== 'object' || Array.isArray(contenido)
+      || !Object.keys(contenido).length) return { estado: 'vacio' };
+    return { estado: 'ok', contenido };
+  } catch (error) {
+    return { estado: 'error', error };
+  }
+}
+
+// Reintento al recuperar conexión: solo si hay una subida pendiente marcada.
+// Primero se lee el servidor y después se decide; nunca se sube a ciegas.
+// No programa reintentos encadenados (sin bucles).
+async function reintentarNubePendiente() {
+  if (!modoNube() || !haySesionNube() || !usuarioActual()?.nube) return;
+  const uid = usuarioNube()?.id;
+  if (!uid || !cuentaNubeActiva(uid) || !nubePendienteDe(uid)) return;
+  await sincronizarDatosNube();
+}
+
+// Sincronización manual, de arranque o de reintento: delega en subirDatosNube(),
+// que lee antes de escribir y decide subir, bajar, fusionar o dejar constancia
+// de un conflicto. Devuelve null sin sesión; con sesión, el resultado de
+// subirDatosNube() ('subido' | 'bajado' | 'igual' | 'conflicto' | 'error' |
+// 'otra-cuenta').
 async function sincronizarDatosNube() {
   if (!modoNube() || !haySesionNube() || !usuarioActual()?.nube) return null;
   const uid = usuarioNube()?.id;
   if (!uid) return null;
-  let remoto = null;
-  try { remoto = await leerDatosNube(); } catch { remoto = null; }
-  const local = estado;
-  const contenido = remoto?.contenido;
-  const hayRemoto = Boolean(contenido && Object.keys(contenido).length);
-  const tLocal = Date.parse(local?.actualizado || '') || 0;
-  const tRemoto = Date.parse(contenido?.actualizado || '') || 0;
+  if (!cuentaNubeActiva(uid)) return 'otra-cuenta';
+  const r = await subirDatosNube();
+  return r === 'sin-sesion' ? null : r;
+}
 
-  if (hayRemoto && tRemoto > tLocal) {
-    // En el servidor hay algo más nuevo: se adopta, conservando lo propio del
-    // dispositivo (contraseña local y fotos).
-    nubeSilencio = true;
-    estado = { ...vacio(), ...contenido };
-    estado.seguridad = local?.seguridad || null;
-    estado.fotos = local?.fotos || {};
-    estado.actualizado = contenido.actualizado || new Date().toISOString();
-    localStorage.setItem(claveDe(uid), JSON.stringify(estado));
-    nubeSilencio = false;
-    sincronizarPropios();
+// Resolución explícita de un conflicto por el usuario.
+//  - 'local': se conserva lo de este dispositivo y se sube, pero SOLO si la
+//    nube no cambió desde el aviso; si cambió, se renueva el aviso y no se
+//    descarta ningún lado.
+//  - 'remoto': se aplican los datos de la nube en este dispositivo.
+// Antes de descartar un lado se guarda una copia en
+// `mientrenamiento:nube-respaldo-conflicto:<uid>`: una elección explícita nunca
+// destruye la otra versión sin dejar rastro.
+// Devuelve 'subido' | 'bajado' | 'cambio-remoto' | 'sin-conflicto' | 'error' |
+// 'otra-cuenta' | 'sin-sesion'.
+async function resolverConflictoNube(modo) {
+  if (!modoNube() || !haySesionNube() || !usuarioActual()?.nube) return 'sin-sesion';
+  const uid = usuarioNube()?.id;
+  if (!uid) return 'sin-sesion';
+  if (!cuentaNubeActiva(uid)) return 'otra-cuenta';
+  const conflicto = conflictoNubeDe(uid);
+  if (!conflicto) return 'sin-conflicto';
+  if (modo !== 'local' && modo !== 'remoto') return 'error';
+  if (nubeSubiendo.has(uid)) { try { await nubeSubiendo.get(uid); } catch { /* da igual */ } }
+  // Se relee para no resolver contra una nube que cambió después del aviso.
+  const lectura = await leerDatosNubeSeguro();
+  if (!cuentaNubeActiva(uid)) return 'otra-cuenta';
+  if (lectura.estado === 'error') { nubeLecturaOk.delete(uid); return 'error'; }
+  nubeLecturaOk.add(uid);
+  const remotoAhora = lectura.estado === 'ok' ? lectura.contenido : null;
+
+  // Si la nube ya no es la misma del aviso, el aviso queda obsoleto: se renueva
+  // con la copia actual y NO se descarta ningún lado todavía.
+  if (!mismoContenido(remotoAhora, conflicto.remoto)) {
+    if (remotoAhora) {
+      const base = leerBaseNube(uid);
+      const fusion = fusionarDatos(base?.contenido || null, datosLocales(estado), remotoAhora);
+      guardarConflictoNube(uid, remotoAhora, fusion.conflictos.length ? fusion.conflictos : conflicto.campos);
+    }
+    marcarNubePendiente(uid, 'conflicto');
+    return 'cambio-remoto';
+  }
+
+  if (modo === 'remoto') {
+    if (!remotoAhora) { marcarNubePendiente(uid, 'conflicto'); return 'cambio-remoto'; }
+    // Respaldo del lado local antes de descartarlo.
+    guardarRespaldoConflicto(uid, 'local', datosLocales(estado));
+    limpiarConflictoNube(uid);
+    if (!aplicarContenidoNube(uid, remotoAhora)) return 'error';
+    guardarBaseNube(uid, remotoAhora);
+    limpiarNubePendiente(uid);
     return 'bajado';
   }
-  if (!hayRemoto || tLocal > tRemoto) {
-    // Este dispositivo tiene lo más nuevo (o el servidor está vacío): se sube.
-    estado.actualizado = new Date().toISOString();
-    localStorage.setItem(claveDe(uid), JSON.stringify(estado));
-    return (await guardarEnNube()) ? 'subido' : 'error';
-  }
-  return 'igual';
+
+  // modo === 'local': se conserva lo de este dispositivo y se sube a la nube.
+  guardarRespaldoConflicto(uid, 'remoto', remotoAhora || conflicto.remoto);
+  limpiarConflictoNube(uid);
+  const nuevaMarca = new Date().toISOString();
+  const local = datosLocales(estado);
+  if (!aplicarContenidoNube(uid, local, { actualizado: nuevaMarca })) return 'error';
+  const datos = clonarJSON(local);
+  datos.actualizado = nuevaMarca;
+  const r = await enviarContenidoNube(uid, datos);
+  if (r === 'subido') return 'subido';
+  if (r === 'error' || r === 'otra-cuenta') return r;
+  // Cambió lo local durante la subida: se sube la versión más reciente (ya no
+  // hay conflicto declarado, así que no se puede resolver sobrescribiendo).
+  const r2 = await subirDatosNube();
+  return r2 === 'subido' ? 'subido' : r2;
 }
 
 // Entra con una sesión de la nube ya iniciada.
@@ -6861,6 +7685,7 @@ async function entrarConNube(sesion) {
   adoptarPerfilNube(uid, perfil, sesion.user);
   desbloqueado = true;
   recuperacionProc.ok = false; recuperacionProc.codigo = null; recuperacionProc.usuario = null; ui.recMetodo = null;
+  limpiarRecuperacionNube();
   await sincronizarDatosNube();
   restaurarChatCoach();
   cargarContenidos();
@@ -6964,31 +7789,95 @@ function loginNube() {
           <button type="button" class="icono peq" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
       <p class="tenue error" id="avisoLogin"></p>
       <button class="btn" type="submit">🔓 Entrar</button>
+      <p class="centro" style="margin:8px 0 0"><a class="enlace" href="#recuperar-clave">¿Has olvidado tu contraseña?</a></p>
     </form>
     <a class="btn sec" href="#registro">＋ Crear cuenta</a>
     <p class="tenue centro">Tu cuenta se guarda en la nube. Tus datos de entrenamiento siguen en este dispositivo.</p>
   </div>`;
 }
 
+function recuperarClaveNube() {
+  if (!modoNube()) return login();
+  return `<div class="login">
+    ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
+    <h1>Recuperar contraseña</h1>
+    <p class="tenue">Escribe el correo de tu cuenta y te enviaremos un enlace para crear una contraseña nueva.</p>
+    <form id="formRecuperarClaveNube" class="tarjeta" novalidate>
+      <label class="campo">Correo
+        <input type="email" name="correo" autocomplete="email" required autofocus spellcheck="false" autocapitalize="off" placeholder="tucorreo@ejemplo.com"></label>
+      <p class="tenue" id="avisoRecuperarClaveNube" aria-live="polite"></p>
+      <button class="btn" type="submit" id="btnRecuperarClaveNube">Enviar enlace</button>
+    </form>
+    <a class="btn sec" href="#login">Volver al acceso</a>
+  </div>`;
+}
+
+function nuevaClaveNube() {
+  if (!modoNube()) return login();
+  const tieneToken = Boolean(recuperacionNube.token && recuperacionNube.tipo === 'recovery');
+  if (!tieneToken) {
+    return `<div class="login">
+      ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
+      <h1>Enlace no válido</h1>
+      <p class="tenue">El enlace de recuperación no es válido, ha caducado o ya se ha usado. Solicita uno nuevo.</p>
+      <a class="btn" href="#recuperar-clave">Solicitar nuevo enlace</a>
+      <a class="btn sec" href="#login">Volver al acceso</a>
+    </div>`;
+  }
+  return `<div class="login">
+    ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
+    <h1>Nueva contraseña</h1>
+    <p class="tenue">Escribe tu nueva contraseña para tu cuenta.</p>
+    <form id="formNuevaClaveNube" class="tarjeta" novalidate>
+      <label class="campo">Nueva contraseña
+        <span class="clave-fila"><input type="password" name="clave" minlength="8" autocomplete="new-password" required autofocus placeholder="Al menos 8 caracteres">
+          <button type="button" class="icono peq" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
+      <label class="campo">Repite la contraseña
+        <span class="clave-fila"><input type="password" name="clave2" minlength="8" autocomplete="new-password" required>
+          <button type="button" class="icono peq" data-a="verClave" data-f="clave2" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
+      <p class="tenue error" id="avisoNuevaClaveNube" aria-live="polite"></p>
+      <button class="btn" type="submit" id="btnNuevaClaveNube">Guardar contraseña</button>
+    </form>
+    <a class="btn sec" href="#login">Volver al acceso</a>
+  </div>`;
+}
+
 // Pantalla para crear una cuenta nueva.
 function registroNube() {
   if (!modoNube()) return login(); // el registro con cuenta real solo existe con servidor
+  if (!estadoRegistro.ts && !estadoRegistro.cargando) cargarEstadoRegistroNube();
+  const conocido = estadoRegistro.ok && estadoRegistro.ts > 0;
+  const errorConsulta = Boolean(estadoRegistro.error) && !estadoRegistro.cargando;
+  const cargando = estadoRegistro.cargando || (!conocido && !errorConsulta);
+  const cerrado = conocido && !estadoRegistro.abierto;
+  const abierto = conocido && estadoRegistro.abierto;
+  const avisoEstado = errorConsulta
+    ? `<p class="tenue error">No se ha podido comprobar el estado del registro. ${esc(estadoRegistro.error)} <button type="button" class="enlace" data-a="registroEstadoRecargar">Reintentar</button></p>`
+    : cargando
+      ? `<p class="tenue">Comprobando disponibilidad de registro…</p>`
+      : cerrado
+        ? `<p class="tenue">El registro normal está cerrado. Puedes crear cuenta solo con un <b>código beta válido</b>.</p>`
+        : `<p class="tenue">El registro normal está abierto.</p>`;
+  const bloqueoEnvio = !conocido || errorConsulta || cargando;
   return `<div class="login">
     ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
     <h1>Crear cuenta</h1>
-    <p class="tenue">Crea tu cuenta para entrar. Si eres tester, después podrás canjear tu código de invitación beta.</p>
+    <p class="tenue" id="registroIntro">${cerrado ? 'Crea tu cuenta beta con el código que te ha facilitado el propietario.' : 'Crea tu cuenta para entrar. Si tienes un código beta, también puedes usarlo aquí.'}</p>
+    <div id="registroEstadoAviso">${avisoEstado}</div>
     <form id="formNubeRegistro" class="tarjeta" novalidate>
       <label class="campo">Tu nombre<input type="search" name="nombre" maxlength="24" required autofocus autocomplete="off" placeholder="Por ejemplo: Ana"></label>
       <label class="campo">Correo
         <input type="email" name="correo" autocomplete="email" required spellcheck="false" autocapitalize="off" placeholder="tucorreo@ejemplo.com"></label>
+      <label class="campo" id="campoCodigoBetaRegistro"><span id="labelCodigoBetaRegistro">${cerrado ? 'Código beta' : `Código beta ${abierto ? '(opcional)' : ''}`}</span>
+        <input type="text" name="codigoBeta" autocomplete="off" spellcheck="false" autocapitalize="characters" ${cerrado ? 'required' : ''} placeholder="DNTB-XXXX-XXXX-XXXX"></label>
       <label class="campo">Contraseña
-        <span class="clave-fila"><input type="password" name="clave" minlength="6" autocomplete="new-password" required placeholder="Al menos 6 caracteres">
+        <span class="clave-fila"><input type="password" name="clave" minlength="8" autocomplete="new-password" required placeholder="Al menos 8 caracteres">
           <button type="button" class="icono peq" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
       <label class="campo">Repite la contraseña
-        <span class="clave-fila"><input type="password" name="clave2" minlength="6" autocomplete="new-password" required>
+        <span class="clave-fila"><input type="password" name="clave2" minlength="8" autocomplete="new-password" required>
           <button type="button" class="icono peq" data-a="verClave" data-f="clave2" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
       <p class="tenue error" id="avisoRegistro"></p>
-      <button class="btn" type="submit">Crear cuenta</button>
+      <button class="btn" type="submit" id="btnRegistroNube" ${bloqueoEnvio ? 'disabled' : ''}>${cerrado ? 'Crear cuenta beta' : 'Crear cuenta'}</button>
     </form>
     <a class="btn sec" href="#login">Volver al acceso</a>
   </div>`;
@@ -7058,6 +7947,7 @@ function login() {
 // Beta testers: canjear un código de invitación y pantalla de fin de beta
 // =====================================================================
 function betaCodigo() {
+  if (modoNube()) return registroNube(); // en nube el registro beta se hace por backend
   return `<div class="login">
     ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
     <h1>Acceso beta</h1>
@@ -7097,7 +7987,7 @@ function betaFin() {
     <form id="formBetaRenovar" class="tarjeta" novalidate>
       <p>${sinCodigo ? 'Pega aquí tu código de invitación para activar el acceso.' : '¿Tienes un código nuevo? Canjéalo aquí y tu cuenta se reactiva conservando todo tu progreso.'}</p>
       <label class="campo">Código de invitación
-        <input type="text" name="codigo" placeholder="DTB-030-XXXXXXXX-XXXX" autocomplete="off" spellcheck="false" autocapitalize="characters" required></label>
+        <input type="text" name="codigo" placeholder="DNTB-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" autocapitalize="characters" required></label>
       <p class="tenue error" id="avisoBeta"></p>
       <button class="btn" type="submit">🎟️ ${sinCodigo ? 'Activar con este código' : 'Reactivar con este código'}</button>
     </form>
@@ -7708,6 +8598,8 @@ function iniciarConexion() {
   window.addEventListener('online', () => {
     actualizarIndicadorConexion();
     if (/coach|nutricion\/ia/.test(render.ultima || '')) render();
+    // Si había cambios sin confirmar, se reintenta la subida ahora que hay red.
+    reintentarNubePendiente();
     toast('Conexión recuperada. Lo anotado offline se ha conservado.');
   });
   window.addEventListener('offline', () => {
@@ -7985,11 +8877,19 @@ function pintarPreviewUsuario(form) {
 // =====================================================================
 // Acciones de sesión
 // =====================================================================
+// Renueva la marca temporal de la sesión en curso cuando su contenido cambia.
+const marcarSesionCambiada = (s = estado.enCurso) => {
+  if (s) s.actualizado = new Date().toISOString();
+  return s;
+};
+
 function iniciarSesion({ nombre, ejercicios, semana, citaId = null, faseSes = null }) {
   const pres = semana ? ejercicios.map(e => prescribir(e, semana)) : ejercicios.map(e => ({ ...e }));
   estado.enCurso = {
+    id: `ses-${nuevoId()}`,
     citaId, nombre, semana, fase: faseSes || (semana ? fase(semana) : null),
     inicio: Date.now(), acumulado: 0, reanudado: Date.now(), pausado: false,
+    actualizado: new Date().toISOString(),
     ejercicios: pres.map(e => ({ ...e, series: seriesObjetivo(e) })),
   };
   ui.listaSesion = false;
@@ -8034,6 +8934,7 @@ function marcarSerie(i, k) {
       toast('¡Última serie hecha!', { accion: 'Deshacer', alPulsar: () => { estado.enCurso = JSON.parse(antes); guardar(); render(); } });
     }
   }
+  marcarSesionCambiada();
   guardar(); render();
 }
 
@@ -8064,7 +8965,13 @@ async function terminar() {
 
 function guardarSesion(valoracion) {
   const s = estado.enCurso;
-  const h = { fecha: new Date().toISOString(), nombre: s.nombre, duracion: tiempoSesion(), valoracion, ejercicios: terminar.ejercicios };
+  const ahora = new Date().toISOString();
+  const h = {
+    id: s.id || `ses-${nuevoId()}`,
+    fecha: ahora,
+    nombre: s.nombre, duracion: tiempoSesion(), valoracion, actualizado: ahora,
+    ejercicios: terminar.ejercicios,
+  };
   estado.historial.push(h);
   const idx = estado.historial.length - 1;
   if (s.citaId) {
@@ -9338,6 +10245,7 @@ document.addEventListener('click', async ev => {
           const e = conv(estado.enCurso.ejercicios[i]);
           e.series = seriesObjetivo({ ...e, series: e.series.filter(r => !r.drop).length });
           estado.enCurso.ejercicios[i] = e;
+          marcarSesionCambiada();
         }
       });
       break;
@@ -9345,7 +10253,10 @@ document.addEventListener('click', async ev => {
     case 'hecho': marcarSerie(i, k); break;
     case 'saltarEj': {
       const nombre = nombreEj(estado.enCurso.ejercicios[i].id);
-      conDeshacer(`${nombre} pasa al final`, () => estado.enCurso.ejercicios.push(...estado.enCurso.ejercicios.splice(i, 1)));
+      conDeshacer(`${nombre} pasa al final`, () => {
+        estado.enCurso.ejercicios.push(...estado.enCurso.ejercicios.splice(i, 1));
+        marcarSesionCambiada();
+      });
       break;
     }
     case 'paso': {
@@ -9354,6 +10265,7 @@ document.addEventListener('click', async ev => {
       const v = Math.max(0, Math.round(((Number(inp.value) || 0) + Number(d.d)) * 2) / 2);
       inp.value = v;
       estado.enCurso.ejercicios[i].series[k][d.c] = v;
+      marcarSesionCambiada();
       guardar(); break;
     }
     case 'irEj': {
@@ -9361,6 +10273,7 @@ document.addEventListener('click', async ev => {
       const ejs = estado.enCurso.ejercicios, pos = actual();
       const [e] = ejs.splice(i, 1);
       ejs.splice(i < pos.i ? pos.i - 1 : pos.i, 0, e);
+      marcarSesionCambiada();
       guardar(); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
       break;
     }
@@ -9370,12 +10283,14 @@ document.addEventListener('click', async ev => {
       const e = estado.enCurso.ejercicios[i];
       if (Number(d.d) > 0) { const u = e.series.filter(r => !r.drop).pop(); const pos = e.series.findIndex(r => r.drop); const fila = { objetivo: u?.objetivo ?? e.repsMax, kgSug: u?.kgSug || 0, kg: u?.kg ?? null, reps: null, hecho: false }; pos === -1 ? e.series.push(fila) : e.series.splice(pos, 0, fila); }
       else e.series.pop();
+      marcarSesionCambiada();
       guardar(); render(); break;
     }
     case 'pausa': {
       const s = estado.enCurso;
       if (s.pausado) { s.pausado = false; s.reanudado = Date.now(); }
       else { s.acumulado += Date.now() - s.reanudado; s.pausado = true; pararDescanso(); }
+      marcarSesionCambiada();
       guardar(); render(); break;
     }
     case 'cronoSerie': empezarDescanso(Number(d.s), null, 'Serie'); break;
@@ -9793,7 +10708,7 @@ document.addEventListener('click', async ev => {
       if (inp) { inp.type = inp.type === 'password' ? 'text' : 'password'; b.innerHTML = inp.type === 'password' ? ICO_OJO : ICO_OJO_OFF; }
       break;
     }
-    case 'bloquearAhora': if (modoNube()) salirNube().catch(() => { /* da igual */ }); desbloqueado = false; ui.recMetodo = null; recuperacionProc.ok = false; recuperacionProc.usuario = null; ir('login'); toast('App bloqueada 🔒'); break;
+    case 'bloquearAhora': await cerrarNubeDelDispositivo(); desbloqueado = false; ui.recMetodo = null; recuperacionProc.ok = false; recuperacionProc.usuario = null; ir('login'); toast('App bloqueada 🔒'); break;
     case 'cambiarClaveBtn': modalCambiarClave(); break;
     case 'cambiarPreguntaBtn': modalCambiarPregunta(); break;
     case 'verMaestro': ui.verMaestro = !ui.verMaestro; render(); break;
@@ -9816,7 +10731,18 @@ document.addEventListener('click', async ev => {
     case 'csv': toast('Historial descargado en CSV'); descargar('﻿' + historialCSV(estado.historial), 'text/csv', 'csv'); break;
     case 'borrarTodo':
       confirmar(`Se borrarán el perfil, el programa y todo el historial de ${usuarioActual().nombre}. Los demás usuarios no se tocan. No se puede deshacer.`, { titulo: '¿Borrar sus datos?', ok: 'Borrar', peligro: true })
-        .then(ok => { if (ok) { estado = vacio(); guardar(); ir('bienvenida'); } });
+        .then(ok => {
+          if (!ok) return;
+          // Se limpian también las claves técnicas de sincronización de esta
+          // cuenta (base común, conflicto y respaldo) junto con sus datos.
+          const uidBorrar = usuarioNube()?.id;
+          if (uidBorrar) {
+            limpiarBaseNube(uidBorrar);
+            limpiarConflictoNube(uidBorrar);
+            try { localStorage.removeItem(CLAVE_NUBE_RESPALDO(uidBorrar)); } catch { /* da igual */ }
+          }
+          estado = vacio(); guardar(); ir('bienvenida');
+        });
       break;
     case 'descMas': temporizador.fin += 15000; temporizador.total += 15; tic(); break;
     case 'descMenos': temporizador.fin -= 15000; tic(); break;
@@ -9835,6 +10761,18 @@ document.addEventListener('click', async ev => {
     case 'betaGenerar': case 'betaGenerarCustom': {
       const dias = d.a === 'betaGenerarCustom' ? Math.floor(Number($('[data-a=betaDiasCustom]')?.value) || 0) : Number(d.d);
       if (d.a === 'betaGenerarCustom' && dias < 1) { toast('Escribe cuántos días quieres'); break; }
+      if (modoNube()) {
+        try {
+          const r = await generarCodigoBetaNube({ dias: Math.max(0, dias), caducaDias: 30 });
+          const codigo = String(r?.codigo || '');
+          if (!codigo) { toast('No se ha podido generar el código.'); break; }
+          ui.codigoBetaUnaVez = { codigo, dias: Math.max(0, dias), etiqueta: r?.etiqueta || etiquetaDuracion(dias), caducaEn: r?.caducaEn || '' };
+          render();
+          navigator.clipboard?.writeText(codigo).catch(() => {});
+          toast('Código generado. Cópialo ahora: solo se muestra una vez.', { ms: 7000 });
+        } catch (e) { toast(traducirErrorNube(e.message)); }
+        break;
+      }
       const codigo = await generarCodigo(dias);
       estado.beta = estado.beta || { codigos: [] };
       estado.beta.codigos.unshift({ codigo, dias: Math.max(0, dias), creado: new Date().toISOString() });
@@ -9848,12 +10786,33 @@ document.addEventListener('click', async ev => {
       navigator.clipboard?.writeText(d.codigo)
         .then(() => toast('Código copiado'), () => toast('No he podido copiarlo. Cópialo a mano.'));
       break;
+    case 'betaCopiarUnaVez':
+      if (ui.codigoBetaUnaVez?.codigo) {
+        navigator.clipboard?.writeText(ui.codigoBetaUnaVez.codigo)
+          .then(() => toast('Código copiado'), () => toast('No he podido copiarlo. Cópialo a mano.'));
+      }
+      break;
+    case 'betaOcultarUnaVez':
+      ui.codigoBetaUnaVez = null;
+      render();
+      break;
     case 'betaBorrar':
       estado.beta = estado.beta || { codigos: [] };
       estado.beta.codigos = estado.beta.codigos.filter(c => c.codigo !== d.codigo);
       guardar(); render(); toast('Código borrado');
       break;
     case 'betaRecargar': cargarPerfilesNube(true); break;
+    case 'registroEstadoRecargar': cargarEstadoRegistroNube(true); break;
+    case 'registroNormalToggle': {
+      if (!soyDueno()) { toast('Solo el propietario puede cambiar esto.'); break; }
+      const abierto = d.abierto === '1' || d.abierto === 'true';
+      try {
+        await actualizarConfigRegistroNube(abierto);
+        await cargarEstadoRegistroNube(true);
+        toast(abierto ? 'Registro normal abierto' : 'Registro normal cerrado');
+      } catch (e) { toast(traducirErrorNube(e.message)); }
+      break;
+    }
     case 'betaCuenta': modalBetaCuenta(d.id); break;
     case 'betaNubeDar': fijarBetaNube(d.id, Number(d.d)); break;
     case 'betaNubeDarCustom': {
@@ -9871,16 +10830,38 @@ document.addEventListener('click', async ev => {
         if (r === 'bajado') { render(); toast('Datos actualizados desde la nube ☁️'); }
         else if (r === 'subido') toast('Copia subida a la nube ☁️');
         else if (r === 'igual') toast('Todo al día ✅');
+        else if (r === 'conflicto') { render(); toast('Conflicto entre este dispositivo y la nube: elige qué conservar en «Tus datos». Nada se ha sobrescrito.', { ms: 9000 }); }
+        else if (r === 'otra-cuenta') toast('La sesión de la nube no coincide con esta cuenta. Vuelve a entrar.');
         else toast(navigator.onLine === false
           ? 'Sin conexión. Los datos siguen guardados en este dispositivo.'
           : 'No he podido sincronizar. Revisa tu conexión.');
       });
       break;
     }
-    case 'betaSalir': if (modoNube()) salirNube().catch(() => { /* da igual */ }); desbloqueado = false; ir('login'); break;
+    case 'conflictoLocal':
+    case 'conflictoRemoto': {
+      const modoConf = d.a === 'conflictoLocal' ? 'local' : 'remoto';
+      const si = await confirmar(
+        modoConf === 'local'
+          ? 'Se subirán los datos de ESTE dispositivo a tu cuenta. Antes se guarda una copia de la versión de la nube como respaldo. ¿Continuar?'
+          : 'Se reemplazarán los datos de este dispositivo por los de la nube. Antes se guarda una copia de estos datos como respaldo. ¿Continuar?',
+        { titulo: 'Resolver conflicto', ok: modoConf === 'local' ? 'Quedarme con este dispositivo' : 'Traer los de la nube', peligro: true });
+      if (!si) break;
+      toast('Resolviendo el conflicto…');
+      resolverConflictoNube(modoConf).then(r => {
+        restaurarChatCoach();
+        if (r === 'subido') { render(); toast('Conflicto resuelto: se conserva este dispositivo ☁️'); }
+        else if (r === 'bajado') { render(); toast('Conflicto resuelto: aplicados los datos de la nube ☁️'); }
+        else if (r === 'cambio-remoto') { render(); toast('La nube cambió después del aviso: el conflicto se ha actualizado. Revísalo de nuevo; no se ha descartado nada.', { ms: 9000 }); }
+        else if (r === 'sin-conflicto') { render(); toast('Ya no hay ningún conflicto pendiente'); }
+        else toast('No se ha podido resolver el conflicto. Nada se ha sobrescrito.');
+      });
+      break;
+    }
+    case 'betaSalir': await cerrarNubeDelDispositivo(); desbloqueado = false; ir('login'); break;
     case 'cerrarSesion':
       confirmar('Se cerrará tu sesión en este dispositivo. Tus datos de entrenamiento se quedan guardados aquí.', { titulo: '¿Cerrar sesión?', ok: 'Cerrar sesión', peligro: true })
-        .then(async ok => { if (!ok) return; try { await salirNube(); } catch { /* da igual */ } desbloqueado = false; ir('login'); toast('Sesión cerrada'); });
+        .then(async ok => { if (!ok) return; await cerrarNubeDelDispositivo(); desbloqueado = false; ir('login'); toast('Sesión cerrada'); });
       break;
     // ---- Ideas e incidencias ----
     case 'incFiltro': ui.incFiltro = d.f; render(); break;
@@ -10024,7 +11005,7 @@ async function importar(file) {
     }
     if (!datos || !Array.isArray(datos.historial)) throw new Error('formato');
     if (!await confirmar(`El archivo tiene ${datos.historial.length} sesiones. Sustituirá los datos de ${usuarioActual().nombre}.`, { titulo: '¿Importar la copia?', ok: 'Importar' })) return;
-    estado = { ...vacio(), ...datos };
+    estado = normalizarSesiones({ ...vacio(), ...datos });
     restaurarChatCoach();
     guardar(); ir('inicio'); toast('Copia importada');
   } catch {
@@ -10043,6 +11024,7 @@ document.addEventListener('input', ev => {
     actualizarCampoReceta(t);
   } else if (d.a === 'dato') {
     estado.enCurso.ejercicios[Number(d.i)].series[Number(d.k)][d.c] = t.value === '' ? null : Number(t.value);
+    marcarSesionCambiada();
     guardar();
   } else if (['calcE', 'calcN', 'calcF', 'calcFVol'].includes(d.a)) {
     actualizarCalculadora();
@@ -10510,6 +11492,11 @@ document.addEventListener('submit', async ev => {
       if (modoNube() && haySesionNube()) await borrarCuentaNube();
       const id = usuarios.activo;
       localStorage.removeItem(claveDe(id));
+      // Al borrar la cuenta se limpian también sus claves técnicas de sync.
+      limpiarBaseNube(id);
+      limpiarConflictoNube(id);
+      limpiarNubePendiente(id);
+      try { localStorage.removeItem(CLAVE_NUBE_RESPALDO(id)); } catch { /* da igual */ }
       usuarios.lista = usuarios.lista.filter(u => u.id !== id);
       usuarios.activo = usuarios.lista[0]?.id || null;
       if (usuarios.activo) { guardarUsuarios(); estado = cargar(usuarios.activo); ir('login'); }
@@ -10534,20 +11521,102 @@ document.addEventListener('submit', async ev => {
     return;
   }
   if (ev.target.id === 'formNubeRegistro') {
+    if (enviandoRegistroNube) return;
     const aviso = t => { const el = $('#avisoRegistro'); if (el) el.textContent = t; };
     const nombre = String(f.get('nombre') || '').trim();
     const correo = String(f.get('correo') || '').trim();
+    const codigoBeta = String(f.get('codigoBeta') || '').trim();
     const clave = String(f.get('clave') || ''), clave2 = String(f.get('clave2') || '');
     if (!nombre) { aviso('Escribe tu nombre.'); return; }
     if (!correo) { aviso('Escribe tu correo.'); return; }
-    if (clave.length < 6) { aviso('Usa al menos 6 caracteres en la contraseña.'); return; }
+    if (modoNube()) {
+      if (estadoRegistro.cargando || !estadoRegistro.ok || !estadoRegistro.ts) {
+        aviso(estadoRegistro.error
+          ? `No se puede enviar el registro hasta comprobar el estado: ${estadoRegistro.error}`
+          : 'Espera a que se compruebe el estado del registro.');
+        return;
+      }
+      if (!estadoRegistro.abierto && !codigoBeta) {
+        aviso('El registro normal está cerrado. Necesitas un código beta válido.');
+        return;
+      }
+    }
+    if (clave.length < 8) { aviso('Usa al menos 8 caracteres en la contraseña.'); return; }
     if (clave !== clave2) { aviso('Las dos contraseñas no coinciden.'); return; }
+    enviandoRegistroNube = true;
+    const btnRegistro = $('#btnRegistroNube') || ev.submitter;
+    if (btnRegistro) { btnRegistro.disabled = true; btnRegistro.textContent = 'Creando cuenta…'; }
     try {
-      const d = await registrarNube(correo, clave, nombre);
-      if (!d?.access_token) { aviso('Cuenta creada. Revisa tu correo para confirmarla y luego entra.'); return; }
-      await entrarConNube(d);
-      toast('¡Cuenta creada! 🎉');
+      const d = await registrarNube(correo, clave, nombre, codigoBeta);
+      if (d?.requiresEmailConfirmation) {
+        aviso('Cuenta creada. Revisa tu correo para confirmarla y luego entra.');
+        return;
+      }
+      // El backend no devuelve sesión: iniciamos sesión con las credenciales.
+      const sesion = await entrarNube(correo, clave);
+      await entrarConNube(sesion);
+      toast(d?.modo === 'beta' ? '¡Cuenta beta creada! 🎉' : '¡Cuenta creada! 🎉');
     } catch (e) { aviso(traducirErrorNube(e.message)); }
+    finally {
+      enviandoRegistroNube = false;
+      if (document.getElementById('formNubeRegistro')) {
+        sincronizarRegistroNubeUI();
+      }
+    }
+    return;
+  }
+  if (ev.target.id === 'formRecuperarClaveNube') {
+    const aviso = t => { const el = $('#avisoRecuperarClaveNube'); if (el) { el.textContent = t; el.classList.toggle('error', !/recibirás un enlace/i.test(t)); } };
+    const btn = $('#btnRecuperarClaveNube') || ev.submitter;
+    const correo = String(f.get('correo') || '').trim();
+    if (!correo) { aviso('Escribe tu correo.'); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) { aviso('Escribe un correo válido.'); return; }
+    if (btn?.disabled) return;
+    if (btn) { btn.disabled = true; btn.textContent = 'Enviando…'; }
+    aviso('');
+    try {
+      const redirectTo = window.location.origin + window.location.pathname;
+      await solicitarRecuperacionNube(correo, redirectTo);
+      aviso('Si existe una cuenta con ese correo, recibirás un enlace para restablecer la contraseña. Revisa también la carpeta de spam.');
+    } catch (e) {
+      const msg = String(e?.message || '');
+      if (/correo|email|invalid/i.test(msg) && !/red|fetch|network|conexión/i.test(msg)) {
+        aviso('No se ha podido procesar el correo. Revísalo e inténtalo de nuevo.');
+      } else {
+        aviso(traducirErrorNube(msg));
+      }
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Enviar enlace'; }
+    }
+    return;
+  }
+  if (ev.target.id === 'formNuevaClaveNube') {
+    const aviso = t => { const el = $('#avisoNuevaClaveNube'); if (el) el.textContent = t; };
+    const btn = $('#btnNuevaClaveNube') || ev.submitter;
+    const clave = String(f.get('clave') || '');
+    const clave2 = String(f.get('clave2') || '');
+    if (!recuperacionNube.token) { aviso('El enlace de recuperación no es válido o ha caducado. Solicita uno nuevo.'); return; }
+    if (clave.length < 8) { aviso('Usa al menos 8 caracteres en la contraseña.'); return; }
+    if (clave !== clave2) { aviso('Las dos contraseñas no coinciden.'); return; }
+    if (btn?.disabled) return;
+    if (btn) { btn.disabled = true; btn.textContent = 'Guardando…'; }
+    aviso('');
+    try {
+      await actualizarClaveRecuperacionNube(recuperacionNube.token, clave);
+      limpiarRecuperacionNube();
+      toast('Contraseña actualizada. Ya puedes entrar con tu nueva contraseña.');
+      ir(desbloqueado && estado.plan ? 'hoy' : 'login');
+    } catch (e) {
+      const msg = String(e?.message || '');
+      if (/expired|invalid|jwt|token|caducad|no es válido/i.test(msg)) {
+        limpiarRecuperacionNube();
+        aviso('El enlace de recuperación no es válido o ha caducado. Solicita uno nuevo.');
+      } else {
+        aviso(traducirErrorNube(msg));
+      }
+    } finally {
+      if (btn && document.getElementById('formNuevaClaveNube')) { btn.disabled = false; btn.textContent = 'Guardar contraseña'; }
+    }
     return;
   }
   if (ev.target.id === 'formLogin') {
@@ -10615,12 +11684,13 @@ document.addEventListener('submit', async ev => {
     if (modoNube()) {
       if (!codigo) { aviso('Pega tu código de invitación.'); return; }
       try {
-        const r = await canjearCodigoNube(codigo);
+        const r = await canjearBetaNube(codigo);
         let perfil = null;
         try { perfil = await miPerfilNube(); } catch { perfil = null; }
         adoptarPerfilNube(usuarios.activo, perfil, usuarioNube());
         ir(estado.plan ? 'hoy' : 'bienvenida');
-        toast(r?.dias ? `¡Beta activada! Tienes ${etiquetaDuracion(r.dias)} de acceso 🎟️` : '¡Beta activada sin límite! 🎟️', { ms: 7000 });
+        const dias = Number(r?.dias ?? r?.beta?.dias ?? 0);
+        toast(dias ? `¡Beta activada! Tienes ${etiquetaDuracion(dias)} de acceso 🎟️` : '¡Beta activada! 🎟️', { ms: 7000 });
       } catch (e) { aviso(traducirErrorNube(e.message)); }
       return;
     }
@@ -11059,7 +12129,7 @@ function tabata(i, k) {
   function acabar(rondas) {
     clearInterval(id); ov.hidden = true; avisar();
     const r = estado.enCurso.ejercicios[i].series[k];
-    r.reps = rondas; r.hecho = true; guardar(); render();
+    r.reps = rondas; r.hecho = true; marcarSesionCambiada(); guardar(); render();
   }
   ov.onclick = e => { if (e.target.id === 'tabataStop') acabar(trabajo ? ronda - 1 : ronda); };
 }
@@ -11151,11 +12221,19 @@ document.addEventListener('visibilitychange', () => {
   pantallaEncendida();
   if (document.visibilityState === 'hidden') {
     // Al salir, se envía lo que quede pendiente para no perder nada.
-    if (nubeGuardarTimer) { clearTimeout(nubeGuardarTimer); nubeGuardarTimer = null; guardarEnNube(); }
+    const uid = usuarioNube()?.id;
+    if (cuentaNubeActiva(uid) && (nubeTimers.has(uid) || nubePendienteDe(uid))) {
+      cancelarTimerNube(uid);
+      subirDatosNube();
+    }
   } else if (document.visibilityState === 'visible') {
     // Al volver, se comprueba si hay cambios más nuevos en la nube.
     if (modoNube() && desbloqueado && usuarioActual()?.nube && !estado.enCurso) {
-      sincronizarDatosNube().then(r => { restaurarChatCoach(); if (r === 'bajado') { render(); toast('Datos actualizados desde la nube ☁️'); } });
+      sincronizarDatosNube().then(r => {
+        restaurarChatCoach();
+        if (r === 'bajado') { render(); toast('Datos actualizados desde la nube ☁️'); }
+        else if (r === 'conflicto') toast('Conflicto entre este dispositivo y la nube: revísalo en Ajustes → Tus datos.', { ms: 9000 });
+      });
     }
     // Si la beta ha caducado mientras la app estaba abierta, se bloquea al volver.
     if (betaCaducada() && !soyDueno() && ruta() !== 'beta/fin') render();
@@ -11193,6 +12271,7 @@ configurarSuplementosUI({
 // Arranque
 // =====================================================================
 iniciarConexion();
+capturarRecuperacionNubeDesdeUrl();
 arrancandoNube = modoNube() && haySesionNube();
 render();
 comprobarRecordatorio();

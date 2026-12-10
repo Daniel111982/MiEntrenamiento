@@ -1,0 +1,104 @@
+# Estado actual — DANTAL / MiEntrenamiento
+
+## Proyecto y entorno
+- **Proyecto:** DANTAL / MiEntrenamiento (PWA estática en HTML, CSS, JavaScript ES6 y Supabase).
+- **Versión de referencia:** `APP_VERSION` 2.26 · Caché Service Worker `dantal-v10.4`.
+- **Publicación:** `https://dantal-app.pages.dev/` y GitHub Pages.
+- **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `commit`, `push` ni publicación sin autorización expresa).
+
+## Estado por áreas (separando implementación/backend de comprobación en interfaz)
+
+### Acceso, cuentas y panel de administración (Fase 1B)
+- **Backend / código previo:** Existen esquemas SQL, Edge Functions y lógica relacionada con cuentas, códigos beta, límites, avisos y administración.
+- **Pendiente de comprobar en interfaz:** Campo visible para código beta en el registro, control para abrir/cerrar el registro normal desde el panel de administración, navegación tras iniciar sesión y envío real de recuperación de contraseña.
+
+### Entrenamiento y sincronización (Fase 2 · Parte 1)
+- **Implementado en el proyecto principal (`js/app.js`; `js/nube.js` y `js/stats.js` sin cambios):**
+  - Lectura remota con tres estados diferenciados: correcta con datos, correcta sin registro y error de lectura.
+  - Si falla la lectura remota no se sobrescribe lo local ni se sube como si el servidor estuviera vacío: las subidas quedan bloqueadas hasta una lectura correcta y se conserva la marca pendiente.
+  - Marca persistente de sincronización pendiente por usuario en `localStorage` (`mientrenamiento:nube-pendiente:<uid>`), que solo se borra cuando Supabase confirma el guardado.
+  - Subidas de una en una (sin peticiones simultáneas); si los datos cambian durante una subida, se reenvía la versión más reciente sin perder cambios.
+  - Reintento sin bucles al recuperar conexión (evento `online`, siempre con lectura previa) y al volver a abrir la app o a la pestaña.
+  - Se mantiene el contrato de `public.datos` y la estructura de datos existente; no hay segunda estructura ni cambio de formato de sesiones.
+- **Comprobado en la aplicación real** con servidor local y Supabase simulado (datos sintéticos, nunca reales):
+  - Arranque con sesión guardada y navegación por Hoy, Programa, Nutrición (diario/hidratación), Seguimiento (historial/récords) y sesión.
+  - Lectura sin registro → sube; lectura con remoto más antiguo → sube lo local; lectura con remoto más nuevo → baja el remoto; lectura con error → 0 subidas y local intacto; cambio local durante error de lectura → 0 subidas y marca conservada.
+  - Error de escritura → marca pendiente persistente; recarga y evento `online` con la nube recuperada → subida correcta y marca eliminada, conservando los datos locales.
+  - Concurrencia: máximo 1 POST simultáneo y reenvío con el último cambio.
+- **Pendiente para la siguiente parte:** resolver de forma fina conflictos entre varios dispositivos y continuar la Fase 2 (sin cambios de formato de sesiones por ahora). Sin `commit`, `push` ni publicación.
+
+### Sincronización por cuenta y cambio de usuario (Fase 2 · Parte 2)
+- **Implementado en el proyecto principal (`js/app.js`; `js/nube.js` y `js/stats.js` sin cambios):**
+  - El estado de sincronización pasa a ser **por uid**: temporizador de subida (`Map uid → timeout`), subida en curso (`Map uid → promesa`) y lecturas correctas de la sesión (`Set` de uids). Se eliminan los globales `nubeGuardarTimer`, `nubeSubiendo` y `nubeLecturaFallida`, manteniendo el mecanismo de la Parte 1 (tres estados de lectura, marca persistente, máximo un POST).
+  - Guardia única `cuentaNubeActiva(uid)`: solo se programa, sube, lee o reintenta cuando la sesión de la nube, el usuario activo del dispositivo y la cuenta con `nube` coinciden. Se aplica también al enviar al ocultar la pestaña.
+  - Cada intento de subida captura una copia de los datos de su cuenta y confirma contra los datos guardados de ese uid, nunca contra la cuenta activa. Si la cuenta cambia a mitad de una subida, la marca queda con motivo `cambio-cuenta` y no se reenvía a la cuenta nueva.
+  - `cambiarUsuario()` es ahora async: al elegir otra **cuenta de nube** se cierra la sesión del dispositivo sin borrar datos ni marcas (`cerrarNubeDelDispositivo()`) y se pide el acceso de la nueva cuenta. Al cambiar de usuario local se invalida solo la lectura correcta de la cuenta que se deja; al volver a una cuenta con sesión abierta se relee antes de permitir subidas.
+  - `cerrarNubeDelDispositivo()` centraliza bloqueo, salida beta y cierre de sesión: cancela solo el temporizador de su uid, borra su lectura correcta y ejecuta `salirNube()`, sin tocar marcas pendientes ni subidas ya lanzadas.
+  - La marca persistente `mientrenamiento:nube-pendiente:<uid>` se conserva por cuenta al cerrar sesión o cambiar de usuario; no se borran cambios locales ni se transfieren datos entre cuentas.
+- **Comprobado en la aplicación real** con servidor local y Supabase simulado de dos cuentas (`uid-A` y `uid-B`, datos sintéticos, nunca reales):
+  - Error de escritura en A → marca de A persistente y agua local 2; cierre de sesión → pantalla de acceso, sesión `null`, datos y marca de A intactos; entrada con B → B lee y sube sus propios datos (agua 5), A no se atribuye a B (remoto A sigue 1) y su marca se conserva.
+  - Recuperación de A al volver a entrar con la nube correcta → GET + POST de A, remoto A agua 2 y marca borrada; B intacta.
+  - Error de lectura de A → 1 GET fallido, 0 POST y local de A intacto; cambio local durante el error → 0 POST y marca `cambio-local` conservada. Con A pendiente, entrada de B → B lee y sube (agua 7) sin quedar bloqueada por el error de A; A sigue pendiente y sin POST.
+  - Recuperación de A → sube agua 3 y limpia su marca; sincronización manual (`Ajustes > Tus datos`) responde «Todo al día ✅».
+  - Subida de A en curso (retardo 2 s) y cambio de cuenta a B a mitad → máximo 1 POST simultáneo, cuerpo con `usuario:"uid-A"`, remoto A actualizado y marca de A borrada; B sin POST ni cambios. Sesión final B.
+  - Cambio a otra cuenta de nube desde el gestor de usuarios con B activa y marca pendiente (error de escritura, agua 8) → navega a `#login`, sesión `null`, aviso «Entra con la cuenta de Cuenta A para cambiar.», marca y datos de B intactos, 0 POST extra y A intacta; al reentrar B sube agua 8 y borra su marca.
+  - Cierre de sesión, nuevo inicio y navegación por `#hoy`, `#programa`, `#nutricion/diario`, `#nutricion/hidratacion`, `#seguimiento`, `#seguimiento/historial` y `#seguimiento/records` con A y con B: todas las vistas cargan con la cuenta correcta.
+  - Consola y red: sin errores distintos de los provocados a propósito (404 de `/sw.js` desactivado en pruebas, 500 de lectura de A y 400 de escritura de A); sin peticiones simultáneas ni peticiones de una cuenta con la sesión de otra.
+- **Sin tocar tablas ni funciones de Supabase.** Sin `commit`, `push` ni publicación.
+- **Pendiente:** resto de la Fase 2, sin cambiar el formato de sesiones.
+
+### Conflictos entre dispositivos (Fase 2 · Parte 3)
+- **Implementado en el proyecto principal (`js/app.js`; `js/nube.js` sin cambios; sin tocar tablas, RPC ni Edge Functions de Supabase):**
+  - **Base común persistida por uid** (`mientrenamiento:nube-base:<uid>`): última copia que el dispositivo sabe confirmada en la nube. Se compara por **contenido** (no solo por fecha) para detectar cambios remotos hechos desde otro dispositivo y sirve de ancestro común de la fusión. Se actualiza tras cada subida confirmada o bajada aplicada.
+  - `subirDatosNube()` ahora **lee siempre antes de escribir** y decide con `planificarSincronizacion()`: subir, bajar, fusionar o conflicto. `sincronizarDatosNube()` delega en ella con las guardias de sesión/cuenta de la Parte 2. Resultados: `subido | bajado | igual | conflicto | error | otra-cuenta | sin-sesion`.
+  - **Fusión de tres vías** (base/local/remoto): objetos por clave; arrays de objetos por clave estable (`id`, `entradaId`, `clave`, `fecha`) respetando borrados; listas que solo crecen (p. ej. chat) por prefijo común; arrays de primitivos y casos sin ancestro por unión sin pérdida; el campo técnico `actualizado` se ignora para no crear conflictos falsos.
+  - **Conflicto** (ambos lados cambiaron lo mismo de forma distinta): se conserva lo local, se aplican los cambios remotos no conflictivos, **no se sube nada**, se guarda la copia remota completa en `mientrenamiento:nube-conflicto:<uid>` con los campos en conflicto y la marca pendiente queda con motivo `conflicto`. La subida automática queda bloqueada mientras el conflicto no se resuelva.
+  - **Resolución explícita del usuario** (`resolverConflictoNube('local'|'remoto')`, desde Ajustes → Tus datos): «Quedarme con este dispositivo» solo sube si la nube no cambió desde el aviso (si cambió, se renueva el aviso y no se descarta nada); «Traer los de la nube» aplica la copia remota. Antes de descartar un lado se guarda copia en `mientrenamiento:nube-respaldo-conflicto:<uid>`.
+  - Sin base (primera sincronización): si un lado está vacío se adopta el otro; con marca pendiente y remoto no más nuevo que la marca se sube; sin pendientes y remoto más reciente se baja; en caso ambiguo se intenta fusión sin ancestro y, si falla, conflicto.
+  - Al aplicar datos de la nube se conservan también `progresoFotos` (además de `seguridad` y `fotos`).
+  - UI: aviso de conflicto con los campos legibles y los dos botones de resolución en **Ajustes → Tus datos**, insignia «⚠️ conflicto» en la celda de Tus datos, y toasts de `conflicto` en sincronizar ahora, cambio de usuario y al volver a la pestaña. Limpieza de base/conflicto/respaldo al borrar los datos del usuario o la cuenta.
+- **Comprobado en la aplicación real** con servidor local y Supabase simulado, **dos dispositivos sintéticos** (orígenes `127.0.0.1` y `localhost` contra el mismo backend, misma cuenta `uid-A`, localStorage separado, datos sintéticos):
+  - Arranque limpio: 1 lectura por dispositivo, 0 subidas con servidor vacío.
+  - Primera subida desde un dispositivo y primera bajada en el otro (0 POST en el segundo).
+  - Cambios independientes (agua en uno, comidas en otro): fusión sin pérdida — el servidor y el segundo dispositivo quedan con **ambos** cambios y sin conflicto.
+  - Remoto más reciente: el dispositivo sin cambios locales baja (0 POST) y actualiza su base.
+  - Cambios **simultáneos** (lecturas bloqueadas con error mientras ambos cambian): 0 POST con la nube caída; al volver, el primero sube; el segundo detecta el cambio ajeno.
+  - Simultanés sobre el **mismo campo** (agua 10 vs 12): conflicto declarado (`agua.2026-12-09`), 0 POST, servidor intacto, local conservado, copia remota guardada y marca `conflicto`. Resolución «Quedarme con este dispositivo» → sube 12 y guarda respaldo del remoto (10). Segunda resolución «Traer los de la nube» → local pasa a 20, servidor intacto, respaldo del local (22).
+  - Simultanés sobre **campos distintos**: fusión sin pérdida (servidor con agua 10 y comidas; sin conflicto).
+  - Aislamiento por UID: cuenta `uid-B` solo escribe su fila (`usuario:"uid-B"` en todos sus POST); `uid-A` intacta.
+  - Interfaz: aviso de conflicto con botones en Tus datos, insignia en Ajustes, modal de confirmación, toasts; navegación por Ajustes/Tus datos correcta. Consola y red sin errores salvo los provocados a propósito (404 de `/sw.js` desactivado en pruebas y 500 de lectura simulada).
+- **Limitación conocida (sin cambiar el contrato de Supabase):** sin escritura condicional/RPC, dos escrituras exactamente simultáneas aún podrían pisarse en la ventana entre la lectura y el POST; la protección real es la lectura previa + base común + fusión/bloqueo, que cubre los cambios hechos antes de sincronizar cada dispositivo.
+- **Pendiente:** resto de la Fase 2. Sin `commit`, `push` ni publicación.
+
+### Identificadores estables y marcas de sesión (Fase 2 · Parte 4)
+- **Implementado en el proyecto principal (`js/app.js`; sin tocar `js/nube.js`, Supabase, `js/stats.js` ni el formato de datos):**
+  - Cada sesión de entrenamiento (historial y sesión en curso) conserva un **`id` estable**: se reutiliza el existente y solo se deriva cuando falta. En datos antiguos se calcula de forma determinista a partir de la fecha (`ses-<fecha>`; en curso, `ses-<inicio>`), igual en todos los dispositivos. Las sesiones nuevas usan `ses-<nuevoId()>`.
+  - Marca técnica **`actualizado`** en historial y en curso: en datos antiguos toma su `fecha`/`inicio`; en sesión nueva es la hora de inicio y se **renueva** al cambiar series, sustituir ejercicio, saltar/reordenar, añadir/quitar serie, pausar, editar kg/reps, tabata o borrar un ejercicio de la sesión (`marcarSesionCambiada`).
+  - Normalización idempotente en `cargar()`, `aplicarContenidoNube()` e `importar()`: no altera otros campos ni vuelve a escribir si ya está todo.
+  - Al fusionar, el historial se sigue ordenando por `fecha` aunque la clave elegida sea `id`, para conservar el orden cronológico que usan `stats.js` y los récords. Si algún elemento antiguo aún no tiene `id`, la fusión cae a `fecha` (compatibilidad).
+  - En la fusión de tres vías, la marca `actualizado` (también la anidada en la sesión en curso) **no genera conflictos**: si ambos lados la tienen se conserva la más reciente. Así dos dispositivos pueden tocar la misma sesión en curso por campos distintos sin un conflicto falso por la marca.
+  - `guardarSesion` guarda en el historial el **mismo `id`** de la sesión en curso y sella `fecha`/`actualizado`.
+- **Comprobado en la aplicación real** con servidor local y Supabase simulado (cuenta sintética `uid-test`, datos sintéticos; sin tocar datos reales):
+  - Ciclo completo (empezar → marcar serie → terminar → valorar `bien` → esperar subida → recargar): el `id` se mantiene y `actualizado` cambia al marcar la serie; el historial queda con el mismo `id`, se sube a la nube y persiste tras recargar.
+  - Migración de datos antiguos (historial y en curso sin `id`): tras cargar aparecen `ses-<fecha>`/`ses-<inicio>` y `actualizado`, y recargar no los regenera.
+  - Dos orígenes (`127.0.0.1` y `localhost`, misma cuenta, localStorage separado): ambos ven las mismas 3 sesiones con idénticos `id`; una sesión heredada añadida sin `id` desde “otro dispositivo” se integra sin duplicar y en orden cronológico; un cambio de la sesión en curso desde el segundo origen sube sin duplicar el historial y conserva el `id`.
+  - Cambios simultáneos en la misma sesión en curso por campos distintos (un dispositivo marca una serie del ejercicio 1 y otro del ejercicio 2): la fusión conserva ambos cambios, no declara conflicto, conserva `id` y deja `actualizado` con la marca más reciente.
+  - `#seguimiento` (rachas, sesiones, recuperación) renderiza sin errores con el historial normalizado; consola sin errores salvo el 404 esperado de `/sw.js` en pruebas.
+  - `node --check js/app.js` sin errores.
+- **Pendiente:** revisar el uso de `actualizado`/`id` en informes/IA si se desea; resto de la Fase 2. Sin `commit`, `push` ni publicación.
+
+### Cámara Mágica / fotografía de alimentos
+- **Estado previo:** Existen referencias locales anteriores (por ejemplo, análisis fotográfico previo en código).
+- **Pendiente:** Localizar el código existente, comprobar por qué no aparece o no está accesible desde la aplicación y verificar su conexión con el motor nutricional actual y la confirmación antes de guardar.
+
+### Nutrición, catálogo, escáner, recetas e informes
+- **Base construida:** Motor nutricional, diario, gráficos, informe semanal, catálogo de supermercados españoles, escáner EAN y funcionamiento offline/caché.
+- **Pendiente de revisión / consolidación:** Comprobar el estado actual de recetas españolas, filtros por objetivos e integración con diario/planificación, y verificar cada punto en la aplicación.
+
+### Coach IA y módulos restantes
+- **Coach IA:** Integración vía Edge Function (`coach-ia`) y respaldo local, con límite diario por cuenta y exención para cuenta administradora en base de datos.
+- **Pendiente:** Revisar cobertura de consultas (uso de la app, entrenamiento, nutrición, suplementación, seguimiento) y continuar con el resto de fases tras verificar lo anterior.
+
+## Próximo paso
+1. Continuar la Fase 2 tras los identificadores estables y las marcas de sesión (Parte 4): falta por definir y probar el resto de la fase.
+2. Comprobar en la aplicación **Acceso, código beta y panel de administración** (y localizar/revisar **Cámara Mágica**), anotando qué funciona, qué falla o qué no aparece.
