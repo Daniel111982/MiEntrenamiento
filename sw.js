@@ -3,7 +3,7 @@
 // archivo, se descarta la caché nueva y sigue vigente la anterior.
 // La activación no sustituye a la app que está en uso sin que la persona lo
 // acepte: se avisa a las ventanas y ellas piden skipWaiting al pulsar.
-const VERSION = 'dantal-v10.7';
+const VERSION = 'dantal-v10.8';
 const PREFIJO = 'dantal-';
 const ESPERA_RED = 1800; // ms: si la red tarda, se sirve la copia local
 const ARCHIVOS = [

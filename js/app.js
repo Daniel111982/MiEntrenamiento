@@ -84,7 +84,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.29'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.30'; // versión de la app (ver VERSIONES/HISTORIAL.md)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -6108,7 +6108,10 @@ function sincronizarRegistroNubeUI() {
     betaInput.required = cerrado;
     betaInput.disabled = false;
     betaInput.placeholder = 'DNTB-XXXX-XXXX-XXXX';
-    betaInput.autocomplete = 'off';
+    // Chrome Android ignora autocomplete="off" y trata el campo de texto previo a
+    // las contraseñas como campo de usuario, rellenándolo con datos guardados
+    // (p. ej. el nombre). El token específico evita esa asociación.
+    betaInput.autocomplete = 'one-time-code';
     betaInput.spellcheck = false;
     betaInput.autocapitalize = 'characters';
   }
@@ -7887,11 +7890,11 @@ function registroNube() {
     <p class="tenue" id="registroIntro">${cerrado ? 'Crea tu cuenta beta con el código que te ha facilitado el propietario.' : 'Crea tu cuenta para entrar. Si tienes un código beta, también puedes usarlo aquí.'}</p>
     <div id="registroEstadoAviso">${avisoEstado}</div>
     <form id="formNubeRegistro" class="tarjeta" novalidate>
-      <label class="campo">Tu nombre<input type="search" name="nombre" maxlength="24" required autofocus autocomplete="off" placeholder="Por ejemplo: Ana"></label>
+      <label class="campo">Tu nombre<input type="text" name="nombre" maxlength="24" required autofocus autocomplete="name" placeholder="Por ejemplo: Ana"></label>
       <label class="campo">Correo
         <input type="email" name="correo" autocomplete="email" required spellcheck="false" autocapitalize="off" placeholder="tucorreo@ejemplo.com"></label>
       <label class="campo" id="campoCodigoBetaRegistro"><span id="labelCodigoBetaRegistro">${cerrado ? 'Código beta' : `Código beta ${abierto ? '(opcional)' : ''}`}</span>
-        <input type="text" name="codigoBeta" autocomplete="off" spellcheck="false" autocapitalize="characters" ${cerrado ? 'required' : ''} placeholder="DNTB-XXXX-XXXX-XXXX"></label>
+        <input type="text" name="codigoBeta" autocomplete="one-time-code" spellcheck="false" autocapitalize="characters" ${cerrado ? 'required' : ''} placeholder="DNTB-XXXX-XXXX-XXXX"></label>
       <label class="campo">Contraseña
         <span class="clave-fila"><input type="password" name="clave" minlength="8" autocomplete="new-password" required placeholder="Al menos 8 caracteres">
           <button type="button" class="icono peq" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
