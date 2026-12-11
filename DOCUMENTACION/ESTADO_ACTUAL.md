@@ -2,7 +2,7 @@
 
 ## Proyecto y entorno
 - **Proyecto:** DANTAL / MiEntrenamiento (PWA estática en HTML, CSS, JavaScript ES6 y Supabase).
-- **Versión de referencia:** `APP_VERSION` 2.30 · Caché Service Worker `dantal-v10.8` (publicada 2026-12-11).
+- **Versión de referencia:** `APP_VERSION` 2.31 · Caché Service Worker `dantal-v10.9` (publicada 2026-12-11).
 - **Publicación:** `https://dantal-app.pages.dev/` y GitHub Pages.
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `commit`, `push` ni publicación sin autorización expresa).
 
@@ -20,6 +20,26 @@
 - **Versión:** `APP_VERSION` 2.30, `sw.js` `dantal-v10.8`, `index.html` `?v=10.8` (2 referencias).
 - **Publicado:** commit `4563533` → `daniel/main` (2026-12-11); Cloudflare Pages y GitHub Pages sirven v2.30 / `dantal-v10.8` / `?v=10.8`.
 - **Pendiente (obligatorio antes de dar por resuelta):** verificar en Chrome Android real — registro abierto con beta vacío (no debe aparecer «Talaso»), registro cerrado con código manual, y autofill de nombre/correo/contraseñas operativo. Patrón similar no tocado: formulario local `formBeta` (acceso beta sin nube) usa el mismo estilo de campos; corregir solo si el usuario lo pide.
+
+### Sistema completo de versiones y actualizaciones (2026-12-11, publicado v2.31)
+- **Objetivo:** dar al usuario visibilidad total de qué versión tiene instalada, qué versión nueva existe, qué cambios incorpora y cuándo actualizar; distinguir actualizaciones obligatorias de opcionales.
+- **Archivos nuevos/modificados:**
+  - `version-manifest.json`: manifiesto de versiones con `appVersion`, `swVersion`, `releaseDate`, `mandatoryFrom` y `changelog` histórico (v2.26–2.31).
+  - `js/app.js`: objeto `VERSIONES` con estado instalado/disponible/obligatorio; funciones `obtenerManifiestoVersiones()` (fetch `no-store`), `actualizarEstadoVersiones()`, `hayActualizacionDisponible()`, `esActualizacionObligatoria()`, `puedeAvisarActualizacion()`, `diferirAvisoActualizacion()`, `cambiosNovedades()`, `formatearFecha/Hora`.
+  - `ajAcerca()` mejorada: muestra versión app/SW instalada, versión disponible si hay actualización, botones «Actualizar ahora» / «Más tarde» (solo opcional) / «Comprobar ahora», enlace a historial completo.
+  - `ajVersiones()` nueva: página dedicada con estado de versión instalada, aviso de actualización disponible con botones, y historial de cambios completo con fecha, versión app/SW y lista de cambios por versión.
+  - Ruta `ajustes/versiones` añadida al router.
+  - `avisarActualizacion()` reescrita: muestra versión concreta, indica si es obligatoria, crea botón «Más tarde» dinámicamente (persiste 24h en `VERSIONES._diferidaHasta`).
+  - `comprobarActualizaciones()` al arranque, al recuperar conexión y bajo demanda; intervalo 6h.
+  - Captura de versión SW activa (`VERSIONES.swInstalada`) y en espera (`VERSIONES.swDisponible`) vía eventos `dantal:actualizado` y `dantal:update-disponible`.
+  - Handlers `actualizarMasTarde` y `comprobarActualizaciones` añadidos.
+- **Service Worker (`sw.js`):**
+  - `version-manifest.json` añadido a `ARCHIVOS` (precarga) para disponibilidad offline.
+  - Fetch bypass para `/version-manifest.json` (siempre red, `no-store`) para evitar quedar atrapado en caché antigua al comprobar actualizaciones.
+- **CSS (`css/estilos.css`):** estilo `.aviso-actualizacion .aviso-botones` para layout correcto de botones.
+- **HTML (`index.html`):** contenedor `.aviso-botones` en el banner de actualización.
+- **Probado local:** `node --check` OK en `app.js` y `sw.js`; 58 rutas de precarga existen (incluye `version-manifest.json`); carga app en Chrome headless con 0 errores de consola; manifiesto accesible en `./version-manifest.json`.
+- **Versión publicada:** `APP_VERSION` 2.31, `sw.js` `dantal-v10.9`, `index.html` `?v=10.9` (commit `...` → `daniel/main`).
 
 ### Actualización PWA (2026-12-11)
 - **Problema:** Cloudflare servía el código nuevo (`js/app.js` `4925ADD6…`) pero la PWA instalada podía seguir ejecutando el anterior (`20940FF6…`): `sw.js` seguía en `dantal-v10.4`, `index.html` pedía `?v=10.4` y `APP_VERSION` seguía en 2.26.

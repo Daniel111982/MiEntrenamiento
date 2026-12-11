@@ -84,7 +84,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.30'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.31'; // versión de la app (ver VERSIONES/HISTORIAL.md)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -838,6 +838,7 @@ const RUTAS = [
   [/^ajustes\/seguridad$/, ajSeguridad, 'ajustes'],
   [/^ajustes\/datos$/, ajDatos, 'ajustes'],
   [/^ajustes\/acerca$/, ajAcerca, 'ajustes'],
+  [/^ajustes\/versiones$/, ajVersiones, 'ajustes'],
   [/^ajustes\/idea$/, ajIdea, 'ajustes'],
   [/^ajustes\/incidencias$/, ajIncidencias, 'ajustes'],
   [/^ajustes\/beta$/, ajBeta, 'ajustes'],
@@ -6624,6 +6625,12 @@ function ajBeta() {
 }
 
 function ajAcerca() {
+  const swVer = VERSIONES.swInstalada || 'desconocida';
+  const hayAct = hayActualizacionDisponible();
+  const verDisp = VERSIONES.disponible;
+  const swDisp = VERSIONES.swDisponible;
+  const obligatoria = esActualizacionObligatoria();
+
   return pagina({
     titulo: 'Cómo funciona', padre: 'ajustes',
     cuerpo: `
@@ -6645,7 +6652,81 @@ function ajAcerca() {
         <p>Ilustraciones de ejercicios por <a href="https://repdb.co" target="_blank" rel="noopener">RepDB (repdb.co)</a>. Se usan dentro de la app según su licencia gratuita.</p></div>
       <div class="tarjeta"><h2>✉️ Contacto y privacidad</h2>
         <p>Para dudas, sugerencias o para ejercer tus derechos de privacidad, escribe a <a href="mailto:dantal.admin@gmail.com">dantal.admin@gmail.com</a>. También puedes abrir la <a href="#ajustes/privacidad">política de privacidad</a> desde Ajustes.</p></div>
+
+      <div class="tarjeta">
+        <h2>📦 Versión y actualizaciones</h2>
+        <div class="fila" style="gap:12px; flex-wrap:wrap; align-items:center;">
+          <div><b>App instalada:</b> ${APP_VERSION}</div>
+          <div><b>Service Worker:</b> ${swVer}</div>
+          ${hayAct ? `
+            <div style="color:var(--acento);"><b>Disponible:</b> ${verDisp} (SW ${swDisp || '?'})${obligatoria ? ' ⚠ Obligatoria' : ''}</div>
+            <button class="btn" data-a="actualizarApp">Actualizar ahora</button>
+            ${!obligatoria ? '<button class="btn sec" data-a="actualizarMasTarde">Más tarde</button>' : ''}
+          ` : `
+            <div style="color:var(--exito);"><b>Al día:</b> tienes la última versión</div>
+            <button class="btn sec" data-a="comprobarActualizaciones">Comprobar ahora</button>
+          `}
+        </div>
+        <p class="tenue" style="margin-top:8px;"><a href="#ajustes/versiones" data-a="ir" data-v="ajustes/versiones">Ver historial de cambios completo</a></p>
+      </div>
+
       <p class="tenue centro">${MARCA.nombre} · versión ${APP_VERSION} · ${modoNube() ? 'funciona sin conexión · tus entrenamientos siguen en tu dispositivo' : 'funciona sin conexión · tus datos no salen de tu dispositivo'}</p>
+    `,
+  });
+}
+
+// =====================================================================
+// Páginas: historial de versiones
+// =====================================================================
+function ajVersiones() {
+  const cambios = VERSIONES.changelog || [];
+  const instalada = VERSIONES.instalada;
+
+  return pagina({
+    titulo: 'Historial de versiones', padre: 'ajustes', sub: `Versión actual: ${instalada}`,
+    cuerpo: `
+      <div class="tarjeta">
+        <h2>📋 Versión instalada</h2>
+        <div class="fila" style="gap:12px; flex-wrap:wrap; align-items:center;">
+          <div><b>App:</b> ${instalada}</div>
+          <div><b>Service Worker:</b> ${VERSIONES.swInstalada || 'desconocida'}</div>
+          <div><b>Última comprobación:</b> ${VERSIONES.ultimaComprobacion ? formatearFechaHora(VERSIONES.ultimaComprobacion) : 'nunca'}</div>
+        </div>
+        ${hayActualizacionDisponible() ? `
+          <div style="margin-top:12px; padding:10px; background:var(--acento-bg); border-radius:8px;">
+            <b>⚠ Nueva versión disponible:</b> ${VERSIONES.disponible} (SW ${VERSIONES.swDisponible || '?'})
+            ${esActualizacionObligatoria() ? ' · <b style="color:var(--error);">Actualización obligatoria</b>' : ''}
+            <div class="fila" style="margin-top:8px;">
+              <button class="btn" data-a="actualizarApp">Actualizar ahora</button>
+              ${!esActualizacionObligatoria() ? '<button class="btn sec" data-a="actualizarMasTarde">Más tarde</button>' : ''}
+              <button class="btn sec" data-a="comprobarActualizaciones">Recomprobar</button>
+            </div>
+          </div>
+        ` : `
+          <div style="margin-top:12px; padding:10px; background:var(--exito-bg); border-radius:8px;">
+            <b>✅ Tienes la última versión</b> (${instalada})
+            <button class="btn sec" style="margin-top:8px;" data-a="comprobarActualizaciones">Comprobar actualizaciones</button>
+          </div>
+        `}
+      </div>
+
+      <div class="tarjeta">
+        <h2>📝 Historial de cambios</h2>
+        ${cambios.length === 0 ? '<p class="tenue">Cargando historial…</p>' : cambios.map(c => `
+          <div style="margin-bottom:16px; padding-bottom:16px; border-bottom:1px solid var(--borde);">
+            <div class="fila" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <h3 style="margin:0;">${c.title}</h3>
+              <span class="tenue">${formatearFecha(c.date)} · v${c.version} · SW ${c.swVersion}</span>
+            </div>
+            <ul style="margin:8px 0 0 1.2rem; padding:0;">
+              ${c.changes.map(ch => `<li>${ch}</li>`).join('')}
+            </ul>
+          </div>
+        `).join('')}
+        ${cambios.length === 0 ? '' : '<p class="tenue">Las versiones anteriores a 2.26 se documentan en el historial de commits del repositorio.</p>'}
+      </div>
+
+      <p class="tenue centro">${MARCA.nombre} · versión ${APP_VERSION}</p>
     `,
   });
 }
@@ -8580,25 +8661,166 @@ function toast(texto, { accion, alPulsar, ms = 4000 } = {}) {
 const CONEXION = { enLinea: navigator.onLine !== false, actualizando: false, timer: null };
 let regSW = null;
 
-function textoIndicadorConexion() {
-  if (CONEXION.actualizando) return '↻ Actualizando…';
-  return navigator.onLine === false ? '⚠ Sin conexión · datos locales' : '● En línea';
+// ---------- Sistema de versiones y actualizaciones ----------
+const VERSIONES = {
+  instalada: APP_VERSION,
+  swInstalada: null,          // se rellena al detectar SW active
+  disponible: null,           // versión del manifest remoto
+  swDisponible: null,
+  fechaDisponible: null,
+  obligatoria: false,
+  changelog: null,            // array del manifest
+  ultimaComprobacion: 0,
+  _diferidaHasta: 0,          // timestamp hasta el que no volver a avisar (opcional)
+  _manifiestoCache: null,
+};
+
+const MANIFEST_URL = './version-manifest.json';
+const COMPROBACION_INTERVALO = 6 * 60 * 60 * 1000; // 6 horas
+
+function versionMayorIgual(a, b) {
+  // Compara versiones tipo "2.30" >= "2.29"
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const na = pa[i] || 0, nb = pb[i] || 0;
+    if (na !== nb) return na > nb;
+  }
+  return true; // iguales
 }
 
-function actualizarIndicadorConexion() {
-  const el = document.getElementById('estadoConexion');
-  if (!el) return;
-  el.textContent = textoIndicadorConexion();
-  el.className = `estado-conexion ${CONEXION.actualizando ? 'actualizando' : (navigator.onLine === false ? 'offline' : 'online')}`;
+async function obtenerManifiestoVersiones() {
+  if (VERSIONES._manifiestoCache) return VERSIONES._manifiestoCache;
+  try {
+    const res = await fetch(MANIFEST_URL, { cache: 'no-store', credentials: 'same-origin' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    VERSIONES._manifiestoCache = data;
+    return data;
+  } catch (e) {
+    console.warn('[Versiones] No se pudo obtener manifiesto:', e.message);
+    return null;
+  }
 }
 
+function actualizarEstadoVersiones(manifiesto) {
+  if (!manifiesto) return;
+  VERSIONES.disponible = manifiesto.appVersion;
+  VERSIONES.swDisponible = manifiesto.swVersion;
+  VERSIONES.fechaDisponible = manifiesto.releaseDate;
+  VERSIONES.obligatoria = !!manifiesto.mandatoryFrom && versionMayorIgual(VERSIONES.instalada, manifiesto.mandatoryFrom) === false;
+  VERSIONES.changelog = manifiesto.changelog || [];
+  VERSIONES.ultimaComprobacion = Date.now();
+}
+
+function hayActualizacionDisponible() {
+  return VERSIONES.disponible && versionMayorIgual(VERSIONES.disponible, VERSIONES.instalada) && VERSIONES.disponible !== VERSIONES.instalada;
+}
+
+function esActualizacionObligatoria() {
+  return VERSIONES.obligatoria && hayActualizacionDisponible();
+}
+
+function puedeAvisarActualizacion() {
+  if (!hayActualizacionDisponible()) return false;
+  if (VERSIONES._diferidaHasta && Date.now() < VERSIONES._diferidaHasta) return false;
+  return true;
+}
+
+function diferirAvisoActualizacion(horas = 24) {
+  VERSIONES._diferidaHasta = Date.now() + horas * 60 * 60 * 1000;
+}
+
+function limpiarDiferimientoAviso() {
+  VERSIONES._diferidaHasta = 0;
+}
+
+function formatearFecha(iso) {
+  if (!iso) return '';
+  try {
+    const d = new Date(iso);
+    return d.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  } catch { return iso; }
+}
+
+function formatearFechaHora(iso) {
+  if (!iso) return '';
+  try {
+    const d = new Date(iso);
+    if (isNaN(d)) return '';
+    return `${d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })} · ${d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+  } catch { return iso; }
+}
+
+function cambiosNovedades(desdeVersion) {
+  if (!VERSIONES.changelog || !desdeVersion) return [];
+  return VERSIONES.changelog.filter(c => versionMayorIgual(c.version, desdeVersion) && c.version !== desdeVersion);
+}
+
+function textoNovedades(entradas, max = 5) {
+  if (!entradas.length) return '';
+  return entradas.slice(0, max).map(c => `• ${c.title}: ${c.changes.join('; ')}`).join('\n');
+}
+
+// ---------- Aviso de actualización mejorado ----------
 function avisarActualizacion(version) {
   const b = document.getElementById('avisoActualizacion');
   if (!b) return;
+
+  // Si ya hay una versión disponible conocida, usarla; si no, la que llega por evento
+  const ver = VERSIONES.disponible || version;
+  const swVer = VERSIONES.swDisponible;
+  const obligatoria = esActualizacionObligatoria();
+  const novedades = cambiosNovedades(VERSIONES.instalada);
+
   const texto = b.querySelector('span');
-  if (texto) texto.textContent = `🆕 Hay una nueva versión de DanTal lista${version ? ` (${version})` : ''}.`;
+  if (texto) {
+    let msg = `🆕 Hay una nueva versión de DanTal lista`;
+    if (ver) msg += ` (${ver}${swVer ? ` · SW ${swVer}` : ''})`;
+    msg += '.';
+    if (obligatoria) msg += ' ⚠ Actualización obligatoria.';
+    texto.textContent = msg;
+  }
+
+  // Botones: Actualizar ahora / Más tarde (solo si opcional)
+  const contenedorBotones = b.querySelector('.aviso-botones') || b;
+  const btnActualizar = contenedorBotones.querySelector('[data-a="actualizarApp"]');
+  if (btnActualizar) btnActualizar.textContent = obligatoria ? 'Actualizar ahora' : 'Actualizar ahora';
+
+  let btnMasTarde = contenedorBotones.querySelector('[data-a="actualizarMasTarde"]');
+  if (!obligatoria) {
+    if (!btnMasTarde) {
+      btnMasTarde = document.createElement('button');
+      btnMasTarde.className = 'btn sec';
+      btnMasTarde.dataset.a = 'actualizarMasTarde';
+      btnMasTarde.textContent = 'Más tarde';
+      btnMasTarde.onclick = () => { diferirAvisoActualizacion(24); b.hidden = true; actualizarIndicadorConexion(); };
+      contenedorBotones.appendChild(btnMasTarde);
+    }
+    btnMasTarde.hidden = false;
+  } else if (btnMasTarde) {
+    btnMasTarde.hidden = true;
+  }
+
   b.hidden = false;
   actualizarIndicadorConexion();
+}
+
+// ---------- Comprobación periódica y al arranque ----------
+async function comprobarActualizaciones(forzar = false) {
+  if (!forzar && !navegadorConRed()) return;
+  if (!forzar && Date.now() - VERSIONES.ultimaComprobacion < COMPROBACION_INTERVALO) return;
+
+  const manifiesto = await obtenerManifiestoVersiones();
+  actualizarEstadoVersiones(manifiesto);
+
+  if (hayActualizacionDisponible() && puedeAvisarActualizacion()) {
+    avisarActualizacion();
+  }
+}
+
+function navegadorConRed() {
+  return navigator.onLine !== false;
 }
 
 // La nueva versión ya está preparada en su propia caché; solo se activa aquí.
@@ -8618,14 +8840,31 @@ async function aplicarActualizacion() {
   }
 }
 
+function textoIndicadorConexion() {
+  if (CONEXION.actualizando) return '↻ Actualizando…';
+  return navigator.onLine === false ? '⚠ Sin conexión · datos locales' : '● En línea';
+}
+
+function actualizarIndicadorConexion() {
+  const el = document.getElementById('estadoConexion');
+  if (!el) return;
+  el.textContent = textoIndicadorConexion();
+  el.className = `estado-conexion ${CONEXION.actualizando ? 'actualizando' : (navigator.onLine === false ? 'offline' : 'online')}`;
+}
+
 function iniciarConexion() {
   actualizarIndicadorConexion();
+  // Comprobación de actualizaciones al arranque (no bloqueante)
+  comprobarActualizaciones(true).catch(() => {});
+
   window.addEventListener('online', () => {
     actualizarIndicadorConexion();
     if (/coach|nutricion\/ia/.test(render.ultima || '')) render();
     // Si había cambios sin confirmar, se reintenta la subida ahora que hay red.
     reintentarNubePendiente();
     toast('Conexión recuperada. Lo anotado offline se ha conservado.');
+    // Al recuperar conexión, comprobar actualizaciones
+    comprobarActualizaciones(true).catch(() => {});
   });
   window.addEventListener('offline', () => {
     actualizarIndicadorConexion();
@@ -8636,21 +8875,37 @@ function iniciarConexion() {
   window.addEventListener('pagehide', () => guardar());
   document.addEventListener('visibilitychange', () => { if (document.hidden) guardar(); });
   // Canal de pruebas/incidencias: mismo aviso que envía el service worker.
-  window.addEventListener('dantal:update-disponible', e => avisarActualizacion(e.detail?.version));
+  window.addEventListener('dantal:update-disponible', e => {
+    const v = e.detail?.version;
+    if (v) { VERSIONES.swDisponible = v; avisarActualizacion(v); }
+  });
 
   if (!('serviceWorker' in navigator)) return;
   navigator.serviceWorker.addEventListener('message', e => {
     const d = e.data || {};
-    if (d.type === 'dantal:update-disponible') avisarActualizacion(d.version);
+    if (d.type === 'dantal:update-disponible') {
+      VERSIONES.swDisponible = d.version;
+      avisarActualizacion(d.version);
+    }
     if (d.type === 'dantal:actualizado') {
       const b = document.getElementById('avisoActualizacion');
       if (b) b.hidden = true;
       CONEXION.actualizando = false;
+      // Capturar versión del SW que toma el control
+      if (d.version) VERSIONES.swInstalada = d.version;
       actualizarIndicadorConexion();
     }
   });
   navigator.serviceWorker.register('./sw.js').then(reg => {
     regSW = reg;
+    // Capturar versión del SW activo
+    if (reg.active?.scriptURL) {
+      try {
+        const url = new URL(reg.active.scriptURL);
+        const match = url.pathname.match(/dantal-v([\d.]+)/);
+        if (match) VERSIONES.swInstalada = `dantal-v${match[1]}`;
+      } catch {}
+    }
     if (reg.waiting) avisarActualizacion('nueva versión');
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;
@@ -10922,6 +11177,8 @@ document.addEventListener('click', async ev => {
     case 'incRechazar': rechazarIncidencia(d.id); break;
     case 'incRecargar': recargarApp(); break;
     case 'actualizarApp': aplicarActualizacion(); break;
+    case 'actualizarMasTarde': diferirAvisoActualizacion(24); const bMasTarde = document.getElementById('avisoActualizacion'); if (bMasTarde) bMasTarde.hidden = true; actualizarIndicadorConexion(); break;
+    case 'comprobarActualizaciones': comprobarActualizaciones(true).then(() => { if (hayActualizacionDisponible()) avisarActualizacion(); else toast('No hay actualizaciones disponibles', { ms: 3000 }); }); break;
     case 'avisosLeidos': marcarAvisosLeidos(); render(); break;
     case 'avisosBorrar':
       confirmar('Se borrarán todos los avisos de tu bandeja.', { titulo: '¿Borrar los avisos?', ok: 'Borrar', peligro: true })

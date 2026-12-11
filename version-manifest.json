@@ -1,0 +1,93 @@
+{
+  "appVersion": "2.31",
+  "swVersion": "dantal-v10.9",
+  "releaseDate": "2026-12-11",
+  "mandatoryFrom": null,
+  "changelog": [
+    {
+      "version": "2.31",
+      "swVersion": "dantal-v10.9",
+      "date": "2026-12-11",
+      "type": "feature",
+      "title": "Sistema completo de versiones y actualizaciones",
+      "changes": [
+        "Manifiesto de versiones (`version-manifest.json`) con historial de cambios consultable",
+        "Página «Historial de versiones» en Ajustes con estado instalado/disponible y detalle de novedades",
+        "Sección «Versión y actualizaciones» en «Cómo funciona» con versión concreta disponible",
+        "Aviso inteligente: distingue actualizaciones obligatorias (`mandatoryFrom`) de opcionales",
+        "Botón «Más tarde» solo en opcionales (persiste 24h), no reaparece molesto",
+        "Comprobación automática al arranque, al recuperar conexión, cada 6h y bajo demanda",
+        "Fetch `no-store` del manifiesto para evitar caché antigua; bypass en SW para `/version-manifest.json`",
+        "Actualización segura reutilizando flujo `skipWaiting` → `controllerchange` → reload sin bucles",
+        "Funcionamiento offline y datos locales intactos; errores de red no bloquean la app"
+      ]
+    },
+    {
+      "version": "2.30",
+      "swVersion": "dantal-v10.8",
+      "date": "2026-12-11",
+      "type": "fix",
+      "title": "Corregido autocompletado de «Talaso» en código beta (Chrome Android)",
+      "changes": [
+        "El campo «Código beta» ya no se rellena automáticamente con datos personales/credenciales guardadas en Chrome Android",
+        "Campo nombre: `type=\"text\"` + `autocomplete=\"name\"` para autorrelleno correcto",
+        "Campo código beta: `autocomplete=\"one-time-code\"` evita asociación errónea del gestor de contraseñas",
+        "Override en runtime `sincronizarRegistroNubeUI()` actualizado a `one-time-code`"
+      ]
+    },
+    {
+      "version": "2.29",
+      "swVersion": "dantal-v10.7",
+      "date": "2026-12-11",
+      "type": "fix",
+      "title": "Corregido aviso de código beta con campo vacío",
+      "changes": [
+        "Normalización del código beta replicando servidor (`toUpperCase().replace(/[^A-Z0-9]+/g, '')`)",
+        "Campo beta vacío/espacios/invisibles no se envía al backend en registro abierto",
+        "Limpieza de avisos obsoletos al editar el campo beta, refrescar estado y antes de envío válido",
+        "Caracteres invisibles (U+200B, etc.) ahora se eliminan correctamente"
+      ]
+    },
+    {
+      "version": "2.28",
+      "swVersion": "dantal-v10.6",
+      "date": "2026-12-11",
+      "type": "fix",
+      "title": "Actualización PWA: sincronización de versiones y caché",
+      "changes": [
+        "Service Worker `dantal-v10.6`, `APP_VERSION 2.28`, referencias `?v=10.6`",
+        "Precarga atómica de 57 rutas sin recursos WIP",
+        "Ciclo completo de actualización verificado: detección → espera → activación → recarga limpia"
+      ]
+    },
+    {
+      "version": "2.27",
+      "swVersion": "dantal-v10.5",
+      "date": "2026-12-10",
+      "type": "feature",
+      "title": "Control de registro y panel de administración (Fase 1B)",
+      "changes": [
+        "Panel de administración con estado real del registro (ABIERTO/CERRADO)",
+        "Botones para abrir/cerrar registro normal con confirmación",
+        "Registro beta independiente: generación, canje y límites de tasa de códigos",
+        "Edge Functions `registro`, `beta-codigos`, `beta-canjear` y RPCs asociadas",
+        "SQL: `app_config`, `codigos_beta`, `limites_api`, grants y RLS",
+        "Validación `es_admin()` en backend; solo el propietario accede a admin"
+      ]
+    },
+    {
+      "version": "2.26",
+      "swVersion": "dantal-v10.4",
+      "date": "2026-12-09",
+      "type": "fix",
+      "title": "Corrección flujo de registro y primer acceso",
+      "changes": [
+        "Gate de rutas: solo bloquea cuando `betaCaducada()` (no en cuentas normales sin beta)",
+        "Pantalla `beta/fin` ya no se muestra a cuentas sin beta vencida",
+        "Guarda de envío en `formBetaRenovar` (un código se canjea una vez)",
+        "Mensajes claros para código inválido, caducado, usado o registro cerrado"
+      ]
+    }
+  ],
+  "notes": "Historial completo disponible en DOCUMENTACION/ESTADO_ACTUAL.md. Las versiones anteriores a 2.26 se documentan en el historial de commits del repositorio."
+}

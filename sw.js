@@ -3,11 +3,12 @@
 // archivo, se descarta la caché nueva y sigue vigente la anterior.
 // La activación no sustituye a la app que está en uso sin que la persona lo
 // acepte: se avisa a las ventanas y ellas piden skipWaiting al pulsar.
-const VERSION = 'dantal-v10.8';
+const VERSION = 'dantal-v10.9';
 const PREFIJO = 'dantal-';
 const ESPERA_RED = 1800; // ms: si la red tarda, se sirve la copia local
 const ARCHIVOS = [
   './', './index.html', './css/estilos.css', './manifest.webmanifest',
+  './version-manifest.json',
   './js/app.js', './js/ejercicios.js', './js/generador.js', './js/stats.js', './js/ayudas.js', './js/tecnica.js',
   './js/marca.js', './js/alimentos.js', './js/technogym.js', './js/videos.js', './js/ia.js', './js/incidencias.js', './js/asistente.js', './js/salud.js', './js/ciencia.js',
   './js/gifs.js', './js/cuerpo-real.js',
@@ -103,6 +104,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return; // API y recursos externos: los gestiona la app
   if (url.pathname.endsWith('/sw.js')) return;      // el SW se actualiza siempre desde la red
+  if (url.pathname.endsWith('/version-manifest.json')) return; // manifiesto de versiones: siempre red
   e.respondWith(responder(request));
 });
 

@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="DanTal">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/estilos.css?v=10.8">
+  <link rel="stylesheet" href="css/estilos.css?v=10.9">
 </head>
 <body>
   <main id="vista"></main>
@@ -36,7 +36,9 @@
   <!-- Actualización segura: la nueva versión no se activa sin permiso -->
   <div id="avisoActualizacion" class="aviso-actualizacion" role="status" aria-live="polite" hidden>
     <span>🆕 Hay una nueva versión de DanTal lista.</span>
-    <button class="btn sec" data-a="actualizarApp">Actualizar ahora</button>
+    <div class="aviso-botones">
+      <button class="btn" data-a="actualizarApp">Actualizar ahora</button>
+    </div>
   </div>
 
   <dialog id="confirmar" class="confirmar"></dialog>
@@ -56,6 +58,6 @@
 
   <dialog id="modal"></dialog>
 
-  <script type="module" src="js/app.js?v=10.8"></script>
+  <script type="module" src="js/app.js?v=10.9"></script>
 </body>
 </html>
