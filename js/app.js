@@ -84,7 +84,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.27'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.28'; // versión de la app (ver VERSIONES/HISTORIAL.md)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -886,11 +886,13 @@ function render() {
       : /^(login|recuperar|beta|beta\/fin|privacidad|usuarios|usuarios\/nuevo|usuario\/[\w-]+)$/;
     if (!permitidas.test(r)) r = 'login';
     if (!modoNube() && esCuentaNueva() && r === 'login') r = 'usuarios/nuevo';
-  } else if (modoNube() && !soyDueno() && !betaActiva() && r !== 'beta/fin') {
-    // Con cuentas reales: sin código canjeado (o beta caducada) no se entra.
+  } else if (betaCaducada() && !soyDueno()) {
+    // Solo una beta caducada debe renovarse con un código. Las cuentas
+    // creadas con el registro normal abierto no tienen beta y entran directas.
     r = 'beta/fin';
-  } else if (betaCaducada() && !soyDueno() && r !== 'beta/fin') {
-    r = 'beta/fin';
+  } else if (modoNube() && !soyDueno() && r === 'beta/fin') {
+    // Una cuenta sin beta vencida no debe ver la pantalla de invitación beta.
+    r = (!estado.plan || !estado.perfil) ? 'bienvenida' : 'hoy';
   } else if ((!estado.plan || !estado.perfil) && !/^usuario/.test(r)) {
     // Un registro bajado de la nube puede tener plan pero no perfil: se
     // ofrece el asistente en lugar de mostrar una página rota ni inventar datos.
@@ -6067,6 +6069,7 @@ let perfilesNubeError = '';
 // Estado de registro (backend autoridad).
 let estadoRegistro = { cargando: false, ok: false, abierto: false, error: '', ts: 0 };
 let enviandoRegistroNube = false;
+let enviandoBetaRenovar = false;
 
 function sincronizarRegistroNubeUI() {
   const form = document.getElementById('formNubeRegistro');
@@ -7118,6 +7121,15 @@ async function crearSeguridad(datos) {
 function traducirErrorNube(msg) {
   if (navigator.onLine === false) return 'Sin conexión. Tus datos locales siguen guardados en este dispositivo; vuelve a intentarlo cuando haya red.';
   const m = String(msg || '').toLowerCase();
+  // Errores del registro controlado (Edge Function `registro` / `beta-canjear`).
+  if (m.includes('código beta') || m.includes('codigo beta')) {
+    if (m.includes('caducado')) return 'El código beta ha caducado. Pide uno nuevo al propietario.';
+    if (m.includes('utilizado')) return 'Ese código beta ya se ha utilizado. Pide uno nuevo al propietario.';
+    return 'El código beta no es válido. Revísalo o pide uno nuevo al propietario.';
+  }
+  if (m.includes('registro normal no está disponible') || m.includes('registro normal no esta disponible')) {
+    return 'El registro normal está cerrado. Para crear la cuenta necesitas un código beta válido.';
+  }
   if (m.includes('invalid login')) return 'Correo o contraseña incorrectos.';
   if (m.includes('email not confirmed')) return 'Todavía no has confirmado tu correo. Revisa tu bandeja de entrada.';
   if (m.includes('already registered') || m.includes('already been registered')) return 'Ya hay una cuenta con ese correo. Prueba a entrar.';
@@ -11679,10 +11691,16 @@ document.addEventListener('submit', async ev => {
     return;
   }
   if (ev.target.id === 'formBetaRenovar') {
+    if (enviandoBetaRenovar) return;
     const aviso = t => { const el = $('#avisoBeta'); if (el) el.textContent = t; };
     const codigo = String(f.get('codigo') || '').trim();
     if (modoNube()) {
       if (!codigo) { aviso('Pega tu código de invitación.'); return; }
+      // Un solo canje por envío: evita consumir/consultar el código dos veces.
+      const btn = ev.submitter || ev.target.querySelector('button[type="submit"]');
+      const textoOriginal = btn ? btn.textContent : '';
+      enviandoBetaRenovar = true;
+      if (btn) { btn.disabled = true; btn.textContent = 'Canjeando…'; }
       try {
         const r = await canjearBetaNube(codigo);
         let perfil = null;
@@ -11692,6 +11710,10 @@ document.addEventListener('submit', async ev => {
         const dias = Number(r?.dias ?? r?.beta?.dias ?? 0);
         toast(dias ? `¡Beta activada! Tienes ${etiquetaDuracion(dias)} de acceso 🎟️` : '¡Beta activada! 🎟️', { ms: 7000 });
       } catch (e) { aviso(traducirErrorNube(e.message)); }
+      finally {
+        enviandoBetaRenovar = false;
+        if (btn && document.body.contains(btn)) { btn.disabled = false; btn.textContent = textoOriginal; }
+      }
       return;
     }
     const lectura = await leerCodigo(f.get('codigo'));

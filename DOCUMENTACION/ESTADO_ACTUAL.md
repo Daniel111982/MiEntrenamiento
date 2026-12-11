@@ -36,6 +36,41 @@
   - ✅ Grants `service_role` en tablas y RLS policies aplicadas.
 - **Comprobado en interfaz real (harness local 8799):** panel admin visible solo para admin; estado de registro leído correctamente (CERRADO); botón «Cerrar registro normal» presente y dispara RPC `actualizar_config_registro`; registro beta funcional; usuario normal no ve controles de admin.
 - **Completado (2026-12-11):** `supabase/esquema-registro-control-fix.sql` ejecutado en Supabase SQL Editor; 4 RPCs creadas y verificadas. Pendiente: envío real de recuperación de contraseña; pruebas end-to-end desde UI móvil con cuenta admin (abrir/cerrar registro, generar/canjear código beta).
+- **Corrección del flujo de registro y primer acceso (2026-12-11, local, sin publicar):**
+  - **Problema:** con el registro normal abierto, la cuenta se creaba pero después se exigía otra vez un código de invitación, duplicando el campo beta opcional de la pantalla inicial.
+  - **Causa:** el gate de rutas (`js/app.js`) enviaba a `beta/fin` a cualquier cuenta no propietaria con `!betaActiva()`, sin distinguir una cuenta normal (sin beta) de una beta caducada. Una cuenta creada con registro normal tiene `perfiles.beta = false`, así que `betaActiva()` era falso y se mostraba la segunda pantalla.
+  - **Corregido en `js/app.js` (único archivo modificado; backup `js/app.js.backup_20261211-090909`):**
+    - El gate solo bloquea cuando `betaCaducada()`: las cuentas normales sin beta entran directamente y las betas vencidas siguen yendo a `beta/fin` para renovarse.
+    - La pantalla `beta/fin` ya no se muestra a cuentas sin beta vencida, ni siquiera por navegación directa.
+    - `formBetaRenovar` tiene guarda de envío en curso y deshabilita el botón: un código solo se canjea/consulta una vez.
+    - `traducirErrorNube` muestra mensajes claros para código inválido, caducado o ya utilizado, y para registro cerrado.
+  - **Sin cambios:** Edge Functions `registro`/`beta-canjear`, RPC `estado_registro`, tablas y `js/nube.js`. No se añadieron endpoints, RPC, tablas ni módulos.
+  - **Seguridad comprobada (solo lectura):** Auth de Supabase devuelve `disable_signup: true` y `mailer_autoconfirm: true`; la única vía de alta es la Edge Function `registro`, que valida `registro_normal_abierto` y el código beta antes de crear el usuario. El backend sigue siendo la autoridad y el cierre no se puede saltar con llamadas directas al alta.
+  - **Probado en local (servidor 8811 + Supabase simulado interceptando `fetch`, datos sintéticos, sin tocar usuarios/códigos/datos reales):**
+    - Abierto sin código: 1 POST `registro` → 1 POST token → 1 GET perfil → entra en `#bienvenida`; 0 pantallas de invitación.
+    - Abierto con código: el código se envía una sola vez, 0 llamadas a `beta-canjear`, beta conservada en el perfil y acceso directo.
+    - Cerrado sin código: bloqueo en cliente con mensaje claro y **0 POST** a `registro`.
+    - Cerrado con código válido + doble clic: **1** POST `registro`, **1** POST token, **1** GET perfil y acceso correcto.
+    - Código caducado / usado / inválido: mensaje específico, 1 intento por envío, **0** POST token y ninguna cuenta creada.
+    - Cliente con estado obsoleto «abierto» y servidor cerrado: el servidor rechaza el alta (403), mensaje claro, 0 POST token y ninguna cuenta creada.
+    - Beta vencida: deriva a `beta/fin`; el canje con doble envío ejecuta **1** llamada a `beta-canjear`, reactiva y entra. Cuenta sin beta vencida no ve el formulario de invitación ni por `#beta/fin`.
+    - 0 errores de consola durante todas las pruebas.
+  - **Pendiente:** publicar y verificar en producción/móvil real con autorización expresa, manteniendo el registro cerrado salvo prueba controlada. No se ha hecho commit ni push.
+- **Revisión obligatoria de caché PWA antes de publicar (2026-12-11, local, sin publicar):**
+  - **Estado previo:** `sw.js` en `dantal-v10.5`, `index.html` con `?v=10.5` y `APP_VERSION` 2.27. La lista de precarga tenía 57 rutas, incluía `./js/app.js` y `./js/recetas-catalogo.js`, y no incluía ningún recurso BML.
+  - **Cambio mínimo aplicado para que los dispositivos reciban el nuevo `js/app.js`:**
+    - `sw.js`: `VERSION` a `dantal-v10.6` (misma estrategia de caché y misma lista de precarga; sin añadir WIP).
+    - `index.html`: `css/estilos.css?v=10.6` y `js/app.js?v=10.6`.
+    - `js/app.js`: `APP_VERSION` a `2.28`.
+    - Backups: `sw.js.backup_20261211-091916`, `index.html.backup_20261211-091916`, `js/app.js.backup_20261211-091916`.
+  - **Comprobaciones estáticas:** sintaxis OK en `sw.js` y `js/app.js`; las 57 rutas de precarga existen; ninguna ruta contiene `biomusclelab` ni `backup`; versiones coherentes (`dantal-v10.6`, `?v=10.6`, `2.28`).
+  - **Ensayo real de actualización (staging local 8814 con archivos de HEAD, excluyendo el WIP de recetas):**
+    - Instalada la versión antigua (`dantal-v10.5`, 57 archivos, `app.js` 2.27).
+    - Desplegada la nueva: el service worker quedó en espera, apareció el aviso «Hay una nueva versión» y se preparó `dantal-v10.6` con 57 archivos y `app.js` 2.28, sin activarse todavía.
+    - Al pulsar «Actualizar ahora»: se activó v10.6, se eliminó la caché v10.5 y quedó solo `dantal-v10.6` con 57 archivos, `app.js` 2.28 y 0 recursos BML.
+    - 0 errores de consola y 0 peticiones a `recetas-biomusclelab.js`.
+  - **WIP que NO debe publicarse:** el árbol de trabajo contiene cambios ajenos de recetas (`js/alimentos.js`, `js/alimentos-importados.js`, `js/alimentos-naturales.js`, `js/hsn-catalogo.js`, `js/recetas-catalogo.js`) y `js/recetas-biomusclelab.js` sin seguimiento. La publicación debe limitarse a los cuatro archivos de esta tarea.
+  - **Pendiente:** publicar con autorización expresa y verificar en producción/móvil real; mantener el registro cerrado salvo prueba controlada. No se ha hecho commit ni push.
 
 ### Entrenamiento y sincronización (Fase 2 · Parte 1)
 - **Implementado en el proyecto principal (`js/app.js`; `js/nube.js` y `js/stats.js` sin cambios):**
@@ -118,8 +153,8 @@
 
 ### Nutrición, catálogo, escáner, recetas e informes
 - **Base construida:** Motor nutricional, diario, gráficos, informe semanal, catálogo de supermercados españoles, escáner EAN y funcionamiento offline/caché.
-- **Recetas publicadas (HEAD/producción):** 8 recetas base DanTal + 184 importadas UniTools = **192 recetas**, definidas en `js/alimentos.js` + `js/recetas-catalogo.js` (~2,1 MB) y precargadas por el Service Worker. Es el sistema que se conserva intacto en `dantal-v10.5`.
-- **Recetas BioMuscleLab (WIP local, NO publicado):** `js/recetas-biomusclelab.js` (untracked, ~31 KB) con 7 recetas completas (`RECETAS_BML`) y 18 pendientes; el `js/alimentos.js` local lo importa y el WIP de `sw.js` v10.6 (conservado en `sw.js.backup_20261211-082914`) lo referencia. En producción ese archivo **no existe**: Cloudflare devuelve el `index.html` de fallback (`text/html`, 2.834 B), por lo que no debe incluirse en el `sw.js` publicado hasta publicar el módulo junto con su integración. El catálogo local actual (10 recetas: 3 UniTools + 7 BML) no representa producción.
+- **Recetas publicadas (HEAD/producción):** 8 recetas base DanTal + 184 importadas UniTools = **192 recetas**, definidas en `js/alimentos.js` + `js/recetas-catalogo.js` (~2,1 MB) y precargadas por el Service Worker. Es el sistema que se conserva intacto en `dantal-v10.6`.
+- **Recetas BioMuscleLab (WIP local, NO publicado):** `js/recetas-biomusclelab.js` (untracked, ~31 KB) con 7 recetas completas (`RECETAS_BML`) y 18 pendientes; el `js/alimentos.js` local lo importa y el WIP de `sw.js` conservado en `sw.js.backup_20261211-082914` lo referencia. En producción ese archivo **no existe**: Cloudflare devuelve el `index.html` de fallback (`text/html`, 2.834 B), por lo que no debe incluirse en el `sw.js` publicado hasta publicar el módulo junto con su integración. El catálogo local actual (10 recetas: 3 UniTools + 7 BML) no representa producción. El backup WIP usaba el número `v10.6`, pero nunca se publicó; la `v10.6` publicada es la revisión de caché sin BML descrita arriba.
 - **Pendiente de recetas:** completar/validar el WIP BML y publicarlo como cambio propio (módulo + `alimentos.js` + `sw.js` v10.6 de forma coherente), sin mezclarlo con la corrección PWA.
 
 ### Coach IA y módulos restantes
@@ -129,5 +164,6 @@
 ## Próximo paso
 1. Continuar la Fase 2 tras los identificadores estables y las marcas de sesión (Parte 4): falta por definir y probar el resto de la fase.
 2. Comprobar en la aplicación **Acceso, código beta y panel de administración** (y localizar/revisar **Cámara Mágica**), anotando qué funciona, qué falla o qué no aparece.
-3. Verificar en el móvil real tras publicar: abrir la PWA online y confirmar el aviso «Actualizar ahora»; después, que el pie muestra 2.27 y que `Ajustes → Beta testers` incluye «Registro normal» (mantenerlo CERRADO).
+3. Verificar en el móvil real tras publicar: abrir la PWA online y confirmar el aviso «Actualizar ahora»; después, que el pie muestra 2.28 y que `Ajustes → Beta testers` incluye «Registro normal» (mantenerlo CERRADO).
 4. El WIP de recetas BioMuscleLab sigue pendiente y **no** forma parte de esta publicación; completarlo y publicarlo como cambio propio.
+5. Publicar la corrección del flujo de registro y la revisión de caché PWA (solo `js/app.js`, `sw.js`, `index.html` y `DOCUMENTACION/ESTADO_ACTUAL.md`) con autorización expresa y verificarla en producción: abierto sin código, abierto con código opcional, cerrado sin/con código y errores de código inválido/caducado/usado. Mantener el registro cerrado salvo prueba controlada.
