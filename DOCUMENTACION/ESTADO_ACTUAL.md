@@ -215,9 +215,33 @@
   - `node --check js/app.js` sin errores.
 - **Pendiente:** revisar el uso de `actualizado`/`id` en informes/IA si se desea; resto de la Fase 2. Sin `commit`, `push` ni publicación.
 
-### Cámara Mágica / fotografía de alimentos
-- **Estado previo:** Existen referencias locales anteriores (por ejemplo, análisis fotográfico previo en código).
-- **Pendiente:** Localizar el código existente, comprobar por qué no aparece o no está accesible desde la aplicación y verificar su conexión con el motor nutricional actual y la confirmación antes de guardar.
+### Cámara Mágica / fotografía de alimentos (FASE 8, completada e integrada 2026-12-11)
+- **Implementación localizada y reutilizada:** `js/foto-comida.js` (módulo completo de cámara/galería, validación, compresión, edición y entrada al Diario). Solo calcula con `alimentos.js`, sin inventar datos.
+- **Integración en la interfaz (verificada en navegador):**
+  - Botón principal «📸 Analizar comida por foto» en la página Nutrición (Diario).
+  - Botón «📸 Foto» en cada bloque de comida (Desayuno, Comida, Merienda, Cena) pasando el parámetro `comida` correspondiente.
+  - Modal con flujo completo: elegir (cámara/galería) → cámara (getUserMedia solo al pulsar) → previsualización (autorización expresa, aviso sin conexión) → edición manual (catálogo, gramos, porciones, confianza, preparación, ingredientes ocultos) → totales recalculados en vivo → confirmación y guardado en el Diario con `origen: 'analisis_fotografico'` y `analisisId` idempotente anti-duplicados.
+  - La imagen vive solo en memoria (blob + object URL); se libera al descartar, repetir, cancelar, cerrar o guardar. Nunca en localStorage/IndexedDB/caché.
+  - Manejo de permisos: error claro «Permiso de cámara denegado. Puedes elegir una foto de la galería o revisar los permisos del navegador.» y fallback a galería.
+  - Sin servicio de visión autorizado (contrato `coach-ia` solo texto): el paso de IA informa de la limitación y permite identificar los alimentos a mano. No se envía la imagen, no se simula identificación, no se inventan alimentos ni cantidades.
+- **Archivos involucrados (ya en el proyecto):**
+  - `js/foto-comida.js` (módulo principal)
+  - `js/app.js` (importa, configura con `modal`, `toast`, `render`, `anadirEntrada`, catálogo; caso `fotoComidaAbrir`)
+  - `css/estilos.css` (estilos `.fc-*`)
+  - `sw.js` (incluye `./js/foto-comida.js` en precarga atómica)
+  - `index.html` (referencias `?v=10.10` alineadas)
+- **Pruebas ejecutadas en navegador (harness local):**
+  - Apertura de modal desde botón principal y desde botones de comida.
+  - Paso a cámara: solicita permiso, muestra video, captura, pasa a previsualización.
+  - Denegación de permiso: muestra error amigable y vuelve a «elegir» con opción de galería.
+  - Botón «Elegir de la galería» cableado (input file hidden).
+  - Previsualización: muestra imagen, checkbox de autorización, aviso sin conexión, botones «Analizar con IA» (inhabilitado por falta de visión) y «Registrar los alimentos a mano».
+  - Edición manual: busca en catálogo, autocompleta `alimentoId`, porciones orientativas, recalcula totales con motor `alimentos.js`, muestra macros/micros declarados y avisos de datos no disponibles.
+  - Guardado: valida al menos un alimento del catálogo con gramos, escribe en `estado.comidas[comida]` con `anadirEntrada`, evita duplicados por `analisisId`, cierra modal y muestra toast.
+  - Cancelación/descarte: libera recursos, muestra toast «Análisis cancelado. No se ha guardado nada.».
+  - 0 errores de consola en todo el flujo.
+- **Versión resultante:** `APP_VERSION` 2.32, Service Worker `dantal-v10.10`, `index.html` `?v=10.10` (coherentes).
+- **Pendiente de validación personal en Android (móvil real):** abrir la PWA publicada, entrar en Nutrición, pulsar «📸 Analizar comida por foto», abrir cámara, tomar foto, verificar previsualización, editar manualmente un alimento del catálogo, confirmar y ver la entrada en el Diario.
 
 ### Nutrición, catálogo, escáner, recetas e informes
 - **Base construida:** Motor nutricional, diario, gráficos, informe semanal, catálogo de supermercados españoles, escáner EAN y funcionamiento offline/caché.
