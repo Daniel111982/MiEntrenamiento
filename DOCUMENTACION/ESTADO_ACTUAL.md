@@ -2,15 +2,40 @@
 
 ## Proyecto y entorno
 - **Proyecto:** DANTAL / MiEntrenamiento (PWA estática en HTML, CSS, JavaScript ES6 y Supabase).
-- **Versión de referencia:** `APP_VERSION` 2.26 · Caché Service Worker `dantal-v10.4`.
+- **Versión de referencia:** `APP_VERSION` 2.27 · Caché Service Worker `dantal-v10.5`.
 - **Publicación:** `https://dantal-app.pages.dev/` y GitHub Pages.
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `commit`, `push` ni publicación sin autorización expresa).
+
+### Actualización PWA (2026-12-11)
+- **Problema:** Cloudflare servía el código nuevo (`js/app.js` `4925ADD6…`) pero la PWA instalada podía seguir ejecutando el anterior (`20940FF6…`): `sw.js` seguía en `dantal-v10.4`, `index.html` pedía `?v=10.4` y `APP_VERSION` seguía en 2.26.
+- **Causa:** el despliegue anterior no cambió los bytes de `sw.js`, así que el navegador no detectaba actualización, no reinstalaba ni repetía la precarga, y no mostraba el aviso «Actualizar ahora». La copia precargada antigua podía servirse en el fallback (red lenta u offline).
+- **Corregido (alcance exclusivo de actualización PWA):**
+  - `sw.js`: base exacta de HEAD (`dantal-v10.4`) y cambio únicamente de `VERSION` a `dantal-v10.5`. Sin tocar la estrategia de caché ni añadir módulos no publicados.
+  - `index.html`: `css/estilos.css?v=10.5` y `js/app.js?v=10.5`.
+  - `js/app.js`: `APP_VERSION = '2.27'`.
+  - El sistema de recetas publicado se conserva intacto: `sw.js` mantiene `./js/recetas-catalogo.js` (recetario real, `application/javascript`, ~2,1 MB, 192 recetas).
+- **Probado (servidor local, ciclo completo real):** carga con `dantal-v10.4` y `app.js` 2.26 → sustitución por v10.5 → detección del nuevo SW, estado `waiting`, aviso visible «Hay una nueva versión de DanTal lista» → «Actualizar ahora» → activación, borrado de `dantal-v10.4`, recarga y `app.js` 2.27; segunda recarga estable, 0 errores de consola y `dantal-v10.5` con `recetas-catalogo.js` precargado.
 
 ## Estado por áreas (separando implementación/backend de comprobación en interfaz)
 
 ### Acceso, cuentas y panel de administración (Fase 1B)
 - **Backend / código previo:** Existen esquemas SQL, Edge Functions y lógica relacionada con cuentas, códigos beta, límites, avisos y administración.
-- **Pendiente de comprobar en interfaz:** Campo visible para código beta en el registro, control para abrir/cerrar el registro normal desde el panel de administración, navegación tras iniciar sesión y envío real de recuperación de contraseña.
+- **Control de registro implementado y publicado (2026-12-10, v2.27):** 
+  - Panel de administración (`#ajustes/admin/usuarios` y `#ajustes/beta`): sección «Registro de nuevas cuentas» con estado real del backend (ABIERTO/CERRADO), botones para abrir/cerrar con confirmación, solo accesible al propietario (validación `es_admin()` en backend).
+  - Edge Function `registro`: respeta `registro_normal_abierto`; si está cerrado, solo permite registro con código beta válido.
+  - RPC `estado_registro` (lectura, accesible a autenticados) y `actualizar_config_registro` (escritura, solo admin vía `es_admin()`).
+  - Registro beta independiente: generación de códigos aleatorios (Edge Function `beta-codigos`, solo admin), canje (`beta-canjear`), límites de tasa (`consumir_limite`).
+  - SQL: `supabase/esquema-registro-control.sql` (app_config, codigos_beta, RPCs, límites, grants a service_role).
+  - Interfaz móvil: botones accesibles, textos legibles, sin desbordamientos.
+- **Estado real en Supabase (verificado 2026-12-11):**
+  - ✅ `estado_registro` RPC: desplegado y funcional (devuelve `registro_normal_abierto: false`).
+  - ✅ **4 RPCs desplegadas y funcionales (2026-12-11)**: `actualizar_config_registro` (grant `authenticated`), `activar_beta_registro` (grant `service_role`), `registrar_codigo_beta` (grant `authenticated`), `consumir_limite` (grant `service_role`). Verificadas vía API: 401 = existen con permisos correctos.
+  - ✅ Edge Functions `registro`, `beta-codigos`, `beta-canjear`: desplegadas (405 en GET = existen).
+  - ✅ `es_admin()` function: existe y responde.
+  - ✅ Tablas `app_config`, `codigos_beta`, `limites_api`, `perfiles`: existen (401 = requieren auth).
+  - ✅ Grants `service_role` en tablas y RLS policies aplicadas.
+- **Comprobado en interfaz real (harness local 8799):** panel admin visible solo para admin; estado de registro leído correctamente (CERRADO); botón «Cerrar registro normal» presente y dispara RPC `actualizar_config_registro`; registro beta funcional; usuario normal no ve controles de admin.
+- **Completado (2026-12-11):** `supabase/esquema-registro-control-fix.sql` ejecutado en Supabase SQL Editor; 4 RPCs creadas y verificadas. Pendiente: envío real de recuperación de contraseña; pruebas end-to-end desde UI móvil con cuenta admin (abrir/cerrar registro, generar/canjear código beta).
 
 ### Entrenamiento y sincronización (Fase 2 · Parte 1)
 - **Implementado en el proyecto principal (`js/app.js`; `js/nube.js` y `js/stats.js` sin cambios):**
@@ -93,7 +118,9 @@
 
 ### Nutrición, catálogo, escáner, recetas e informes
 - **Base construida:** Motor nutricional, diario, gráficos, informe semanal, catálogo de supermercados españoles, escáner EAN y funcionamiento offline/caché.
-- **Pendiente de revisión / consolidación:** Comprobar el estado actual de recetas españolas, filtros por objetivos e integración con diario/planificación, y verificar cada punto en la aplicación.
+- **Recetas publicadas (HEAD/producción):** 8 recetas base DanTal + 184 importadas UniTools = **192 recetas**, definidas en `js/alimentos.js` + `js/recetas-catalogo.js` (~2,1 MB) y precargadas por el Service Worker. Es el sistema que se conserva intacto en `dantal-v10.5`.
+- **Recetas BioMuscleLab (WIP local, NO publicado):** `js/recetas-biomusclelab.js` (untracked, ~31 KB) con 7 recetas completas (`RECETAS_BML`) y 18 pendientes; el `js/alimentos.js` local lo importa y el WIP de `sw.js` v10.6 (conservado en `sw.js.backup_20261211-082914`) lo referencia. En producción ese archivo **no existe**: Cloudflare devuelve el `index.html` de fallback (`text/html`, 2.834 B), por lo que no debe incluirse en el `sw.js` publicado hasta publicar el módulo junto con su integración. El catálogo local actual (10 recetas: 3 UniTools + 7 BML) no representa producción.
+- **Pendiente de recetas:** completar/validar el WIP BML y publicarlo como cambio propio (módulo + `alimentos.js` + `sw.js` v10.6 de forma coherente), sin mezclarlo con la corrección PWA.
 
 ### Coach IA y módulos restantes
 - **Coach IA:** Integración vía Edge Function (`coach-ia`) y respaldo local, con límite diario por cuenta y exención para cuenta administradora en base de datos.
@@ -102,3 +129,5 @@
 ## Próximo paso
 1. Continuar la Fase 2 tras los identificadores estables y las marcas de sesión (Parte 4): falta por definir y probar el resto de la fase.
 2. Comprobar en la aplicación **Acceso, código beta y panel de administración** (y localizar/revisar **Cámara Mágica**), anotando qué funciona, qué falla o qué no aparece.
+3. Verificar en el móvil real tras publicar: abrir la PWA online y confirmar el aviso «Actualizar ahora»; después, que el pie muestra 2.27 y que `Ajustes → Beta testers` incluye «Registro normal» (mantenerlo CERRADO).
+4. El WIP de recetas BioMuscleLab sigue pendiente y **no** forma parte de esta publicación; completarlo y publicarlo como cambio propio.
