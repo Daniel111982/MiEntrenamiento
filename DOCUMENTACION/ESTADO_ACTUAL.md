@@ -2,7 +2,7 @@
 
 ## Proyecto y entorno
 - **Proyecto:** DANTAL / MiEntrenamiento (PWA estática en HTML, CSS, JavaScript ES6 y Supabase).
-- **Versión de referencia:** `APP_VERSION` 2.27 · Caché Service Worker `dantal-v10.5`.
+- **Versión de referencia:** `APP_VERSION` 2.29 · Caché Service Worker `dantal-v10.7`.
 - **Publicación:** `https://dantal-app.pages.dev/` y GitHub Pages.
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `commit`, `push` ni publicación sin autorización expresa).
 
@@ -71,6 +71,22 @@
     - 0 errores de consola y 0 peticiones a `recetas-biomusclelab.js`.
   - **WIP que NO debe publicarse:** el árbol de trabajo contiene cambios ajenos de recetas (`js/alimentos.js`, `js/alimentos-importados.js`, `js/alimentos-naturales.js`, `js/hsn-catalogo.js`, `js/recetas-catalogo.js`) y `js/recetas-biomusclelab.js` sin seguimiento. La publicación debe limitarse a los cuatro archivos de esta tarea.
   - **Pendiente:** publicar con autorización expresa y verificar en producción/móvil real; mantener el registro cerrado salvo prueba controlada. No se ha hecho commit ni push.
+- **Corrección urgente: registro abierto mostraba error de código beta con el campo vacío (2026-12-11, v2.29):**
+  - **Síntoma:** con registro normal abierto y el campo beta vacío, el móvil mostraba «El código beta no es válido. Revísalo o pide uno nuevo al propietario».
+  - **Diagnóstico real del backend (sin crear cuentas):** sonda contra `functions/v1/registro` con el correo sintético `probe@-b.com` (Auth lo rechaza) y cuatro variantes: sin campo, vacío, solo espacios y solo zero-width. Las cuatro devolvieron el error genérico de Auth, nunca el error beta. La función desplegada no valida beta cuando el código normalizado está vacío.
+  - **Causa en el cliente:** `#avisoRegistro` conservaba el mensaje de un intento beta anterior y no se limpiaba al vaciar/editar el campo ni al refrescar el estado. Además, `.trim()` no elimina caracteres invisibles (U+200B), así que un campo visualmente vacío podía tratarse como código y enviarse.
+  - **Corregido en `js/app.js` (backup `js/app.js.backup_20261211-100237`):**
+    - `normalizarCodigoBeta()` replica el servidor (`toUpperCase().replace(/[^A-Z0-9]+/g, '')`); el gate y el envío usan el código normalizado.
+    - Abierto + vacío/espacios/invisibles: no se envía `codigoBeta`; alta normal y una sola llamada a `registro`.
+    - Abierto + código: se envía normalizado una sola vez; inválido, caducado o usado muestra su mensaje.
+    - Cerrado + vacío: bloqueo en cliente y 0 llamadas a `registro`.
+    - Cerrado + código válido: flujo beta intacto.
+    - Se limpia `#avisoRegistro` al editar el campo beta, al refrescar el estado y antes de un envío válido; no se borra al editar otros campos.
+  - **Sin cambios:** Edge Functions, RPC, tablas, `js/nube.js` y configuración de producción.
+  - **Pruebas simuladas (handler real extraído de `js/app.js` + Supabase simulado, datos sintéticos):** 8/8 escenarios OK (abierto vacío/espacios/zero-width, abierto inválido/válido, cerrado vacío/válido/inválido) y 3/3 de limpieza de avisos.
+  - **Prueba real (solo lectura, sin crear cuentas):** `estado_registro` sigue devolviendo `registro_normal_abierto: true`; la sonda de la Edge Function no creó ninguna cuenta.
+  - **Caché PWA revisada:** `sw.js` a `dantal-v10.7` (misma precarga de 57 rutas, incluye `./js/app.js`), `index.html` con `?v=10.7` y `APP_VERSION` 2.29.
+  - **Publicado en v2.29 / `dantal-v10.7`. Pendiente:** verificar en móvil real; decidir si el registro normal debe seguir abierto.
 
 ### Entrenamiento y sincronización (Fase 2 · Parte 1)
 - **Implementado en el proyecto principal (`js/app.js`; `js/nube.js` y `js/stats.js` sin cambios):**
@@ -164,6 +180,6 @@
 ## Próximo paso
 1. Continuar la Fase 2 tras los identificadores estables y las marcas de sesión (Parte 4): falta por definir y probar el resto de la fase.
 2. Comprobar en la aplicación **Acceso, código beta y panel de administración** (y localizar/revisar **Cámara Mágica**), anotando qué funciona, qué falla o qué no aparece.
-3. Verificar en el móvil real tras publicar: abrir la PWA online y confirmar el aviso «Actualizar ahora»; después, que el pie muestra 2.28 y que `Ajustes → Beta testers` incluye «Registro normal» (mantenerlo CERRADO).
+3. Verificar en el móvil real tras publicar: abrir la PWA online y confirmar el aviso «Actualizar ahora»; después, que el pie muestra 2.29 y que `Ajustes → Beta testers` incluye «Registro normal» (mantenerlo CERRADO).
 4. El WIP de recetas BioMuscleLab sigue pendiente y **no** forma parte de esta publicación; completarlo y publicarlo como cambio propio.
-5. Publicar la corrección del flujo de registro y la revisión de caché PWA (solo `js/app.js`, `sw.js`, `index.html` y `DOCUMENTACION/ESTADO_ACTUAL.md`) con autorización expresa y verificarla en producción: abierto sin código, abierto con código opcional, cerrado sin/con código y errores de código inválido/caducado/usado. Mantener el registro cerrado salvo prueba controlada.
+5. Verificar en producción la corrección publicada (v2.29 / `dantal-v10.7`): abierto sin código (escenario del fallo), abierto con código, cerrado sin/con código y errores de código inválido/caducado/usado. Mantener el registro cerrado salvo prueba controlada.

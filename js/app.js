@@ -84,7 +84,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.28'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.29'; // versión de la app (ver VERSIONES/HISTORIAL.md)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -6133,6 +6133,9 @@ async function cargarEstadoRegistroNube(forzar = false) {
   } catch (e) {
     estadoRegistro = { cargando: false, ok: false, abierto: false, error: traducirErrorNube(e.message), ts: Date.now() };
   }
+  // Un estado de registro nuevo invalida cualquier error de validación anterior.
+  const avisoReg = document.getElementById('avisoRegistro');
+  if (avisoReg) avisoReg.textContent = '';
   const r = ruta();
   if (r === 'registro') {
     if (!sincronizarRegistroNubeUI()) render();
@@ -7139,6 +7142,13 @@ function traducirErrorNube(msg) {
   if (m.includes('failed to fetch') || m.includes('networkerror') || m.includes('load failed')) return 'No hay conexión con el servidor. Revisa tu internet.';
   if (m.includes('user already registered')) return 'Ya hay una cuenta con ese correo. Prueba a entrar.';
   return msg ? `No he podido completar la operación: ${msg}` : 'No he podido completar la operación. Inténtalo de nuevo.';
+}
+
+// Normaliza un código beta igual que la Edge Function `registro`: mayúsculas
+// y solo A-Z0-9. Así un campo con espacios o caracteres invisibles (zero-width)
+// se trata como vacío y nunca se envía como si fuera un código introducido.
+function normalizarCodigoBeta(valor) {
+  return String(valor ?? '').toUpperCase().replace(/[^A-Z0-9]+/g, '');
 }
 
 // Crea o actualiza el usuario local a partir del perfil de la nube.
@@ -11075,6 +11085,10 @@ document.addEventListener('input', ev => {
     guardarIncidencias(inc);
   } else if (d.a === 'calcCar') {
     actualizarCalcCarrera();
+  } else if (t.name === 'codigoBeta' && t.closest?.('#formNubeRegistro')) {
+    // Al editar el código, cualquier error beta anterior deja de ser válido.
+    const el = document.getElementById('avisoRegistro');
+    if (el) el.textContent = '';
   } else if (t.name === 'diasSemana') {
     const n = document.querySelectorAll('[name=diasSemana]:checked').length;
     $('#avisoDias').classList.remove('error');
@@ -11537,7 +11551,9 @@ document.addEventListener('submit', async ev => {
     const aviso = t => { const el = $('#avisoRegistro'); if (el) el.textContent = t; };
     const nombre = String(f.get('nombre') || '').trim();
     const correo = String(f.get('correo') || '').trim();
-    const codigoBeta = String(f.get('codigoBeta') || '').trim();
+    // Mismo criterio que el servidor: un campo con espacios o caracteres
+    // invisibles cuenta como vacío y no se envía como código beta.
+    const codigoBeta = normalizarCodigoBeta(f.get('codigoBeta'));
     const clave = String(f.get('clave') || ''), clave2 = String(f.get('clave2') || '');
     if (!nombre) { aviso('Escribe tu nombre.'); return; }
     if (!correo) { aviso('Escribe tu correo.'); return; }
@@ -11555,6 +11571,7 @@ document.addEventListener('submit', async ev => {
     }
     if (clave.length < 8) { aviso('Usa al menos 8 caracteres en la contraseña.'); return; }
     if (clave !== clave2) { aviso('Las dos contraseñas no coinciden.'); return; }
+    aviso(''); // limpia cualquier error beta anterior antes de un envío válido
     enviandoRegistroNube = true;
     const btnRegistro = $('#btnRegistroNube') || ev.submitter;
     if (btnRegistro) { btnRegistro.disabled = true; btnRegistro.textContent = 'Creando cuenta…'; }
