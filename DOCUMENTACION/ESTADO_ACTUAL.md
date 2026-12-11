@@ -2,11 +2,11 @@
 
 ## Proyecto y entorno
 - **Proyecto:** DANTAL / MiEntrenamiento (PWA estática en HTML, CSS, JavaScript ES6 y Supabase).
-- **Versión de referencia:** `APP_VERSION` 2.30 · Caché Service Worker `dantal-v10.8` (2.29/v10.7 publicada; 2.30/v10.8 pendiente de publicar).
+- **Versión de referencia:** `APP_VERSION` 2.30 · Caché Service Worker `dantal-v10.8` (publicada 2026-12-11).
 - **Publicación:** `https://dantal-app.pages.dev/` y GitHub Pages.
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `commit`, `push` ni publicación sin autorización expresa).
 
-### Autorrelleno de «Talaso» en Código beta de Chrome Android (2026-12-11, local, sin publicar)
+### Autorrelleno de «Talaso» en Código beta de Chrome Android (2026-12-11, publicado v2.30)
 - **Problema (reportado en móvil real, no reproducido aún aquí):** con registro normal abierto, dejando vacío «Código beta (opcional)» y pulsando «Crear cuenta», Chrome Android rellena el campo con «Talaso» (parte del nombre/contraseña guardados del usuario) y el backend rechaza con «El código beta no es válido».
 - **Causa (asociación de autofill, no JS):** revisado el formulario y todo `js/app.js`: ningún handler copia el nombre al campo beta; las únicas escrituras son atributos en `sincronizarRegistroNubeUI`. El campo beta es el último `input` de texto justo antes de los campos de contraseña, y Chrome (que ignora `autocomplete="off"`) clasifica ese hueco como campo de usuario/dato personal del gestor de contraseñas y lo rellena en el momento del envío. La pista del usuario de que «Talaso» forma parte de su contraseña guardada apunta al gestor de contraseñas. El campo de nombre además era `type="search"` sin token semántico, por lo que Chrome no lo reconocía como campo de nombre y el beta quedaba sin clasificar (`autofillType: ""` medido en el motor real de Chrome 158 vía CDP).
 - **Corregido en `js/app.js` (único archivo funcional; backup `.tmp/backup-autofill-beta-20261211-110331/` con `app.js`, `index.html` y `sw.js` previos):**
@@ -18,6 +18,7 @@
   - Submit del formulario (listener + clic) con credencial guardada: beta sigue vacío en el envío. En escritorio el fallo no se reprodujo ni antes ni después del cambio (el motor de escritorio no lanza ese relleno), por lo que la evidencia local es de clasificación de campos, no de reproducción del bug.
   - `node --check` OK en `app.js` y `sw.js`; las 57 rutas de precarga de `sw.js` existen; carga de la app en Chrome con 0 errores de consola.
 - **Versión:** `APP_VERSION` 2.30, `sw.js` `dantal-v10.8`, `index.html` `?v=10.8` (2 referencias).
+- **Publicado:** commit `4563533` → `daniel/main` (2026-12-11); Cloudflare Pages y GitHub Pages sirven v2.30 / `dantal-v10.8` / `?v=10.8`.
 - **Pendiente (obligatorio antes de dar por resuelta):** verificar en Chrome Android real — registro abierto con beta vacío (no debe aparecer «Talaso»), registro cerrado con código manual, y autofill de nombre/correo/contraseñas operativo. Patrón similar no tocado: formulario local `formBeta` (acceso beta sin nube) usa el mismo estilo de campos; corregir solo si el usuario lo pide.
 
 ### Actualización PWA (2026-12-11)
