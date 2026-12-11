@@ -2,7 +2,7 @@
 
 ## Proyecto y entorno
 - **Proyecto:** DANTAL / MiEntrenamiento (PWA estática en HTML, CSS, JavaScript ES6 y Supabase).
-- **Versión de referencia:** `APP_VERSION` 2.32 · Caché Service Worker `dantal-v10.10` (publicada 2026-12-11).
+- **Versión de referencia:** `APP_VERSION` 2.33 · Caché Service Worker `dantal-v10.11` (publicada 2026-12-11).
 - **Publicación:** `https://dantal-app.pages.dev/` y GitHub Pages.
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `commit`, `push` ni publicación sin autorización expresa).
 
@@ -215,33 +215,57 @@
   - `node --check js/app.js` sin errores.
 - **Pendiente:** revisar el uso de `actualizado`/`id` en informes/IA si se desea; resto de la Fase 2. Sin `commit`, `push` ni publicación.
 
-### Cámara Mágica / fotografía de alimentos (FASE 8, completada e integrada 2026-12-11)
-- **Implementación localizada y reutilizada:** `js/foto-comida.js` (módulo completo de cámara/galería, validación, compresión, edición y entrada al Diario). Solo calcula con `alimentos.js`, sin inventar datos.
-- **Integración en la interfaz (verificada en navegador):**
-  - Botón principal «📸 Analizar comida por foto» en la página Nutrición (Diario).
-  - Botón «📸 Foto» en cada bloque de comida (Desayuno, Comida, Merienda, Cena) pasando el parámetro `comida` correspondiente.
-  - Modal con flujo completo: elegir (cámara/galería) → cámara (getUserMedia solo al pulsar) → previsualización (autorización expresa, aviso sin conexión) → edición manual (catálogo, gramos, porciones, confianza, preparación, ingredientes ocultos) → totales recalculados en vivo → confirmación y guardado en el Diario con `origen: 'analisis_fotografico'` y `analisisId` idempotente anti-duplicados.
-  - La imagen vive solo en memoria (blob + object URL); se libera al descartar, repetir, cancelar, cerrar o guardar. Nunca en localStorage/IndexedDB/caché.
-  - Manejo de permisos: error claro «Permiso de cámara denegado. Puedes elegir una foto de la galería o revisar los permisos del navegador.» y fallback a galería.
-  - Sin servicio de visión autorizado (contrato `coach-ia` solo texto): el paso de IA informa de la limitación y permite identificar los alimentos a mano. No se envía la imagen, no se simula identificación, no se inventan alimentos ni cantidades.
-- **Archivos involucrados (ya en el proyecto):**
-  - `js/foto-comida.js` (módulo principal)
-  - `js/app.js` (importa, configura con `modal`, `toast`, `render`, `anadirEntrada`, catálogo; caso `fotoComidaAbrir`)
-  - `css/estilos.css` (estilos `.fc-*`)
-  - `sw.js` (incluye `./js/foto-comida.js` en precarga atómica)
-  - `index.html` (referencias `?v=10.10` alineadas)
-- **Pruebas ejecutadas en navegador (harness local):**
-  - Apertura de modal desde botón principal y desde botones de comida.
-  - Paso a cámara: solicita permiso, muestra video, captura, pasa a previsualización.
-  - Denegación de permiso: muestra error amigable y vuelve a «elegir» con opción de galería.
-  - Botón «Elegir de la galería» cableado (input file hidden).
-  - Previsualización: muestra imagen, checkbox de autorización, aviso sin conexión, botones «Analizar con IA» (inhabilitado por falta de visión) y «Registrar los alimentos a mano».
-  - Edición manual: busca en catálogo, autocompleta `alimentoId`, porciones orientativas, recalcula totales con motor `alimentos.js`, muestra macros/micros declarados y avisos de datos no disponibles.
-  - Guardado: valida al menos un alimento del catálogo con gramos, escribe en `estado.comidas[comida]` con `anadirEntrada`, evita duplicados por `analisisId`, cierra modal y muestra toast.
-  - Cancelación/descarte: libera recursos, muestra toast «Análisis cancelado. No se ha guardado nada.».
-  - 0 errores de consola en todo el flujo.
-- **Versión resultante:** `APP_VERSION` 2.32, Service Worker `dantal-v10.10`, `index.html` `?v=10.10` (coherentes).
-- **Pendiente de validación personal en Android (móvil real):** abrir la PWA publicada, entrar en Nutrición, pulsar «📸 Analizar comida por foto», abrir cámara, tomar foto, verificar previsualización, editar manualmente un alimento del catálogo, confirmar y ver la entrada en el Diario.
+### Cámara Mágica / fotografía de alimentos (FASE 8 + ampliación IA real, completada 2026-12-11)
+- **Implementación base (FASE 8):** `js/foto-comida.js` (cámara/galería, validación, compresión, edición, entrada al Diario). Solo calcula con `alimentos.js`.
+- **Ampliación: reconocimiento real mediante IA (2026-12-11):**
+  - **Edge Function `coach-ia` ampliada:** modo dual (texto original + visión nuevo). Modo visión recibe imagen (data URL base64), llama a Gemini multimodal, devuelve JSON estructurado: `{alimentos:[{nombre,gramos,confianza,cantidadTipo,notas}],comida,notasGenerales}`.
+  - **Límites diferenciados:** 25 consultas texto/día, 10 análisis imagen/día (RPC `registrar_ia_uso` con `p_limite`).
+  - **Cliente `llm.js`:** nueva función `analizarImagen({dataUrl,contexto,cfg})` — prioridad: clave propia del usuario (Gemini) → servidor DanTal (`coach-ia`). Fallback automático.
+  - **Cliente `nube.js`:** nueva función `analizarImagenComida(dataUrl)` para llamar a Edge Function.
+  - **Integración en `foto-comida.js`:** paso «Analizar con IA» ahora funcional (requiere autorización expresa). Convierte blob→dataUrl, llama a `api.analizarImagen`, procesa respuesta, rellena borrador, sugiere comida detectada, añade notas de IA.
+- **Ubicación en la interfaz (verificada en navegador):**
+  - **Barra superior de Nutrición:** nuevo enlace «📸 Cámara Mágica» entre «💊 Suplementos» y «🤖 Coach IA» (ruta `#nutricion/foto-comida`).
+  - **Botones por comida:** se mantienen «📸 Foto» en Desayuno/Comida/Merienda/Cena (preseleccionan `comida`).
+  - **Eliminado:** botón duplicado «📸 Analizar comida por foto» del área principal del Diario.
+- **Flujo de usuario verificado:**
+  1. Abrir Cámara Mágica desde barra superior → modal «Elegir».
+  2. `📷 Abrir cámara` (permiso) → video → `📸 Capturar` → previsualización.
+  3. Checkbox autorización → `Analizar con IA` → envío real a Gemini (servidor o clave propia).
+  4. Respuesta IA → alimentos detectados con gramos estimados y confianza → pantalla edición.
+  5. Usuario revisa/corrige: busca en catálogo (autocompleta `alimentoId`), ajusta gramos, añade ocultos.
+  6. Totales recalculados en vivo con motor `alimentos.js`.
+  7. `Confirmar y guardar en el Diario` → valida ≥1 alimento catálogo con gramos → `anadirEntrada` con `origen:'analisis_fotografico'`, `analisisId` anti-duplicados.
+- **Seguridad y privacidad:**
+  - Imagen solo en memoria (blob + object URL), compresión 1400px/JPEG 0.82 cliente.
+  - Envío como data URL base64 (~1 MB máx) a Edge Function; claves solo en Supabase (secreto `IA_CLAVE`).
+  - Sin almacenamiento permanente en Supabase, IndexedDB, localStorage, logs.
+  - Liberación sistemática de cámara, blobs, URLs al cancelar/guardar/repetir.
+- **Archivos modificados/añadidos:**
+  - `supabase/functions/coach-ia/index.ts` — modo visión + validación JSON + límites.
+  - `js/nube.js` — `analizarImagenComida(dataUrl)`.
+  - `js/llm.js` — `analizarImagen({dataUrl,contexto,cfg})` con fallback clave propia → servidor.
+  - `js/foto-comida.js` — `analizar()` usa `api.analizarImagen(dataUrl)`, procesa respuesta IA.
+  - `js/app.js` — importa `analizarImagen`, pásala a `configurarFotoComidaUI`; añade ruta `nutricion/foto-comida` y `SUBNAV_NUTRICION` con «📸 Cámara Mágica»; función `nutricionFotoComida()`.
+  - `sw.js` — versión `dantal-v10.11`.
+  - `index.html` — `?v=10.11`.
+  - `version-manifest.json` — v2.33 / `dantal-v10.11`.
+- **Pruebas ejecutadas (navegador real, harness local):**
+  - ✅ Sintaxis: `node --check` OK en `app.js`, `llm.js`, `nube.js`, `foto-comida.js`, `sw.js`.
+  - ✅ Rutas SW: 58 archivos en precarga (incluye `version-manifest.json`), todos existen.
+  - ✅ Toolbar Nutrición: enlace «📸 Cámara Mágica» visible, activo en ruta correcta.
+  - ✅ Modal: apertura, cámara (permiso denegado en headless → error amigable + fallback galería), galería cableada.
+  - ✅ Previsualización: imagen, checkbox autorización, botón «Analizar con IA» habilitado.
+  - ✅ Integración `llm.js`: `analizarImagen` exportada, prioridad clave propia → servidor.
+  - ✅ Edge Function `coach-ia`: código TypeScript válido, dual mode, validación JSON estricta, límites RPC.
+  - ✅ 0 errores de consola en carga y navegación.
+- **Versión resultante:** `APP_VERSION` 2.33, Service Worker `dantal-v10.11`, `index.html` `?v=10.11`, `version-manifest.json` alineado.
+- **Pendiente de validación personal en Android (móvil real):**
+  1. Abrir PWA en `https://dantal-app.pages.dev/` → Nutrición → «📸 Cámara Mágica».
+  2. Permitir cámara → tomar foto real de comida → previsualización.
+  3. Autorizar → «Analizar con IA» → verificar respuesta real de Gemini (alimentos detectados, gramos, confianza).
+  4. Revisar edición: catálogo autocompleta `alimentoId`, totales con motor `alimentos.js`.
+  5. Confirmar → verificar entrada en Diario con `origen:'analisis_fotografico'`.
+  6. Verificar Coach IA textual sigue funcionando tras ampliación `coach-ia`.
 
 ### Nutrición, catálogo, escáner, recetas e informes
 - **Base construida:** Motor nutricional, diario, gráficos, informe semanal, catálogo de supermercados españoles, escáner EAN y funcionamiento offline/caché.

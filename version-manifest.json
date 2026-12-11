@@ -1,9 +1,31 @@
 {
-  "appVersion": "2.32",
-  "swVersion": "dantal-v10.10",
+  "appVersion": "2.33",
+  "swVersion": "dantal-v10.11",
   "releaseDate": "2026-12-11",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.33",
+      "swVersion": "dantal-v10.11",
+      "date": "2026-12-11",
+      "type": "feature",
+      "title": "Cámara Mágica: análisis nutricional por foto con IA real",
+      "changes": [
+        "Nuevo acceso «📸 Cámara Mágica» en la barra superior de Nutrición (entre Suplementos y Coach IA)",
+        "Integración completa con IA multimodal: envía foto a `coach-ia` Edge Function (Gemini) y recibe análisis estructurado",
+        "Identifica alimentos visibles, separa componentes del plato, estima gramos, asigna confianza (alta/probable/baja)",
+        "Advertencia sobre ingredientes no visibles (aceite, sal, salsas) en lugar de inventar datos",
+        "Cruce automático con catálogo local (`alimentos.js`) para obtener macros/micros declarados",
+        "Edición manual antes de guardar: corrige alimentos, cantidades, añade ingredientes ocultos",
+        "Guardado en Diario con `origen: 'analisis_fotografico'` y `analisisId` anti-duplicados",
+        "Compatible con clave propia del usuario (Gemini) y servidor DanTal (coach-ia); fallback automático",
+        "Mantenidos botones «📸 Foto» en cada comida (Desayuno/Comida/Merienda/Cena) para preseleccionar comida",
+        "Eliminado botón duplicado «Analizar comida por foto» del área principal del Diario",
+        "Edge Function `coach-ia` ampliada: modo visión (imagen → JSON estructurado) + modo texto (chat original)",
+        "Límites de uso diferenciados: 25 consultas texto/día, 10 análisis imagen/día",
+        "Seguridad: imagen solo en memoria, compresión cliente, data URL base64, sin almacenamiento permanente, claves solo en Supabase"
+      ]
+    },
     {
       "version": "2.32",
       "swVersion": "dantal-v10.10",

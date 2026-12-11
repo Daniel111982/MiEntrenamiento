@@ -246,3 +246,148 @@ export async function probar(cfg = leerConfig()) {
     return { ok: false, error: e.message || 'La prueba ha fallado.' };
   }
 }
+
+/**
+ * Analiza una imagen de comida usando el proveedor configurado (si soporta visión)
+ * o la IA del servidor de DanTal.
+ * @param {object} o
+ * @param {string} o.dataUrl  Imagen en data URL base64 (data:image/...;base64,...)
+ * @param {string} o.contexto  Contexto opcional del usuario
+ * @param {object} [o.cfg]  Configuración; por defecto, la guardada.
+ * @returns {Promise<{ok:boolean, alimentos?:Array, comida?:string, notasGenerales?:string, error?:string, fuente?:string}>}
+ */
+export async function analizarImagen({ dataUrl, contexto = '', cfg = leerConfig() } = {}) {
+  if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) {
+    return { ok: false, error: 'Imagen inválida: se requiere data URL base64.' };
+  }
+
+  const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
+  if (!mimeMatch) return { ok: false, error: 'Formato de imagen inválido.' };
+  const mimeType = mimeMatch[1];
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(mimeType)) {
+    return { ok: false, error: 'Tipo de imagen no admitido. Use JPEG, PNG o WebP.' };
+  }
+  const base64 = dataUrl.split(',')[1];
+  if (!base64 || base64.length > 1000000) {
+    return { ok: false, error: 'Imagen demasiado grande. Máximo ~1 MB en base64.' };
+  }
+
+  const SISTEMA_VISION = [
+    'Eres DanTal, analizador nutricional de comidas por fotografía.',
+    'Recibes una imagen de comida y debes identificar los alimentos visibles.',
+    'Devuelve SOLO un JSON válido con esta estructura exacta:',
+    '{',
+    '  "alimentos": [',
+    '    {',
+    '      "nombre": "string",',
+    '      "gramos": number,',
+    '      "confianza": "alta" | "probable" | "baja",',
+    '      "cantidadTipo": "estimada" | "confirmada",',
+    '      "notas": "string"',
+    '    }',
+    '  ],',
+    '  "comida": "desayuno" | "comida" | "snack" | "cena" | "desconocida",',
+    '  "notasGenerales": "string"',
+    '}',
+    '',
+    'REGLAS ESTRICTAS:',
+    '- Identifica SOLO lo que ves con claridad. Si no estás seguro, usa confianza "probable" o "baja".',
+    '- NO inventes alimentos que no se ven. Si hay ingredientes ocultos probables (aceite, sal, salsas), menciónalos en "notas" o "notasGenerales".',
+    '- Los gramos son ESTIMACIONES visuales. Redondea a múltiplos de 50g cuando sea posible. 0 si no se puede estimar.',
+    '- Separa componentes distintos del plato como alimentos separados.',
+    '- Si la imagen no es de comida o no se ve nada identificable, devuelve "alimentos": [] y explica en "notasGenerales".',
+    '- La respuesta DEBE ser JSON válido. Nada de texto extra, markdown ni explicaciones fuera del JSON.',
+  ].join('\n');
+
+  // 1) Clave propia configurada: intentar con proveedor si soporta visión (Gemini)
+  if (cfg.proveedor && cfg.clave) {
+    const p = PROVEEDORES[cfg.proveedor];
+    if (p && p.tipo === 'gemini') {
+      try {
+        const modelo = cfg.modelo || p.defecto;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent?key=${encodeURIComponent(cfg.clave)}`;
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 60000);
+        try {
+          const r = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: SISTEMA_VISION }] },
+              contents: [{
+                role: 'user',
+                parts: [
+                  { text: 'Analiza esta fotografía de comida e identifica los alimentos visibles. Devuelve SOLO el JSON solicitado.' },
+                  { inline_data: { mime_type: mimeType, data: base64 } },
+                ],
+              }],
+              generationConfig: { maxOutputTokens: 1500, temperature: 0.3 },
+            }),
+            signal: ctrl.signal,
+          });
+          clearTimeout(t);
+          const txt = await r.text();
+          let datos = null;
+          try { datos = JSON.parse(txt); } catch { /* no JSON */ }
+          if (!r.ok) {
+            const msg = datos?.error?.message || datos?.message || `Error ${r.status}`;
+            throw new Error(msg);
+          }
+          const texto = String(datos?.candidates?.[0]?.content?.parts
+            ?.filter(par => par?.text && !par.thought)
+            .map(par => par.text)
+            .join('') || '').trim();
+          if (!texto) throw new Error('El modelo no devolvió análisis.');
+
+          // Parsear JSON
+          let analisis;
+          try {
+            const jsonMatch = texto.match(/\{[\s\S]*\}/);
+            const jsonStr = jsonMatch ? jsonMatch[0] : texto;
+            analisis = JSON.parse(jsonStr);
+          } catch {
+            throw new Error('La IA no devolvió un JSON válido.');
+          }
+          if (!Array.isArray(analisis.alimentos)) throw new Error('Respuesta inválida: falta array alimentos.');
+
+          const alimentosValidos = analisis.alimentos
+            .filter(a => a && typeof a.nombre === 'string' && a.nombre.trim())
+            .map(a => ({
+              nombre: a.nombre.trim().slice(0, 100),
+              gramos: Number.isFinite(a.gramos) && a.gramos > 0 ? Math.round(a.gramos) : 0,
+              confianza: ['alta', 'probable', 'baja'].includes(a.confianza) ? a.confianza : 'probable',
+              cantidadTipo: a.cantidadTipo === 'confirmada' ? 'confirmada' : 'estimada',
+              notas: typeof a.notas === 'string' ? a.notas.slice(0, 200) : '',
+            }));
+
+          return {
+            ok: true,
+            alimentos: alimentosValidos,
+            comida: ['desayuno', 'comida', 'snack', 'cena'].includes(analisis.comida) ? analisis.comida : 'desconocida',
+            notasGenerales: typeof analisis.notasGenerales === 'string' ? analisis.notasGenerales.slice(0, 500) : '',
+            fuente: 'clave',
+          };
+        } catch (e) {
+          clearTimeout(t);
+          if (e.name === 'AbortError') throw new Error('El modelo tardó demasiado en responder.');
+          throw e;
+        }
+      } catch (e) {
+        // Si falla la clave propia, seguimos probando con el servidor
+        console.warn('[analizarImagen] Falló clave propia, probando servidor:', e.message);
+      }
+    }
+  }
+
+  // 2) IA del servidor de DanTal (Edge Function coach-ia)
+  try {
+    const { analizarImagenComida } = await import('./nube.js');
+    const resultado = await analizarImagenComida(dataUrl);
+    return { ok: true, ...resultado, fuente: 'servidor' };
+  } catch (e) {
+    const msg = /failed to fetch|networkerror/i.test(e?.message || '')
+      ? 'No he podido conectar con el servidor de IA.'
+      : (e?.message || 'El servidor de IA no responde.');
+    return { ok: false, error: msg };
+  }
+}

@@ -482,25 +482,47 @@ async function analizar() {
     ui.error = 'Marque la autorización para enviar la imagen antes de analizarla.';
     renderPaso(); return;
   }
-  // No hay adaptador de visión configurado: NO se envía la imagen y NO se
-  // presenta ninguna identificación inventada.
   if (typeof api.analizarImagen !== 'function') {
     ui.sinVision = true;
-    ui.error = 'El servicio de visión de IA aún no está disponible: el contrato actual de coach-ia solo admite texto. No se ha enviado la imagen. Puede registrar los alimentos a mano.';
+    ui.error = 'El servicio de visión de IA aún no está disponible. Puede registrar los alimentos a mano.';
     renderPaso(); return;
   }
   try {
-    const propuesta = await api.analizarImagen(ui.foto.blob);
-    if (!Array.isArray(propuesta)) throw new Error('El analizador no ha devuelto una lista de alimentos.');
-    ui.borrador.ingredientes = propuesta.map(p => ({
-      alimentoId: texto(p.alimentoId), nombre: texto(p.nombre),
-      gramos: p.gramos == null ? '' : String(p.gramos),
+    // Convertir blob a data URL para enviar a la IA
+    const dataUrl = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(ui.foto.blob);
+    });
+
+    const resultado = await api.analizarImagen(dataUrl);
+    if (!resultado?.ok || !Array.isArray(resultado.alimentos)) {
+      throw new Error(resultado?.error || 'El analizador no ha devuelto una lista de alimentos válida.');
+    }
+
+    // Convertir respuesta de IA al formato interno
+    ui.borrador.ingredientes = resultado.alimentos.map(p => ({
+      alimentoId: '', // Se resolverá al buscar en catálogo
+      nombre: texto(p.nombre),
+      gramos: p.gramos && p.gramos > 0 ? String(p.gramos) : '',
       confianza: CONFIANZAS.some(c => c[0] === p.confianza) ? p.confianza : 'probable',
       cantidadTipo: CANTIDADES.some(c => c[0] === p.cantidadTipo) ? p.cantidadTipo : 'estimada',
     }));
+
+    // Si la IA sugiere una comida, usarla por defecto
+    if (resultado.comida && COMIDAS[resultado.comida] && !ui.borrador.comida) {
+      ui.borrador.comida = resultado.comida;
+    }
+
+    // Mostrar notas generales si las hay
+    if (resultado.notasGenerales) {
+      ui.borrador.ocultos = (ui.borrador.ocultos ? ui.borrador.ocultos + '. ' : '') + resultado.notasGenerales;
+    }
+
     irAEditar();
   } catch (err) {
-    ui.error = 'No se ha podido analizar la imagen. Inténtelo de nuevo o registre los alimentos a mano.';
+    ui.error = err.message || 'No se ha podido analizar la imagen. Inténtelo de nuevo o registre los alimentos a mano.';
     renderPaso();
   }
 }

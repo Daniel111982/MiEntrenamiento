@@ -176,6 +176,28 @@ export async function consultarCoachIA({ mensajes = [], contexto = '' } = {}) {
   return res.texto;
 }
 
+// Análisis de imagen de comida (Cámara Mágica).
+// Envía la imagen (data URL base64) a la Edge Function coach-ia en modo visión.
+// Devuelve { alimentos: [{nombre, gramos, confianza, cantidadTipo, notas}], comida, notasGenerales }.
+export async function analizarImagenComida(dataUrl) {
+  if (!haySesionNube()) throw new Error('Entra con tu cuenta para usar el análisis por foto.');
+  if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) {
+    throw new Error('Imagen inválida: se requiere data URL base64.');
+  }
+  const res = await peticion('/functions/v1/coach-ia', {
+    metodo: 'POST',
+    cuerpo: { imagen: dataUrl },
+  });
+  if (!res || !Array.isArray(res.alimentos)) {
+    throw new Error(res?.error || 'El servidor no ha devuelto un análisis válido.');
+  }
+  return {
+    alimentos: res.alimentos,
+    comida: res.comida || 'desconocida',
+    notasGenerales: res.notasGenerales || '',
+  };
+}
+
 // Canje beta para cuenta existente autenticada (nuevo sistema hash+pepper).
 export const canjearBetaNube = codigo =>
   peticion('/functions/v1/beta-canjear', { metodo: 'POST', cuerpo: { codigo } });

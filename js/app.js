@@ -31,7 +31,7 @@ import { htmlCiencia } from './ciencia.js';
 import {
   construirContextoCoach, resumenParaIA, explicarEjercicio, sugerenciaEnVivo, sugerenciasSesion, sugerenciasSemana, preguntasSugeridas, responder,
 } from './coach.js';
-import { PROVEEDORES, leerConfig, guardarConfig, borrarConfig, chatear, probar } from './llm.js';
+import { PROVEEDORES, leerConfig, guardarConfig, borrarConfig, chatear, probar, analizarImagen } from './llm.js';
 import { ICONOS_AVATAR, LISTA_ICONOS } from './avatares.js';
 import {
   OBJETIVOS_CARRERA, NIVELES_CARRERA, DURACIONES, DISTANCIAS,
@@ -84,7 +84,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.32'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.33'; // versión de la app (ver VERSIONES/HISTORIAL.md)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -827,6 +827,7 @@ const RUTAS = [
   [/^nutricion\/recetas\/nueva$/, nutricionRecetaForm, 'nutricion'],
   [/^nutricion\/receta\/([\w-]+)\/editar$/, nutricionRecetaForm, 'nutricion'],
   [/^nutricion\/escaner$/, nutricionEscaner, 'nutricion'],
+  [/^nutricion\/foto-comida$/, nutricionFotoComida, 'nutricion'],
   [/^ejercicios$/, ejercicios, 'ejercicios'],
   [/^ejercicios\/nuevo$/, ejercicioNuevo, 'ejercicios'],
   [/^ejercicios\/mios$/, ejerciciosPropios, 'ejercicios'],
@@ -1005,6 +1006,7 @@ const SUBNAV_NUTRICION = [
   ['nutricion/planificador', 'Planificador'], ['nutricion/compra', 'Lista de la compra'],
   ['nutricion/escaner', 'Escáner'], ['nutricion/hidratacion', 'Agua'],
   ['nutricion/suplementos', '💊 Suplementos'],
+  ['nutricion/foto-comida', '📸 Cámara Mágica'],
   ['nutricion/ia', '🤖 Coach IA'], ['nutricion/objetivos', 'Objetivos'], ['nutricion/adaptacion', 'Adaptación'],
   ['seguimiento/calculadora/nutricion', '🧮 Calculadoras'],
 ];
@@ -3867,10 +3869,6 @@ function nutricion() {
       ${graficoDiaHTML(consumo, metas, comidas, f)}
       ${tarjetaMicros(microsDia(f))}
       <div class="fila"><h2>Comidas</h2><span><a class="enlace" href="#nutricion/informe">📊 Informe semanal</a> · <a class="enlace" href="#nutricion/ia">🤖 Coach IA</a></span></div>
-      <div class="botones fc-entrada">
-        <button class="btn sec" data-a="fotoComidaAbrir">📸 Analizar comida por foto</button>
-        <span class="tenue">Identifica los alimentos y calcula con el mismo motor del Diario.</span>
-      </div>
       ${Object.entries(COMIDAS).map(([k, c]) => bloqueComida(k, c, comidas[k] || [])).join('')}
       <a class="tarjeta enlace-tarjeta" href="#nutricion/recetas"><div class="fila"><div><h2>🍳 Recetas equilibradas</h2><p class="tenue">Añádelas a tu diario con un toque.</p></div><span class="chev">›</span></div></a>
       <p class="tenue">${vasos} ${vasos === 1 ? 'vaso' : 'vasos'} de agua (${VASO_ML} ml cada uno). <a class="enlace" href="#nutricion/hidratacion">Registrar agua</a></p>
@@ -10197,6 +10195,13 @@ function nutricionEscaner() {
   });
 }
 
+function nutricionFotoComida() {
+  // Esta ruta solo abre el modal de Cámara Mágica; la UI completa vive en el modal.
+  // Redirigimos al diario y abrimos el modal automáticamente.
+  setTimeout(() => abrirFotoComida({ comida: '', fecha: diaNutri() }), 0);
+  return nutricion();
+}
+
 function ajPrivacidad() {
   const c = consentimiento(estado);
   return pagina({
@@ -12551,12 +12556,12 @@ function consejoAyudas(tab) {
 // La sección de suplementos usa el mismo modal, toast y confirmación que el
 // resto de la app. Los listeners se registran una sola vez dentro del módulo.
 configurarBuscadorSuplementos(buscarSuplementos);
-// Análisis fotográfico: mismo modal/toast/render y mismo motor nutricional.
-// No se pasa `analizarImagen`: el contrato actual de coach-ia es solo texto y
-// no hay backend de visión autorizado, así que no se envía ni se simula nada.
+// Análisis fotográfico (Cámara Mágica): mismo modal/toast/render y mismo motor nutricional.
+// Se pasa `analizarImagen` desde llm.js (clave propia → servidor) para visión real.
 configurarFotoComidaUI({
   esc, fmtDec, fmtNum, hoy, modal, cerrarModal, toast, render,
   COMIDAS, entradasDelDia, anadirEntrada, buscarAlimentos, alimentoPorId,
+  analizarImagen,
 });
 configurarSuplementosUI({
   esc, fmtDec, fmtNum, hoy, modal, cerrarModal, toast, render,
