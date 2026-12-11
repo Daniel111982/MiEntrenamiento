@@ -2,7 +2,7 @@
 
 ## Proyecto y entorno
 - **Proyecto:** DANTAL / MiEntrenamiento (PWA estática en HTML, CSS, JavaScript ES6 y Supabase).
-- **Versión de referencia:** `APP_VERSION` 2.31 · Caché Service Worker `dantal-v10.9` (publicada 2026-12-11).
+- **Versión de referencia:** `APP_VERSION` 2.32 · Caché Service Worker `dantal-v10.10` (publicada 2026-12-11).
 - **Publicación:** `https://dantal-app.pages.dev/` y GitHub Pages.
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `commit`, `push` ni publicación sin autorización expresa).
 
@@ -41,7 +41,7 @@
 - **Probado local:** `node --check` OK en `app.js` y `sw.js`; 58 rutas de precarga existen (incluye `version-manifest.json`); carga app en Chrome headless con 0 errores de consola; manifiesto accesible en `./version-manifest.json`.
 - **Versión publicada:** `APP_VERSION` 2.31, `sw.js` `dantal-v10.9`, `index.html` `?v=10.9` (commit `eb039c7` → `daniel/main`).
 
-### Acceso visual a información de versiones en Ajustes (2026-12-11, local, sin publicar)
+### Acceso visual a información de versiones en Ajustes (2026-12-11, publicado v2.32)
 - **Problema (reportado por propietario):** el aviso de actualización muestra la versión de destino, pero en la pantalla de Ajustes no había ningún apartado visible para consultar la información de versión ni el historial de cambios.
 - **Causa:** la función `ajVersiones()` y la ruta `ajustes/versiones` existían y funcionaban, pero el menú de Ajustes (`ajustes()`) no incluía ningún enlace a esa página. Solo se podía llegar desde «Cómo funciona» → «Ver historial de cambios completo», lo que no era intuitivo ni visible.
 - **Corregido en `js/app.js` (backup `.tmp/backup-ajustes-versiones-20261211-125822/app.js`):**
@@ -55,8 +55,8 @@
     - Navegación natural: Ajustes → Información y versión → (regreso a Ajustes).
 - **Sin duplicación:** reutiliza `ajVersiones()`, `VERSIONES`, `comprobarActualizaciones()`, `aplicarActualizacion()` y el sistema de avisos ya implementado.
 - **Probado local:** `node --check` OK; estructura del menú verificada en código; navegación Ajustes → Información y versión → Historial → Ajustes confirmada en el flujo de rutas.
-- **Versión de desarrollo:** `APP_VERSION` 2.31, `sw.js` `dantal-v10.9`, `index.html` `?v=10.9`.
-- **Pendiente:** publicar con bump v2.32 / dantal-v10.10 / ?v=10.10 tras autorización; verificar en móvil real que la opción aparece y funciona.
+- **Versión publicada:** `APP_VERSION` 2.32, `sw.js` `dantal-v10.10`, `index.html` `?v=10.10` (commit `685a723` → `daniel/main`).
+- **Pendiente:** verificar en móvil real que la opción aparece y funciona.
 
 ### Actualización PWA (2026-12-11)
 - **Problema:** Cloudflare servía el código nuevo (`js/app.js` `4925ADD6…`) pero la PWA instalada podía seguir ejecutando el anterior (`20940FF6…`): `sw.js` seguía en `dantal-v10.4`, `index.html` pedía `?v=10.4` y `APP_VERSION` seguía en 2.26.
