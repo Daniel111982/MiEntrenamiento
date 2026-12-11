@@ -1,9 +1,22 @@
 {
-  "appVersion": "2.31",
-  "swVersion": "dantal-v10.9",
+  "appVersion": "2.32",
+  "swVersion": "dantal-v10.10",
   "releaseDate": "2026-12-11",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.32",
+      "swVersion": "dantal-v10.10",
+      "date": "2026-12-11",
+      "type": "fix",
+      "title": "Acceso visual a información de versiones en Ajustes",
+      "changes": [
+        "Enlace «Información y versión» (📦) añadido al grupo «Ayuda» de la pantalla de Ajustes",
+        "Apunta a `ajustes/versiones` que ya existía y muestra: versión instalada (app/SW), versión disponible si existe, estado de actualización, fecha y novedades, botones de acción y historial completo",
+        "Elimina la necesidad de ir a «Cómo funciona» → «Ver historial» para consultar la versión",
+        "Navegación natural: Ajustes → Información y versión → Historial → Ajustes"
+      ]
+    },
     {
       "version": "2.31",
       "swVersion": "dantal-v10.9",

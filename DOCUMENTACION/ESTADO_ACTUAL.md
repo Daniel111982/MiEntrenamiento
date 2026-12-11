@@ -39,7 +39,24 @@
 - **CSS (`css/estilos.css`):** estilo `.aviso-actualizacion .aviso-botones` para layout correcto de botones.
 - **HTML (`index.html`):** contenedor `.aviso-botones` en el banner de actualización.
 - **Probado local:** `node --check` OK en `app.js` y `sw.js`; 58 rutas de precarga existen (incluye `version-manifest.json`); carga app en Chrome headless con 0 errores de consola; manifiesto accesible en `./version-manifest.json`.
-- **Versión publicada:** `APP_VERSION` 2.31, `sw.js` `dantal-v10.9`, `index.html` `?v=10.9` (commit `...` → `daniel/main`).
+- **Versión publicada:** `APP_VERSION` 2.31, `sw.js` `dantal-v10.9`, `index.html` `?v=10.9` (commit `eb039c7` → `daniel/main`).
+
+### Acceso visual a información de versiones en Ajustes (2026-12-11, local, sin publicar)
+- **Problema (reportado por propietario):** el aviso de actualización muestra la versión de destino, pero en la pantalla de Ajustes no había ningún apartado visible para consultar la información de versión ni el historial de cambios.
+- **Causa:** la función `ajVersiones()` y la ruta `ajustes/versiones` existían y funcionaban, pero el menú de Ajustes (`ajustes()`) no incluía ningún enlace a esa página. Solo se podía llegar desde «Cómo funciona» → «Ver historial de cambios completo», lo que no era intuitivo ni visible.
+- **Corregido en `js/app.js` (backup `.tmp/backup-ajustes-versiones-20261211-125822/app.js`):**
+  - En `ajustes()` (~5975-5979), grupo «Ayuda»: añadida `celda('ajustes/versiones', '📦', 'Información y versión', 'Versión instalada, actualizaciones y novedades', 'azul')` como primera opción del grupo.
+  - Desde ese acceso se abre `ajVersiones()`, que muestra:
+    - Versión instalada (app y Service Worker).
+    - Versión disponible, si existe, con indicador de obligatoriedad.
+    - Fecha y novedades de la versión disponible.
+    - Botones: «Actualizar ahora» / «Más tarde» (solo opcional) / «Recomprobar» si hay actualización; «Comprobar actualizaciones» si está al día.
+    - Historial completo de cambios con fecha, versión app/SW y lista de cambios por versión.
+    - Navegación natural: Ajustes → Información y versión → (regreso a Ajustes).
+- **Sin duplicación:** reutiliza `ajVersiones()`, `VERSIONES`, `comprobarActualizaciones()`, `aplicarActualizacion()` y el sistema de avisos ya implementado.
+- **Probado local:** `node --check` OK; estructura del menú verificada en código; navegación Ajustes → Información y versión → Historial → Ajustes confirmada en el flujo de rutas.
+- **Versión de desarrollo:** `APP_VERSION` 2.31, `sw.js` `dantal-v10.9`, `index.html` `?v=10.9`.
+- **Pendiente:** publicar con bump v2.32 / dantal-v10.10 / ?v=10.10 tras autorización; verificar en móvil real que la opción aparece y funciona.
 
 ### Actualización PWA (2026-12-11)
 - **Problema:** Cloudflare servía el código nuevo (`js/app.js` `4925ADD6…`) pero la PWA instalada podía seguir ejecutando el anterior (`20940FF6…`): `sw.js` seguía en `dantal-v10.4`, `index.html` pedía `?v=10.4` y `APP_VERSION` seguía en 2.26.
