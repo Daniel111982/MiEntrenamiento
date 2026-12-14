@@ -294,6 +294,7 @@
   - ✅ Escáner con cámara y detector simulados (no hay cámara física): overlay visible con vídeo, marco, estado, botones «Cancelar» y «Escribir a mano»; detección cada 220 ms; 3.er fotograma leído → «Código leído: …» → overlay cerrado y devuelve el código; «Cancelar» cierra al instante, restaura el scroll y muestra el aviso de escritura manual.
   - ✅ Rutas `#`, `#nutricion/foto-comida`, `#nutricion/escaner`, `#nutricion/ia` y `#ajustes` cargan sin errores de consola.
   - ⚠️ No hay cámara física ni clave de Supabase Management en este entorno: no se puede validar una foto/lectura real ni desplegar la Edge Function desde aquí.
+- **Publicación:** commit `9bd44ef` subido a `daniel/main`. Cloudflare Pages ya sirve `APP_VERSION` 2.35, `dantal-v10.13`, referencias `?v=10.13` y los módulos corregidos (verificado en producción el 2026-12-14).
 - **Acción pendiente imprescindible para producción:** desplegar `supabase/functions/coach-ia/index.ts` con visión (`supabase functions deploy coach-ia` o desde el Dashboard). Sin ese despliegue, la ruta de servidor seguirá sin analizar imágenes; la clave Gemini propia del usuario sí usa el código nuevo del navegador.
 - **Validación pendiente en Android real:** abrir la PWA publicada, comprobar que la previsualización del escáner se ve y que «Analizar con IA» ya no muestra el error de data URL; después verificar alimentos, edición y guardado en Diario.
 
