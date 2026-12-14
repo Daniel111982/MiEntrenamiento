@@ -288,7 +288,7 @@
 - **Archivos modificados:** `js/foto-comida.js`, `js/llm.js`, `js/nube.js`, `js/escaner.js`, `js/app.js`, `css/estilos.css`, `supabase/functions/coach-ia/index.ts`, `sw.js`, `index.html`, `version-manifest.json`, este documento.
 - **Pruebas ejecutadas en esta sesión:**
   - ✅ Sintaxis `node --check` en todos los módulos modificados.
-  - ✅ Prueba real contra el `coach-ia` **desplegado** con un usuario temporal (creado y borrado): el endpoint responde `401` sin JWT, pero con JWT y `{imagen}` devuelve `400 {"error":"No hay nada que preguntar."}`. **Esto demuestra que la versión desplegada sigue siendo la antigua, solo texto: el código con visión del repositorio no se ha desplegado todavía.**
+  - ✅ Prueba real contra el `coach-ia` **desplegado** con un usuario temporal (creado y borrado): el endpoint responde `401` sin JWT, pero con JWT y `{imagen}` devuelve `400 {"error":"No hay nada que preguntar."}`. **Histórico: en ese momento la versión desplegada seguía siendo la antigua, solo texto. Ya sustituida por la versión 3 (ver más abajo).**
   - ✅ Navegador local, código servido sin caché del service worker: `analizarImagen` acepta tanto la cadena como `{dataUrl}` válidos (ambos llegan a la petición), rechaza MIME no admitido con su mensaje específico y conserva la lista actualizada de modelos Gemini.
   - ✅ Cámara Mágica de extremo a extremo con la UI real (archivo JPEG generado en el navegador y respuesta del proveedor **simulada solo para la prueba**, no Gemini real): previsualización → autorización → data URL `image/jpeg` (~12 000 caracteres base64) → filas enlazadas a `arroz-blanco` y `pollo-pechuga` → totales calculados por el motor (393 kcal) → cancelado sin guardar.
   - ✅ Escáner con cámara y detector simulados (no hay cámara física): overlay visible con vídeo, marco, estado, botones «Cancelar» y «Escribir a mano»; detección cada 220 ms; 3.er fotograma leído → «Código leído: …» → overlay cerrado y devuelve el código; «Cancelar» cierra al instante, restaura el scroll y muestra el aviso de escritura manual.
@@ -297,6 +297,20 @@
 - **Publicación:** commit `9bd44ef` subido a `daniel/main`. Cloudflare Pages ya sirve `APP_VERSION` 2.35, `dantal-v10.13`, referencias `?v=10.13` y los módulos corregidos (verificado en producción el 2026-12-14).
 - **Acción pendiente imprescindible para producción:** desplegar `supabase/functions/coach-ia/index.ts` con visión (`supabase functions deploy coach-ia` o desde el Dashboard). Sin ese despliegue, la ruta de servidor seguirá sin analizar imágenes; la clave Gemini propia del usuario sí usa el código nuevo del navegador.
 - **Validación pendiente en Android real:** abrir la PWA publicada, comprobar que la previsualización del escáner se ve y que «Analizar con IA» ya no muestra el error de data URL; después verificar alimentos, edición y guardado en Diario.
+
+### Despliegue real de `coach-ia` con visión (2026-12-14, v2.35)
+- **Bloqueo encontrado:** el commit `9bd44ef` incluía dos comas ausentes en el array `SISTEMA_VISION` de `supabase/functions/coach-ia/index.ts`; el bundler de Supabase rechazaba el despliegue con «The module's source code could not be parsed». Corregidas solo esas dos comas (backup `index.ts.backup_20261214-deploy`).
+- **Despliegue:** `coach-ia` versión **2 → 3**, estado `ACTIVE`, `verify_jwt: true` sin cambios. Autorización mediante el flujo oficial de `supabase login` (token de Management API, no mostrado). Sin cambios en secretos, políticas, usuarios, datos ni límites.
+- **Verificación del código activo:** el cuerpo descargado desde Supabase contiene la rama de visión (`inline_data`, validación `data:`, `alimentos`, `notasGenerales`, límite `p_limite: 10`, modelos `gemini-3.5-flash-lite`/`gemini-3.5-flash`/`gemini-2.5-flash`).
+- **Pruebas reales con usuario temporal (creado, usado y borrado):**
+  - ✅ Texto: `200`, respuesta `{texto, fuente:"servidor"}` con pauta concreta (series, repeticiones, descanso).
+  - ✅ Visión con foto real de comida: `200`, 4 alimentos con gramos y confianza (pollo 150 g, arroz con lentejas 100 g, guisantes/verduras 100 g, cebolla/champiñones 50 g), `comida:"comida"`, forma exacta que consume `foto-comida.js`.
+  - ✅ Control con imagen no alimentaria (bicicletas): `200`, `alimentos: []`, `comida:"desconocida"` y nota «La imagen no muestra comida…». Confirma que Gemini ve la imagen de verdad.
+  - ✅ El error antiguo «No hay nada que preguntar» ya no aparece para `{imagen}`.
+  - ✅ Logs: los `400`/`401` registrados son anteriores al despliegue; después solo `200`, sin JWT, claves, base64 ni datos privados.
+- **Frontend de producción verificado:** `APP_VERSION` 2.35, `dantal-v10.13`, `foto-comida.js` → `{dataUrl}` → `analizarImagen`, `nube.js` → `{imagen}`, overlay del escáner y detección EAN presentes; la app carga sin errores de consola (el acceso profundo queda tras el login).
+- **Pendiente físico en Android:** foto real con cámara, lectura real de código de barras y guardado en Diario. No se puede validar desde este entorno sin cámara.
+
 
 ### Corrección Cámara Mágica + Escáner (2026-12-14, v2.34 / dantal-v10.12)
 - **Cámara Mágica:**

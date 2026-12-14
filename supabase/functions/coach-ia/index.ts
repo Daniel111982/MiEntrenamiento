@@ -52,11 +52,11 @@
    '      "gramos": number,            // estimación de gramos (entero, 0 si no se puede estimar)',
    '      "confianza": "alta" | "probable" | "baja",',
    '      "cantidadTipo": "estimada" | "confirmada",',
-   '      "notas": "string"            // observaciones: parte visible, ingredientes ocultos probables, etc.'
+   '      "notas": "string"            // observaciones: parte visible, ingredientes ocultos probables, etc.',
    '    }',
    '  ],',
    '  "comida": "desayuno" | "comida" | "snack" | "cena" | "desconocida",',
-   '  "notasGenerales": "string"       // avisos: ingredientes no visibles, salsas, aceites, etc.'
+   '  "notasGenerales": "string"       // avisos: ingredientes no visibles, salsas, aceites, etc.',
    '}',
    '',
    'REGLAS ESTRICTAS:',
