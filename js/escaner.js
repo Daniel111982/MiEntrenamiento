@@ -37,18 +37,240 @@ export const CLAVES_MICROS = Object.keys(MICROS_OFF);
 
 // Configuración del escáner
 const ESCANER_CONFIG = {
-  // Tiempo máximo de escaneo (ms)
-  TIEMPO_MAXIMO: 15000,
-  // Intervalo entre detecciones para evitar duplicados (ms)
+  // Tiempo máximo de escaneo (ms). Al agotarse se libera la cámara.
+  TIEMPO_MAXIMO: 30000,
+  // Intervalo entre detecciones (ms): evita saturar el detector sin retrasar la lectura.
+  INTERVALO_DETECCION: 220,
+  // Ventana para ignorar la misma lectura repetida (ms).
   INTERVALO_DEDUP: 1500,
-  // Restricciones de vídeo optimizadas para códigos de barras
-  VIDEO_CONSTRAINTS: {
-    facingMode: { ideal: 'environment' },
-    width: { ideal: 1920, min: 1280 },
-    height: { ideal: 1080, min: 720 },
-    frameRate: { ideal: 30, min: 15 },
-  },
 };
+
+// Overlay visible de cámara: el usuario debe VER lo que enfoca.
+function crearOverlayCamara() {
+  const el = document.createElement('div');
+  el.className = 'esc-cam';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', 'Escáner de códigos de barras');
+  el.innerHTML = `
+    <video class="esc-cam-video" autoplay muted playsinline webkit-playsinline></video>
+    <div class="esc-cam-capa">
+      <p class="esc-cam-titulo">📷 Escanear código de barras</p>
+      <div class="esc-cam-guia" aria-hidden="true"><span></span></div>
+      <p class="esc-cam-estado" data-esc-estado>Acerca el código y encuádralo dentro del marco.</p>
+      <div class="esc-cam-botones">
+        <button type="button" class="esc-cam-btn" data-esc-cancelar>Cancelar</button>
+        <button type="button" class="esc-cam-btn sec" data-esc-manual>Escribir a mano</button>
+      </div>
+    </div>`;
+  return el;
+}
+
+// Prueba primero una configuración razonable y después alternativas más
+// simples: algunas cámaras Android rechazan resoluciones o FPS concretos.
+async function abrirCamara() {
+  const intentos = [
+    { video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+    { video: { facingMode: 'environment' }, audio: false },
+    { video: true, audio: false },
+  ];
+  let ultimoError = null;
+  for (const intento of intentos) {
+    try {
+      return await navigator.mediaDevices.getUserMedia(intento);
+    } catch (e) {
+      ultimoError = e;
+      // Sin permiso no tiene sentido seguir probando configuraciones.
+      if (/NotAllowedError|PermissionDeniedError|SecurityError/i.test(String(e?.name || ''))) break;
+    }
+  }
+  throw ultimoError || new Error('No se pudo abrir la cámara.');
+}
+
+function esperarVideoListo(video, ms = 3000) {
+  return new Promise(resolve => {
+    if (video.videoWidth > 0 && video.videoHeight > 0) return resolve(true);
+    let hecho = false;
+    const fin = ok => {
+      if (hecho) return;
+      hecho = true;
+      clearTimeout(t);
+      video.removeEventListener('loadedmetadata', comprobar);
+      video.removeEventListener('canplay', comprobar);
+      resolve(ok);
+    };
+    const comprobar = () => { if (video.videoWidth > 0 && video.videoHeight > 0) fin(true); };
+    video.addEventListener('loadedmetadata', comprobar);
+    video.addEventListener('canplay', comprobar);
+    const t = setTimeout(() => fin(video.videoWidth > 0 && video.videoHeight > 0), ms);
+  });
+}
+
+async function crearDetector() {
+  if (!window.BarcodeDetector) return null;
+  let formatos = FORMATOS;
+  try {
+    if (typeof window.BarcodeDetector.getSupportedFormats === 'function') {
+      const soportados = await window.BarcodeDetector.getSupportedFormats();
+      if (Array.isArray(soportados) && soportados.length) {
+        const filtrados = FORMATOS.filter(f => soportados.includes(f));
+        if (filtrados.length) formatos = filtrados;
+      }
+    }
+  } catch (_) { /* seguimos con todos los formatos */ }
+  try {
+    return new window.BarcodeDetector({ formats: formatos });
+  } catch (_) {
+    try { return new window.BarcodeDetector(); } catch (_) { return null; }
+  }
+}
+
+// Escanea con la cámara hasta leer un código o agotar `tiempo` (ms).
+// Muestra la imagen en directo y devuelve el código o null; nunca lanza:
+// la UI ofrecerá escribirlo a mano.
+export async function escanearCodigo({ tiempo = ESCANER_CONFIG.TIEMPO_MAXIMO } = {}) {
+  if (!soportaCodigos()) return null;
+
+  return new Promise(resolve => {
+    let stream = null;
+    let video = null;
+    let overlay = null;
+    let intervalo = 0;
+    let timer = 0;
+    let listo = false;
+    let detectando = false;
+    let ultimoCodigo = null;
+    let ultimoTiempo = 0;
+    let overflowPrevio = '';
+
+    const estado = mensaje => {
+      const p = overlay?.querySelector('[data-esc-estado]');
+      if (p) p.textContent = mensaje;
+    };
+
+    function limpiar() {
+      if (intervalo) { clearInterval(intervalo); intervalo = 0; }
+      if (timer) { clearTimeout(timer); timer = 0; }
+      if (stream) {
+        try { stream.getTracks().forEach(t => t.stop()); } catch (_) { /* nada */ }
+        stream = null;
+      }
+      if (video) {
+        try { video.pause(); video.srcObject = null; } catch (_) { /* nada */ }
+        video = null;
+      }
+      if (overlay) {
+        try { overlay.remove(); } catch (_) { /* nada */ }
+        overlay = null;
+      }
+      try { document.body.style.overflow = overflowPrevio; } catch (_) { /* nada */ }
+    }
+
+    const terminar = valor => {
+      if (listo) return;
+      listo = true;
+      limpiar();
+      resolve(valor);
+    };
+
+    // Montar la previsualización ANTES de pedir la cámara.
+    overlay = crearOverlayCamara();
+    video = overlay.querySelector('video');
+    document.body.appendChild(overlay);
+    try {
+      overflowPrevio = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    } catch (_) { /* nada */ }
+    overlay.querySelector('[data-esc-cancelar]')?.addEventListener('click', () => terminar(null));
+    overlay.querySelector('[data-esc-manual]')?.addEventListener('click', () => terminar(null));
+
+    const duracion = Math.max(5000, Number(tiempo) || ESCANER_CONFIG.TIEMPO_MAXIMO);
+    timer = setTimeout(() => {
+      estado('No se ha detectado ningún código. Acércalo o escríbelo a mano.');
+      setTimeout(() => terminar(null), 900);
+    }, duracion);
+
+    (async () => {
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          estado('Este navegador no ofrece cámara. Escribe el código a mano.');
+          setTimeout(() => terminar(null), 1500);
+          return;
+        }
+
+        stream = await abrirCamara();
+        if (!listo) {
+          video.srcObject = stream;
+          try {
+            await video.play();
+          } catch (_) {
+            estado('El navegador ha bloqueado la cámara. Toca la pantalla e inténtalo de nuevo.');
+            setTimeout(() => terminar(null), 2200);
+            return;
+          }
+        }
+        if (listo) return;
+
+        const hayImagen = await esperarVideoListo(video);
+        if (listo) return;
+        if (!hayImagen) {
+          estado('La cámara no entrega imagen. Ciérrala en otras apps y vuelve a probar.');
+          setTimeout(() => terminar(null), 2200);
+          return;
+        }
+
+        const detector = await crearDetector();
+        if (listo) return;
+        if (!detector) {
+          estado('Este navegador no puede leer códigos automáticamente. Escríbelo a mano.');
+          setTimeout(() => terminar(null), 2200);
+          return;
+        }
+
+        estado('Buscando el código… mantén el móvil estable.');
+        intervalo = setInterval(async () => {
+          if (listo || detectando || !video || video.readyState < 2) return;
+          detectando = true;
+          try {
+            const hallazgos = await detector.detect(video);
+            if (listo) return;
+            const codigo = (hallazgos || [])
+              .map(h => String(h?.rawValue || '').trim())
+              .find(Boolean);
+            if (!codigo) return;
+            const limpio = limpiarCodigo(codigo);
+            if (limpio.length < 6) return;
+            const ahora = Date.now();
+            if (limpio === ultimoCodigo && ahora - ultimoTiempo < ESCANER_CONFIG.INTERVALO_DEDUP) return;
+            ultimoCodigo = limpio;
+            ultimoTiempo = ahora;
+            if (intervalo) { clearInterval(intervalo); intervalo = 0; }
+            if (timer) { clearTimeout(timer); timer = 0; }
+            estado('Código leído: ' + limpio);
+            setTimeout(() => terminar(limpio), 380);
+          } catch (_) {
+            // Un fotograma fallido no aborta el escaneo.
+          } finally {
+            detectando = false;
+          }
+        }, ESCANER_CONFIG.INTERVALO_DETECCION);
+      } catch (e) {
+        const nombre = String(e?.name || '');
+        if (/NotAllowedError|PermissionDeniedError|SecurityError/i.test(nombre)) {
+          estado('Permiso de cámara denegado. Actívalo en el navegador o escribe el código a mano.');
+        } else if (/NotFoundError|DevicesNotFoundError|OverconstrainedError/i.test(nombre)) {
+          estado('No se ha encontrado una cámara disponible. Escribe el código a mano.');
+        } else if (/NotReadableError|TrackStartError|AbortError/i.test(nombre)) {
+          estado('La cámara está ocupada. Ciérrala en otra app e inténtalo de nuevo.');
+        } else {
+          estado('No se pudo abrir la cámara. Escribe el código a mano.');
+        }
+        setTimeout(() => terminar(null), 2600);
+      }
+    })();
+  });
+}
+
 
 function microNumero(x) {
   const v = Number(x);
@@ -135,141 +357,6 @@ export function soportaCodigos() {
 }
 
 const limpiarCodigo = valor => String(valor || '').replace(/[^0-9A-Za-z]/g, '');
-
-// Escanea con la cámara hasta leer un código o agotar `tiempo` (ms).
-// Devuelve el código o null; nunca lanza: la UI ofrecerá escribirlo a mano.
-export async function escanearCodigo({ tiempo = ESCANER_CONFIG.TIEMPO_MAXIMO } = {}) {
-  if (!soportaCodigos()) return null;
-
-  let video = null;
-  let stream = null;
-  let frame = 0;
-  let timer = 0;
-  let listo = false;
-  let ultimoCodigo = null;
-  let ultimoTiempo = 0;
-
-  // Apaga la cámara y retira el <video> pase lo que pase.
-  function limpiar() {
-    if (frame) cancelAnimationFrame(frame);
-    if (timer) clearTimeout(timer);
-    if (stream) {
-      try { stream.getTracks().forEach(t => t.stop()); } catch (_) { /* nada */ }
-      stream = null;
-    }
-    if (video) {
-      try {
-        video.pause();
-        video.srcObject = null;
-        video.remove();
-      } catch (_) { /* nada */ }
-      video = null;
-    }
-  }
-
-  return new Promise(resolve => {
-    const terminar = valor => {
-      if (listo) return;
-      listo = true;
-      limpiar();
-      resolve(valor);
-    };
-
-    const duracion = Math.max(0, Number(tiempo) || 0);
-    timer = setTimeout(() => terminar(null), duracion);
-
-    (async () => {
-      try {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          terminar(null);
-          return;
-        }
-
-        const s = await navigator.mediaDevices.getUserMedia({
-          video: ESCANER_CONFIG.VIDEO_CONSTRAINTS,
-          audio: false,
-        });
-        // Si venció el tiempo pidiendo permiso, apagamos la cámara igualmente.
-        if (listo) { s.getTracks().forEach(t => t.stop()); return; }
-        stream = s;
-
-        video = document.createElement('video');
-        video.autoplay = true;
-        video.muted = true;
-        video.playsInline = true;
-        video.setAttribute('playsinline', '');
-        // Fuera de pantalla en vez de display:none: algunos motores no entregan
-        // fotogramas si el vídeo está completamente oculto.
-        video.style.position = 'fixed';
-        video.style.left = '-9999px';
-        video.style.top = '0';
-        video.style.width = '1px';
-        video.style.height = '1px';
-        video.style.opacity = '0';
-        video.style.pointerEvents = 'none';
-        document.body.appendChild(video);
-        video.srcObject = stream;
-        
-        try {
-          await video.play();
-        } catch (e) {
-          console.warn('[escaner] video.play() falló:', e);
-          terminar(null);
-          return;
-        }
-        
-        if (listo) return;
-
-        // Esperar a que el vídeo tenga dimensiones reales
-        await new Promise(r => {
-          if (video.videoWidth > 0 && video.videoHeight > 0) {
-            r();
-          } else {
-            video.onloadedmetadata = () => r();
-            // Fallback por si no dispara el evento
-            setTimeout(r, 500);
-          }
-        });
-        if (listo) return;
-
-        const detector = new window.BarcodeDetector({ formats: FORMATOS });
-        const limite = Date.now() + duracion;
-
-        const barrer = async () => {
-          if (listo) return;
-          if (Date.now() >= limite) { terminar(null); return; }
-          try {
-            const hallazgos = await detector.detect(video);
-            if (listo) return;
-            if (hallazgos && hallazgos.length) {
-              const codigo = String(hallazgos[0].rawValue || hallazgos[0].raw_data || '').trim();
-              if (codigo) {
-                const ahora = Date.now();
-                // Evitar duplicados en ventana corta
-                if (codigo === ultimoCodigo && ahora - ultimoTiempo < ESCANER_CONFIG.INTERVALO_DEDUP) {
-                  // Duplicado reciente: ignorar y seguir escaneando
-                } else {
-                  ultimoCodigo = codigo;
-                  ultimoTiempo = ahora;
-                  terminar(codigo);
-                  return;
-                }
-              }
-            }
-          } catch (_) {
-            // Un fotograma fallido no aborta el escaneo.
-          }
-          frame = requestAnimationFrame(barrer);
-        };
-        frame = requestAnimationFrame(barrer);
-      } catch (e) {
-        console.warn('[escaner] Error iniciando cámara:', e);
-        // Sin permiso, sin cámara o sin vídeo: devolvemos null sin ruido.
-        terminar(null);
-      }
-    })();
-  });
-}
 
 const redondear = valor => {
   const x = Number(valor);

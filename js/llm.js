@@ -36,8 +36,8 @@ export const PROVEEDORES = {
     nombre: 'Google Gemini', icono: '🔷', tipo: 'gemini',
     claveUrl: 'https://aistudio.google.com/apikey',
     claveEjemplo: 'AIza…',
-    modelos: ['gemini-2.0-flash', 'gemini-2.0-flash-lite', 'gemini-1.5-flash', 'gemini-1.5-pro'],
-    defecto: 'gemini-2.0-flash',
+    modelos: ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-flash-latest'],
+    defecto: 'gemini-3.5-flash',
   },
   anthropic: {
     nombre: 'Anthropic Claude', icono: '🟠', tipo: 'anthropic',
@@ -250,29 +250,39 @@ export async function probar(cfg = leerConfig()) {
 /**
  * Analiza una imagen de comida usando el proveedor configurado (si soporta visión)
  * o la IA del servidor de DanTal.
- * @param {object} o
- * @param {string} o.dataUrl  Imagen en data URL base64 (data:image/...;base64,...)
- * @param {string} o.contexto  Contexto opcional del usuario
- * @param {object} [o.cfg]  Configuración; por defecto, la guardada.
+ * Acepta el contrato canónico `{ dataUrl, contexto, cfg }` y, por compatibilidad,
+ * también una cadena `data:image/...;base64,...` directamente.
+ * @param {object|string} entrada
  * @returns {Promise<{ok:boolean, alimentos?:Array, comida?:string, notasGenerales?:string, error?:string, fuente?:string}>}
  */
-export async function analizarImagen({ dataUrl, contexto = '', cfg = leerConfig() } = {}) {
-  console.log('[llm.js] analizarImagen recibido dataUrl:', dataUrl?.substring(0, 50) + '...', 'type:', typeof dataUrl, 'startsWith data:', dataUrl?.startsWith('data:'));
-  if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) {
-    console.error('[llm.js] VALIDACIÓN FALLÓ: dataUrl =', dataUrl);
-    return { ok: false, error: 'Imagen inválida: se requiere data URL base64.' };
+export async function analizarImagen(entrada = {}) {
+  let dataUrl = '';
+  let contexto = '';
+  let cfg = leerConfig();
+  if (typeof entrada === 'string') {
+    dataUrl = entrada;
+  } else if (entrada && typeof entrada === 'object') {
+    dataUrl = typeof entrada.dataUrl === 'string' ? entrada.dataUrl : '';
+    contexto = String(entrada.contexto || '');
+    cfg = entrada.cfg || leerConfig();
   }
 
-  const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
-  if (!mimeMatch) return { ok: false, error: 'Formato de imagen inválido.' };
+  const mimeMatch = dataUrl.match(/^data:([^;]+);base64,([\s\S]+)$/);
+  if (!mimeMatch) {
+    console.warn('[llm.js] imagen rechazada: no es una data URL base64 válida');
+    return { ok: false, error: 'Imagen inválida: se requiere data URL base64.' };
+  }
   const mimeType = mimeMatch[1];
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(mimeType)) {
+    console.warn('[llm.js] imagen rechazada: MIME no admitido =', mimeType);
     return { ok: false, error: 'Tipo de imagen no admitido. Use JPEG, PNG o WebP.' };
   }
-  const base64 = dataUrl.split(',')[1];
+  const base64 = mimeMatch[2];
   if (!base64 || base64.length > 1000000) {
+    console.warn('[llm.js] imagen rechazada: longitud base64 =', base64 ? base64.length : 0);
     return { ok: false, error: 'Imagen demasiado grande. Máximo ~1 MB en base64.' };
   }
+  console.log('[llm.js] imagen válida: MIME=' + mimeType + ', base64 length=' + base64.length);
 
   const SISTEMA_VISION = [
     'Eres DanTal, analizador nutricional de comidas por fotografía.',

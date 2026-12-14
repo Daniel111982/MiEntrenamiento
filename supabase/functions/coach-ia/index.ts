@@ -145,9 +145,9 @@
      if (!clave) return json({ error: 'Falta la clave de IA del servidor.' }, 503);
 
      const modelos = [
-       Deno.env.get('IA_MODELO') || 'gemini-1.5-flash',
-       'gemini-1.5-flash-8b',
-       'gemini-2.0-flash-lite-preview-02-05',
+       Deno.env.get('IA_MODELO') || 'gemini-3.5-flash-lite',
+       'gemini-3.5-flash',
+       'gemini-2.5-flash',
      ];
 
      // MODO VISIÓN: análisis de imagen de comida

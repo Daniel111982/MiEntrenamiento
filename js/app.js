@@ -84,7 +84,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.34'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.35'; // versión de la app (ver VERSIONES/HISTORIAL.md)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -10737,9 +10737,8 @@ document.addEventListener('click', async ev => {
       guardar(); render(); toast('Marcas de la compra quitadas');
       break;
     case 'escanear': {
-      toast('Abriendo la cámara…');
       const codigo = await escanearCodigo();
-      if (!codigo) { toast('No he leído ningún código. Escríbelo a mano.', { ms: 6000 }); break; }
+      if (!codigo) { toast('No se ha leído ningún código. Puedes escribirlo abajo a mano.', { ms: 6000 }); break; }
       toast('Código leído. Buscando el producto…');
       avisarEscaneo(await buscarCodigoEscaneado(codigo));
       render();

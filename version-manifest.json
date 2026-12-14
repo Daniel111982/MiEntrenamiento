@@ -1,9 +1,26 @@
 {
-  "appVersion": "2.34",
-  "swVersion": "dantal-v10.12",
+  "appVersion": "2.35",
+  "swVersion": "dantal-v10.13",
   "releaseDate": "2026-12-14",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.35",
+      "swVersion": "dantal-v10.13",
+      "date": "2026-12-14",
+      "type": "fix",
+      "title": "Cámara Mágica: contrato de imagen corregido + Escáner: cámara visible en directo",
+      "changes": [
+        "Cámara Mágica: corregido el contrato roto que causaba «Imagen inválida: se requiere data URL base64» (foto-comida enviaba una cadena y llm.js esperaba {dataUrl})",
+        "Cámara Mágica: analizarImagen acepta el contrato canónico {dataUrl} y, por compatibilidad, una cadena; validación única de MIME, base64 y tamaño",
+        "Cámara Mágica: compresión progresiva para garantizar que la imagen no supera el límite de 1 MB en base64 que valida coach-ia",
+        "Cámara Mágica: los alimentos reconocidos se enlazan automáticamente con el catálogo local para calcular totales con el motor existente",
+        "Edge Function coach-ia: modelos actualizados a identificadores vigentes con visión (gemini-3.5-flash-lite, gemini-3.5-flash, gemini-2.5-flash)",
+        "Escáner: la cámara ya se muestra en pantalla con guía de encuadre, estado y botones de cancelar/escribir a mano",
+        "Escáner: apertura robusta con reintentos de restricciones (environment → simple → cualquier cámara), espera a dimensiones reales y liberación de recursos",
+        "Escáner: detección continua cada 220 ms, supresión de lecturas duplicadas, formatos EAN/UPC existentes y mensajes claros de permiso/cámara"
+      ]
+    },
     {
       "version": "2.34",
       "swVersion": "dantal-v10.12",

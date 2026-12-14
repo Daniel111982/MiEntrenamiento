@@ -4,12 +4,12 @@
 //  - La cámara solo se abre cuando la persona pulsa el botón. La imagen vive
 //    en memoria (blob + object URL) y se libera al descartar, cancelar,
 //    reemplazar, cerrar o guardar. Nunca se escribe en localStorage/IndexedDB.
-//  - El contrato actual de coach-ia (y de llm.js) transporta SOLO texto. No
-//    existe servicio de visión autorizado: este módulo NO simula un análisis,
-//    NO envía la imagen y NO inventa alimentos ni cantidades. Si en el futuro
-//    se autoriza un backend multimodal, basta con pasar `analizarImagen` desde
-//    app.js; mientras tanto el paso de IA informa de la limitación y permite
-//    identificar los alimentos a mano.
+//  - El análisis con IA solo se ejecuta tras marcar la autorización. La imagen
+//    se envía como data URL base64 ({ dataUrl }) al proveedor propio configurado
+//    y, solo si este falla, a la IA del servidor (coach-ia, modo visión). Este
+//    módulo NO simula un análisis, NO inventa alimentos ni cantidades y NO guarda
+//    la imagen. Si la IA falla o no está disponible, permite identificar los
+//    alimentos a mano sin perder el borrador.
 //  - Todos los cálculos salen de alimentos.js: macrosDe, macrosEntrada,
 //    microsEntrada, sumarMacros, sumarMicros y aporteNutricional (clasificación
 //    de lo declarado, sin calcular).
@@ -23,6 +23,9 @@ export const MAX_BYTES = 12 * 1024 * 1024;
 export const TIPOS_PERMITIDOS = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_LADO = 1400;
 const CALIDAD = 0.82;
+// La Edge Function valida un máximo de 1.000.000 caracteres base64. Se deja
+// margen para que la imagen siempre pase la validación del servidor.
+const LIMITE_BASE64 = 980000;
 const MACROS = [
   ['kcal', 'Energía', 'kcal'], ['prot', 'Proteínas', 'g'], ['carbs', 'Hidratos', 'g'],
   ['grasa', 'Grasas', 'g'], ['fibra', 'Fibra', 'g'],
@@ -65,8 +68,8 @@ export function validarImagen(file) {
   return { ok: true };
 }
 
-function imageBitmapALienzo(bitmap) {
-  const escala = Math.min(1, MAX_LADO / Math.max(bitmap.width || 1, bitmap.height || 1));
+function imageBitmapALienzo(bitmap, lado = MAX_LADO) {
+  const escala = Math.min(1, lado / Math.max(bitmap.width || 1, bitmap.height || 1));
   const w = Math.max(1, Math.round((bitmap.width || 1) * escala));
   const h = Math.max(1, Math.round((bitmap.height || 1) * escala));
   const canvas = document.createElement('canvas');
@@ -78,13 +81,13 @@ function imageBitmapALienzo(bitmap) {
   return canvas;
 }
 
-function canvasABlob(canvas) {
+function canvasABlob(canvas, calidad = CALIDAD) {
   return new Promise((resolve, reject) => {
     if (canvas.toBlob) {
-      canvas.toBlob(b => b ? resolve(b) : reject(new Error('No se pudo comprimir la imagen.')), 'image/jpeg', CALIDAD);
+      canvas.toBlob(b => b ? resolve(b) : reject(new Error('No se pudo comprimir la imagen.')), 'image/jpeg', calidad);
     } else {
       try {
-        const data = canvas.toDataURL('image/jpeg', CALIDAD);
+        const data = canvas.toDataURL('image/jpeg', calidad);
         const bin = atob(data.split(',')[1]);
         const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
         resolve(new Blob([bytes], { type: 'image/jpeg' }));
@@ -109,20 +112,20 @@ async function bitmapDesdeArchivo(file) {
 // Convierte un Blob a data URL (base64) usando FileReader.
 function blobADataUrl(blob) {
   return new Promise((resolve, reject) => {
-    if (!blob || !(blob instanceof Blob)) {
-      reject(new Error('blobADataUrl: argumento no es un Blob válido'));
+    if (!blob || !(blob instanceof Blob) || blob.size === 0) {
+      reject(new Error('No hay una imagen válida para convertir.'));
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       const result = reader.result;
-      if (typeof result === 'string' && result.startsWith('data:')) {
+      if (typeof result === 'string' && /^data:image\/[a-z+.-]+;base64,/.test(result)) {
         resolve(result);
       } else {
-        reject(new Error('FileReader no generó data URL válida'));
+        reject(new Error('No se pudo generar la data URL de la imagen.'));
       }
     };
-    reader.onerror = () => reject(new Error('FileReader error: ' + reader.error?.message || 'desconocido'));
+    reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
     reader.readAsDataURL(blob);
   });
 }
@@ -130,15 +133,49 @@ function blobADataUrl(blob) {
 // Fallback: convierte una object URL (blob:...) a data URL vía fetch + FileReader.
 async function objectUrlADataUrl(objectUrl) {
   if (!objectUrl || typeof objectUrl !== 'string' || !objectUrl.startsWith('blob:')) {
-    throw new Error('objectUrlADataUrl: URL no válida (esperado blob:)');
+    throw new Error('La dirección temporal de la imagen no es válida.');
   }
   const resp = await fetch(objectUrl);
-  if (!resp.ok) throw new Error('No se pudo leer la object URL: ' + resp.status);
+  if (!resp.ok) throw new Error('No se pudo leer la imagen temporal.');
   const blob = await resp.blob();
   if (!blob || !(blob instanceof Blob) || blob.size === 0) {
-    throw new Error('objectUrlADataUrl: blob vacío o inválido');
+    throw new Error('La imagen temporal está vacía.');
   }
   return blobADataUrl(blob);
+}
+
+function longitudBase64(dataUrl) {
+  const i = String(dataUrl || '').indexOf(',');
+  return i >= 0 ? String(dataUrl).length - i - 1 : 0;
+}
+
+// Genera una data URL JPEG que cumple el límite de la Edge Function. Si la
+// compresión inicial se pasa del límite, recompone la imagen con menos lado y
+// calidad en lugar de enviar algo que el servidor rechazaría.
+async function dataUrlParaIA(blob) {
+  let dataUrl = await blobADataUrl(blob);
+  if (longitudBase64(dataUrl) <= LIMITE_BASE64) return dataUrl;
+
+  const intentos = [
+    { lado: 1200, calidad: 0.75 },
+    { lado: 1000, calidad: 0.66 },
+    { lado: 820, calidad: 0.55 },
+  ];
+  let bitmap = null;
+  try {
+    bitmap = await bitmapDesdeArchivo(blob);
+    for (const intento of intentos) {
+      const reducido = await canvasABlob(imageBitmapALienzo(bitmap, intento.lado), intento.calidad);
+      const candidato = await blobADataUrl(reducido);
+      if (longitudBase64(candidato) <= LIMITE_BASE64) return candidato;
+    }
+  } catch (_) {
+    // Si no se puede recomprimir, se devuelve la mejor opción disponible y la
+    // validación posterior dará un mensaje claro.
+  } finally {
+    if (bitmap?.close) bitmap.close();
+  }
+  return dataUrl;
 }
 
 // Devuelve un blob comprimido y una object URL. El llamador es responsable de
@@ -379,7 +416,7 @@ function renderPaso() {
       <p class="tenue">${esc(ui.foto?.origen || '')} · ${fmtNum(ui.foto?.bytes || 0)} bytes tras comprimir · solo en memoria.</p>
       <label class="fc-consent"><input type="checkbox" data-fc-a="consentir"${ui.consentido ? ' checked' : ''}>
         Autorizo enviar esta imagen a un servicio externo de IA para analizarla.</label>
-      <p class="tenue">El contrato actual de <b>coach-ia</b> acepta solo texto: no hay servicio de visión autorizado y todavía no se enviará ninguna imagen.</p>
+      <p class="tenue">El análisis con IA estima los alimentos visibles y los gramos; después podrás corregirlos. Los totales se calculan con el catálogo y el motor de la app, no con la estimación de la IA.</p>
       ${enLinea ? '' : '<p class="aviso">⚠️ Sin conexión: el análisis con IA requiere red. Puede identificar los alimentos a mano sin perder la foto todavía.</p>'}
       ${error}
       ${acciones(`
@@ -393,7 +430,7 @@ function renderPaso() {
   if (ui.paso === 'editar') {
     if (!ui.borrador.ingredientes.length) ui.borrador.ingredientes.push(filaVacia());
     api.modal(`<h2>Revisa y corrige antes de guardar</h2>
-      <p class="tenue">El servicio de visión aún no está disponible, así que no se han propuesto alimentos automáticamente. Identifique los visibles, corrija gramos y añada los ingredientes ocultos que conozca. El Diario no se modifica hasta confirmar.</p>
+      <p class="tenue">La IA ha hecho una estimación visual. Revisa los alimentos, corrige los gramos y añade los ingredientes ocultos que conozcas. Los nutrientes salen del catálogo; el Diario no se modifica hasta confirmar.</p>
       ${error}
       <form id="formFotoComida" class="fc-form">
         <label>Comida <select name="comida">${opcionesComida(ui.borrador.comida)}</select></label>
@@ -482,13 +519,34 @@ async function iniciarCamara() {
     ui.paso = 'elegir'; renderPaso(); return;
   }
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      });
+    } catch (err) {
+      if (/Overconstrained|NotFound|NotReadable/i.test(String(err?.name || ''))) {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      } else {
+        throw err;
+      }
+    }
     if (!ui || ui.paso !== 'camara') { stream.getTracks().forEach(t => t.stop()); return; }
     ui.stream = stream;
     const video = document.getElementById('fcVideo');
     if (!video) { stream.getTracks().forEach(t => t.stop()); return; }
     video.srcObject = stream;
     await video.play();
+    // Esperar a que haya imagen real antes de permitir capturar.
+    await new Promise(r => {
+      if (video.videoWidth > 0 && video.videoHeight > 0) return r();
+      let hecho = false;
+      const fin = () => { if (hecho) return; hecho = true; clearTimeout(t); r(); };
+      video.addEventListener('loadedmetadata', fin, { once: true });
+      video.addEventListener('canplay', fin, { once: true });
+      const t = setTimeout(fin, 2500);
+    });
     if (ui) ui.video = video;
   } catch (err) {
     if (!ui) return;
@@ -535,50 +593,56 @@ async function analizar() {
       throw new Error('Imagen demasiado grande para análisis (>12 MB).');
     }
 
-    // Convertir blob a data URL para enviar a la IA
-    // Método principal: FileReader.readAsDataURL
-    // Fallback: fetch object URL y convertir a base64
-    console.log('[foto-comida] analizar: blob size=', ui.foto.blob.size, 'type=', mime, 'url=', ui.foto?.url ? 'presente' : 'ausente');
+    // Convertir el blob a una data URL válida y dentro del límite del servidor.
+    // Método principal: FileReader.readAsDataURL.
+    // Fallback: leer la object URL y convertirla a base64.
     let dataUrl;
     try {
-      dataUrl = await blobADataUrl(ui.foto.blob);
+      dataUrl = await dataUrlParaIA(ui.foto.blob);
     } catch (e) {
-      console.warn('[foto-comida] FileReader falló, intentando fallback con object URL:', e.message);
+      console.warn('[foto-comida] no se pudo convertir el blob; probando object URL');
       if (ui.foto?.url && ui.foto.url.startsWith('blob:')) {
         dataUrl = await objectUrlADataUrl(ui.foto.url);
       } else {
         throw e;
       }
     }
-    // Validación estricta del dataUrl resultante
-    if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) {
-      throw new Error('No se pudo generar data URL válida (formato inesperado).');
+    // Validación estricta del dataUrl resultante (mismo contrato que coach-ia).
+    const mimeMatch = dataUrl.match(/^data:([^;]+);base64,([\s\S]+)$/);
+    if (!mimeMatch) {
+      throw new Error('No se pudo preparar la imagen en el formato que espera la IA.');
     }
-    const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
-    if (!mimeMatch || !['image/jpeg', 'image/png', 'image/webp'].includes(mimeMatch[1])) {
-      throw new Error('data URL generada tiene MIME no válido: ' + (mimeMatch ? mimeMatch[1] : 'ninguno'));
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(mimeMatch[1])) {
+      throw new Error('La imagen preparada tiene un formato no admitido: ' + mimeMatch[1]);
     }
-    const base64Part = dataUrl.split(',')[1] || '';
-    if (base64Part.length > 1000000) {
-      throw new Error('data URL generada supera el límite de 1 MB (base64).');
+    if (mimeMatch[2].length > 1000000) {
+      throw new Error('La imagen sigue siendo demasiado grande para la IA. Prueba con otra foto.');
     }
-    console.log('[foto-comida] dataUrl OK: MIME=' + mimeMatch[1] + ', base64 length=' + base64Part.length);
+    console.log('[foto-comida] imagen preparada: MIME=' + mimeMatch[1] + ', base64 length=' + mimeMatch[2].length);
 
-    console.log('[foto-comida] Llamando a api.analizarImagen...');
-    const resultado = await api.analizarImagen(dataUrl);
+    // Contrato único con llm.js: objeto { dataUrl } (no una cadena suelta).
+    const resultado = await api.analizarImagen({ dataUrl });
     if (!resultado?.ok || !Array.isArray(resultado.alimentos)) {
       throw new Error(resultado?.error || 'El analizador no ha devuelto una lista de alimentos válida.');
     }
 
-    // Convertir respuesta de IA al formato interno
-    ui.borrador.ingredientes = resultado.alimentos.map(p => ({
-      alimentoId: '', // Se resolverá al buscar en catálogo
-      nombre: texto(p.nombre),
-      gramos: p.gramos && p.gramos > 0 ? String(p.gramos) : '',
-      confianza: CONFIANZAS.some(c => c[0] === p.confianza) ? p.confianza : 'probable',
-      cantidadTipo: CANTIDADES.some(c => c[0] === p.cantidadTipo) ? p.cantidadTipo : 'estimada',
-    }));
-
+    // Convertir la respuesta de IA al formato interno. Si el alimento existe en
+    // el catálogo local se enlaza automáticamente para que el motor nutricional
+    // calcule los totales sin obligar a corregir cada fila.
+    ui.borrador.ingredientes = resultado.alimentos.map(p => {
+      const encontrado = resolverNombre(p.nombre);
+      return {
+        alimentoId: encontrado?.id || '',
+        nombre: encontrado?.nombre || texto(p.nombre),
+        gramos: p.gramos && p.gramos > 0 ? String(p.gramos) : '',
+        confianza: CONFIANZAS.some(c => c[0] === p.confianza) ? p.confianza : 'probable',
+        cantidadTipo: CANTIDADES.some(c => c[0] === p.cantidadTipo) ? p.cantidadTipo : 'estimada',
+      };
+    });
+    if (!ui.borrador.ingredientes.length) {
+      ui.borrador.ingredientes.push(filaVacia());
+      ui.error = 'La IA no ha reconocido alimentos con claridad. Añádelos a mano o prueba otra foto.';
+    }
     // Si la IA sugiere una comida, usarla por defecto
     if (resultado.comida && COMIDAS[resultado.comida] && !ui.borrador.comida) {
       ui.borrador.comida = resultado.comida;

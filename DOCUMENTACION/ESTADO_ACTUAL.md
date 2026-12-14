@@ -2,7 +2,7 @@
 
 ## Proyecto y entorno
 - **Proyecto:** DANTAL / MiEntrenamiento (PWA estática en HTML, CSS, JavaScript ES6 y Supabase).
-- **Versión de referencia:** `APP_VERSION` 2.34 · Caché Service Worker `dantal-v10.12` (publicada 2026-12-14).
+- **Versión de referencia:** `APP_VERSION` 2.35 · Caché Service Worker `dantal-v10.13` (publicada 2026-12-14).
 - **Publicación:** `https://dantal-app.pages.dev/` y GitHub Pages.
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `commit`, `push` ni publicación sin autorización expresa).
 
@@ -277,6 +277,25 @@
   4. Revisar edición: catálogo autocompleta `alimentoId`, totales con motor `alimentos.js`.
   5. Confirmar → verificar entrada en Diario con `origen:'analisis_fotografico'`.
   6. Verificar Coach IA textual sigue funcionando tras ampliación `coach-ia`.
+
+### Corrección real Cámara Mágica + Escáner visible (2026-12-14, v2.35 / dantal-v10.13)
+- **Causa raíz de «Imagen inválida: se requiere data URL base64»:** `js/foto-comida.js` llamaba a `api.analizarImagen(dataUrl)` con una **cadena**, mientras que `js/llm.js` esperaba un **objeto** `{ dataUrl }`. Al desestructurar la cadena, `dataUrl` quedaba `undefined` y saltaba la validación antes de cualquier petición.
+- **Contrato único corregido:** `foto-comida.js` envía `{ dataUrl }`; `llm.js` acepta el objeto canónico y también una cadena por compatibilidad; `nube.js` envía exactamente `{ imagen: dataUrl }` a `coach-ia`; la Edge Function valida `data:image/...;base64,...`.
+- **Imagen:** compresión progresiva si el base64 supera el límite de la Edge Function; validación de MIME, contenido y longitud; sin imprimir base64 ni imágenes en consola (solo MIME y longitud).
+- **Catálogo:** los alimentos que devuelve la IA se enlazan automáticamente con `alimentos.js` cuando el nombre coincide; los totales siguen saliendo del motor nutricional existente.
+- **Edge Function `coach-ia`:** modelos sustituidos por identificadores vigentes con visión (`gemini-3.5-flash-lite`, `gemini-3.5-flash`, `gemini-2.5-flash`), manteniendo `IA_CLAVE` solo como secreto del servidor y la validación estricta.
+- **Escáner:** la cámara ya **se muestra en directo** en un overlay a pantalla completa con marco de encuadre, estado, botón Cancelar y botón «Escribir a mano». Apertura con reintentos de restricciones, espera a `videoWidth/videoHeight`, `playsinline`, `muted`, `autoplay`, detección cada 220 ms, supresión de duplicados y liberación de pistas al cerrar.
+- **Archivos modificados:** `js/foto-comida.js`, `js/llm.js`, `js/nube.js`, `js/escaner.js`, `js/app.js`, `css/estilos.css`, `supabase/functions/coach-ia/index.ts`, `sw.js`, `index.html`, `version-manifest.json`, este documento.
+- **Pruebas ejecutadas en esta sesión:**
+  - ✅ Sintaxis `node --check` en todos los módulos modificados.
+  - ✅ Prueba real contra el `coach-ia` **desplegado** con un usuario temporal (creado y borrado): el endpoint responde `401` sin JWT, pero con JWT y `{imagen}` devuelve `400 {"error":"No hay nada que preguntar."}`. **Esto demuestra que la versión desplegada sigue siendo la antigua, solo texto: el código con visión del repositorio no se ha desplegado todavía.**
+  - ✅ Navegador local, código servido sin caché del service worker: `analizarImagen` acepta tanto la cadena como `{dataUrl}` válidos (ambos llegan a la petición), rechaza MIME no admitido con su mensaje específico y conserva la lista actualizada de modelos Gemini.
+  - ✅ Cámara Mágica de extremo a extremo con la UI real (archivo JPEG generado en el navegador y respuesta del proveedor **simulada solo para la prueba**, no Gemini real): previsualización → autorización → data URL `image/jpeg` (~12 000 caracteres base64) → filas enlazadas a `arroz-blanco` y `pollo-pechuga` → totales calculados por el motor (393 kcal) → cancelado sin guardar.
+  - ✅ Escáner con cámara y detector simulados (no hay cámara física): overlay visible con vídeo, marco, estado, botones «Cancelar» y «Escribir a mano»; detección cada 220 ms; 3.er fotograma leído → «Código leído: …» → overlay cerrado y devuelve el código; «Cancelar» cierra al instante, restaura el scroll y muestra el aviso de escritura manual.
+  - ✅ Rutas `#`, `#nutricion/foto-comida`, `#nutricion/escaner`, `#nutricion/ia` y `#ajustes` cargan sin errores de consola.
+  - ⚠️ No hay cámara física ni clave de Supabase Management en este entorno: no se puede validar una foto/lectura real ni desplegar la Edge Function desde aquí.
+- **Acción pendiente imprescindible para producción:** desplegar `supabase/functions/coach-ia/index.ts` con visión (`supabase functions deploy coach-ia` o desde el Dashboard). Sin ese despliegue, la ruta de servidor seguirá sin analizar imágenes; la clave Gemini propia del usuario sí usa el código nuevo del navegador.
+- **Validación pendiente en Android real:** abrir la PWA publicada, comprobar que la previsualización del escáner se ve y que «Analizar con IA» ya no muestra el error de data URL; después verificar alimentos, edición y guardado en Diario.
 
 ### Corrección Cámara Mágica + Escáner (2026-12-14, v2.34 / dantal-v10.12)
 - **Cámara Mágica:**

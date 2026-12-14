@@ -180,12 +180,16 @@ export async function consultarCoachIA({ mensajes = [], contexto = '' } = {}) {
 // Envía la imagen (data URL base64) a la Edge Function coach-ia en modo visión.
 // Devuelve { alimentos: [{nombre, gramos, confianza, cantidadTipo, notas}], comida, notasGenerales }.
 export async function analizarImagenComida(dataUrl) {
-  console.log('[nube.js] analizarImagenComida recibido dataUrl:', dataUrl?.substring(0, 50) + '...', 'type:', typeof dataUrl, 'startsWith data:', dataUrl?.startsWith('data:'));
   if (!haySesionNube()) throw new Error('Entra con tu cuenta para usar el análisis por foto.');
-  if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) {
-    console.error('[nube.js] VALIDACIÓN FALLÓ: dataUrl =', dataUrl);
-    throw new Error('Imagen inválida: se requiere data URL base64.');
+  const m = String(dataUrl || '').match(/^data:([^;]+);base64,([\s\S]+)$/);
+  if (!m) throw new Error('Imagen inválida: se requiere data URL base64.');
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(m[1])) {
+    throw new Error('Tipo de imagen no admitido. Use JPEG, PNG o WebP.');
   }
+  if (!m[2] || m[2].length > 1000000) {
+    throw new Error('Imagen demasiado grande. Máximo ~1 MB en base64.');
+  }
+  console.log('[nube.js] enviando imagen a coach-ia: MIME=' + m[1] + ', base64 length=' + m[2].length);
   const res = await peticion('/functions/v1/coach-ia', {
     metodo: 'POST',
     cuerpo: { imagen: dataUrl },
