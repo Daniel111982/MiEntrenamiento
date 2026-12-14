@@ -1,9 +1,25 @@
 {
-  "appVersion": "2.35",
-  "swVersion": "dantal-v10.13",
+  "appVersion": "2.36",
+  "swVersion": "dantal-v10.14",
   "releaseDate": "2026-12-14",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.36",
+      "swVersion": "dantal-v10.14",
+      "date": "2026-12-14",
+      "type": "feature",
+      "title": "Integración definitiva del catálogo de 220 recetas",
+      "changes": [
+        "Catálogo unificado de 220 recetas activas: 3 UniTools (gazpacho, tortilla, paella) + 7 BML activas + 210 nuevas",
+        "210 nuevas recetas distribuidas en 7 categorías × 30: desayuno, comida, snack, pre_entreno, post_entreno, cena, postres_saludables",
+        "Eliminadas 8 recetas base antiguas, 181 UniTools descartadas y 18 BML pendientes del catálogo activo (protegidas en backup)",
+        "Filtrado RECETAS_IMPORTADAS: 394 → 213 recetas (3 UniTools requeridas + 210 nuevas)",
+        "RECETAS en alimentos.js: base vacía + 213 importadas normalizadas + 7 BML activas = 220 exactas",
+        "Guards en categoriasEnEspanol y filtrado undefined para robustez",
+        "Backups verificados y copia externa completa con hashes SHA256"
+      ]
+    },
     {
       "version": "2.35",
       "swVersion": "dantal-v10.13",

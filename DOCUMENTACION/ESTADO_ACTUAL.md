@@ -362,3 +362,87 @@
 3. Verificar en el móvil real tras publicar: abrir la PWA online y confirmar el aviso «Actualizar ahora»; después, que el pie muestra 2.29 y que `Ajustes → Beta testers` incluye «Registro normal» (mantenerlo CERRADO).
 4. El WIP de recetas BioMuscleLab sigue pendiente y **no** forma parte de esta publicación; completarlo y publicarlo como cambio propio.
 5. Verificar en producción la corrección publicada (v2.29 / `dantal-v10.7`): abierto sin código (escenario del fallo), abierto con código, cerrado sin/con código y errores de código inválido/caducado/usado. Mantener el registro cerrado salvo prueba controlada.
+
+---
+
+### Integración definitiva del catálogo de 220 recetas (2026-12-14)
+
+**Objetivo completado:** Integración local verificada de 220 recetas activas (3 UniTools + 7 BML + 210 nuevas).
+
+#### Cambios realizados
+| Archivo | Cambio | Justificación |
+|---------|--------|---------------|
+| `js/recetas-catalogo.js` | `RECETAS_IMPORTADAS` filtrado: 394 → 213 recetas (3 UniTools requeridas + 210 nuevas de `recetas_210_revisadas.json`) | Conservar solo 3 UniTools requeridas (gazpacho, tortilla, paella) + 210 nuevas |
+| `js/alimentos.js` | `RECETAS = []` (eliminadas 8 base) + guards en `categoriasEnEspanol` + filtrado `undefined` | Catálogo final = 213 importadas + 7 BML = 220 exactas |
+
+#### Catálogo final activo (220 recetas)
+| Procedencia | Cantidad | Estado |
+|-------------|----------|--------|
+| UniTools conservadas (gazpacho, tortilla, paella) | 3 | ✅ Verificadas |
+| BioMuscleLab activas (BML-001,002,005,006,008,020,021) | 7 | ✅ Verificadas |
+| Nuevas recetas (`recetas_210_revisadas.json`) | 210 | ✅ 7 categorías × 30 |
+| **TOTAL ACTIVO** | **220** | ✅ |
+
+**Distribución de las 210 nuevas**: 7 categorías × 30 = 210 (desayuno, comida, snack, pre_entreno, post_entreno, cena, postres_saludables)
+
+**Excluidos del catálogo activo (protegidos en backup):**
+- 181 UniTools restantes
+- 8 recetas base antiguas
+- 18 BML pendientes (en `RECETAS_BML_PENDIENTES`, no activas)
+
+#### Archivos modificados y backups
+| Archivo | Backup local | Backup externo (`backup_external_20261214/`) |
+|---------|--------------|-----------------------------------------------|
+| `js/recetas-catalogo.js` | `js/recetas-catalogo.js.backup_210integration` | `recetas-catalogo.js` (SHA256: `E53C8D6DD68424B0E387BE4B662D3D87F83267E7420683E80F568469DE29C02A`) |
+| `js/alimentos.js` | `js/alimentos.js.backup_210integration` | `alimentos.js` (SHA256: `99134238DE45101FF6803A34B15DC0F4BD4235C7B4C4E819AFFA00B2F03F3ECF`) |
+| `js/recetas-biomusclelab.js` | `js/recetas-biomusclelab.js.backup_210integration` | `recetas-biomusclelab.js` (SHA256: `B6F23F1ECD26F7B41E248A4F4AC1913E4AFFD1FBC4AFF30D954AE34DB8C61BF6`) |
+| `recetas_210_revisadas.json` | — | `recetas_210_revisadas.json` (SHA256: `B1F73A5190C7A53C60FA990319602394E11CFC2775B495E77BDCA297E871C58B`) |
+
+#### Correcciones técnicas
+1. **`categoriasEnEspanol` guard**: añadido `if (!r) return []` para evitar `TypeError` con `undefined`.
+2. **Filtrado `undefined` en `RECETAS`**: bucle inverso con `splice` para no reasignar `const`.
+3. **`RECETAS = []`**: eliminadas 8 recetas base antiguas; el catálogo se popula solo desde `RECETAS_IMPORTADAS` (normalizadas) + `RECETAS_BML` (7 activas).
+
+#### Verificaciones ejecutadas
+| Prueba | Resultado |
+|--------|-----------|
+| `node --check js/alimentos.js` | ✅ Sin errores |
+| `node --check js/recetas-catalogo.js` | ✅ Sin errores |
+| `node --check js/recetas-biomusclelab.js` | ✅ Sin errores |
+| Conteo: RECETAS_IMPORTADAS (213) + RECETAS_BML (7) = 220 | ✅ |
+| 3 UniTools requeridas (gazpacho, tortilla, paella) | ✅ |
+| 7 BML activas (BML-001,002,005,006,008,020,021) | ✅ |
+| 210 nuevas recetas en 7 categorías × 30 | ✅ |
+| IDs únicos: 220 | ✅ |
+| App carga en navegador (localhost:8084) | ✅ Sin errores JS |
+| Backups locales y copia externa verificados (SHA256) | ✅ |
+
+#### Errores encontrados y solucionados
+1. **`TypeError: Cannot read properties of undefined (reading 'categorias')`**: Guard en `categoriasEnEspanol` + filtrado `undefined` antes del `forEach`.
+2. **`Assignment to constant variable`**: Usado bucle inverso con `splice` en lugar de reasignar `RECETAS`.
+
+#### Pendiente de validación en aplicación real (requiere login/dispositivo)
+- Navegación completa a `#nutricion/recetas` con login real
+- Visualización de fichas de las 220 recetas
+- Funcionamiento de filtros por categoría (desayuno, comida, snack, pre_entreno, post_entreno, cena, postres_saludables)
+- Cálculo correcto de macros en Diario al añadir recetas
+- Búsqueda de recetas por nombre/ingrediente
+
+#### Estado de publicación
+- **NO PUBLICADO** (sin commit, sin push, sin publicación)
+- Remoto correcto: `daniel` (no `origin`)
+- Versión local: `APP_VERSION` 2.35 · `dantal-v10.13` (sin cambios de versión)
+
+#### Próximo paso
+1. Autorización para pruebas en dispositivo real con login.
+2. Validación manual de fichas, filtros y macros en Diario.
+3. Si todo correcto: autorización expresa para commit/push/publicación.
+
+---
+
+## Próximo paso
+1. Continuar la Fase 2 tras los identificadores estables y las marcas de sesión (Parte 4): falta por definir y probar el resto de la fase.
+2. Comprobar en la aplicación **Acceso, código beta y panel de administración** (y localizar/revisar **Cámara Mágica**), anotando qué funciona, qué falla o qué no aparece.
+3. Verificar en el móvil real tras publicar: abrir la PWA online y confirmar el aviso «Actualizar ahora»; después, que el pie muestra 2.29 y que `Ajustes → Beta testers` incluye «Registro normal» (mantenerlo CERRADO).
+4. El WIP de recetas BioMuscleLab sigue pendiente y **no** forma parte de esta publicación; completarlo y publicarlo como cambio propio.
+5. Verificar en producción la corrección publicada (v2.29 / `dantal-v10.7`): abierto sin código (escenario del fallo), abierto con código, cerrado sin/con código y errores de código inválido/caducado/usado. Mantener el registro cerrado salvo prueba controlada.

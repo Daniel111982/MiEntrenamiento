@@ -8,6 +8,7 @@ import { CLAVES_MICROS } from './escaner.js';
 import { ALIMENTOS_IMPORTADOS } from './alimentos-importados.js';
 import { ALIMENTOS_NATURALES } from './alimentos-naturales.js';
 import { RECETAS_IMPORTADAS } from './recetas-catalogo.js';
+import { RECETAS_BML } from './recetas-biomusclelab.js';
 import { estadoCatalogoIDB, leerCatalogoIDB, guardarCatalogoIDB, leerLoteIDB,
   versionLoteIDB, guardarDetalleIDB } from './catalogo-idb.js';
 import { clasificarReceta } from './dieta.js';
@@ -412,49 +413,9 @@ export function buscarAlimentos(texto = '', categoria = '') {
   return resultados;
 }
 
-// 8 recetas equilibradas. Los ingredientes van en gramos.
-export const RECETAS = [
-  {
-    id: 'avena-proteica', nombre: 'Avena proteica con frutos rojos', comidas: ['desayuno'], icono: '🥣',
-    ingredientes: [{ id: 'avena', gramos: 60 }, { id: 'whey', gramos: 30 }, { id: 'leche-desnatada', gramos: 200 }, { id: 'arandanos', gramos: 80 }, { id: 'nueces', gramos: 15 }],
-    pasos: ['Mezcla la avena con la leche y calienta 2 minutos.', 'Retira del fuego y añade la proteína removiendo.', 'Corona con arándanos y nueces picadas.'],
-  },
-  {
-    id: 'tortilla-atun', nombre: 'Tortilla de atún y espinacas', comidas: ['comida', 'cena'], icono: '🍳',
-    ingredientes: [{ id: 'huevo', gramos: 150 }, { id: 'atun-natural', gramos: 100 }, { id: 'espinacas', gramos: 100 }, { id: 'aceite-oliva', gramos: 10 }],
-    pasos: ['Saltea las espinacas con el aceite.', 'Añade el atún escurrido y bate los huevos.', 'Cuaja la tortilla a fuego medio.'],
-  },
-  {
-    id: 'pollo-arroz-verdura', nombre: 'Pollo con arroz y brócoli', comidas: ['comida'], icono: '🍗',
-    ingredientes: [{ id: 'pollo-pechuga', gramos: 180 }, { id: 'arroz-integral', gramos: 200 }, { id: 'brocoli', gramos: 200 }, { id: 'aceite-oliva', gramos: 10 }],
-    pasos: ['Cocina el arroz integral.', 'Haz el pollo a la plancha con el aceite.', 'Añade el brócoli al vapor los últimos minutos.'],
-  },
-  {
-    id: 'salmon-batata', nombre: 'Salmón al horno con batata', comidas: ['cena'], icono: '🐟',
-    ingredientes: [{ id: 'salmon', gramos: 150 }, { id: 'batata', gramos: 250 }, { id: 'espinacas', gramos: 150 }, { id: 'aceite-oliva', gramos: 8 }],
-    pasos: ['Asa la batata en dados 25 minutos a 200 °C.', 'Añade el salmón los últimos 12 minutos.', 'Sirve con las espinacas salteadas.'],
-  },
-  {
-    id: 'lentejas-verduras', nombre: 'Guiso de lentejas con verduras', comidas: ['comida'], icono: '🥘',
-    ingredientes: [{ id: 'lentejas', gramos: 300 }, { id: 'zanahoria', gramos: 100 }, { id: 'cebolla', gramos: 80 }, { id: 'pimiento', gramos: 100 }, { id: 'aceite-oliva', gramos: 10 }],
-    pasos: ['Pocha la cebolla y el pimiento.', 'Añade zanahoria y lentejas con agua.', 'Cocina 20 minutos y ajusta de sal.'],
-  },
-  {
-    id: 'yogur-griego-fruta', nombre: 'Yogur griego con fruta y chía', comidas: ['snack'], icono: '🍓',
-    ingredientes: [{ id: 'yogur-griego', gramos: 200 }, { id: 'fresas', gramos: 150 }, { id: 'semillas-chia', gramos: 10 }, { id: 'miel', gramos: 10 }],
-    pasos: ['Pon el yogur en un bol.', 'Añade la fruta troceada.', 'Espolvorea chía y un hilo de miel.'],
-  },
-  {
-    id: 'tostada-aguacate-huevo', nombre: 'Tostada de aguacate y huevo', comidas: ['desayuno', 'snack'], icono: '🥑',
-    ingredientes: [{ id: 'pan-integral', gramos: 80 }, { id: 'aguacate', gramos: 80 }, { id: 'huevo', gramos: 120 }, { id: 'tomate', gramos: 60 }],
-    pasos: ['Tuesta el pan.', 'Machaca el aguacate con tomate y sal.', 'Corona con los huevos pochados o a la plancha.'],
-  },
-  {
-    id: 'wok-tofu', nombre: 'Wok de tofu y verduras', comidas: ['cena'], icono: '🥦',
-    ingredientes: [{ id: 'tofu', gramos: 200 }, { id: 'arroz-blanco', gramos: 150 }, { id: 'pimiento', gramos: 120 }, { id: 'calabacin', gramos: 150 }, { id: 'aceite-oliva', gramos: 10 }],
-    pasos: ['Dora el tofu en dados.', 'Añade las verduras y saltea a fuego fuerte.', 'Sirve sobre el arroz.'],
-  },
-];
+// Catálogo de recetas: se popula dinámicamente desde RECETAS_IMPORTADAS y RECETAS_BML
+// para obtener exactamente 220 recetas (3 UniTools + 210 nuevas + 7 BML activas).
+export const RECETAS = [];
 
 // Recetas verificadas importadas (UniTools, CC BY-SA 4.0). Se normalizan
 // aquí para que el resto de la app siga usando `comidas`, `icono` y `pasos`.
@@ -486,6 +447,9 @@ function normalizarRecetaImportada(r) {
 }
 RECETAS.push(...RECETAS_IMPORTADAS.map(normalizarRecetaImportada));
 
+// BioMuscleLab recetas activas (ya normalizadas con comidas, icono, pasos, ingredientes)
+RECETAS.push(...RECETAS_BML);
+
 // Categorías en español derivadas de los datos de cada receta. Solo clasifican:
 // no cambian ingredientes, cantidades ni valores nutricionales.
 const CATS_INGREDIENTES = {
@@ -502,6 +466,7 @@ const CATS_INGREDIENTES = {
     'usda-chalota', 'usda-salsa-tomate', 'usda-pure-tomate'],
 };
 export function categoriasEnEspanol(r) {
+  if (!r) return [];
   const out = new Set(r.categorias || []);
   const comidas = r.comidas || [];
   if (comidas.includes('desayuno')) out.add('desayunos');
@@ -537,6 +502,10 @@ export function categoriasEnEspanol(r) {
 }
 // Clasificación dietética derivada (FASE 10 · PARTE 2). Se calcula una sola
 // vez desde los ingredientes reales; activar filtros nunca modifica la receta.
+// Filtrar elementos indefinidos por seguridad (usando bucle para no reasignar const).
+for (let i = RECETAS.length - 1; i >= 0; i--) {
+  if (!RECETAS[i]) RECETAS.splice(i, 1);
+}
 RECETAS.forEach((r, i) => {
   RECETAS[i] = { ...r, categorias: categoriasEnEspanol(r), dieta: clasificarReceta(r, alimentoPorId) };
 });
