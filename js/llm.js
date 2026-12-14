@@ -257,7 +257,9 @@ export async function probar(cfg = leerConfig()) {
  * @returns {Promise<{ok:boolean, alimentos?:Array, comida?:string, notasGenerales?:string, error?:string, fuente?:string}>}
  */
 export async function analizarImagen({ dataUrl, contexto = '', cfg = leerConfig() } = {}) {
+  console.log('[llm.js] analizarImagen recibido dataUrl:', dataUrl?.substring(0, 50) + '...', 'type:', typeof dataUrl, 'startsWith data:', dataUrl?.startsWith('data:'));
   if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) {
+    console.error('[llm.js] VALIDACIÓN FALLÓ: dataUrl =', dataUrl);
     return { ok: false, error: 'Imagen inválida: se requiere data URL base64.' };
   }
 

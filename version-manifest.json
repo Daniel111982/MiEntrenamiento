@@ -1,9 +1,26 @@
 {
-  "appVersion": "2.33",
-  "swVersion": "dantal-v10.11",
-  "releaseDate": "2026-12-11",
+  "appVersion": "2.34",
+  "swVersion": "dantal-v10.12",
+  "releaseDate": "2026-12-14",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.34",
+      "swVersion": "dantal-v10.12",
+      "date": "2026-12-14",
+      "type": "fix",
+      "title": "Cámara Mágica: corrección análisis IA + Escáner: cámara fiable y lectura mejorada",
+      "changes": [
+        "Cámara Mágica: conversión Blob → dataURL robusta con fallback (FileReader + object URL), validación estricta MIME/tamaño antes de enviar a IA",
+        "Cámara Mágica: logs seguros para diagnóstico (MIME, longitud base64, validación) sin imprimir datos privados",
+        "Cámara Mágica: respuesta de IA procesada correctamente, permite editar alimentos/gramas y guardar en Diario con motor nutricional",
+        "Edge Function coach-ia: modelos actualizados a versiones válidas (gemini-1.5-flash, 1.5-flash-8b, 2.0-flash-lite-preview)",
+        "Escáner: cámara trasera fiable con constraints optimizadas (1920x1080, 30fps, focus environment)",
+        "Escáner: ciclo de vida completo - inicialización, reproducción, espera a dimensiones, liberación al cerrar",
+        "Escáner: deduplicación de lecturas (1.5s), timeout 15s, mejor manejo de errores de permiso/cámara",
+        "Escáner: mantiene entrada manual EAN, compatibilidad total con escaner-identidad.js (suplementos vs alimentos)"
+      ]
+    },
     {
       "version": "2.33",
       "swVersion": "dantal-v10.11",

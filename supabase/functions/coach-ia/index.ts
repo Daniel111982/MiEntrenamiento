@@ -1,4 +1,4 @@
-// Edge Function del coach IA de DanTal.
+﻿// Edge Function del coach IA de DanTal.
  // ---------------------------------------------------------------------
  // Una sola clave de Gemini, guardada como secreto IA_CLAVE en Supabase.
  // El navegador solo envía su JWT y el contexto del usuario; nunca ve la
@@ -145,8 +145,9 @@
      if (!clave) return json({ error: 'Falta la clave de IA del servidor.' }, 503);
 
      const modelos = [
-       Deno.env.get('IA_MODELO') || 'gemini-3.5-flash-lite',
-       'gemini-2.5-flash-lite',
+       Deno.env.get('IA_MODELO') || 'gemini-1.5-flash',
+       'gemini-1.5-flash-8b',
+       'gemini-2.0-flash-lite-preview-02-05',
      ];
 
      // MODO VISIÓN: análisis de imagen de comida

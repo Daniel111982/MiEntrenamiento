@@ -2,7 +2,7 @@
 
 ## Proyecto y entorno
 - **Proyecto:** DANTAL / MiEntrenamiento (PWA estática en HTML, CSS, JavaScript ES6 y Supabase).
-- **Versión de referencia:** `APP_VERSION` 2.33 · Caché Service Worker `dantal-v10.11` (publicada 2026-12-11).
+- **Versión de referencia:** `APP_VERSION` 2.34 · Caché Service Worker `dantal-v10.12` (publicada 2026-12-14).
 - **Publicación:** `https://dantal-app.pages.dev/` y GitHub Pages.
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `commit`, `push` ni publicación sin autorización expresa).
 
@@ -259,13 +259,58 @@
   - ✅ Edge Function `coach-ia`: código TypeScript válido, dual mode, validación JSON estricta, límites RPC.
   - ✅ 0 errores de consola en carga y navegación.
 - **Versión resultante:** `APP_VERSION` 2.33, Service Worker `dantal-v10.11`, `index.html` `?v=10.11`, `version-manifest.json` alineado.
+- **Corrección error «imagen inválida: se requiere data URL base64» (2026-12-11):**
+  - **Causa:** en `js/foto-comida.js`, la conversión `blob → dataUrl` vía `FileReader.readAsDataURL()` fallaba en algunos casos (blob nulo, FileReader error silencioso, o dataUrl mal formado), y no había fallback.
+  - **Fix aplicado en `js/foto-comida.js`:**
+    - Nueva función `blobADataUrl(blob)` que envuelve FileReader en Promise con manejo de errores explícito.
+    - Nueva función `objectUrlADataUrl(objectUrl)` como fallback: `fetch(objectUrl) → blob → blobADataUrl()`.
+    - En `analizar()`: intenta `blobADataUrl(ui.foto.blob)`; si falla y existe `ui.foto.url`, usa `objectUrlADataUrl(ui.foto.url)`.
+    - Validación estricta del dataUrl final: debe ser string y empezar por `data:`; si no, lanza error claro antes de llamar a la IA.
+    - Logs de consola detallados (`[foto-comida]`, `[llm.js]`, `[nube.js]`) para rastrear el flujo completo en dispositivo real.
+  - **Archivos modificados:** `js/foto-comida.js` (conversión robusta + logs), `js/llm.js` (logs entrada), `js/nube.js` (logs entrada).
+  - **Verificado en navegador local:** sintaxis OK, carga sin errores, modal abre correctamente, 0 errores de consola.
+  - **Pendiente:** validar en Android real que la conversión funciona y llega dataUrl válido a la IA.
 - **Pendiente de validación personal en Android (móvil real):**
   1. Abrir PWA en `https://dantal-app.pages.dev/` → Nutrición → «📸 Cámara Mágica».
   2. Permitir cámara → tomar foto real de comida → previsualización.
-  3. Autorizar → «Analizar con IA» → verificar respuesta real de Gemini (alimentos detectados, gramos, confianza).
+  3. Autorizar → «Analizar con IA» → **ver logs en consola**: `[foto-comida] dataUrl final: data:image/jpeg;base64,... valido: true` → verificar respuesta real de Gemini (alimentos detectados, gramos, confianza).
   4. Revisar edición: catálogo autocompleta `alimentoId`, totales con motor `alimentos.js`.
   5. Confirmar → verificar entrada en Diario con `origen:'analisis_fotografico'`.
   6. Verificar Coach IA textual sigue funcionando tras ampliación `coach-ia`.
+
+### Corrección Cámara Mágica + Escáner (2026-12-14, v2.34 / dantal-v10.12)
+- **Cámara Mágica:**
+  - Edge Function `coach-ia`: modelos actualizados a versiones válidas y disponibles (`gemini-1.5-flash`, `gemini-1.5-flash-8b`, `gemini-2.0-flash-lite-preview-02-05`).
+  - `js/foto-comida.js`: conversión Blob → dataURL robusta con fallback (FileReader + object URL), validación estricta MIME/tamaño antes de enviar a IA, logs seguros para diagnóstico.
+  - `js/llm.js` y `js/nube.js`: logs de entrada para trazabilidad en dispositivo real.
+- **Escáner de alimentos:**
+  - `js/escaner.js`: cámara trasera fiable con constraints optimizadas (1920x1080 ideal, 30fps, `facingMode: environment`).
+  - Ciclo de vida completo: inicialización → reproducción → espera a `videoWidth/videoHeight` → detección continua → liberación al cerrar/timeout.
+  - Deduplicación de lecturas (ventana 1.5s), timeout 15s, mejor manejo de errores de permiso/cámara.
+  - Mantiene entrada manual EAN, compatibilidad total con `escaner-identidad.js` (suplementos vs alimentos).
+- **Archivos modificados:**
+  - `supabase/functions/coach-ia/index.ts` — modelos Gemini válidos.
+  - `js/foto-comida.js` — conversión robusta + validación + logs.
+  - `js/llm.js` / `js/nube.js` — logs de diagnóstico.
+  - `js/escaner.js` — cámara fiable, constraints, ciclo de vida, deduplicación.
+  - `js/app.js` — versión 2.34.
+  - `sw.js` — versión `dantal-v10.12`.
+  - `index.html` — `?v=10.12`.
+  - `version-manifest.json` — v2.34 / `dantal-v10.12`.
+- **Pruebas ejecutadas (navegador local, harness):**
+  - ✅ Sintaxis: `node --check` OK en todos los módulos.
+  - ✅ Rutas SW: 58 archivos en precarga, todos existen.
+  - ✅ Cámara Mágica: modal abre, cámara (permiso denegado en headless → error amigable + fallback galería), galería cableada, botón «Analizar con IA» habilitado.
+  - ✅ Escáner: carga sin errores, botón «Cámara no disponible» en headless (esperado), entrada manual funcional.
+  - ✅ 0 errores de consola en carga y navegación.
+- **Pendiente de validación personal en Android (móvil real):**
+  1. Abrir PWA en `https://dantal-app.pages.dev/` → Nutrición → «📸 Cámara Mágica».
+  2. Permitir cámara → tomar foto real de comida → previsualización.
+  3. Autorizar → «Analizar con IA» → **ver logs en consola**: `[foto-comida] dataUrl final: data:image/jpeg;base64,... valido: true` → verificar respuesta real de Gemini (alimentos detectados, gramos, confianza).
+  4. Revisar edición: catálogo autocompleta `alimentoId`, totales con motor `alimentos.js`.
+  5. Confirmar → verificar entrada en Diario con `origen:'analisis_fotografico'`.
+  6. Probar Escáner: Nutrición → Escáner → «📷 Abrir cámara» → apuntar a código de barras real → verificar lectura fiable y resultado en UI.
+  7. Verificar Coach IA textual sigue funcionando tras ampliación `coach-ia`.
 
 ### Nutrición, catálogo, escáner, recetas e informes
 - **Base construida:** Motor nutricional, diario, gráficos, informe semanal, catálogo de supermercados españoles, escáner EAN y funcionamiento offline/caché.

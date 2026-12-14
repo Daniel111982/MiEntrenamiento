@@ -106,6 +106,41 @@ async function bitmapDesdeArchivo(file) {
   }
 }
 
+// Convierte un Blob a data URL (base64) usando FileReader.
+function blobADataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    if (!blob || !(blob instanceof Blob)) {
+      reject(new Error('blobADataUrl: argumento no es un Blob válido'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result;
+      if (typeof result === 'string' && result.startsWith('data:')) {
+        resolve(result);
+      } else {
+        reject(new Error('FileReader no generó data URL válida'));
+      }
+    };
+    reader.onerror = () => reject(new Error('FileReader error: ' + reader.error?.message || 'desconocido'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+// Fallback: convierte una object URL (blob:...) a data URL vía fetch + FileReader.
+async function objectUrlADataUrl(objectUrl) {
+  if (!objectUrl || typeof objectUrl !== 'string' || !objectUrl.startsWith('blob:')) {
+    throw new Error('objectUrlADataUrl: URL no válida (esperado blob:)');
+  }
+  const resp = await fetch(objectUrl);
+  if (!resp.ok) throw new Error('No se pudo leer la object URL: ' + resp.status);
+  const blob = await resp.blob();
+  if (!blob || !(blob instanceof Blob) || blob.size === 0) {
+    throw new Error('objectUrlADataUrl: blob vacío o inválido');
+  }
+  return blobADataUrl(blob);
+}
+
 // Devuelve un blob comprimido y una object URL. El llamador es responsable de
 // llamar a liberarImagen() con el resultado.
 export async function prepararImagen(file, origen = 'galería') {
@@ -488,14 +523,48 @@ async function analizar() {
     renderPaso(); return;
   }
   try {
-    // Convertir blob a data URL para enviar a la IA
-    const dataUrl = await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
-      reader.onerror = reject;
-      reader.readAsDataURL(ui.foto.blob);
-    });
+    // Validar que tenemos un blob válido
+    if (!ui.foto?.blob || !(ui.foto.blob instanceof Blob) || ui.foto.blob.size === 0) {
+      throw new Error('No hay imagen válida para analizar (blob vacío o inválido).');
+    }
+    const mime = ui.foto.blob.type || 'image/jpeg';
+    if (!TIPOS_PERMITIDOS.includes(mime)) {
+      throw new Error('Tipo de imagen no admitido para análisis: ' + mime);
+    }
+    if (ui.foto.blob.size > MAX_BYTES) {
+      throw new Error('Imagen demasiado grande para análisis (>12 MB).');
+    }
 
+    // Convertir blob a data URL para enviar a la IA
+    // Método principal: FileReader.readAsDataURL
+    // Fallback: fetch object URL y convertir a base64
+    console.log('[foto-comida] analizar: blob size=', ui.foto.blob.size, 'type=', mime, 'url=', ui.foto?.url ? 'presente' : 'ausente');
+    let dataUrl;
+    try {
+      dataUrl = await blobADataUrl(ui.foto.blob);
+    } catch (e) {
+      console.warn('[foto-comida] FileReader falló, intentando fallback con object URL:', e.message);
+      if (ui.foto?.url && ui.foto.url.startsWith('blob:')) {
+        dataUrl = await objectUrlADataUrl(ui.foto.url);
+      } else {
+        throw e;
+      }
+    }
+    // Validación estricta del dataUrl resultante
+    if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) {
+      throw new Error('No se pudo generar data URL válida (formato inesperado).');
+    }
+    const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
+    if (!mimeMatch || !['image/jpeg', 'image/png', 'image/webp'].includes(mimeMatch[1])) {
+      throw new Error('data URL generada tiene MIME no válido: ' + (mimeMatch ? mimeMatch[1] : 'ninguno'));
+    }
+    const base64Part = dataUrl.split(',')[1] || '';
+    if (base64Part.length > 1000000) {
+      throw new Error('data URL generada supera el límite de 1 MB (base64).');
+    }
+    console.log('[foto-comida] dataUrl OK: MIME=' + mimeMatch[1] + ', base64 length=' + base64Part.length);
+
+    console.log('[foto-comida] Llamando a api.analizarImagen...');
     const resultado = await api.analizarImagen(dataUrl);
     if (!resultado?.ok || !Array.isArray(resultado.alimentos)) {
       throw new Error(resultado?.error || 'El analizador no ha devuelto una lista de alimentos válida.');

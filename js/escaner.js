@@ -35,6 +35,21 @@ const MICROS_OFF = {
 };
 export const CLAVES_MICROS = Object.keys(MICROS_OFF);
 
+// Configuración del escáner
+const ESCANER_CONFIG = {
+  // Tiempo máximo de escaneo (ms)
+  TIEMPO_MAXIMO: 15000,
+  // Intervalo entre detecciones para evitar duplicados (ms)
+  INTERVALO_DEDUP: 1500,
+  // Restricciones de vídeo optimizadas para códigos de barras
+  VIDEO_CONSTRAINTS: {
+    facingMode: { ideal: 'environment' },
+    width: { ideal: 1920, min: 1280 },
+    height: { ideal: 1080, min: 720 },
+    frameRate: { ideal: 30, min: 15 },
+  },
+};
+
 function microNumero(x) {
   const v = Number(x);
   if (!Number.isFinite(v) || v < 0) return null;
@@ -123,7 +138,7 @@ const limpiarCodigo = valor => String(valor || '').replace(/[^0-9A-Za-z]/g, '');
 
 // Escanea con la cámara hasta leer un código o agotar `tiempo` (ms).
 // Devuelve el código o null; nunca lanza: la UI ofrecerá escribirlo a mano.
-export async function escanearCodigo({ tiempo = 9000 } = {}) {
+export async function escanearCodigo({ tiempo = ESCANER_CONFIG.TIEMPO_MAXIMO } = {}) {
   if (!soportaCodigos()) return null;
 
   let video = null;
@@ -131,6 +146,8 @@ export async function escanearCodigo({ tiempo = 9000 } = {}) {
   let frame = 0;
   let timer = 0;
   let listo = false;
+  let ultimoCodigo = null;
+  let ultimoTiempo = 0;
 
   // Apaga la cámara y retira el <video> pase lo que pase.
   function limpiar() {
@@ -169,7 +186,7 @@ export async function escanearCodigo({ tiempo = 9000 } = {}) {
         }
 
         const s = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' },
+          video: ESCANER_CONFIG.VIDEO_CONSTRAINTS,
           audio: false,
         });
         // Si venció el tiempo pidiendo permiso, apagamos la cámara igualmente.
@@ -179,6 +196,7 @@ export async function escanearCodigo({ tiempo = 9000 } = {}) {
         video = document.createElement('video');
         video.autoplay = true;
         video.muted = true;
+        video.playsInline = true;
         video.setAttribute('playsinline', '');
         // Fuera de pantalla en vez de display:none: algunos motores no entregan
         // fotogramas si el vídeo está completamente oculto.
@@ -191,7 +209,27 @@ export async function escanearCodigo({ tiempo = 9000 } = {}) {
         video.style.pointerEvents = 'none';
         document.body.appendChild(video);
         video.srcObject = stream;
-        await video.play();
+        
+        try {
+          await video.play();
+        } catch (e) {
+          console.warn('[escaner] video.play() falló:', e);
+          terminar(null);
+          return;
+        }
+        
+        if (listo) return;
+
+        // Esperar a que el vídeo tenga dimensiones reales
+        await new Promise(r => {
+          if (video.videoWidth > 0 && video.videoHeight > 0) {
+            r();
+          } else {
+            video.onloadedmetadata = () => r();
+            // Fallback por si no dispara el evento
+            setTimeout(r, 500);
+          }
+        });
         if (listo) return;
 
         const detector = new window.BarcodeDetector({ formats: FORMATOS });
@@ -205,7 +243,18 @@ export async function escanearCodigo({ tiempo = 9000 } = {}) {
             if (listo) return;
             if (hallazgos && hallazgos.length) {
               const codigo = String(hallazgos[0].rawValue || hallazgos[0].raw_data || '').trim();
-              if (codigo) { terminar(codigo); return; }
+              if (codigo) {
+                const ahora = Date.now();
+                // Evitar duplicados en ventana corta
+                if (codigo === ultimoCodigo && ahora - ultimoTiempo < ESCANER_CONFIG.INTERVALO_DEDUP) {
+                  // Duplicado reciente: ignorar y seguir escaneando
+                } else {
+                  ultimoCodigo = codigo;
+                  ultimoTiempo = ahora;
+                  terminar(codigo);
+                  return;
+                }
+              }
             }
           } catch (_) {
             // Un fotograma fallido no aborta el escaneo.
@@ -213,7 +262,8 @@ export async function escanearCodigo({ tiempo = 9000 } = {}) {
           frame = requestAnimationFrame(barrer);
         };
         frame = requestAnimationFrame(barrer);
-      } catch (_) {
+      } catch (e) {
+        console.warn('[escaner] Error iniciando cámara:', e);
         // Sin permiso, sin cámara o sin vídeo: devolvemos null sin ruido.
         terminar(null);
       }
