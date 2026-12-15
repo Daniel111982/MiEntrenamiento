@@ -84,7 +84,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.36'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.37'; // versión de la app (ver VERSIONES/HISTORIAL.md)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -4960,9 +4960,10 @@ function recetasInicioHTML() {
     <div class="receta-cats-grid">${RECETA_CATEGORIAS.map(c => {
       const n = todas.filter(r => recetaEnCategoria(r, c.id)).length;
       return `<button class="receta-cat-card" data-a="recetaCategoriaIr" data-v="${c.id}" aria-label="Abrir ${esc(c.titulo)}">
-        <span class="receta-cat-icono">${c.icono}</span><b>${c.nombre}</b><small>${n} receta${n === 1 ? '' : 's'}</small>
+        <span class="receta-cat-icono">${c.icono}</span><b>${c.nombre}</b><small>${n} coincidencia${n === 1 ? '' : 's'}</small>
       </button>`;
     }).join('')}</div>
+    <p class="tenue centro aviso-contadores-recetas">220 recetas únicas. Una receta puede aparecer en varias categorías; las tarjetas suman 484 asignaciones</p>
     <div id="recetaResultados">${hayResultados ? recetasResultadosHTML(lista) : ''}</div>
     ${AVISO_RECETAS}`;
 }

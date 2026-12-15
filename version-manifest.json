@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.36",
-  "swVersion": "dantal-v10.14",
-  "releaseDate": "2026-12-14",
+  "appVersion": "2.37",
+  "swVersion": "dantal-v10.15",
+  "releaseDate": "2026-12-15",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.37",
+      "swVersion": "dantal-v10.15",
+      "date": "2026-12-15",
+      "type": "fix",
+      "title": "Contadores de recetas: aclaración de coincidencias por categoría",
+      "changes": [
+        "Las tarjetas de categorías muestran «coincidencias» en lugar de «recetas».",
+        "Aclaración visible: 220 recetas únicas; una receta puede aparecer en varias categorías y las tarjetas suman 484 asignaciones.",
+        "Sin cambios en filtros, categorías, catálogos ni motor nutricional."
+      ]
+    },
     {
       "version": "2.36",
       "swVersion": "dantal-v10.14",
