@@ -73,13 +73,33 @@ Source: https://dantal-app.pages.dev/js/recetas-biomusclelab.js
 
 ## 4. Commit y publicación
 
-*Registro pendiente de completar tras la ejecución.*
+| Dato | Resultado |
+|---|---|
+| Commit de recuperación | `dae53fcdafed94cedb9d41387233f9d90ea3a8da` (`fix(v2.36): recuperar js/recetas-biomusclelab.js omitido en el despliegue`) |
+| Archivos del commit | Solo `js/recetas-biomusclelab.js` y `RECUPERACION_V2.36_ARCHIVO_OMITIDO.md` (2 files, 778 insertions, 0 deletions) |
+| `git diff --cached --name-only` revisado | Sin archivos ajenos ✅ |
+| Remoto utilizado | `daniel` — `daniel/main` (no `origin`) ✅ |
+| Push | `3a79f72..dae53fc  main -> main` ✅ |
+| Verificación remota | `git ls-remote daniel refs/heads/main` → `dae53fcdafed94cedb9d41387233f9d90ea3a8da` ✅ |
 
 ---
 
 ## 5. Verificación real de producción
 
-*Registro pendiente de completar tras el despliegue de Cloudflare Pages.*
+| Comprobación | Resultado |
+|---|---|
+| `GET /js/recetas-biomusclelab.js` | **HTTP 200** ✅ |
+| Content-Type real | **`application/javascript`** ✅ |
+| Cuerpo servido | Módulo JavaScript real, 31.199 bytes, contiene `export const RECETAS_BML`; **ya no es `index.html`** ✅ |
+| Despliegue Cloudflare | Confirmado: el primer intento tras el push devolvió HTML y el segundo, ~10 s después, devolvió JavaScript ✅ |
+| Errores de consola en navegador | **Ninguno** ✅ |
+| `main#vista` | Deja de estar vacío: 1 elemento hijo, cabecera DanTal y formulario de acceso renderizados ✅ |
+| Navegación inferior | Oculta en la vista de acceso (`body[data-vista=login]`), comportamiento esperado; no verificada tras iniciar sesión por no disponer de credenciales ✅/pendiente |
+| Catálogo v2.36 | `RECETAS.length = 220` verificado en el navegador mediante import dinámico de `js/alimentos.js` ✅ |
+| Versiones | HTML sigue con `?v=10.14`; `sw.js` con `dantal-v10.14`; `version-manifest.json` con `appVersion 2.36` ✅ |
+| P0-1 local | `P01_HABILITADO = false`; `js/app.js`, `js/nube.js` y `DOCUMENTACION/ESTADO_ACTUAL.md` siguen modificados sin publicar ✅ |
+| Supabase / SQL | No se ejecutó ni modificó nada ✅ |
+| Cachés, datos locales y sesiones | No se borraron ✅ |
 
 ---
 
