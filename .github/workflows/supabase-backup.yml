@@ -1,0 +1,151 @@
+name: Supabase logical backup
+
+# Backup lógico automatizado de Supabase (CLI oficial).
+# Referencia oficial:
+# - https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore
+# - https://supabase.com/docs/guides/platform/backups
+# - https://supabase.com/docs/reference/cli/supabase-db-dump
+#
+# Secrets requeridos (GitHub repo -> Settings -> Secrets and variables -> Actions):
+# - SUPABASE_DB_URL: connection string PostgreSQL (directa o session pooler).
+#   Obtenerla en Supabase Dashboard -> Connect. Usar Session Pooler si la red no soporta IPv6.
+#   Ejemplo session pooler: postgresql://postgres.<PROJECT-REF>:[DB-PASSWORD]@aws-0-<REGION>.pooler.supabase.com:5432/postgres
+#   Ejemplo directa:        postgresql://postgres:[DB-PASSWORD]@db.<PROJECT-REF>.supabase.co:5432/postgres
+# - BACKUP_ENCRYPTION_PASSPHRASE: OBLIGATORIO. Frase larga para cifrar el artefacto (GPG AES256).
+#   El workflow falla si falta. No exponer en logs/args/archivos del repo. Guardar en gestor de contraseñas.
+#
+# Notas:
+# - No requiere instalar nada en el PC del propietario: se ejecuta en GitHub Actions (ubuntu-latest).
+# - Requiere Docker disponible en el runner porque `supabase db dump` ejecuta `pg_dump` en contenedor
+#   (según documentación oficial de Supabase CLI/guía de backup). ubuntu-latest incluye Docker; se comprueba antes del dump.
+# - No modifica Supabase ni ejecuta SQL de aplicación; solo realiza dump lógico de lectura.
+# - Este workflow NO prueba restauración. Una restauración debe probarse en un entorno separado/controlado.
+# - CLI fijada a 2.75.0: versión cuyos flags --db-url/--role-only/--data-only/--use-copy se verificaron localmente con `db dump --help` (sin conexión/dump).
+#   Cualquier actualización futura requiere revisar comandos y compatibilidad antes de cambiar la versión.
+# - Los dumps usan --db-url "$SUPABASE_DB_URL" para identificar expresamente la conexión objetivo (sin --linked).
+#   No se ha probado ejecución real; la primera ejecución autorizada debe confirmar que los 3 dumps usan exclusivamente esa conexión.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Domingos a las 03:00 UTC.
+    - cron: "0 3 * * 0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: supabase-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Dump lógico (roles + schema + data)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Instalar Supabase CLI (fijada)
+        uses: supabase/setup-cli@b60b5899c73b63a2d2d651b1e90db8d4c9392f51 # v1.6.0
+        with:
+          # Fijado a 2.75.0 (flags verificados localmente con `db dump --help`, sin conexión/dump). No usar latest ni migrar a v3/v4 sin revisar compatibilidad.
+          version: 2.75.0
+
+      - name: Validar secretos requeridos
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_DB_URL:-}" ]; then
+            echo "::error::Falta el secret SUPABASE_DB_URL"
+            exit 1
+          fi
+          if [ -z "${BACKUP_ENCRYPTION_PASSPHRASE:-}" ]; then
+            echo "::error::Falta el secret BACKUP_ENCRYPTION_PASSPHRASE (cifrado obligatorio para no exponer datos)"
+            exit 1
+          fi
+
+      - name: Comprobar Docker disponible (requerido por supabase db dump)
+        run: |
+          set -euo pipefail
+          docker --version
+          docker info >/dev/null
+
+      - name: Preparar directorio temporal exclusivo
+        run: |
+          set -euo pipefail
+          BACKUP_WORKDIR="$(mktemp -d "${RUNNER_TEMP}/supabase-backup.XXXXXX")"
+          echo "BACKUP_WORKDIR=$BACKUP_WORKDIR" >> "$GITHUB_ENV"
+
+      # Flags verificados contra supabase db dump (CLI v2.x): --db-url, --role-only, --data-only, --use-copy, -f, -x.
+      # --linked tiene default true en algunas versiones; --db-url indica la conexión objetivo.
+      # No se imprime SUPABASE_DB_URL en logs.
+      - name: Dump roles (solo roles)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f "$BACKUP_WORKDIR/roles.sql" --role-only
+
+      - name: Dump schema (estructura completa, excluye esquemas gestionados por Supabase según CLI)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f "$BACKUP_WORKDIR/schema.sql"
+
+      - name: Dump data (solo datos; excluye tablas internas storage indicadas por doc oficial)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f "$BACKUP_WORKDIR/data.sql" --use-copy --data-only -x "storage.buckets_vectors" -x "storage.vector_indexes"
+
+      - name: Generar checksums SHA256
+        run: |
+          set -euo pipefail
+          cd "$BACKUP_WORKDIR"
+          sha256sum roles.sql schema.sql data.sql > checksums.sha256
+          echo "Archivos generados (tamaños):"
+          ls -lh
+          echo "Checksums:"
+          cat checksums.sha256
+
+      - name: Empaquetar, cifrar y limpiar SQL en claro
+        env:
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          cleanup_plain() {
+            rm -f -- "$BACKUP_WORKDIR/supabase-backup.tar"
+            rm -f -- "$BACKUP_WORKDIR/roles.sql" "$BACKUP_WORKDIR/schema.sql" "$BACKUP_WORKDIR/data.sql" "$BACKUP_WORKDIR/checksums.sha256"
+          }
+          trap cleanup_plain EXIT
+          tar -C "$BACKUP_WORKDIR" -cf "$BACKUP_WORKDIR/supabase-backup.tar" roles.sql schema.sql data.sql checksums.sha256
+          printf '%s' "$BACKUP_ENCRYPTION_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 -o supabase-backup.tar.gpg "$BACKUP_WORKDIR/supabase-backup.tar"
+          rm -f -- "$BACKUP_WORKDIR/supabase-backup.tar"
+          sha256sum supabase-backup.tar.gpg > supabase-backup.tar.gpg.sha256
+          echo "Artefacto cifrado:"
+          ls -lh supabase-backup.tar.gpg supabase-backup.tar.gpg.sha256
+          cleanup_plain
+          trap - EXIT
+
+      - name: Subir artefacto cifrado
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: supabase-backup-${{ github.run_id }}
+          path: |
+            supabase-backup.tar.gpg
+            supabase-backup.tar.gpg.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Limpieza final (siempre)
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -n "${BACKUP_WORKDIR:-}" ] && [ -d "$BACKUP_WORKDIR" ]; then
+            rm -rf -- "$BACKUP_WORKDIR"
+          fi
+          rm -f -- supabase-backup.tar
