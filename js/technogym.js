@@ -19,7 +19,7 @@ export const EQUIPO_TECHNOGYM = {
   'extension-cuadriceps': { linea: 'Selection 900', maquina: 'Leg Extension', musculo: 'Cuádriceps', ajuste: 'Eje de la rodilla alineado con el pivote de la máquina. Rodillo justo encima del empeine.' },
   'curl-femoral': { linea: 'Selection 900', maquina: 'Leg Curl', musculo: 'Femorales', ajuste: 'Rodillo por encima del talón. Cadera pegada al asiento durante todo el recorrido.' },
   'gemelos-maquina': { linea: 'Selection 900', maquina: 'Calf Raise', musculo: 'Gemelos', ajuste: 'Puntas sobre la plataforma, recorrido completo: estira abajo y pausa arriba.' },
-  'hip-thrust': { linea: 'Pure Strength', maquina: 'Hip Thrust', musculo: 'Glúteos', ajuste: 'Espalda alta en el respaldo, almohadilla sobre la cadera. Extiende sin arquear la lumbar.' },
+  'hip-thrust-maquina': { linea: 'Pure Strength', maquina: 'Hip Thrust', musculo: 'Glúteos', ajuste: 'Espalda alta en el respaldo, almohadilla sobre la cadera. Extiende sin arquear la lumbar.' },
 
   // ---- Empuje ----
   'press-maquina': { linea: 'Selection 900', maquina: 'Chest Press', musculo: 'Pecho y tríceps', ajuste: 'Asiento para que las asas queden a la altura del pecho. Escápulas juntas y retraídas.' },

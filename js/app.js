@@ -3,7 +3,8 @@ import {
   OBJETIVOS, METODOS, FRECUENCIAS, frecuenciaPosible, SEMANAS_CICLO, fase, prescribir, generarPrograma, generarAgenda, alternativas,
   duracionEstimada, ajustarDuracion, sesionALaCarta, descansoRecomendado, hoyIso, iso, deIso, lunes, sumarDias,
 } from './generador.js';
-import { pasosDibujo, guiaEjercicio } from './tecnica.js';
+import { pasosDibujo, guiaEjercicio, dibujoSVG } from './tecnica.js';
+import { medioOculto } from './verificacion-medios.js';
 import { urlGif, GIF_ATRIBUCION, GIF_URL } from './gifs.js';
 import { CUERPO_REAL, ZONA_A_GRUPOS, NOMBRES_GRUPOS } from './cuerpo-real.js';
 import { aplicarAyudas, esconder as esconderAyuda } from './ayudas.js';
@@ -84,7 +85,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.41'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.42'; // versión de la app (ver VERSIONES/HISTORIAL.md)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1022,8 +1023,10 @@ const ICONO_PATRON = {
 const iconoReal = e => {
   const emoji = ICONO_PATRON[e?.patron] || '🏋️';
   const gif = urlGif(e?.id);
-  const src = e?.media_url || gif;
-  if (!src) return `<span class="ic azul">${emoji}</span>`;
+  const src = (!medioOculto(e?.id, 'repdb') && e?.media_url) || gif;
+  // Sin medio real correcto, miniatura con la animación propia de DanTal:
+  // mismo encuadre y estilo en todos los ejercicios, nunca otro movimiento.
+  if (!src) return e ? `<span class="ic-foto ic-dibujo" aria-hidden="true">${dibujoSVG(e, { postura: 'B' })}</span>` : `<span class="ic azul">${emoji}</span>`;
   const fallback = gif && src !== gif ? esc(gif) : '';
   return `<span class="ic-foto" data-icono="${emoji}" data-fallback="${fallback}"><img class="ic-foto-img" src="${esc(src)}" alt="" loading="lazy" decoding="async"></span>`;
 };
@@ -6119,11 +6122,12 @@ function technogymHTML(e) {
   const esId = /^[A-Za-z0-9_-]{11}$/.test(vid); // identificador de YouTube incrustable
   const esUrl = /^https?:/i.test(vid);
   const gif = urlGif(e.id);
-  const media = gif || e.media_url;
-  const fallback = gif && e.media_url ? e.media_url : '';
+  const mediaRep = medioOculto(e.id, 'repdb') ? '' : e.media_url;
+  const media = gif || mediaRep;
+  const fallback = gif && mediaRep ? mediaRep : '';
   const ilustracion = media
     ? `<img class="tg-ilus tg-foto" src="${esc(media)}" alt="Movimiento de ${esc(e.nombre)}" data-fallback="${esc(fallback)}" loading="lazy" decoding="async">`
-    : '';
+    : `<span class="tg-ilus tg-dibujo" aria-hidden="true">${dibujoSVG(e)}</span>`;
   return `<div class="tarjeta">
     <div class="tg-ficha">
       ${ilustracion}
@@ -9361,15 +9365,21 @@ function capaVisor(url, alt, clase = 'visor-img') {
 }
 
 function tecnicaHTML(e, { compacta = false } = {}) {
+  // Estructura única de ficha (fase A): en los 82 ejercicios, mismo orden y
+  // bloques — movimiento, inicio/fin, zonas, vídeo — con el medio correcto.
+  // Un GIF o una imagen RepDB contradictorios se sustituyen por la animación
+  // e imágenes propias de DanTal (js/tecnica.js), mismo estilo y encuadre.
   const g = guiaEjercicio(e);
   const [ini, fin] = pasosDibujo(e);
   const lista = (cls, items) => `<ul class="${cls}">${items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
-  const conMedia = Boolean(e.media_url);
+  const repdbOk = !medioOculto(e.id, 'repdb') && Boolean(e.media_url);
+  const mediaIni = repdbOk ? e.media_url : null;
+  const mediaFin = repdbOk ? e.media_url_end : null;
   const gif = urlGif(e.id);
-  const pasos = e.execution_steps?.length ? e.execution_steps : g.pasos;
-  const principales = e.primary_muscles || [];
-  const secundarios = e.secondary_muscles || [];
-  const mapa = mapaZonasRep(e);
+  const pasos = (repdbOk && e.execution_steps?.length) ? e.execution_steps : g.pasos;
+  const principales = repdbOk ? (e.primary_muscles || []) : [];
+  const secundarios = repdbOk ? (e.secondary_muscles || []) : [];
+  const mapa = repdbOk ? mapaZonasRep(e) : { colores: {}, nombres: {} };
   const coloresZonas = Object.keys(mapa.colores).length ? mapa.colores
     : Object.fromEntries((e.musculos || []).map((m, i) => [m, i ? 'var(--acento2)' : 'var(--acento)']));
   const etiquetas = principales.length || secundarios.length
@@ -9383,36 +9393,36 @@ function tecnicaHTML(e, { compacta = false } = {}) {
           <div class="badges centro-flex">${etiquetas.map(([nombre, principal]) => `<span class="badge ${principal ? 'prim' : ''}">${esc(nombre)}</span>`).join('')}</div>
         </div>
       </div>` : '';
-  const atribucion = `${conMedia
+  const atribucion = `${repdbOk
     ? '<p class="atribucion-rep">Ilustraciones de ejercicios por <a href="https://repdb.co" target="_blank" rel="noopener">RepDB (repdb.co)</a></p>'
     : ''}${gif
     ? `<p class="atribucion-rep">${GIF_ATRIBUCION} · <a href="${GIF_URL}" target="_blank" rel="noopener">ver fuente</a></p>`
     : ''}<p class="atribucion-rep">Mapa muscular por <a href="https://github.com/Jsplice/MuscleMap" target="_blank" rel="noopener">MuscleMap (MIT)</a></p>`;
-  const posturas = (e.media_url || e.media_url_end) ? `
+  const figura = (media, postura, pie, n) => `
+          <figure>
+            ${media ? capaVisor(media, `${n === 1 ? 'Postura inicial' : 'Postura final'} de ${e.nombre}`)
+              : `<div class="visor-capas visor-dibujo" aria-hidden="true">${dibujoSVG(e, { postura })}</div>`}
+            <figcaption><b>${n}</b>${esc(pie)}</figcaption>
+          </figure>`;
+  const posturas = `
         <div class="posturas">
-          ${e.media_url ? `<figure class="${conMedia ? 'con-anatomia' : ''}">
-            ${capaVisor(e.media_url, `Postura inicial de ${e.nombre}`)}
-            <figcaption><b>1</b>${esc(ini)}</figcaption>
-          </figure>` : ''}
-          ${e.media_url_end ? `<figure class="${conMedia ? 'con-anatomia' : ''}">
-            ${capaVisor(e.media_url_end, `Postura final de ${e.nombre}`)}
-            <figcaption><b>2</b>${esc(fin)}</figcaption>
-          </figure>` : ''}
-        </div>` : '';
+          ${figura(mediaIni, 'A', ini, 1)}
+          ${figura(mediaFin, 'B', fin, 2)}
+        </div>`;
+  const movimiento = gif
+    ? capaVisor(gif, `Animación del movimiento de ${e.nombre}`, 'visor-gif')
+    : `<div class="visor-capas visor-dibujo" role="img" aria-label="Animación del movimiento de ${esc(e.nombre)}">${dibujoSVG(e)}</div>`;
   return `
     <div class="tarjeta tecnica">
       <h2>🎬 Cómo se hace</h2>
       <div class="dibujo-zona">
-        <div class="dibujo-grande ${conMedia ? 'con-anatomia' : ''}">
-          ${capaVisor(gif || e.media_url, gif ? `Animación del movimiento de ${e.nombre}` : `Ilustración anatómica de ${e.nombre}`, gif ? 'visor-gif' : 'visor-img')}
-          <span class="badge en-vivo">● ${gif ? 'En movimiento' : (e.media_url_end ? 'Inicio' : 'Movimiento')}</span>
+        <div class="dibujo-grande">
+          ${movimiento}
+          <span class="badge en-vivo">● En movimiento</span>
         </div>
         ${posturas}
       </div>
-      <p class="tenue centro nota-dibujo">${gif
-        ? 'Movimiento real en animación.'
-        : (conMedia ? 'Ilustración anatómica de la postura y el recorrido del movimiento.'
-          : 'Consulta el vídeo de técnica para ver el movimiento.')}</p>
+      <p class="tenue centro nota-dibujo">Movimiento en animación e inicio/fin del mismo ejercicio.</p>
       ${zonas}
       ${atribucion}
       ${esTechnogym(e) ? '' : playerVideo(e)}
@@ -9420,8 +9430,8 @@ function tecnicaHTML(e, { compacta = false } = {}) {
     <div class="tarjeta guia">
       <h2>📝 Paso a paso</h2>
       <ol class="pasos">${pasos.map(p => `<li>${esc(p)}</li>`).join('')}</ol>
-      <h2>✅ Claves</h2>${lista('claves', g.claves)}
-      <h2>⚠️ Errores comunes</h2>${lista('errores', g.errores)}
+      ${g.claves.length ? `<h2>✅ Claves</h2>${lista('claves', g.claves)}` : ''}
+      ${g.errores.length ? `<h2>⚠️ Errores comunes</h2>${lista('errores', g.errores)}` : ''}
       ${compacta ? '' : `<h2>🌬️ Respiración</h2><p>${esc(g.resp)}</p>
       <h2>🛡️ Seguridad</h2><p class="tenue">Calienta con 1-2 series ligeras. Controla el movimiento en todo el recorrido y para si notas dolor articular.</p>`}
     </div>`;
@@ -11996,14 +12006,18 @@ document.addEventListener('submit', async ev => {
     if (ev.target.id === 'formAdminEjercicio') {
       tipo = 'ejercicio';
       const videoCustom = String(f.get('videoCustom') || '').trim();
+      // Partir de los datos existentes: guardar desde el panel no debe
+      // borrar la media RepDB ni campos que el formulario no muestra.
+      const previos = (ui.catalogos?.ejercicio || []).find(x => x.id === id)?.datos || {};
       datos = {
+        ...previos,
         id, nombre: String(f.get('nombre') || '').trim(), patron: String(f.get('patron') || ''),
         musculos: f.getAll('musculos'), equipo: f.getAll('equipo'),
         compuesto: String(f.get('compuesto')) === 'si',
         tipo: String(f.get('tipo')) === 'tiempo' ? 'tiempo' : 'reps',
         desc: String(f.get('desc') || '').trim(),
-        ...(videoCustom ? { videoCustom } : {}),
       };
+      if (videoCustom) datos.videoCustom = videoCustom; else delete datos.videoCustom;
       if (!datos.nombre) { toast('Escribe el nombre del ejercicio.'); return; }
     } else if (ev.target.id === 'formAdminAlimento') {
       tipo = 'alimento';
@@ -12470,7 +12484,7 @@ document.addEventListener('submit', async ev => {
     const equipo = f.getAll('equipo');
     const datos = {
       nombre, patron: String(f.get('patron') || 'empuje_h'), musculos,
-      equipo: equipo.length ? equipo : ['corporal'],
+      equipo, // lista vacía = peso corporal
       compuesto: f.get('compuesto') === 'si',
       tipo: f.get('tipo') === 'tiempo' ? 'tiempo' : 'reps',
       desc: String(f.get('desc') || '').trim().slice(0, 300),

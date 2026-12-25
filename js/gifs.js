@@ -1,5 +1,6 @@
 // GIFs animados de Exercise Gym GIFs DB (https://github.com/JahelCuadrado/ExerciseGymGifsDB).
 // Archivo generado por scripts/generar-gifs.mjs. No editar a mano.
+import { medioOculto } from './verificacion-medios.js';
 const BASE = 'https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@v1.1.0/';
 const GIF_POR_EJERCICIO = {
   'sentadilla-barra': 'glutes/barbell-low-bar-squat.gif',
@@ -86,6 +87,7 @@ const GIF_POR_EJERCICIO = {
   'crunch-maquina': 'abs/lever-seated-crunch-chest-pad.gif',
 };
 
-export const urlGif = id => GIF_POR_EJERCICIO[id] ? BASE + GIF_POR_EJERCICIO[id] : null;
+// Un GIF marcado contradictorio no se muestra: la ficha usa la animación propia.
+export const urlGif = id => (!medioOculto(id, 'gif') && GIF_POR_EJERCICIO[id]) ? BASE + GIF_POR_EJERCICIO[id] : null;
 export const GIF_ATRIBUCION = 'GIFs de Exercise Gym GIFs DB';
 export const GIF_URL = 'https://github.com/JahelCuadrado/ExerciseGymGifsDB';

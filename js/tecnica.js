@@ -136,6 +136,157 @@ const DIBUJOS = {
     B: { H: [120, 112], N: [110, 122], E: [118, 152], W: [124, 182], P: [80, 140], K: [104, 150], F: [92, 186] },
     pasos: ['De pie, brazos arriba', 'Agáchate y apoya las manos'],
   },
+  // ---- Tipos específicos (fase A): cada ejercicio con su movimiento ----
+  remo_sentado: {
+    seg: LATERAL, asiento: true,
+    A: { H: [92, 52], N: [92, 68], E: [116, 88], W: [142, 92], P: [92, 118], K: [128, 122], F: [150, 150] },
+    B: { H: [92, 52], N: [92, 68], E: [74, 92], W: [100, 100], P: [92, 118], K: [128, 122], F: [150, 150] },
+    pasos: ['Sentado, pecho apoyado o espalda recta, brazos estirados', 'Codos atrás, escápulas juntas'],
+  },
+  jalon_sentado: {
+    seg: LATERAL, asiento: true,
+    A: { H: [96, 58], N: [96, 74], E: [118, 52], W: [132, 26], P: [96, 118], K: [128, 122], F: [128, 158] },
+    B: { H: [96, 58], N: [96, 74], E: [78, 96], W: [104, 72], P: [96, 118], K: [128, 122], F: [128, 158] },
+    pasos: ['Sentado, brazos estirados hacia arriba', 'Barra al pecho, codos abajo y atrás'],
+  },
+  pec_deck: {
+    seg: [['N', 'P'], ['SL', 'SR'], ['SL', 'EL'], ['EL', 'W'], ['SR', 'ER'], ['ER', 'W2'], ['PL', 'PR'], ['PL', 'KL'], ['KL', 'FL'], ['PR', 'KR'], ['KR', 'FR']],
+    A: { H: [100, 40], N: [100, 58], SL: [84, 64], SR: [116, 64], EL: [58, 74], W: [40, 58], ER: [142, 74], W2: [160, 58], P: [100, 112], PL: [90, 114], PR: [110, 114], KL: [88, 142], KR: [112, 142], FL: [86, 176], FR: [114, 176] },
+    B: { H: [100, 40], N: [100, 58], SL: [84, 64], SR: [116, 64], EL: [86, 84], W: [98, 66], ER: [114, 84], W2: [102, 66], P: [100, 112], PL: [90, 114], PR: [110, 114], KL: [88, 142], KR: [112, 142], FL: [86, 176], FR: [114, 176] },
+    pasos: ['Sentado, brazos abiertos a la altura del pecho', 'Junta los brazos al frente apretando el pecho'],
+  },
+  prensa_sentado: {
+    seg: LATERAL, asiento: true,
+    A: { H: [70, 56], N: [72, 72], E: [84, 96], W: [96, 112], P: [76, 118], K: [116, 104], F: [146, 118] },
+    B: { H: [70, 56], N: [72, 72], E: [84, 96], W: [96, 112], P: [76, 118], K: [122, 126], F: [162, 118] },
+    pasos: ['Sentado, pies en el centro de la plataforma, rodillas a 90°', 'Empuja sin bloquear las rodillas'],
+  },
+  hip_maquina: {
+    seg: LATERAL, asiento: true,
+    A: { H: [76, 66], N: [82, 82], E: [96, 102], W: [112, 108], P: [88, 126], K: [124, 122], F: [124, 160] },
+    B: { H: [74, 60], N: [82, 76], E: [96, 98], W: [112, 104], P: [92, 112], K: [124, 120], F: [124, 160] },
+    pasos: ['Espalda apoyada, almohadilla sobre la cadera', 'Extiende la cadera apretando glúteos'],
+  },
+  pullover_maquina: {
+    seg: LATERAL, asiento: true,
+    A: { H: [92, 54], N: [92, 70], E: [112, 46], W: [132, 30], P: [92, 118], K: [124, 122], F: [124, 158] },
+    B: { H: [92, 54], N: [92, 70], E: [104, 98], W: [122, 118], P: [92, 118], K: [124, 122], F: [124, 158] },
+    pasos: ['Sentado, codos en la almohadilla y brazos arriba', 'Baja en arco hasta las caderas'],
+  },
+  remo_alto: {
+    seg: LATERAL, asiento: true,
+    A: { H: [94, 54], N: [94, 70], E: [112, 92], W: [140, 86], P: [94, 118], K: [126, 122], F: [126, 158] },
+    B: { H: [94, 54], N: [94, 70], E: [76, 62], W: [108, 66], P: [94, 118], K: [126, 122], F: [126, 158] },
+    pasos: ['Sentado frente a las asas altas', 'Codos fuera y arriba, escápulas juntas'],
+  },
+  curl_maquina: {
+    seg: LATERAL, asiento: true,
+    A: { H: [90, 52], N: [90, 68], E: [112, 92], W: [142, 98], P: [90, 118], K: [122, 122], F: [122, 158] },
+    B: { H: [90, 52], N: [90, 68], E: [112, 92], W: [122, 64], P: [90, 118], K: [122, 122], F: [122, 158] },
+    pasos: ['Sentado, codos apoyados en la almohadilla', 'Flexiona sin mover los hombros'],
+  },
+  extension_maquina: {
+    seg: LATERAL, asiento: true,
+    A: { H: [90, 52], N: [90, 68], E: [106, 90], W: [124, 66], P: [90, 118], K: [122, 122], F: [122, 158] },
+    B: { H: [90, 52], N: [90, 68], E: [106, 90], W: [134, 104], P: [90, 118], K: [122, 122], F: [122, 158] },
+    pasos: ['Sentado, codos fijos junto al cuerpo', 'Extiende los brazos por completo'],
+  },
+  gemelos_sentado: {
+    seg: LATERAL, asiento: true,
+    A: { H: [88, 52], N: [88, 68], E: [100, 92], W: [116, 108], P: [88, 118], K: [124, 120], F: [140, 156] },
+    B: { H: [88, 52], N: [88, 68], E: [100, 92], W: [116, 108], P: [88, 118], K: [124, 116], F: [140, 140] },
+    pasos: ['Sentado, rodillas bajo la almohadilla, talones abajo', 'Sube de puntillas al máximo y pausa'],
+  },
+  abductores: {
+    seg: [['N', 'P'], ['SL', 'SR'], ['SL', 'EL'], ['EL', 'W'], ['SR', 'ER'], ['ER', 'W2'], ['PL', 'PR'], ['PL', 'KL'], ['KL', 'FL'], ['PR', 'KR'], ['KR', 'FR']],
+    A: { H: [100, 40], N: [100, 58], SL: [84, 64], SR: [116, 64], EL: [76, 90], W: [82, 112], ER: [124, 90], W2: [118, 112], P: [100, 112], PL: [90, 114], PR: [110, 114], KL: [86, 140], KR: [114, 140], FL: [84, 174], FR: [116, 174] },
+    B: { H: [100, 40], N: [100, 58], SL: [84, 64], SR: [116, 64], EL: [76, 90], W: [82, 112], ER: [124, 90], W2: [118, 112], P: [100, 112], PL: [90, 114], PR: [110, 114], KL: [64, 134], KR: [136, 134], FL: [58, 170], FR: [142, 170] },
+    pasos: ['Sentado, piernas juntas en las almohadillas', 'Abre las piernas contra la resistencia'],
+  },
+  aductores: {
+    seg: [['N', 'P'], ['SL', 'SR'], ['SL', 'EL'], ['EL', 'W'], ['SR', 'ER'], ['ER', 'W2'], ['PL', 'PR'], ['PL', 'KL'], ['KL', 'FL'], ['PR', 'KR'], ['KR', 'FR']],
+    A: { H: [100, 40], N: [100, 58], SL: [84, 64], SR: [116, 64], EL: [76, 90], W: [82, 112], ER: [124, 90], W2: [118, 112], P: [100, 112], PL: [90, 114], PR: [110, 114], KL: [64, 134], KR: [136, 134], FL: [58, 170], FR: [142, 170] },
+    B: { H: [100, 40], N: [100, 58], SL: [84, 64], SR: [116, 64], EL: [76, 90], W: [82, 112], ER: [124, 90], W2: [118, 112], P: [100, 112], PL: [90, 114], PR: [110, 114], KL: [88, 140], KR: [112, 140], FL: [86, 174], FR: [114, 174] },
+    pasos: ['Sentado, piernas abiertas en las almohadillas', 'Cierra las piernas contra la resistencia'],
+  },
+  patada_maquina: {
+    seg: [...LATERAL, ['P', 'K2'], ['K2', 'F2']],
+    A: { H: [128, 66], N: [116, 80], E: [124, 106], W: [132, 128], P: [96, 112], K: [98, 148], F: [98, 186], K2: [98, 148], F2: [98, 186] },
+    B: { H: [128, 66], N: [116, 80], E: [124, 106], W: [132, 128], P: [96, 112], K: [98, 148], F: [98, 186], K2: [70, 128], F2: [44, 118] },
+    pasos: ['Apoyado en la máquina, pierna en la plataforma', 'Empuja atrás hasta extender la cadera'],
+  },
+  crunch_maquina: {
+    seg: LATERAL, asiento: true,
+    A: { H: [92, 50], N: [92, 66], E: [108, 54], W: [118, 76], P: [92, 118], K: [124, 122], F: [124, 158] },
+    B: { H: [108, 74], N: [100, 86], E: [116, 76], W: [122, 96], P: [92, 118], K: [124, 122], F: [124, 158] },
+    pasos: ['Sentado, pies fijos y brazos en las asas', 'Flexiona el tronco: esternón hacia la pelvis'],
+  },
+  pared: {
+    seg: LATERAL,
+    A: { H: [76, 62], N: [76, 78], E: [92, 100], W: [108, 116], P: [76, 122], K: [112, 122], F: [112, 186] },
+    B: { H: [76, 64], N: [76, 80], E: [92, 102], W: [108, 118], P: [76, 124], K: [112, 124], F: [112, 186] },
+    pasos: ['Espalda contra la pared, rodillas a 90°', 'Aguanta la posición sin moverte'],
+  },
+  bulgara: {
+    seg: [...LATERAL, ['P', 'K2'], ['K2', 'F2']], banco: true,
+    A: { H: [104, 44], N: [104, 60], E: [112, 84], W: [116, 108], P: [104, 104], K: [118, 142], F: [118, 186], K2: [82, 128], F2: [66, 132] },
+    B: { H: [106, 70], N: [106, 86], E: [114, 108], W: [118, 132], P: [102, 132], K: [128, 148], F: [124, 186], K2: [80, 156], F2: [66, 132] },
+    pasos: ['Empeine trasero apoyado en el banco', 'Baja en vertical sobre la pierna delantera'],
+  },
+  deslizante: {
+    seg: LATERAL,
+    A: { H: [166, 168], N: [150, 172], E: [162, 182], W: [180, 182], P: [108, 150], K: [72, 158], F: [34, 182] },
+    B: { H: [166, 168], N: [150, 172], E: [162, 182], W: [180, 182], P: [108, 146], K: [78, 128], F: [66, 180] },
+    pasos: ['Boca arriba, cadera arriba y talones lejos', 'Desliza los talones hacia ti sin bajar la cadera'],
+  },
+  isometrico_biceps: {
+    seg: LATERAL,
+    A: { ...DE_PIE, E: [112, 82], W: [126, 62] },
+    B: { ...DE_PIE, E: [112, 84], W: [128, 60] },
+    pasos: ['Pisa la toalla, codos a 90°', 'Tira con toda tu fuerza y aguanta'],
+  },
+  overhead_triceps: {
+    seg: LATERAL,
+    A: { ...DE_PIE, E: [104, 44], W: [92, 22] },
+    B: { ...DE_PIE, E: [104, 44], W: [84, 58] },
+    pasos: ['Mancuerna sobre la cabeza con ambas manos', 'Baja detrás de la nuca solo flexionando codos'],
+  },
+  pajaro: {
+    seg: LATERAL,
+    A: { H: [140, 72], N: [126, 82], E: [124, 108], W: [124, 132], P: [84, 108], K: [98, 146], F: [100, 186] },
+    B: { H: [140, 72], N: [126, 82], E: [140, 88], W: [158, 82], P: [84, 108], K: [98, 146], F: [100, 186] },
+    pasos: ['Torso inclinado, brazos colgando', 'Abre los brazos juntando las escápulas'],
+  },
+  invertido: {
+    seg: LATERAL, barra: true,
+    A: { H: [150, 96], N: [134, 104], E: [140, 74], W: [142, 48], P: [92, 128], K: [58, 150], F: [30, 182] },
+    B: { H: [146, 66], N: [132, 76], E: [122, 56], W: [142, 48], P: [92, 112], K: [58, 142], F: [30, 182] },
+    pasos: ['Bajo la mesa o barra, cuerpo recto y brazos estirados', 'Tira del pecho hacia la mesa'],
+  },
+  fondos: {
+    seg: LATERAL, banco: true,
+    A: { H: [96, 48], N: [96, 64], E: [88, 88], W: [76, 110], P: [98, 106], K: [124, 128], F: [142, 168] },
+    B: { H: [96, 72], N: [96, 88], E: [76, 96], W: [76, 110], P: [98, 130], K: [126, 146], F: [144, 178] },
+    pasos: ['Manos en el borde de la silla, brazos extendidos', 'Baja flexionando los codos hacia atrás'],
+  },
+  deadbug: {
+    seg: [...LATERAL, ['P', 'K2'], ['K2', 'F2']],
+    A: { H: [168, 170], N: [152, 174], E: [148, 148], W: [146, 122], P: [104, 176], K: [104, 140], F: [132, 128], K2: [104, 140], F2: [132, 128] },
+    B: { H: [168, 170], N: [152, 174], E: [174, 162], W: [192, 158], P: [104, 176], K: [72, 168], F: [36, 178], K2: [104, 140], F2: [132, 128] },
+    pasos: ['Boca arriba, brazos y piernas en el aire', 'Extiende brazo y pierna contrarios'],
+  },
+  press_banda: {
+    seg: LATERAL,
+    A: { ...DE_PIE, E: [92, 78], W: [104, 82] },
+    B: { ...DE_PIE, E: [122, 72], W: [148, 72] },
+    pasos: ['Banda anclada a la espalda, manos al pecho', 'Empuja hacia delante hasta extender'],
+  },
+  generico: {
+    seg: LATERAL,
+    A: { ...DE_PIE },
+    B: { ...DE_PIE, E: [112, 76], W: [124, 58] },
+    pasos: ['Posición inicial', 'Posición final'],
+  },
 };
 
 // Dibujo propio para algunos ejercicios concretos.
@@ -143,11 +294,23 @@ const DIBUJO_EJERCICIO = {
   'flexiones': 'flexion', 'flexiones-diamante': 'flexion', 'pike': 'flexion', 'burpees': 'metabolico', 'escaladores': 'plancha',
   'puente-gluteo': 'puente', 'hip-thrust': 'puente', 'superman': 'superman', 'elevacion-piernas': 'colgado',
   'elevaciones-laterales': 'frontal', 'laterales-polea': 'frontal', 'laterales-bandas': 'frontal', 'jumping-jacks': 'frontal',
-  'plancha': 'plancha', 'plancha-lateral': 'plancha', 'dead-bug': 'plancha', 'crunch-polea': 'plancha', 'ytw': 'superman',
-  'curl-femoral-fitball': 'puente', 'remo-invertido': 'tiron_h', 'pullover-mancuerna': 'pecho_aisl', 'pajaro': 'tiron_h',
+  'plancha': 'plancha', 'plancha-lateral': 'plancha', 'dead-bug': 'deadbug', 'crunch-polea': 'crunch_maquina', 'ytw': 'superman',
+  'curl-femoral-fitball': 'deslizante', 'remo-invertido': 'invertido', 'pullover-mancuerna': 'pecho_aisl', 'pajaro': 'pajaro',
+  'remo-polea': 'remo_sentado', 'remo-maquina': 'remo_sentado', 'jalon': 'jalon_sentado', 'jalon-bandas': 'jalon_sentado',
+  'pec-deck': 'pec_deck', 'prensa': 'prensa_sentado', 'prensa-horizontal': 'prensa_sentado',
+  'hip-thrust-maquina': 'hip_maquina', 'pullover-maquina': 'pullover_maquina', 'remo-alto-maquina': 'remo_alto',
+  'curl-biceps-maquina': 'curl_maquina', 'extension-triceps-maquina': 'extension_maquina',
+  'gemelos-sentado': 'gemelos_sentado', 'abductores-maquina': 'abductores', 'aductores-maquina': 'aductores',
+  'patada-gluteo': 'patada_maquina', 'crunch-maquina': 'crunch_maquina', 'sentadilla-pared': 'pared',
+  'bulgara': 'bulgara', 'curl-toalla': 'isometrico_biceps', 'press-frances': 'overhead_triceps',
+  'fondos-banco': 'fondos', 'flexiones-bandas': 'press_banda',
 };
 
-export const tipoDibujo = ej => DIBUJO_EJERCICIO[ej.id] || (DIBUJOS[ej.patron] ? ej.patron : 'sentadilla');
+const DIBUJO_PATRON = { hombro_lat: 'frontal', gluteos_aisl: 'abductores', core: 'crunch_maquina' };
+// Sin fallback a sentadilla: un patrón desconocido usa el dibujo genérico,
+// nunca el de otro movimiento.
+export const tipoDibujo = ej => DIBUJO_EJERCICIO[ej?.id] || DIBUJO_PATRON[ej?.patron] ||
+  (DIBUJOS[ej?.patron] ? ej.patron : 'generico');
 
 function props(d, tamano) {
   let s = '<line x1="8" y1="189" x2="192" y2="189" class="suelo"/>';
@@ -309,8 +472,18 @@ const GUIA = {
   },
 };
 
+const GUIA_ALIAS = {
+  remo_sentado: 'tiron_h', jalon_sentado: 'tiron_v', pec_deck: 'pecho_aisl', prensa_sentado: 'sentadilla',
+  hip_maquina: 'puente', pullover_maquina: 'tiron_v', remo_alto: 'hombro_post', curl_maquina: 'biceps',
+  extension_maquina: 'triceps', gemelos_sentado: 'gemelo', abductores: 'zancada', aductores: 'zancada',
+  patada_maquina: 'puente', crunch_maquina: 'plancha', pared: 'sentadilla', bulgara: 'zancada',
+  deslizante: 'femoral', isometrico_biceps: 'biceps', overhead_triceps: 'triceps', pajaro: 'hombro_post',
+  invertido: 'tiron_h', fondos: 'triceps', deadbug: 'plancha', press_banda: 'empuje_h',
+};
 export function guiaEjercicio(ej) {
-  const g = GUIA[tipoDibujo(ej)] || GUIA.sentadilla;
+  const tipo = tipoDibujo(ej);
+  const g = GUIA[tipo] || GUIA[GUIA_ALIAS[tipo]] ||
+    { resp: 'Respira de forma constante, sin aguantar el aire.', errores: [], claves: [] };
   // Los pasos salen de la descripción, una frase por paso.
   const pasos = ej.desc.split(/(?<=\.)\s+/).map(s => s.trim()).filter(Boolean);
   return { pasos, ...g };

@@ -1,3 +1,6 @@
+// Verificación de medios: un paquete RepDB contradictorio no se copia.
+import { medioOculto } from './verificacion-medios.js';
+
 // Biblioteca de ejercicios de MiEntrenamiento.
 // patron: hueco del programa que puede ocupar el ejercicio.
 // equipo: material necesario (todo). Lista vacía = peso corporal.
@@ -241,11 +244,13 @@ export function sincronizarEjerciciosUsuario(propios = []) {
     if (!e?.id || porId[e.id]) continue;
     const ej = {
       id: e.id, nombre: e.nombre, patron: e.patron, musculos: e.musculos || [],
-      equipo: e.equipo || [], compuesto: Boolean(e.compuesto), desc: e.desc || '',
+      equipo: (e.equipo || []).filter(q => q in EQUIPOS), compuesto: Boolean(e.compuesto), desc: e.desc || '',
       tipo: e.tipo === 'tiempo' ? 'tiempo' : undefined,
+      ...(e.nivelMin ? { nivelMin: e.nivelMin } : {}),
+      ...(e.videoCustom ? { videoCustom: e.videoCustom } : {}),
       ...(e.maquinaCustom ? {
         maquinaCustom: e.maquinaCustom, lineaCustom: e.lineaCustom,
-        musculoCustom: e.musculoCustom, ajusteCustom: e.ajusteCustom, videoCustom: e.videoCustom,
+        musculoCustom: e.musculoCustom, ajusteCustom: e.ajusteCustom,
       } : {}),
       propio: true,
     };
@@ -273,19 +278,20 @@ export function sincronizarEjerciciosGlobales(lista = []) {
     }
     const ej = {
       id: e.id, nombre: e.nombre, patron: e.patron, musculos: e.musculos || [],
-      equipo: e.equipo || [], compuesto: Boolean(e.compuesto), desc: e.desc || '',
+      equipo: (e.equipo || []).filter(q => q in EQUIPOS), compuesto: Boolean(e.compuesto), desc: e.desc || '',
+      ...((e.nivelMin || actual?.nivelMin) ? { nivelMin: e.nivelMin || actual.nivelMin } : {}),
       ...(e.tipo === 'tiempo' ? { tipo: 'tiempo' } : {}),
       ...(e.videoCustom ? { videoCustom: e.videoCustom } : {}),
       ...(e.maquinaCustom ? {
         maquinaCustom: e.maquinaCustom, lineaCustom: e.lineaCustom,
         musculoCustom: e.musculoCustom, ajusteCustom: e.ajusteCustom,
       } : {}),
-      ...(e.media_url ? { media_url: e.media_url } : {}),
-      ...(e.media_url_end ? { media_url_end: e.media_url_end } : {}),
-      ...(e.primary_muscles ? { primary_muscles: e.primary_muscles } : {}),
-      ...(e.secondary_muscles ? { secondary_muscles: e.secondary_muscles } : {}),
-      ...(e.execution_steps ? { execution_steps: e.execution_steps } : {}),
-      ...(e.fuente_media ? { fuente_media: e.fuente_media } : {}),
+      ...(e.media_url && !medioOculto(e.id, 'repdb') ? { media_url: e.media_url } : {}),
+      ...(e.media_url_end && !medioOculto(e.id, 'repdb') ? { media_url_end: e.media_url_end } : {}),
+      ...(e.primary_muscles && !medioOculto(e.id, 'repdb') ? { primary_muscles: e.primary_muscles } : {}),
+      ...(e.secondary_muscles && !medioOculto(e.id, 'repdb') ? { secondary_muscles: e.secondary_muscles } : {}),
+      ...(e.execution_steps && !medioOculto(e.id, 'repdb') ? { execution_steps: e.execution_steps } : {}),
+      ...(e.fuente_media && !medioOculto(e.id, 'repdb') ? { fuente_media: e.fuente_media } : {}),
       global: true,
     };
     EJERCICIOS.push(ej);

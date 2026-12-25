@@ -3,8 +3,8 @@
   "fuente": "RepDB free tier · https://repdb.co · .tmp/repdb/exercises.json",
   "totalNuestros": 82,
   "totalRepDB": 708,
-  "auto": 67,
-  "revision": 9,
+  "auto": 61,
+  "revision": 15,
   "sinMatch": 6,
   "umbrales": {
     "auto": 0.62,
@@ -14,7 +14,7 @@
     {
       "id": "sentadilla-barra",
       "nombre": "Sentadilla con barra",
-      "estado": "auto",
+      "estado": "revisar",
       "origen": "nombre",
       "score": 0.85,
       "repdb": {
@@ -73,7 +73,8 @@
         ],
         "compuesto": true,
         "desc": "Barra sobre los trapecios, pies a la anchura de los hombros. Baja con la espalda neutra hasta que los muslos queden al menos paralelos al suelo y sube empujando con todo el pie."
-      }
+      },
+      "verificacion": "contradictorio (fase A 2026-12-25): no subir; la app sustituye por animación propia"
     },
     {
       "id": "prensa",
@@ -1522,7 +1523,7 @@
     {
       "id": "remo-maquina",
       "nombre": "Remo en máquina",
-      "estado": "auto",
+      "estado": "revisar",
       "origen": "nombre",
       "score": 1,
       "repdb": {
@@ -1584,7 +1585,8 @@
         ],
         "compuesto": true,
         "desc": "Pecho apoyado en el respaldo. Tira de las asas juntando las escápulas."
-      }
+      },
+      "verificacion": "contradictorio (fase A 2026-12-25): no subir; la app sustituye por animación propia"
     },
     {
       "id": "remo-bandas",
@@ -1938,7 +1940,7 @@
     {
       "id": "sentadilla-pared",
       "nombre": "Sentadilla isométrica en pared",
-      "estado": "auto",
+      "estado": "revisar",
       "origen": "nombre",
       "score": 0.85,
       "repdb": {
@@ -1995,7 +1997,8 @@
         "compuesto": false,
         "desc": "Espalda contra la pared y rodillas a 90°. Aguanta la posición.",
         "tipo": "tiempo"
-      }
+      },
+      "verificacion": "contradictorio (fase A 2026-12-25): no subir; la app sustituye por animación propia"
     },
     {
       "id": "curl-femoral",
@@ -2480,7 +2483,8 @@
         ],
         "compuesto": false,
         "desc": "Pisa la banda y eleva los brazos hacia los lados."
-      }
+      },
+      "verificacion": "contradictorio (fase A 2026-12-25): no subir; la app sustituye por animación propia"
     },
     {
       "id": "curl-barra",
@@ -2886,7 +2890,8 @@
         ],
         "compuesto": false,
         "desc": "Banda anclada en alto. Extiende los codos hacia abajo."
-      }
+      },
+      "verificacion": "contradictorio (fase A 2026-12-25): no subir; la app sustituye por animación propia"
     },
     {
       "id": "face-pull",
@@ -2993,7 +2998,8 @@
         ],
         "compuesto": false,
         "desc": "Torso inclinado. Abre los brazos hacia los lados juntando las escápulas."
-      }
+      },
+      "verificacion": "contradictorio (fase A 2026-12-25): no subir; la app sustituye por animación propia"
     },
     {
       "id": "plancha",
@@ -3503,7 +3509,7 @@
     {
       "id": "hip-thrust-maquina",
       "nombre": "Hip thrust en máquina",
-      "estado": "auto",
+      "estado": "revisar",
       "origen": "nombre",
       "score": 1,
       "repdb": {
@@ -3549,7 +3555,8 @@
         ],
         "compuesto": true,
         "desc": "Espalda alta en el respaldo y almohadilla sobre la cadera. Extiende la cadera apretando glúteos sin arquear la lumbar."
-      }
+      },
+      "verificacion": "contradictorio (fase A 2026-12-25): no subir; la app sustituye por animación propia"
     },
     {
       "id": "abductores-maquina",
@@ -3598,7 +3605,7 @@
     {
       "id": "patada-gluteo",
       "nombre": "Patada de glúteo en máquina",
-      "estado": "auto",
+      "estado": "revisar",
       "origen": "nombre",
       "score": 0.85,
       "repdb": {
@@ -3638,7 +3645,8 @@
         ],
         "compuesto": false,
         "desc": "Apoyado en la máquina, empuja la pierna hacia atrás hasta extender la cadera. Aprieta el glúteo arriba."
-      }
+      },
+      "verificacion": "contradictorio (fase A 2026-12-25): no subir; la app sustituye por animación propia"
     },
     {
       "id": "pec-deck",
@@ -3694,7 +3702,7 @@
     {
       "id": "press-inclinado-maquina",
       "nombre": "Press inclinado en máquina",
-      "estado": "auto",
+      "estado": "revisar",
       "origen": "nombre",
       "score": 1,
       "repdb": {
@@ -3752,7 +3760,8 @@
         ],
         "compuesto": true,
         "desc": "Asiento bajo para empujar en diagonal. Escápulas juntas y recorrido completo."
-      }
+      },
+      "verificacion": "contradictorio (fase A 2026-12-25): no subir; la app sustituye por animación propia"
     },
     {
       "id": "pullover-maquina",
@@ -3799,7 +3808,8 @@
         ],
         "compuesto": false,
         "desc": "Codos sobre la almohadilla. Baja los brazos en arco hasta las caderas llevando los codos al cuerpo."
-      }
+      },
+      "verificacion": "contradictorio (fase A 2026-12-25): no subir; la app sustituye por animación propia"
     },
     {
       "id": "remo-alto-maquina",
@@ -3847,7 +3857,8 @@
         ],
         "compuesto": false,
         "desc": "Asas altas. Tira llevando los codos hacia fuera y arriba, juntando las escápulas."
-      }
+      },
+      "verificacion": "contradictorio (fase A 2026-12-25): no subir; la app sustituye por animación propia"
     },
     {
       "id": "curl-biceps-maquina",

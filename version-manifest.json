@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.41",
-  "swVersion": "dantal-v10.19",
+  "appVersion": "2.42",
+  "swVersion": "dantal-v10.20",
   "releaseDate": "2026-12-25",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.42",
+      "swVersion": "dantal-v10.20",
+      "date": "2026-12-25",
+      "type": "fix",
+      "title": "Cada ejercicio con su imagen y animación correctas",
+      "changes": [
+        "Todas las fichas de ejercicio tienen la misma estructura: movimiento en animación, imágenes de inicio y fin, técnica, músculos y vídeo.",
+        "Las animaciones e imágenes que eran de otro ejercicio se sustituyen por las correctas de DanTal; ningún ejercicio queda sin demostración.",
+        "La tarjeta de máquina del hip thrust pasa al hip thrust en máquina."
+      ]
+    },
     {
       "version": "2.41",
       "swVersion": "dantal-v10.19",

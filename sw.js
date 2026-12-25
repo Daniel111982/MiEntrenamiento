@@ -3,7 +3,7 @@
 // archivo, se descarta la caché nueva y sigue vigente la anterior.
 // La activación no sustituye a la app que está en uso sin que la persona lo
 // acepte: se avisa a las ventanas y ellas piden skipWaiting al pulsar.
-const VERSION = 'dantal-v10.19';
+const VERSION = 'dantal-v10.20';
 const PREFIJO = 'dantal-';
 const ESPERA_RED = 1800; // ms: si la red tarda, se sirve la copia local
 const ARCHIVOS = [
@@ -11,7 +11,7 @@ const ARCHIVOS = [
   './version-manifest.json',
   './js/app.js', './js/ejercicios.js', './js/generador.js', './js/stats.js', './js/ayudas.js', './js/tecnica.js',
   './js/marca.js', './js/alimentos.js', './js/technogym.js', './js/videos.js', './js/ia.js', './js/incidencias.js', './js/asistente.js', './js/salud.js', './js/ciencia.js',
-  './js/gifs.js', './js/cuerpo-real.js',
+  './js/gifs.js', './js/verificacion-medios.js', './js/cuerpo-real.js',
   './js/coach.js', './js/contexto-ia.js', './js/llm.js', './js/avatares.js', './js/carrera.js', './js/beta.js', './js/nube.js',
   './js/logros.js', './js/informe.js', './js/informe-nutricion.js', './js/menu.js', './js/escaner.js', './js/planificador.js', './js/rgpd.js', './js/graficos.js',
   './js/plan-comidas.js', './js/alimentos-importados.js', './js/alimentos-naturales.js', './js/recetas-catalogo.js', './js/recetas-biomusclelab.js', './js/catalogo-idb.js', './js/dieta.js',
