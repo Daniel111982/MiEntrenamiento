@@ -2,9 +2,15 @@
 
 ## Proyecto y entorno
 - **Proyecto:** DANTAL / MiEntrenamiento (PWA estática en HTML, CSS, JavaScript ES6 y Supabase).
-- **Versión de referencia:** `APP_VERSION` 2.47 · Caché Service Worker `dantal-v10.25` (preparada 2026-12-26, pendiente de autorización expresa para publicar; la publicada es la 2.46 / `dantal-v10.24`, commit `55e9609`).
+- **Versión de referencia:** `APP_VERSION` 2.48 · Caché Service Worker `dantal-v10.26` (preparada 2026-12-26, pendiente de autorización expresa para publicar; la publicada es la 2.47 / `dantal-v10.25`, commit `6e61bb3`).
 - **Publicación:** `https://dantal-app.pages.dev/` y GitHub Pages.
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `commit`, `push` ni publicación sin autorización expresa).
+
+### Todas las imágenes anatómicas (2026-12-26, preparada 2.48, sin publicar)
+- **Decisión:** Daniel señaló con capturas (press de suelo con mancuernas, elevación frontal en polea con cuerda) que algunos ejercicios salían con ilustración fotográfica y no con las anatómicas; regla: todas iguales, anatómicas con músculos marcados, misma estructura y coherencia, ninguna ficha vacía.
+- **Implementado:** los 28 ejercicios sin GIF exacto en ExerciseGymGifsDB (`SIN_GIF_EN_REPO`, motivos ya verificados por fotogramas en fases A/C; ninguno nuevo encontrado) más plancha lateral (GIF casi estático) pasan a imagen anatómica propia inicio/fin creada en el mismo estilo (figura gris, pantalón corto gris, músculos principales en rojo, fondo blanco, encuadre cuadrado), a partir de las poses correctas anteriores y verificada visualmente par a par en hojas de contacto (regenerados curl femoral deslizante —solo femorales/glúteos en rojo— y plancha lateral —apoyo en antebrazo—). Registro `ANATOMICOS_CREADOS` (29 ids) en `js/verificacion-medios.js`. Animación principal de esos 29: fundido entre las dos imágenes anatómicas; paso 1/paso 2 y miniaturas anatómicos. Resultado: 161/161 anatómicos, 0 ilustraciones fotográficas, 0 fondo azul, 0 monigotes. `js/medios-locales.js` regenerado (322 imágenes 256×256 q72, módulo 1,53 MB, precargado por el SW). Sin tocar Supabase, datos ni ids.
+- **Probado:** hojas de contacto de los 29 pares nuevos miradas; `node --check` en JS tocados y `sw.js`, JSON válido, lint de catálogo 161/161 (6 avisos conocidos de fase D), 161 ids y 322 imágenes presentes, pares distintos (diferencia visual mínima 2,64 en escala 0-255), 0 referencias a `media_url`/`dibujoSVG` en `js/app.js`, bloque `RUTAS` idéntico a HEAD, servidor local 200. No probado en móvil ni navegador (sin Chromium en el entorno).
+- **Pendiente / siguiente tarea:** autorización expresa de Daniel para publicar la 2.48; revisar en su móvil press de suelo con mancuernas, elevación frontal en polea con cuerda, remo ergómetro y plancha lateral. Matices menores de imagen: en algunos pares el rojo cubre también músculos secundarios (p. ej. cuádriceps en hip thrust con mancuerna) y la pared de sentadilla en pared se lee como esquina gris. Fase D: dudosos; fase E: generador universal.
 
 ### Catálogo fase C: ampliación a 161 ejercicios (2026-12-26, preparada 2.47, sin publicar)
 - **Decisión:** Daniel autorizó seguir con la fase C del plan universal (82 → 161) tras publicar la 2.46. Sin commit, push ni publicación.

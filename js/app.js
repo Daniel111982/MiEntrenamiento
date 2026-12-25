@@ -85,7 +85,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.47'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.48'; // versión de la app (ver VERSIONES/HISTORIAL.md)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1019,7 +1019,7 @@ const ICONO_PATRON = {
   biceps: '💪', triceps: '💪', core: '🧱', metabolico: '🔥', antebrazo: '✊', gluteos_aisl: '🍑',
 };
 // Miniatura real del ejercicio (2.45): siempre anatómica, el fotograma
-// final de su propio GIF o su ilustración realista; nunca fondo azul.
+// final de su propio GIF o su imagen anatómica propia; nunca fondo azul.
 // El emoji queda solo para ejercicios propios sin medio.
 const iconoReal = e => {
   const emoji = ICONO_PATRON[e?.patron] || '🏋️';
@@ -7012,7 +7012,7 @@ function ajAcerca() {
       <div class="tarjeta"><h2>🎨 Iconos</h2>
         <p>Los iconos de los avatares y de la interfaz son del set <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a> (licencia ISC).</p></div>
       <div class="tarjeta"><h2>🖼️ Ilustraciones de ejercicios</h2>
-        <p>Animaciones anatómicas de ejercicios por <a href="https://github.com/JahelCuadrado/ExerciseGymGifsDB" target="_blank" rel="noopener">Exercise Gym GIFs DB</a>; las miniaturas de inicio y fin salen de esas mismas animaciones o de ilustraciones propias de DanTal.</p></div>
+        <p>Animaciones anatómicas de ejercicios por <a href="https://github.com/JahelCuadrado/ExerciseGymGifsDB" target="_blank" rel="noopener">Exercise Gym GIFs DB</a>; las miniaturas de inicio y fin salen de esas mismas animaciones o de imágenes anatómicas propias de DanTal.</p></div>
       <div class="tarjeta"><h2>✉️ Contacto y privacidad</h2>
         <p>Para dudas, sugerencias o para ejercer tus derechos de privacidad, escribe a <a href="mailto:dantal.admin@gmail.com">dantal.admin@gmail.com</a>. También puedes abrir la <a href="#ajustes/privacidad">política de privacidad</a> desde Perfil.</p></div>
 
@@ -9387,7 +9387,7 @@ function tecnicaHTML(e, { compacta = false } = {}) {
   // bloques — movimiento, inicio/fin, zonas, vídeo — con el medio correcto.
   // Animación principal: GIF anatómico verificado de Exercise Gym GIFs DB;
   // inicio/fin (2.45): fotogramas extremos anatómicos de ese mismo GIF o
-  // ilustración realista local (js/medios-locales.js). Sin fondo azul ni
+  // imagen anatómica local (js/medios-locales.js). Sin fondo azul ni
   // dibujos esquemáticos.
   const g = guiaEjercicio(e);
   const [ini, fin] = pasosDibujo(e);
@@ -9430,7 +9430,7 @@ function tecnicaHTML(e, { compacta = false } = {}) {
           ${figura(mediaFin, 'B', fin, 2)}
         </div>`;
   // Animación principal: GIF anatómico del repositorio; si el ejercicio no
-  // tiene GIF exacto, fundido inicio/fin de su ilustración realista.
+  // tiene GIF exacto, fundido inicio/fin de su imagen anatómica propia.
   const movimiento = gif
     ? capaVisor(gif, `Animación del movimiento de ${e.nombre}`, 'visor-gif')
     : (mediaIni && mediaFin)

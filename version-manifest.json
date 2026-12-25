@@ -1,9 +1,20 @@
 {
-  "appVersion": "2.47",
-  "swVersion": "dantal-v10.25",
+  "appVersion": "2.48",
+  "swVersion": "dantal-v10.26",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.48",
+      "swVersion": "dantal-v10.26",
+      "date": "2026-12-26",
+      "type": "fix",
+      "title": "Todas las imágenes anatómicas",
+      "changes": [
+        "Los 161 ejercicios tienen la misma estructura y el mismo tipo de imagen: figura anatómica con los músculos que se trabajan marcados en rojo, en la animación, el paso 1, el paso 2 y las miniaturas.",
+        "Eliminadas las ilustraciones fotográficas de los ejercicios sin animación exacta en el repositorio (press de suelo, elevación frontal en polea con cuerda, remo ergómetro, plancha lateral y 25 más): ahora su inicio y fin son anatómicos como el resto."
+      ]
+    },
     {
       "version": "2.47",
       "swVersion": "dantal-v10.25",

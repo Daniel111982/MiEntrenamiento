@@ -2,8 +2,9 @@
 // miniaturas anatómicas, sin imágenes de fondo azul).
 // Decisión de Daniel: la animación principal es el GIF anatómico con los
 // músculos marcados del repositorio que ya usa la app (Exercise Gym GIFs DB,
-// github.com/JahelCuadrado/ExerciseGymGifsDB); las ilustraciones realistas
-// de inicio/fin valen para miniaturas e inicio/fin. Nada de dibujos
+// github.com/JahelCuadrado/ExerciseGymGifsDB). 2.48, decisión de Daniel:
+// TODAS las imágenes son anatómicas con los músculos marcados; las
+// ilustraciones fotográficas quedaron eliminadas. Nada de dibujos
 // esquemáticos. Registro auditable por id; se aplica también cuando un
 // global de Supabase con el mismo id reemplaza al ejercicio base.
 
@@ -27,7 +28,7 @@ export const GIF_VERIFICADOS = {
 
 // Sin GIF exacto en ExerciseGymGifsDB v1.1.0 (1323 GIF revisados por nombre
 // y candidatos vistos fotograma a fotograma): la animación principal es el
-// fundido de la ilustración realista inicio/fin propia de DanTal.
+// fundido de la imagen anatómica inicio/fin propia de DanTal (2.48).
 export const SIN_GIF_EN_REPO = {
   'zancada-atras': 'Solo hay zancada atrás con barra o mancuernas; el ejercicio es sin material',
   'superman': 'lower-back-curl eleva solo el pecho con brazos atrás; no es superman con brazos en Y',
@@ -36,7 +37,7 @@ export const SIN_GIF_EN_REPO = {
   'curl-toalla': 'No hay curl isométrico con toalla pisada',
   'hip-thrust-maquina': 'No hay hip thrust en máquina dedicada; lever-hip-extension es la patada de glúteo',
   'remo-alto-maquina': 'lever-high-row es remo alto sentado, no remo al cuello con codos fuera y arriba',
-  // Fase C (2.47): sin GIF exacto; ilustración realista inicio/fin.
+  // Fase C (2.47): sin GIF exacto; desde la 2.48, imagen anatómica propia.
   'press-suelo-mancuernas': 'No hay press de suelo bilateral con mancuernas en el catálogo: solo kettlebell-one-arm-floor-press y barbell-one-arm-floor-press (unilaterales, otro implemento). Los candidatos con',
   'press-landmine': 'No hay press landmine en el catálogo: solo abs/landmine-180 y delts/landmine-lateral-raise. ez-barbell-anti-gravity-press es otro ejercicio (apoyado en banco inclinado), verificado',
   'remo-t-barra': 'No hay remo en T con barra libre/anclada: lever-t-bar-row es máquina de palanca en T (verificado: agarre neutro estrecho y posición coinciden, pero el implemento es palanca, no bar',
@@ -59,6 +60,14 @@ export const SIN_GIF_EN_REPO = {
   'thruster-mancuernas': 'Sin GIF exacto: solo existen thruster con barra (delts/barbell-thruster.gif) y con kettlebells (delts/kettlebell-thruster.gif), ninguno con mancuernas.',
   'remo-ergometro': 'Sin GIF exacto: no hay máquina de remo/ergómetro de remo en el catálogo; el único ergómetro es de esquí (triceps/ski-ergometer.gif), ejercicio distinto.',
 };
+
+// 2.48: ejercicios sin GIF exacto en el repositorio (28 de SIN_GIF_EN_REPO
+// más plancha lateral) con imagen anatómica propia inicio/fin creada en el
+// mismo estilo ExerciseGymGifsDB (figura gris, músculos en rojo, fondo
+// blanco), verificada visualmente par a par. Animación por fundido.
+export const ANATOMICOS_CREADOS = new Set([
+  'zancada-atras', 'superman', 'sentadilla-pared', 'curl-femoral-fitball', 'curl-toalla', 'hip-thrust-maquina', 'remo-alto-maquina', 'press-suelo-mancuernas', 'press-landmine', 'remo-t-barra', 'remo-invertido-supino', 'remo-kettlebell-una-mano', 'sentadilla-sumo-mancuerna', 'rumano-una-pierna', 'hip-thrust-mancuerna', 'zancadas-caminando', 'zancada-lateral', 'pistol-asistida', 'zancada-inversa-smith', 'extension-cuadriceps-una-pierna', 'curl-femoral-pie-una-pierna', 'abduccion-polea', 'lateral-inclinado-una-mano', 'frontal-polea-cuerda', 'press-jm-smith', 'press-pallof', 'thruster-mancuernas', 'remo-ergometro', 'plancha-lateral',
+]);
 
 // GIF que no deben mostrarse nunca (los de SIN_GIF_EN_REPO ya no están en
 // js/gifs.js; esto protege también si un global trae otro mapeo).
@@ -83,8 +92,8 @@ export const REPDB_OCULTOS = {
 // Imágenes locales inicio/fin (js/medios-locales.js, WebP incrustados):
 // 2.45, decisión de Daniel: TODAS las miniaturas paso 1/paso 2 y de
 // listados/sesión son anatómicas (fotogramas extremos verificados del GIF
-// propio) o la ilustración realista de los ejercicios sin GIF exacto
-// (más plancha lateral, cuyo GIF es casi estático). Las imágenes de fondo
+// propio) o la imagen anatómica propia de los ejercicios sin GIF exacto
+// (más plancha lateral, cuyo GIF es casi estático). 161/161 anatómicos. Las imágenes de fondo
 // azul (RepDB) ya no se muestran en ninguna ficha, listado ni sesión; el
 // dato puede seguir en Supabase sin usarse para presentar.
 export const MEDIOS_LOCALES = new Set([
