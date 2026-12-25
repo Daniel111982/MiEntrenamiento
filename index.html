@@ -25,21 +25,27 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="DanTal">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/estilos.css?v=10.17">
+  <link rel="stylesheet" href="css/estilos.css?v=10.18">
 </head>
 <body>
   <main id="vista"></main>
 
   <!-- Temporizador de descanso -->
-  <div id="descanso" class="descanso" hidden>
-    <div id="descansoAnillo" class="anillo"><div><small id="descansoEtq">Descanso</small><b id="descansoTxt">0:00</b></div></div>
-    <p id="descansoSig" class="tenue"></p>
-    <div class="fila">
-      <button class="icono" data-a="descMenos" aria-label="Restar 15 segundos">−15 s</button>
-      <button class="btn" data-a="descSaltar">Saltar descanso</button>
-      <button class="icono" data-a="descMas" aria-label="Sumar 15 segundos">+15 s</button>
+  <div id="descanso" class="descanso" hidden role="timer" aria-live="off" aria-label="Temporizador de descanso">
+    <button type="button" class="descanso-mini" data-a="descAmpliar" aria-label="Ampliar temporizador de descanso" aria-expanded="false">
+      <span>Descanso</span><b id="descansoMiniTxt">0:00</b><span aria-hidden="true">⌃ Ampliar</span>
+    </button>
+    <div class="descanso-grande">
+      <button type="button" class="descanso-minimizar" data-a="descMinimizar" aria-label="Minimizar temporizador de descanso" aria-expanded="true">⌄ Minimizar</button>
+      <div id="descansoAnillo" class="anillo"><div><small id="descansoEtq">Descanso</small><b id="descansoTxt">0:00</b></div></div>
+      <p id="descansoSig" class="tenue"></p>
+      <div class="fila">
+        <button class="icono" data-a="descMenos" aria-label="Restar 15 segundos">−15 s</button>
+        <button class="btn" data-a="descSaltar">Saltar descanso</button>
+        <button class="icono" data-a="descMas" aria-label="Sumar 15 segundos">+15 s</button>
+      </div>
+      <button class="enlace bloque" id="descDeshacer" data-a="descDeshacer" hidden>↶ Deshacer la serie</button>
     </div>
-    <button class="enlace bloque" id="descDeshacer" data-a="descDeshacer" hidden>↶ Deshacer la serie</button>
   </div>
 
   <!-- Avisos breves -->
@@ -70,6 +76,6 @@
 
   <dialog id="modal"></dialog>
 
-  <script type="module" src="js/app.js?v=10.17"></script>
+  <script type="module" src="js/app.js?v=10.18"></script>
 </body>
 </html>

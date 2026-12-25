@@ -2,9 +2,16 @@
 
 ## Proyecto y entorno
 - **Proyecto:** DANTAL / MiEntrenamiento (PWA estática en HTML, CSS, JavaScript ES6 y Supabase).
-- **Versión de referencia:** `APP_VERSION` 2.39 · Caché Service Worker `dantal-v10.17` (publicada 2026-12-25).
+- **Versión de referencia:** `APP_VERSION` 2.40 · Caché Service Worker `dantal-v10.18` (preparada 2026-12-25, pendiente de autorización expresa para publicar; la publicada es la 2.39 / `dantal-v10.17`).
 - **Publicación:** `https://dantal-app.pages.dev/` y GitHub Pages.
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `commit`, `push` ni publicación sin autorización expresa).
+
+### Temporizador de descanso en grande (2026-12-25, corrección 2.40 preparada, sin publicar)
+- **Problema (revisión en móvil de Daniel, sesión «Pierna B»):** el temporizador de descanso de la fase 2 era una barra compacta baja y en su móvil solo se veía al deslizar hasta el final de la sesión, tras Terminar/Entender/Resumen PDF/Descartar. Daniel pidió que aparezca en grande sin deslizar.
+- **Implementado:** al marcar una serie, el descanso aparece inmediatamente como hoja fija grande sobre el contenido (z-index 60, por encima de la navegación, con safe-area y fondo atenuado), cuenta atrás protagonista en el anillo (≈4,2 rem, tabular), «Después: <ejercicio>» y botones −15 s, Saltar descanso, +15 s (56 px) y Deshacer la serie (48 px). Botón «⌄ Minimizar» lo reduce a una barra fija sobre la navegación inferior con la cuenta atrás y «⌃ Ampliar» para volver a abrirlo; cada descanso nuevo empieza en grande. Al terminar o saltar desaparece y se mantiene el aviso sonoro/vibración (`avisar()`); no cambian tiempos ni handlers existentes, solo se añaden `descMinimizar`/`descAmpliar`. `role="timer"` con `aria-live="off"` para no anunciar cada segundo; no se roba el foco al marcar la serie. Variables del tema: funciona en claro y oscuro; ajustes ≤360 px.
+- **Versión preparada:** `APP_VERSION` 2.40, `sw.js` `dantal-v10.18` (sin tocar la precarga), `index.html` `?v=10.18`, entrada 2.40 en `version-manifest.json`. Archivos: `index.html`, `css/estilos.css`, `js/app.js`, `sw.js`, `version-manifest.json`, este documento.
+- **Probado:** ver el informe de la corrección (sintaxis, rutas, coherencia de versiones y servidor local). No probado visualmente: sin Chromium en el entorno.
+- **Pendiente / siguiente tarea:** autorización expresa de Daniel para publicar la 2.40 (commit y push); después verificar en su móvil que el temporizador aparece en grande al marcar una serie, que minimiza/amplía y que se lee en claro y oscuro.
 
 ### Rediseño de interfaz, fases 0+1 (2026-12-25, implementado en copia local, sin publicar)
 - **Decisión:** Daniel aprobó el plan de rediseño sobre la identidad existente: eslogan «Entrena · Nutre · Evoluciona», estrella de cuatro puntas y paleta petróleo `#123C50`, turquesa `#087F91`, turquesa luminoso `#42C4C5`. Sin commit, sin push y sin publicación hasta autorización expresa separada.

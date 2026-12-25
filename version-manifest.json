@@ -1,9 +1,20 @@
 {
-  "appVersion": "2.39",
-  "swVersion": "dantal-v10.17",
+  "appVersion": "2.40",
+  "swVersion": "dantal-v10.18",
   "releaseDate": "2026-12-25",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.40",
+      "swVersion": "dantal-v10.18",
+      "date": "2026-12-25",
+      "type": "fix",
+      "title": "Temporizador de descanso en grande",
+      "changes": [
+        "Al marcar una serie, el descanso aparece en grande sobre la sesión, sin tener que deslizar para verlo.",
+        "Se puede minimizar a una barra fija sobre la navegación para seguir registrando series y volver a ampliarlo con un toque."
+      ]
+    },
     {
       "version": "2.39",
       "swVersion": "dantal-v10.17",

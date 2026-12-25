@@ -510,23 +510,47 @@ details summary::-webkit-details-marker { display: none; }
 .avatar-btn { position: relative; text-decoration: none; display: inline-grid; }
 
 /* ---------- Temporizador de descanso ---------- */
-/* Descanso compacto (fase 2): barra baja con anillo pequeño; el registro
-   de series sigue visible y usable mientras corre el temporizador. */
-.descanso { position: fixed; inset: auto 10px calc(10px + env(safe-area-inset-bottom)) 10px; max-width: 660px; margin: 0 auto;
-  background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 22px;
-  padding: 12px 14px; z-index: 6; box-shadow: 0 14px 40px rgba(18, 60, 80, .3);
-  display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; animation: subir .25s ease-out; }
-.descanso .fila { flex-wrap: nowrap; grid-column: 2; }
-.descanso .btn { margin: 0; flex: 1; min-height: 44px; }
-.descanso .icono { min-height: 44px; }
-.descanso #descansoSig { grid-column: 2; margin: 0 0 8px; text-align: left; }
-.descanso #descDeshacer { grid-column: 2; min-height: 44px; }
-.anillo { --p: 1; width: 76px; height: 76px; grid-row: 1 / span 3; border-radius: 50%; display: grid; place-items: center;
+/* Corrección 2.40 (revisión en móvil de Daniel): al marcar una serie el
+   descanso aparece en grande como hoja fija sobre el contenido, sin
+   deslizar; se puede minimizar a una barra fija sobre la navegación.
+   Antes era una barra compacta baja (fase 2) que en su móvil solo se
+   veía al llegar al final de la sesión. */
+.descanso { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom));
+  max-width: 660px; margin: 0 auto; max-height: calc(100dvh - 20px - env(safe-area-inset-bottom));
+  overflow-y: auto; background: var(--tarjeta); color: var(--texto);
+  border: 1px solid var(--borde); border-radius: 28px; padding: 14px 18px calc(18px + env(safe-area-inset-bottom));
+  z-index: 60; box-shadow: 0 18px 50px rgba(18, 60, 80, .35), 0 0 0 100vmax rgba(5, 26, 34, .45);
+  animation: subir .25s ease-out; }
+.descanso-grande { text-align: center; }
+.descanso-minimizar { display: block; margin: 0 0 4px auto; min-height: 48px; padding: 10px 14px;
+  border: 1px solid var(--borde); border-radius: 99px; background: var(--tarjeta2);
+  color: var(--texto); font: inherit; font-weight: 700; cursor: pointer; }
+.descanso .fila { flex-wrap: nowrap; }
+.descanso .btn { margin: 0; flex: 1; min-height: 56px; }
+.descanso .icono { min-height: 56px; min-width: 64px; }
+.descanso #descansoSig { margin: 10px 0 14px; text-align: center; font-size: 1.05rem; font-weight: 600; }
+.descanso #descDeshacer { min-height: 48px; margin-top: 6px; }
+.descanso .anillo { margin: 0 auto; }
+.descanso-mini { display: none; }
+.descanso.mini { bottom: calc(84px + env(safe-area-inset-bottom)); padding: 0;
+  box-shadow: 0 14px 40px rgba(18, 60, 80, .3); }
+.descanso.mini .descanso-grande { display: none; }
+.descanso.mini .descanso-mini { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 60px; padding: 10px 18px; border: 0; border-radius: 28px;
+  background: transparent; color: var(--texto); font: inherit; font-weight: 700; cursor: pointer; }
+.descanso-mini b { font-size: 1.7rem; font-variant-numeric: tabular-nums; color: var(--acento); }
+.anillo { --p: 1; width: min(200px, 56vw); height: min(200px, 56vw); border-radius: 50%; display: grid; place-items: center;
   background: conic-gradient(var(--acento) calc(var(--p) * 360deg), color-mix(in srgb, var(--texto) 8%, transparent) 0); }
-.anillo > div { width: 62px; height: 62px; border-radius: 50%; background: var(--tarjeta); display: grid; place-content: center; text-align: center; }
-.anillo small { color: var(--tenue); font-size: .62rem; }
-.anillo b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.anillo > div { width: calc(100% - 22px); height: calc(100% - 22px); border-radius: 50%; background: var(--tarjeta); display: grid; place-content: center; text-align: center; }
+.anillo small { color: var(--tenue); font-size: .85rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.anillo b { font-size: 4.2rem; line-height: 1.05; font-variant-numeric: tabular-nums; }
 @keyframes subir { from { transform: translateY(100%); } }
+@media (max-width: 360px) {
+  .descanso { left: 6px; right: 6px; padding: 10px 12px calc(14px + env(safe-area-inset-bottom)); }
+  .descanso .icono { min-width: 56px; padding: 8px 6px; }
+  .descanso .btn { padding: 10px 8px; }
+  .anillo b { font-size: 3.4rem; }
+}
 
 /* ---------- Tabata ---------- */
 .tabata { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; text-align: center; padding: 30px; }

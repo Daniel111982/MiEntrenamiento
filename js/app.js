@@ -84,7 +84,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.39'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.40'; // versión de la app (ver VERSIONES/HISTORIAL.md)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -11397,6 +11397,8 @@ document.addEventListener('click', async ev => {
     case 'descMas': temporizador.fin += 15000; temporizador.total += 15; tic(); break;
     case 'descMenos': temporizador.fin -= 15000; tic(); break;
     case 'descSaltar': pararDescanso(); break;
+    case 'descMinimizar': $('#descanso').classList.add('mini'); $('[data-a="descAmpliar"]').setAttribute('aria-expanded', 'false'); break;
+    case 'descAmpliar': $('#descanso').classList.remove('mini'); $('[data-a="descAmpliar"]').setAttribute('aria-expanded', 'true'); break;
     case 'menuUsuarios': menuUsuarios(); break;
     case 'usarUsuario': cambiarUsuario(d.id); break;
     case 'borrarUsuario': borrarUsuario(d.id); break;
@@ -12755,13 +12757,16 @@ function empezarDescanso(seg, siguiente, etiqueta = 'Descanso', deshacer = null)
   temporizador.id = setInterval(tic, 200);
   $('#descansoEtq').textContent = etiqueta;
   $('#descansoSig').textContent = siguiente ? `Después: ${siguiente}` : '';
+  $('#descanso').classList.remove('mini'); // siempre en grande al empezar
   $('#descanso').hidden = false;
   tic();
 }
-function pararDescanso() { clearInterval(temporizador.id); $('#descanso').hidden = true; }
+function pararDescanso() { clearInterval(temporizador.id); const d = $('#descanso'); d.hidden = true; d.classList.remove('mini'); }
 function tic() {
   const quedan = Math.max(0, (temporizador.fin - Date.now()) / 1000);
-  $('#descansoTxt').textContent = fmtSeg(Math.ceil(quedan));
+  const txt = fmtSeg(Math.ceil(quedan));
+  $('#descansoTxt').textContent = txt;
+  $('#descansoMiniTxt').textContent = txt;
   $('#descansoAnillo').style.setProperty('--p', Math.min(1, quedan / temporizador.total));
   if (quedan <= 3 && quedan > 0 && Math.ceil(quedan) !== tic.ultimo) { tic.ultimo = Math.ceil(quedan); pitido(660, 0.08); }
   if (quedan <= 0) { pararDescanso(); avisar(); }
