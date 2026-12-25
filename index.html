@@ -25,19 +25,20 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="DanTal">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/estilos.css?v=10.18">
+  <link rel="stylesheet" href="css/estilos.css?v=10.19">
 </head>
 <body>
   <main id="vista"></main>
 
-  <!-- Temporizador de descanso -->
-  <div id="descanso" class="descanso" hidden role="timer" aria-live="off" aria-label="Temporizador de descanso">
-    <button type="button" class="descanso-mini" data-a="descAmpliar" aria-label="Ampliar temporizador de descanso" aria-expanded="false">
-      <span>Descanso</span><b id="descansoMiniTxt">0:00</b><span aria-hidden="true">⌃ Ampliar</span>
-    </button>
+  <!-- Temporizador de descanso: la hoja grande es un <dialog> modal
+       (capa superior del navegador, inmune a scroll y transformaciones)
+       y la barra mini un popover manual, también en la capa superior.
+       Una hoja position:fixed quedaba fuera de la zona visible en la
+       PWA Android de Daniel y solo se veía al final de la sesión. -->
+  <dialog id="descanso" class="descanso" aria-label="Temporizador de descanso">
     <div class="descanso-grande">
       <button type="button" class="descanso-minimizar" data-a="descMinimizar" aria-label="Minimizar temporizador de descanso" aria-expanded="true">⌄ Minimizar</button>
-      <div id="descansoAnillo" class="anillo"><div><small id="descansoEtq">Descanso</small><b id="descansoTxt">0:00</b></div></div>
+      <div id="descansoAnillo" class="anillo" role="timer" aria-live="off"><div><small id="descansoEtq">Descanso</small><b id="descansoTxt">0:00</b></div></div>
       <p id="descansoSig" class="tenue"></p>
       <div class="fila">
         <button class="icono" data-a="descMenos" aria-label="Restar 15 segundos">−15 s</button>
@@ -46,6 +47,11 @@
       </div>
       <button class="enlace bloque" id="descDeshacer" data-a="descDeshacer" hidden>↶ Deshacer la serie</button>
     </div>
+  </dialog>
+  <div id="descansoMini" class="descanso-mini-barra" popover="manual" hidden>
+    <button type="button" class="descanso-mini" data-a="descAmpliar" aria-label="Ampliar temporizador de descanso" aria-expanded="false">
+      <span>Descanso</span><b id="descansoMiniTxt">0:00</b><span aria-hidden="true">⌃ Ampliar</span>
+    </button>
   </div>
 
   <!-- Avisos breves -->
@@ -76,6 +82,6 @@
 
   <dialog id="modal"></dialog>
 
-  <script type="module" src="js/app.js?v=10.18"></script>
+  <script type="module" src="js/app.js?v=10.19"></script>
 </body>
 </html>

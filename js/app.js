@@ -84,7 +84,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.40'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.41'; // versión de la app (ver VERSIONES/HISTORIAL.md)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -9549,6 +9549,7 @@ function marcarSerie(i, k) {
   const s = estado.enCurso;
   const e = s.ejercicios[i], r = e.series[k];
   const antes = JSON.stringify(estado.enCurso);
+  const scrollAntes = window.scrollY; // el re-render no debe mover a Daniel de donde está
   r.hecho = !r.hecho;
   if (r.hecho) {
     navigator.vibrate?.(30);
@@ -9567,6 +9568,7 @@ function marcarSerie(i, k) {
   }
   marcarSesionCambiada();
   guardar(); render();
+  if (window.scrollY !== scrollAntes) window.scrollTo({ top: scrollAntes, behavior: 'instant' });
 }
 
 async function terminar() {
@@ -11397,8 +11399,8 @@ document.addEventListener('click', async ev => {
     case 'descMas': temporizador.fin += 15000; temporizador.total += 15; tic(); break;
     case 'descMenos': temporizador.fin -= 15000; tic(); break;
     case 'descSaltar': pararDescanso(); break;
-    case 'descMinimizar': $('#descanso').classList.add('mini'); $('[data-a="descAmpliar"]').setAttribute('aria-expanded', 'false'); break;
-    case 'descAmpliar': $('#descanso').classList.remove('mini'); $('[data-a="descAmpliar"]').setAttribute('aria-expanded', 'true'); break;
+    case 'descMinimizar': minimizarDescanso(); break;
+    case 'descAmpliar': ampliarDescanso(); break;
     case 'menuUsuarios': menuUsuarios(); break;
     case 'usarUsuario': cambiarUsuario(d.id); break;
     case 'borrarUsuario': borrarUsuario(d.id); break;
@@ -12748,6 +12750,48 @@ document.addEventListener('submit', async ev => {
 // =====================================================================
 const temporizador = { fin: 0, total: 0, id: null };
 
+// Corrección 2.41: la hoja grande es un <dialog> modal (capa superior
+// del navegador) y la barra mini un popover manual, también en la capa
+// superior. La hoja position:fixed de la 2.40 no aparecía donde Daniel
+// marcaba la serie en su PWA Android: tenía que deslizar hasta el final
+// de la sesión para verla. En la capa superior es imposible que quede
+// al final del documento o tras el teclado.
+function mostrarMiniDescanso() {
+  const m = $('#descansoMini');
+  m.hidden = false;
+  if (typeof m.showPopover === 'function' && !m.matches(':popover-open')) m.showPopover();
+}
+function ocultarMiniDescanso() {
+  const m = $('#descansoMini');
+  if (typeof m.hidePopover === 'function' && m.matches(':popover-open')) m.hidePopover();
+  m.hidden = true;
+}
+function abrirDescansoGrande() {
+  const d = $('#descanso');
+  ocultarMiniDescanso();
+  // Cierra el teclado si estaba abierto editando kilos/reps: la hoja
+  // debe verse entera en la zona visible, sin desplazar la página.
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  if (!d.open) d.showModal();
+  $('[data-a="descAmpliar"]').setAttribute('aria-expanded', 'true');
+  // Foco en la propia hoja, no en un botón: Intro no salta ni minimiza
+  // por accidente y el lector de pantalla anuncia el diálogo.
+  d.tabIndex = -1;
+  d.focus({ preventScroll: true });
+}
+function minimizarDescanso() {
+  const d = $('#descanso');
+  if (d.open) d.close();
+  mostrarMiniDescanso();
+  const ampliar = $('[data-a="descAmpliar"]');
+  ampliar.setAttribute('aria-expanded', 'false');
+  ampliar.focus({ preventScroll: true });
+}
+function ampliarDescanso() { abrirDescansoGrande(); }
+// Escape (o tocar el fondo atenuado) minimiza: nunca se pierde el descanso.
+$('#descanso').addEventListener('cancel', e => { e.preventDefault(); minimizarDescanso(); });
+$('#descanso').addEventListener('click', e => { if (e.target === e.currentTarget) minimizarDescanso(); });
+
 function empezarDescanso(seg, siguiente, etiqueta = 'Descanso', deshacer = null) {
   temporizador.deshacer = deshacer;
   $('#descDeshacer').hidden = !deshacer;
@@ -12757,11 +12801,15 @@ function empezarDescanso(seg, siguiente, etiqueta = 'Descanso', deshacer = null)
   temporizador.id = setInterval(tic, 200);
   $('#descansoEtq').textContent = etiqueta;
   $('#descansoSig').textContent = siguiente ? `Después: ${siguiente}` : '';
-  $('#descanso').classList.remove('mini'); // siempre en grande al empezar
-  $('#descanso').hidden = false;
+  abrirDescansoGrande(); // siempre en grande al empezar, donde esté Daniel
   tic();
 }
-function pararDescanso() { clearInterval(temporizador.id); const d = $('#descanso'); d.hidden = true; d.classList.remove('mini'); }
+function pararDescanso() {
+  clearInterval(temporizador.id);
+  const d = $('#descanso');
+  if (d.open) d.close();
+  ocultarMiniDescanso();
+}
 function tic() {
   const quedan = Math.max(0, (temporizador.fin - Date.now()) / 1000);
   const txt = fmtSeg(Math.ceil(quedan));

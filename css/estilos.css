@@ -510,17 +510,21 @@ details summary::-webkit-details-marker { display: none; }
 .avatar-btn { position: relative; text-decoration: none; display: inline-grid; }
 
 /* ---------- Temporizador de descanso ---------- */
-/* Corrección 2.40 (revisión en móvil de Daniel): al marcar una serie el
-   descanso aparece en grande como hoja fija sobre el contenido, sin
-   deslizar; se puede minimizar a una barra fija sobre la navegación.
-   Antes era una barra compacta baja (fase 2) que en su móvil solo se
-   veía al llegar al final de la sesión. */
-.descanso { position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom));
-  max-width: 660px; margin: 0 auto; max-height: calc(100dvh - 20px - env(safe-area-inset-bottom));
+/* Corrección 2.40: descanso en grande al marcar una serie, minimizable.
+   Corrección 2.41 (segunda revisión en móvil de Daniel): la hoja
+   position:fixed de la 2.40 no aparecía donde estaba marcando la serie;
+   tenía que deslizar hasta el final de la sesión para verla. La hoja
+   grande pasa a <dialog> con showModal() y la barra mini a popover
+   manual: ambos viven en la capa superior del navegador, inmunes al
+   scroll, a transformaciones y al viewport visual con teclado. */
+dialog.descanso { position: fixed; inset: auto 10px calc(10px + env(safe-area-inset-bottom)) 10px;
+  width: min(660px, calc(100% - 20px)); margin: 0 auto;
+  max-height: calc(100dvh - 20px - env(safe-area-inset-bottom));
   overflow-y: auto; background: var(--tarjeta); color: var(--texto);
   border: 1px solid var(--borde); border-radius: 28px; padding: 14px 18px calc(18px + env(safe-area-inset-bottom));
-  z-index: 60; box-shadow: 0 18px 50px rgba(18, 60, 80, .35), 0 0 0 100vmax rgba(5, 26, 34, .45);
-  animation: subir .25s ease-out; }
+  box-shadow: 0 18px 50px rgba(18, 60, 80, .35); }
+dialog.descanso[open] { animation: subir .25s ease-out; }
+dialog.descanso::backdrop { background: rgba(5, 26, 34, .45); backdrop-filter: none; -webkit-backdrop-filter: none; }
 .descanso-grande { text-align: center; }
 .descanso-minimizar { display: block; margin: 0 0 4px auto; min-height: 48px; padding: 10px 14px;
   border: 1px solid var(--borde); border-radius: 99px; background: var(--tarjeta2);
@@ -531,11 +535,15 @@ details summary::-webkit-details-marker { display: none; }
 .descanso #descansoSig { margin: 10px 0 14px; text-align: center; font-size: 1.05rem; font-weight: 600; }
 .descanso #descDeshacer { min-height: 48px; margin-top: 6px; }
 .descanso .anillo { margin: 0 auto; }
-.descanso-mini { display: none; }
-.descanso.mini { bottom: calc(84px + env(safe-area-inset-bottom)); padding: 0;
+/* Barra mini: popover en la capa superior, sobre la navegación, sin
+   atrapar el foco ni bloquear el registro de series. Sin soporte de
+   popover cae a barra fija (hidden se gestiona en js/app.js). */
+.descanso-mini-barra { position: fixed; inset: auto 10px calc(84px + env(safe-area-inset-bottom)) 10px;
+  width: min(660px, calc(100% - 20px)); margin: 0 auto; padding: 0;
+  background: var(--tarjeta); color: var(--texto);
+  border: 1px solid var(--borde); border-radius: 28px;
   box-shadow: 0 14px 40px rgba(18, 60, 80, .3); }
-.descanso.mini .descanso-grande { display: none; }
-.descanso.mini .descanso-mini { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+.descanso-mini { display: flex; align-items: center; justify-content: space-between; gap: 12px;
   width: 100%; min-height: 60px; padding: 10px 18px; border: 0; border-radius: 28px;
   background: transparent; color: var(--texto); font: inherit; font-weight: 700; cursor: pointer; }
 .descanso-mini b { font-size: 1.7rem; font-variant-numeric: tabular-nums; color: var(--acento); }
@@ -546,7 +554,9 @@ details summary::-webkit-details-marker { display: none; }
 .anillo b { font-size: 4.2rem; line-height: 1.05; font-variant-numeric: tabular-nums; }
 @keyframes subir { from { transform: translateY(100%); } }
 @media (max-width: 360px) {
-  .descanso { left: 6px; right: 6px; padding: 10px 12px calc(14px + env(safe-area-inset-bottom)); }
+  dialog.descanso { inset: auto 6px calc(6px + env(safe-area-inset-bottom)) 6px; width: calc(100% - 12px);
+    padding: 10px 12px calc(14px + env(safe-area-inset-bottom)); }
+  .descanso-mini-barra { inset: auto 6px calc(84px + env(safe-area-inset-bottom)) 6px; width: calc(100% - 12px); }
   .descanso .icono { min-width: 56px; padding: 8px 6px; }
   .descanso .btn { padding: 10px 8px; }
   .anillo b { font-size: 3.4rem; }

@@ -1,9 +1,20 @@
 {
-  "appVersion": "2.40",
-  "swVersion": "dantal-v10.18",
+  "appVersion": "2.41",
+  "swVersion": "dantal-v10.19",
   "releaseDate": "2026-12-25",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.41",
+      "swVersion": "dantal-v10.19",
+      "date": "2026-12-25",
+      "type": "fix",
+      "title": "El descanso aparece donde estás, sin deslizar",
+      "changes": [
+        "Al marcar una serie, el temporizador grande aparece en la zona visible de la pantalla, donde estás realizando la serie, sin tener que deslizar hasta el final de la sesión.",
+        "Minimizar deja la barra de descanso visible sobre la navegación para seguir registrando, y tocarla vuelve a abrirlo en grande."
+      ]
+    },
     {
       "version": "2.40",
       "swVersion": "dantal-v10.18",
