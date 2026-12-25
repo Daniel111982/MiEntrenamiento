@@ -1,4 +1,5 @@
-// Verificación de medios del catálogo (fase A, 2026-12-25; corrección 2.43).
+// Verificación de medios del catálogo (fase A, 2026-12-25; 2.45: todas las
+// miniaturas anatómicas, sin imágenes de fondo azul).
 // Decisión de Daniel: la animación principal es el GIF anatómico con los
 // músculos marcados del repositorio que ya usa la app (Exercise Gym GIFs DB,
 // github.com/JahelCuadrado/ExerciseGymGifsDB); las ilustraciones realistas
@@ -41,9 +42,8 @@ export const SIN_GIF_EN_REPO = {
 // js/gifs.js; esto protege también si un global trae otro mapeo).
 export const GIF_OCULTOS = Object.fromEntries(Object.entries(SIN_GIF_EN_REPO));
 
-// Paquetes RepDB (imágenes azules inicio/fin) claramente de otro ejercicio:
-// no se muestran; el inicio/fin sale de js/medios-locales.js (fotogramas del GIF
-// correcto o ilustración realista).
+// Paquetes RepDB claramente de otro ejercicio: su dato (músculos/pasos) no
+// se copia a la ficha. Desde la 2.45 ninguna imagen RepDB se muestra.
 export const REPDB_OCULTOS = {
   'sentadilla-barra': 'RepDB: sentadilla overhead con barra sobre la cabeza',
   'remo-maquina': 'RepDB: ergómetro de remo, no remo en máquina con pecho apoyado',
@@ -59,35 +59,36 @@ export const REPDB_OCULTOS = {
 };
 
 // Imágenes locales inicio/fin (js/medios-locales.js, WebP incrustados):
-// ilustración realista en los 7 sin GIF y fotogramas extremos del GIF
-// correcto en el resto (verificados visualmente).
+// 2.45, decisión de Daniel: TODAS las miniaturas paso 1/paso 2 y de
+// listados/sesión son anatómicas (fotogramas extremos verificados del GIF
+// propio) o la ilustración realista de los ejercicios sin GIF exacto
+// (más plancha lateral, cuyo GIF es casi estático). Las imágenes de fondo
+// azul (RepDB) ya no se muestran en ninguna ficha, listado ni sesión; el
+// dato puede seguir en Supabase sin usarse para presentar.
 export const MEDIOS_LOCALES = new Set([
-  'zancada-atras', 'superman', 'sentadilla-pared', 'curl-femoral-fitball',
-  'curl-toalla', 'hip-thrust-maquina', 'remo-alto-maquina',
-  'sentadilla-barra', 'press-inclinado-maquina', 'pajaro',
-  'laterales-bandas', 'triceps-bandas', 'remo-maquina', 'patada-gluteo',
-  'pullover-maquina',
-  // 2.44: pares paso 1/paso 2 propios (fotogramas extremos del GIF
-  // correcto o ilustración realista) donde antes salía el GIF animado en
-  // los dos pasos o faltaba el paso 2.
-  'flexiones-bandas', 'press-hombro-bandas', 'jalon-bandas', 'curl-femoral',
-  'curl-bandas', 'aperturas-bandas', 'ytw', 'aductores-maquina',
-  'plancha', 'plancha-lateral', 'burpees',
+  'sentadilla-barra', 'prensa', 'sentadilla-goblet', 'sentadilla-goblet-kb',
+  'sentadilla-peso', 'peso-muerto-rumano', 'peso-muerto', 'rumano-mancuernas',
+  'swing-kb', 'puente-gluteo', 'hip-thrust', 'zancada-mancuernas',
+  'bulgara', 'zancada-atras', 'press-banca', 'press-mancuernas',
+  'press-maquina', 'flexiones', 'flexiones-bandas', 'press-militar',
+  'press-hombro-mancuernas', 'press-hombro-maquina', 'pike', 'press-hombro-bandas',
+  'remo-barra', 'remo-mancuerna', 'remo-polea', 'remo-maquina',
+  'remo-bandas', 'remo-invertido', 'dominadas', 'jalon',
+  'jalon-bandas', 'pullover-mancuerna', 'superman', 'extension-cuadriceps',
+  'sentadilla-pared', 'curl-femoral', 'curl-femoral-fitball', 'gemelos-pie',
+  'gemelos-maquina', 'aperturas-mancuernas', 'cruce-poleas', 'flexiones-diamante',
+  'elevaciones-laterales', 'laterales-polea', 'laterales-bandas', 'curl-barra',
+  'curl-mancuernas', 'curl-polea', 'curl-bandas', 'curl-toalla',
+  'extension-triceps-polea', 'press-frances', 'fondos-banco', 'triceps-bandas',
+  'face-pull', 'pajaro', 'aperturas-bandas', 'ytw',
+  'plancha', 'dead-bug', 'elevacion-piernas', 'crunch-polea',
+  'plancha-lateral', 'burpees', 'escaladores', 'jumping-jacks',
+  'prensa-horizontal', 'hack-squat', 'hip-thrust-maquina', 'abductores-maquina',
+  'aductores-maquina', 'patada-gluteo', 'pec-deck', 'press-inclinado-maquina',
+  'pullover-maquina', 'remo-alto-maquina', 'curl-biceps-maquina', 'extension-triceps-maquina',
+  'gemelos-sentado', 'crunch-maquina',
 ]);
 
-// Pares paso 1/paso 2 locales que mandan sobre RepDB en la ficha. En
-// superman y zancada-atras el par RepDB azul es correcto y se conserva
-// (la ilustración local solo anima el fundido de esos dos sin GIF).
-export const PASOS_LOCALES_PRIORITARIOS = new Set(
-  [...MEDIOS_LOCALES].filter(id => id !== 'superman' && id !== 'zancada-atras'));
-
-// Paquetes RepDB con inicio y fin intercambiados respecto al texto de los
-// pasos (verificado visualmente en la auditoría 2.44): la ficha muestra
-// media_url_end como paso 1 y media_url como paso 2.
-export const PASOS_REPDB_INVERTIDOS = new Set([
-  'peso-muerto', 'press-mancuernas', 'press-maquina', 'flexiones',
-  'hack-squat',
-]);
 export const medioLocal = (id, cual) =>
   MEDIOS_LOCALES.has(id) ? (MEDIOS_LOCALES_DATOS[`${id}-${cual}`] || null) : null;
 

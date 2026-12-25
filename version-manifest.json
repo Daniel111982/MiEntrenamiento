@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.44",
-  "swVersion": "dantal-v10.22",
+  "appVersion": "2.45",
+  "swVersion": "dantal-v10.23",
   "releaseDate": "2026-12-25",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.45",
+      "swVersion": "dantal-v10.23",
+      "date": "2026-12-25",
+      "type": "fix",
+      "title": "Todas las miniaturas anatómicas, sin fondo azul",
+      "changes": [
+        "Paso 1 y paso 2 de los 82 ejercicios con la misma estructura: fotogramas anatómicos de inicio y fin de la propia animación, con los músculos marcados.",
+        "Eliminadas las miniaturas de fondo azul de fichas, listados y sesión; también las miniaturas de la lista son anatómicas.",
+        "Los ejercicios sin animación exacta mantienen su ilustración realista de inicio y fin, en el mismo encuadre cuadrado."
+      ]
+    },
     {
       "version": "2.44",
       "swVersion": "dantal-v10.22",

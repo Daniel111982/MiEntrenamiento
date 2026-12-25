@@ -4,7 +4,7 @@ import {
   duracionEstimada, ajustarDuracion, sesionALaCarta, descansoRecomendado, hoyIso, iso, deIso, lunes, sumarDias,
 } from './generador.js';
 import { pasosDibujo, guiaEjercicio } from './tecnica.js';
-import { medioOculto, medioLocal, PASOS_LOCALES_PRIORITARIOS, PASOS_REPDB_INVERTIDOS } from './verificacion-medios.js';
+import { medioOculto, medioLocal } from './verificacion-medios.js';
 import { urlGif, GIF_ATRIBUCION, GIF_URL } from './gifs.js';
 import { CUERPO_REAL, ZONA_A_GRUPOS, NOMBRES_GRUPOS } from './cuerpo-real.js';
 import { aplicarAyudas, esconder as esconderAyuda } from './ayudas.js';
@@ -85,7 +85,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.44'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.45'; // versión de la app (ver VERSIONES/HISTORIAL.md)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1018,12 +1018,13 @@ const ICONO_PATRON = {
   cuadriceps_aisl: '🦵', femoral: '🦵', gemelo: '🦶', pecho_aisl: '💪', hombro_lat: '🤷', hombro_post: '🎯',
   biceps: '💪', triceps: '💪', core: '🧱', metabolico: '🔥',
 };
-// Miniatura real del ejercicio: imagen de RepDB si existe, si no su GIF.
-// El emoji queda solo como último recurso si tampoco hay GIF.
+// Miniatura real del ejercicio (2.45): siempre anatómica, el fotograma
+// final de su propio GIF o su ilustración realista; nunca fondo azul.
+// El emoji queda solo para ejercicios propios sin medio.
 const iconoReal = e => {
   const emoji = ICONO_PATRON[e?.patron] || '🏋️';
   const gif = urlGif(e?.id);
-  const src = (!medioOculto(e?.id, 'repdb') && e?.media_url) || gif || medioLocal(e?.id, 'fin');
+  const src = medioLocal(e?.id, 'fin') || gif;
   // Sin medio real correcto (ejercicio propio sin foto), emoji del patrón:
   // nunca un dibujo esquemático ni la imagen de otro ejercicio.
   if (!src) return `<span class="ic azul">${emoji}</span>`;
@@ -6122,9 +6123,8 @@ function technogymHTML(e) {
   const esId = /^[A-Za-z0-9_-]{11}$/.test(vid); // identificador de YouTube incrustable
   const esUrl = /^https?:/i.test(vid);
   const gif = urlGif(e.id);
-  const mediaRep = medioOculto(e.id, 'repdb') ? '' : e.media_url;
-  const media = gif || mediaRep || medioLocal(e.id, 'fin');
-  const fallback = gif && mediaRep ? mediaRep : '';
+  const media = gif || medioLocal(e.id, 'fin');
+  const fallback = '';
   const ilustracion = media
     ? `<img class="tg-ilus tg-foto" src="${esc(media)}" alt="Movimiento de ${esc(e.nombre)}" data-fallback="${esc(fallback)}" loading="lazy" decoding="async">`
     : '';
@@ -6994,7 +6994,7 @@ function ajAcerca() {
       <div class="tarjeta"><h2>🎨 Iconos</h2>
         <p>Los iconos de los avatares y de la interfaz son del set <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a> (licencia ISC).</p></div>
       <div class="tarjeta"><h2>🖼️ Ilustraciones de ejercicios</h2>
-        <p>Ilustraciones de ejercicios por <a href="https://repdb.co" target="_blank" rel="noopener">RepDB (repdb.co)</a>. Se usan dentro de la app según su licencia gratuita.</p></div>
+        <p>Animaciones anatómicas de ejercicios por <a href="https://github.com/JahelCuadrado/ExerciseGymGifsDB" target="_blank" rel="noopener">Exercise Gym GIFs DB</a>; las miniaturas de inicio y fin salen de esas mismas animaciones o de ilustraciones propias de DanTal.</p></div>
       <div class="tarjeta"><h2>✉️ Contacto y privacidad</h2>
         <p>Para dudas, sugerencias o para ejercer tus derechos de privacidad, escribe a <a href="mailto:dantal.admin@gmail.com">dantal.admin@gmail.com</a>. También puedes abrir la <a href="#ajustes/privacidad">política de privacidad</a> desde Perfil.</p></div>
 
@@ -9368,27 +9368,22 @@ function tecnicaHTML(e, { compacta = false } = {}) {
   // Estructura única de ficha (fase A): en los 82 ejercicios, mismo orden y
   // bloques — movimiento, inicio/fin, zonas, vídeo — con el medio correcto.
   // Animación principal: GIF anatómico verificado de Exercise Gym GIFs DB;
-  // inicio/fin: RepDB correcto, fotogramas del GIF o ilustración realista
-  // local (js/medios-locales.js). Sin dibujos esquemáticos (decisión 2.43).
+  // inicio/fin (2.45): fotogramas extremos anatómicos de ese mismo GIF o
+  // ilustración realista local (js/medios-locales.js). Sin fondo azul ni
+  // dibujos esquemáticos.
   const g = guiaEjercicio(e);
   const [ini, fin] = pasosDibujo(e);
   const lista = (cls, items) => `<ul class="${cls}">${items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
-  const repdbOk = !medioOculto(e.id, 'repdb') && Boolean(e.media_url);
+  const datosMusculos = !medioOculto(e.id, 'repdb') && Boolean(e.primary_muscles?.length);
   const gif = urlGif(e.id);
-  // Inicio/fin (paso 1 y paso 2, siempre imágenes fijas distintas):
-  // par local verificado si lo hay; si no, RepDB correcto (con inicio/fin
-  // intercambiados donde el paquete venía invertido); nunca el GIF
-  // animado como miniatura de paso.
-  const parLocal = PASOS_LOCALES_PRIORITARIOS.has(e.id);
-  const invertido = PASOS_REPDB_INVERTIDOS.has(e.id);
-  const mediaIni = parLocal ? medioLocal(e.id, 'ini')
-    : repdbOk ? (invertido ? e.media_url_end : e.media_url) : medioLocal(e.id, 'ini');
-  const mediaFin = parLocal ? medioLocal(e.id, 'fin')
-    : repdbOk ? (invertido ? e.media_url : e.media_url_end) : medioLocal(e.id, 'fin');
-  const pasos = (repdbOk && e.execution_steps?.length) ? e.execution_steps : g.pasos;
-  const principales = repdbOk ? (e.primary_muscles || []) : [];
-  const secundarios = repdbOk ? (e.secondary_muscles || []) : [];
-  const mapa = repdbOk ? mapaZonasRep(e) : { colores: {}, nombres: {} };
+  // Paso 1 y paso 2: siempre dos imágenes fijas anatómicas distintas, en
+  // orden y acordes con su texto; nunca el GIF animado ni fondo azul.
+  const mediaIni = medioLocal(e.id, 'ini');
+  const mediaFin = medioLocal(e.id, 'fin');
+  const pasos = g.pasos;
+  const principales = datosMusculos ? (e.primary_muscles || []) : [];
+  const secundarios = datosMusculos ? (e.secondary_muscles || []) : [];
+  const mapa = datosMusculos ? mapaZonasRep(e) : { colores: {}, nombres: {} };
   const coloresZonas = Object.keys(mapa.colores).length ? mapa.colores
     : Object.fromEntries((e.musculos || []).map((m, i) => [m, i ? 'var(--acento2)' : 'var(--acento)']));
   const etiquetas = principales.length || secundarios.length
@@ -9402,9 +9397,7 @@ function tecnicaHTML(e, { compacta = false } = {}) {
           <div class="badges centro-flex">${etiquetas.map(([nombre, principal]) => `<span class="badge ${principal ? 'prim' : ''}">${esc(nombre)}</span>`).join('')}</div>
         </div>
       </div>` : '';
-  const atribucion = `${repdbOk
-    ? '<p class="atribucion-rep">Ilustraciones de ejercicios por <a href="https://repdb.co" target="_blank" rel="noopener">RepDB (repdb.co)</a></p>'
-    : ''}${gif
+  const atribucion = `${gif
     ? `<p class="atribucion-rep">${GIF_ATRIBUCION} · <a href="${GIF_URL}" target="_blank" rel="noopener">ver fuente</a></p>`
     : ''}<p class="atribucion-rep">Mapa muscular por <a href="https://github.com/Jsplice/MuscleMap" target="_blank" rel="noopener">MuscleMap (MIT)</a></p>`;
   const figura = (media, postura, pie, n) => `

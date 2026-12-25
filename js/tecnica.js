@@ -366,16 +366,18 @@ const PASOS_EJERCICIO = {
   'pullover-mancuerna': ['Brazos tras la cabeza, codos algo flexionados', 'Lleva la mancuerna sobre el pecho en arco'],
   'cruce-poleas': ['Brazos abiertos a la altura del pecho', 'Cruza las manos al frente apretando el pecho'],
   'crunch-polea': ['De rodillas, cuerda junto a la cabeza', 'Flexiona el tronco: esternón hacia la pelvis'],
-  'escaladores': ['En plancha alta, una rodilla al pecho', 'Alterna las piernas sin subir la cadera'],
-  'jumping-jacks': ['De pie, brazos a los lados y pies juntos', 'Salta abriendo piernas y brazos sobre la cabeza'],
+  'escaladores': ['En plancha alta, cuerpo recto', 'Lleva una rodilla al pecho y alterna sin subir la cadera'],
+  'jumping-jacks': ['De pie, brazos a los lados y pies juntos', 'Salta abriendo las piernas y aterriza suave'],
   'remo-bandas': ['De pie, brazos estirados al frente', 'Codos atrás, escápulas juntas'],
   'aperturas-bandas': ['Brazos al frente con la banda tensa', 'Abre los brazos en cruz juntando escápulas'],
   'ytw': ['Boca abajo en el banco, brazos colgando', 'Eleva los brazos en cruz apretando la espalda alta'],
-  'plancha': ['Boca abajo, antebrazos bajo los hombros y rodillas apoyadas', 'Eleva el cuerpo recto y aprieta abdomen y glúteos'],
-  'plancha-lateral': ['De lado, antebrazo bajo el hombro y rodillas apoyadas', 'Eleva la cadera: cuerpo recto de cabeza a pies'],
+  'plancha': ['En plancha alta, cuerpo recto y abdomen apretado', 'Extiende un brazo y la pierna contraria sin girar la cadera'],
+  'plancha-lateral': ['De lado, antebrazo bajo el hombro y cadera en el suelo', 'Eleva la cadera: cuerpo recto de cabeza a pies'],
   'sentadilla-pared': ['Espalda contra la pared, pies adelantados', 'Desliza hasta 90° y aguanta sin moverte'],
   'curl-toalla': ['Pisa la toalla, brazos estirados', 'Flexiona a 90°, tira con fuerza y aguanta'],
   'burpees': ['De pie', 'Agáchate y apoya las manos'],
+  'peso-muerto': ['Barra en el suelo, espalda neutra y cadera atrás', 'Empuja el suelo y termina erguido apretando glúteos'],
+  'pike': ['Cadera arriba en V invertida, brazos estirados', 'Baja la cabeza hacia el suelo flexionando los codos'],
 };
 export const pasosDibujo = ej => PASOS_EJERCICIO[ej?.id] || DIBUJOS[tipoDibujo(ej)].pasos;
 
