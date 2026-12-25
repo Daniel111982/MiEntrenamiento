@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.43",
-  "swVersion": "dantal-v10.21",
+  "appVersion": "2.44",
+  "swVersion": "dantal-v10.22",
   "releaseDate": "2026-12-25",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.44",
+      "swVersion": "dantal-v10.22",
+      "date": "2026-12-25",
+      "type": "fix",
+      "title": "Paso 1 y paso 2 correctos en cada ejercicio",
+      "changes": [
+        "Las imágenes de paso 1 y paso 2 son ahora dos posturas fijas distintas y acordes con su texto en los 82 ejercicios: ya no sale la animación repetida en los dos pasos.",
+        "Corregidos los ejercicios sin par de imágenes propio (press de pecho con banda, jalón y curl con banda, curl femoral, aductores y más) con los fotogramas de inicio y fin de su animación.",
+        "Plancha, plancha lateral y burpees recuperan su paso 2, y se corrigen los pares que venían invertidos (peso muerto, flexiones, press con mancuernas y en máquina, hack squat)."
+      ]
+    },
     {
       "version": "2.43",
       "swVersion": "dantal-v10.21",

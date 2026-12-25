@@ -67,6 +67,26 @@ export const MEDIOS_LOCALES = new Set([
   'sentadilla-barra', 'press-inclinado-maquina', 'pajaro',
   'laterales-bandas', 'triceps-bandas', 'remo-maquina', 'patada-gluteo',
   'pullover-maquina',
+  // 2.44: pares paso 1/paso 2 propios (fotogramas extremos del GIF
+  // correcto o ilustración realista) donde antes salía el GIF animado en
+  // los dos pasos o faltaba el paso 2.
+  'flexiones-bandas', 'press-hombro-bandas', 'jalon-bandas', 'curl-femoral',
+  'curl-bandas', 'aperturas-bandas', 'ytw', 'aductores-maquina',
+  'plancha', 'plancha-lateral', 'burpees',
+]);
+
+// Pares paso 1/paso 2 locales que mandan sobre RepDB en la ficha. En
+// superman y zancada-atras el par RepDB azul es correcto y se conserva
+// (la ilustración local solo anima el fundido de esos dos sin GIF).
+export const PASOS_LOCALES_PRIORITARIOS = new Set(
+  [...MEDIOS_LOCALES].filter(id => id !== 'superman' && id !== 'zancada-atras'));
+
+// Paquetes RepDB con inicio y fin intercambiados respecto al texto de los
+// pasos (verificado visualmente en la auditoría 2.44): la ficha muestra
+// media_url_end como paso 1 y media_url como paso 2.
+export const PASOS_REPDB_INVERTIDOS = new Set([
+  'peso-muerto', 'press-mancuernas', 'press-maquina', 'flexiones',
+  'hack-squat',
 ]);
 export const medioLocal = (id, cual) =>
   MEDIOS_LOCALES.has(id) ? (MEDIOS_LOCALES_DATOS[`${id}-${cual}`] || null) : null;

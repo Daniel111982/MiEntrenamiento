@@ -4,7 +4,7 @@ import {
   duracionEstimada, ajustarDuracion, sesionALaCarta, descansoRecomendado, hoyIso, iso, deIso, lunes, sumarDias,
 } from './generador.js';
 import { pasosDibujo, guiaEjercicio } from './tecnica.js';
-import { medioOculto, medioLocal } from './verificacion-medios.js';
+import { medioOculto, medioLocal, PASOS_LOCALES_PRIORITARIOS, PASOS_REPDB_INVERTIDOS } from './verificacion-medios.js';
 import { urlGif, GIF_ATRIBUCION, GIF_URL } from './gifs.js';
 import { CUERPO_REAL, ZONA_A_GRUPOS, NOMBRES_GRUPOS } from './cuerpo-real.js';
 import { aplicarAyudas, esconder as esconderAyuda } from './ayudas.js';
@@ -85,7 +85,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.43'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.44'; // versión de la app (ver VERSIONES/HISTORIAL.md)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -9375,10 +9375,16 @@ function tecnicaHTML(e, { compacta = false } = {}) {
   const lista = (cls, items) => `<ul class="${cls}">${items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
   const repdbOk = !medioOculto(e.id, 'repdb') && Boolean(e.media_url);
   const gif = urlGif(e.id);
-  // Inicio/fin: RepDB correcto; si no, imagen local (fotograma del GIF o
-  // ilustración); si tampoco, el propio GIF correcto en ambos paneles.
-  const mediaIni = repdbOk ? e.media_url : (medioLocal(e.id, 'ini') || gif);
-  const mediaFin = repdbOk ? e.media_url_end : (medioLocal(e.id, 'fin') || gif);
+  // Inicio/fin (paso 1 y paso 2, siempre imágenes fijas distintas):
+  // par local verificado si lo hay; si no, RepDB correcto (con inicio/fin
+  // intercambiados donde el paquete venía invertido); nunca el GIF
+  // animado como miniatura de paso.
+  const parLocal = PASOS_LOCALES_PRIORITARIOS.has(e.id);
+  const invertido = PASOS_REPDB_INVERTIDOS.has(e.id);
+  const mediaIni = parLocal ? medioLocal(e.id, 'ini')
+    : repdbOk ? (invertido ? e.media_url_end : e.media_url) : medioLocal(e.id, 'ini');
+  const mediaFin = parLocal ? medioLocal(e.id, 'fin')
+    : repdbOk ? (invertido ? e.media_url : e.media_url_end) : medioLocal(e.id, 'fin');
   const pasos = (repdbOk && e.execution_steps?.length) ? e.execution_steps : g.pasos;
   const principales = repdbOk ? (e.primary_muscles || []) : [];
   const secundarios = repdbOk ? (e.secondary_muscles || []) : [];
