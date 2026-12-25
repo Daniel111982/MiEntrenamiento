@@ -6,6 +6,18 @@
   <title>DanTal · Entrenamiento y nutrición</title>
   <meta name="description" content="DanTal: tu entrenamiento y tu alimentación en un solo sitio. Rutinas a medida, registro de series, nutrición, hidratación y progreso.">
   <meta name="theme-color" content="#123C50">
+  <script>
+    // Tema sin destello: la preferencia (Claro/Oscuro/Sistema) vive en
+    // localStorage y se aplica antes del CSS. Por defecto, Sistema.
+    (function () {
+      var t = 'sistema';
+      try { t = localStorage.getItem('mientrenamiento:tema') || 'sistema'; } catch (e) { /* sin almacenamiento: Sistema */ }
+      if (t !== 'claro' && t !== 'oscuro') t = 'sistema';
+      document.documentElement.dataset.tema = t;
+      var oscuro = t === 'oscuro' || (t === 'sistema' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.querySelector('meta[name="theme-color"]').setAttribute('content', oscuro ? '#0B1E27' : '#123C50');
+    })();
+  </script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icono.svg" type="image/svg+xml">
   <link rel="icon" href="icons/icono.ico" sizes="any">
@@ -13,7 +25,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="DanTal">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="css/estilos.css?v=10.16">
+  <link rel="stylesheet" href="css/estilos.css?v=10.17">
 </head>
 <body>
   <main id="vista"></main>
@@ -46,18 +58,18 @@
   <!-- Tabata -->
   <div id="tabata" class="tabata" hidden></div>
 
-  <nav class="nav" hidden>
-    <a href="#hoy" data-v="inicio"><span>🏠</span>Hoy</a>
-    <a href="#programa" data-v="programa"><span>📅</span>Programa</a>
-    <a href="#carrera" data-v="carrera"><span>🏃</span>Running</a>
-    <a href="#nutricion" data-v="nutricion"><span>🍎</span>Nutrición</a>
-    <a href="#seguimiento" data-v="seguimiento"><span>📈</span>Seguimiento</a>
-    <a href="#ejercicios" data-v="ejercicios"><span>🏋️</span>Ejercicios</a>
-    <a href="#ajustes" data-v="ajustes"><span>⚙️</span>Ajustes</a>
+  <!-- Rediseño fase 1: Hoy · Entrena · estrella de registro · Nutre · Evoluciona.
+       Las rutas hash antiguas no cambian; solo se reorganiza la navegación. -->
+  <nav class="nav" hidden aria-label="Navegación principal">
+    <a href="#hoy" data-v="inicio"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg></span>Hoy</a>
+    <a href="#programa" data-v="entrena"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg></span>Entrena</a>
+    <button type="button" class="nav-estrella" data-a="registroRapido" aria-label="Registrar: comida, peso, entrenamiento, agua o coach"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 3 C54.5 30 70 45.5 97 50 C70 54.5 54.5 70 50 97 C45.5 70 30 54.5 3 50 C30 45.5 45.5 30 50 3 Z" fill="currentColor"/></svg></button>
+    <a href="#nutricion" data-v="nutre"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg></span>Nutre</a>
+    <a href="#seguimiento" data-v="evoluciona"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 9 12l4 3 7-9"/><path d="M15 6h5v5"/></svg></span>Evoluciona</a>
   </nav>
 
   <dialog id="modal"></dialog>
 
-  <script type="module" src="js/app.js?v=10.16"></script>
+  <script type="module" src="js/app.js?v=10.17"></script>
 </body>
 </html>

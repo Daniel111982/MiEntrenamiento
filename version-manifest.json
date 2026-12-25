@@ -1,9 +1,24 @@
 {
-  "appVersion": "2.38",
-  "swVersion": "dantal-v10.16",
+  "appVersion": "2.39",
+  "swVersion": "dantal-v10.17",
   "releaseDate": "2026-12-25",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.39",
+      "swVersion": "dantal-v10.17",
+      "date": "2026-12-25",
+      "type": "feature",
+      "title": "Rediseño Entrena · Nutre · Evoluciona y selector de tema",
+      "changes": [
+        "Nueva navegación Hoy · Entrena · estrella de registro rápido · Nutre · Evoluciona, con la identidad y los colores de DanTal.",
+        "Entrena con Hoy, Semana y Ejercicios; la sesión se registra en tabla de series con la marca anterior.",
+        "Nutre con Diario, Plan, Recetas y Más, y un único bloque de macronutrientes con selector Restante/Consumido.",
+        "Evoluciona como conclusiones de fuerza, cuerpo y constancia; Perfil reordenado con la administración separada.",
+        "Selector de tema Claro, Oscuro o Sistema en Perfil, con contraste corregido en modo oscuro.",
+        "Ninguna función desaparece: las 90 rutas existentes se conservan."
+      ]
+    },
     {
       "version": "2.38",
       "swVersion": "dantal-v10.16",
