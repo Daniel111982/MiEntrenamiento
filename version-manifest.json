@@ -1,9 +1,22 @@
 {
-  "appVersion": "2.48",
-  "swVersion": "dantal-v10.26",
+  "appVersion": "2.49",
+  "swVersion": "dantal-v10.27",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.49",
+      "swVersion": "dantal-v10.27",
+      "date": "2026-12-26",
+      "type": "fix",
+      "title": "Ejercicios dudosos revisados y resueltos",
+      "changes": [
+        "Cada ejercicio muestra exactamente su variante: búlgara sin material, gemelos de pie en máquina, plancha de antebrazos, Y-T-W sin material, tríceps y laterales con banda bilaterales y elevación de rodillas colgado tienen ahora su imagen anatómica propia de inicio y fin.",
+        "Ya ningún ejercicio comparte animación con otro ni muestra una variante distinta de la que indica su técnica.",
+        "Retirados los vídeos cuyo título no coincidía con la variante exacta (remo en máquina, curl femoral, gemelos en máquina y otros): la ficha sigue completa con su animación anatómica y pasos.",
+        "Inclinaciones alineadas con lo que muestra la animación: press y aperturas inclinadas con mancuernas a 45° y press declinado a −30°."
+      ]
+    },
     {
       "version": "2.48",
       "swVersion": "dantal-v10.26",

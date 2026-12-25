@@ -1,26 +1,16 @@
-// Lint del catálogo de ejercicios (fase B, 2.46).
+// Lint del catálogo de ejercicios (fase B 2.46; endurecido en fase D 2.49).
 // Uso: node scripts/lint-catalogo.mjs
 // Falla (exit 1) si un ejercicio base carece de técnica mínima según su
 // familia, usa vocabulario fuera del cerrado o su técnica contradice el
 // medio verificado (nombre de archivo del GIF anatómico registrado).
-// Las discrepancias conocidas y pendientes de revisión se listan como
-// aviso, no como fallo, para que no pasen desapercibidas.
+// Fase D: ya no hay excepciones conocidas; toda discrepancia es error.
 import { readFileSync } from 'node:fs';
 import { EJERCICIOS, TECNICA_VOCAB } from '../js/ejercicios.js';
-import { SIN_GIF_EN_REPO } from '../js/verificacion-medios.js';
+import { SIN_GIF_EN_REPO, ANATOMICOS_CREADOS, VIDEOS_RETIRADOS } from '../js/verificacion-medios.js';
 
 const errores = [];
 const avisos = [];
 
-// Discrepancias medio/técnica conocidas, pendientes de la fase D.
-const EXCEPCIONES = {
-  'gemelos-maquina': 'GIF sentado idéntico al de gemelos-sentado; decidir si es duplicado',
-  'ytw': 'GIF con mancuernas tumbado; la ficha es peso corporal en banco inclinado',
-  'bulgara': 'GIF con mancuernas; la ficha es peso corporal con banco',
-  'plancha': 'GIF power-point (brazo/pierna); la ficha es plancha de antebrazos',
-  'triceps-bandas': 'GIF de extensión lateral a una mano; la ficha es bilateral',
-  'laterales-bandas': 'GIF front-lateral; la ficha es elevación lateral',
-};
 
 const gifsTxt = readFileSync(new URL('../js/gifs.js', import.meta.url), 'utf8');
 const gifDe = id => gifsTxt.match(new RegExp(`'${id}': '([^']+)'`))?.[1] || null;
@@ -94,14 +84,24 @@ for (const e of base) {
   if (gif.includes('rope') && t.maneral !== 'cuerda') contra.push(`GIF rope y maneral ${t.maneral}`);
   if (gif.includes('v-bar') && t.maneral !== 'barra-v') contra.push(`GIF v-bar y maneral ${t.maneral}`);
   if (gif.includes('chest') && gif.includes('pad') && t.apoyo !== 'pecho-apoyado') contra.push(`GIF chest-pad y apoyo ${t.apoyo}`);
-  if (contra.length) {
-    if (EXCEPCIONES[e.id]) avisos.push(`${e.id}: ${contra.join('; ')} — ${EXCEPCIONES[e.id]}`);
-    else contra.forEach(c => mal(`contradice el medio verificado: ${c}`));
-  }
+  contra.forEach(c => mal(`contradice el medio verificado: ${c}`));
 }
 
-for (const [id, motivo] of Object.entries(EXCEPCIONES)) {
-  if (!avisos.some(a => a.startsWith(`${id}:`))) avisos.push(`${id}: ${motivo}`);
+// Fase D: un mismo GIF no puede servir a dos ejercicios (variantes
+// distintas con el mismo medio fue el origen de varios dudosos), un
+// ejercicio con imagen anatómica propia no puede tener GIF asignado y un
+// vídeo retirado por dudoso no puede reaparecer en js/videos.js.
+const gifVisto = new Map();
+for (const e of base) {
+  const gif = gifDe(e.id);
+  if (gif && gifVisto.has(gif)) errores.push(`${e.id}: GIF ${gif} compartido con ${gifVisto.get(gif)}`);
+  else if (gif) gifVisto.set(gif, e.id);
+  if (gif && ANATOMICOS_CREADOS.has(e.id)) errores.push(`${e.id}: imagen anatómica propia pero con GIF ${gif} asignado`);
+  if (!gif && !ANATOMICOS_CREADOS.has(e.id)) errores.push(`${e.id}: sin GIF y sin imagen anatómica propia registrada`);
+}
+const videosTxt = readFileSync(new URL('../js/videos.js', import.meta.url), 'utf8');
+for (const id of Object.keys(VIDEOS_RETIRADOS)) {
+  if (new RegExp(`^  '${id}':`, 'm').test(videosTxt)) errores.push(`${id}: vídeo retirado por dudoso presente en js/videos.js`);
 }
 for (const a of avisos) console.log(`AVISO ${a}`);
 if (errores.length) {
@@ -109,4 +109,4 @@ if (errores.length) {
   console.error(`Lint de catálogo: ${errores.length} errores`);
   process.exit(1);
 }
-console.log(`Lint de catálogo OK: ${base.length}/${base.length} con técnica válida (${avisos.length} avisos conocidos)`);
+console.log(`Lint de catálogo OK: ${base.length}/${base.length} con técnica válida, sin avisos`);

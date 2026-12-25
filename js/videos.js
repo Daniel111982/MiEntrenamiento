@@ -1,4 +1,8 @@
-// Vídeos de técnica en español para TODOS los ejercicios de DanTal.
+// Vídeos de técnica en español para los ejercicios de DanTal cuyo título
+// coincide con la variante exacta de la ficha. Fase D (2.49): retirados
+// los vídeos dudosos listados en VIDEOS_RETIRADOS (js/verificacion-medios.js);
+// esos ejercicios y los de la fase C quedan sin vídeo antes que con uno
+// que no cuadre.
 // Un vídeo por ejercicio, de canales en español, elegidos y verificados
 // (existencia e incrustación) el 17/11/2026 mediante el servicio oEmbed de YouTube.
 //
@@ -29,7 +33,6 @@ export const VIDEOS_TECNICA = {
 
   // ---- Zancada ----
   'zancada-mancuernas': 'uqvt79Uh4o4',      // Oswal Candela · Zancadas perfectas
-  'bulgara': 'Xfa3Ql_NwmE',                 // ATHLEAN-X Español · Sentadilla búlgara, forma correcta
   'zancada-atras': 'iQcb_o9kNiE',           // Pierdeloss90 · Zancada hacia atrás
 
   // ---- Empuje horizontal (pecho) ----
@@ -37,12 +40,10 @@ export const VIDEOS_TECNICA = {
   'press-mancuernas': 'v-oZh21hDyI',        // Fit Generation · Press de pecho con mancuernas
   'press-maquina': 'd-gwsl5BlMQ',           // Vitar Club · Press de pecho en máquina
   'flexiones': 'b2UagYWNErY',               // Blue Man · Cómo hacer flexiones
-  'flexiones-bandas': 'PTrOW--0y2k',        // Javier Giménez · Press de pecho con bandas
   'press-inclinado-maquina': 'O1hoMf5FtDQ', // Vitar Club · Press inclinado en máquina
 
   // ---- Empuje vertical (hombros) ----
   'press-militar': '4I6gCfiIHlw',           // Fit Generation · Press militar con barra
-  'press-hombro-mancuernas': 'GELRUlUSxeI', // Dra. Isabel Junio · Press de hombros con mancuernas
   'press-hombro-maquina': 'A20O8ZMn190',    // Fitness Consciente · Press de hombros en máquina
   'pike': 'C0Yrir9kSXQ',                    // Lakbarz Calistenia · Flexiones en pica
   'press-hombro-bandas': 'VZyPv405b6E',     // ARV Trainer · Press de hombro con banda
@@ -51,8 +52,6 @@ export const VIDEOS_TECNICA = {
   'remo-barra': 'zmeGZ4I-C8w',              // Gabriel fitness · Remo con barra, técnica correcta
   'remo-mancuerna': 'Pkr1WW3p05A',          // ATHLEAN-X Español · Remo con mancuerna
   'remo-polea': 'nwdptbhYjTw',              // DrVíctorLópez · Remo sentado en polea
-  'remo-maquina': 'FOusO8JMU3Q',            // Fitness Consciente · Remo horizontal en máquina
-  'remo-bandas': 'a5YQ-4jm2-U',             // Proet · Remo con banda elástica
   'remo-invertido': 'clJOKVg4Ce8',          // Ninolift · Remo invertido con barra
   'remo-alto-maquina': 'MkHUeSnMUEU',       // Alto Rendimiento · Remo al cuello para trapecios
 
@@ -69,12 +68,9 @@ export const VIDEOS_TECNICA = {
   'sentadilla-pared': '4W6u3Q_Nj2s',        // Vitar Club · Sentadilla isométrica en pared
 
   // ---- Femoral ----
-  'curl-femoral': 'CBCPBnMzsMI',            // Vitar Club · Curl femoral sentado en máquina
-  'curl-femoral-fitball': 'F_SEiWLbMGY',    // Michael Romero · Curl femoral con fitball
 
   // ---- Gemelos ----
   'gemelos-pie': 'XvHhG4E4tDo',            // Manuel Escalera · Gemelos de pie
-  'gemelos-maquina': 'HObKQtrmU9g',         // Manuel Escalera · Gemelos en máquina
   'gemelos-sentado': 'rfkYC-mbQus',         // Vitar Club · Gemelos sentado en máquina
 
   // ---- Pecho (aislamiento) ----
@@ -94,13 +90,11 @@ export const VIDEOS_TECNICA = {
   'curl-polea': 'lI5r6DnQhC4',              // Fitness Consciente · Curl de bíceps en polea
   'curl-bandas': 'eBXEQ3v8fSY',             // Adrian Estrada · Curl de bíceps con bandas
   'curl-toalla': 'MTdYNFd3Gzg',             // A10 Entrenamiento Personal · Curl isométrico con toalla
-  'curl-biceps-maquina': 'gqLp6MFRYgI',     // Vitar Club · Curl de bíceps en máquina
 
   // ---- Tríceps ----
   'extension-triceps-polea': 'HAS8uy73HqM', // Galvistrainer · Extensión de tríceps en polea
   'press-frances': 'fQ-KB40W3d8',           // Guillermo Fernández · Tríceps con mancuerna sobre la cabeza
   'fondos-banco': 'H6r0fh2-YNU',            // Javi NewBody · Fondos en banco para tríceps
-  'triceps-bandas': 'opcU-5QUwxc',          // Ejercita-T Valencia · Extensión de tríceps con banda
   'extension-triceps-maquina': 'w8SgkepYfME', // Pro Club Panamá · Máquina de extensión de tríceps
 
   // ---- Hombro posterior ----

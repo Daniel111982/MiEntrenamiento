@@ -15,7 +15,6 @@ import { MEDIOS_LOCALES_DATOS } from './medios-locales.js';
 
 export const GIF_VERIFICADOS = {
   'sentadilla-peso': ['glutes/bodyweight-drop-jump-squat.gif', 'abs/potty-squat.gif', 'Sentadilla peso corporal brazos al frente, sin salto'],
-  'bulgara': ['quads/barbell-squat-jump-step-rear-lunge.gif', 'quads/dumbbell-single-leg-split-squat.gif', 'Búlgara con empeine en banco y mancuernas'],
   'remo-maquina': ['upper-back/smith-one-arm-row.gif', 'upper-back/lever-seated-row.gif', 'Remo sentado en máquina con pecho apoyado, bilateral'],
   'press-frances': ['triceps/dumbbell-lying-triceps-extension.gif', 'triceps/dumbbell-seated-triceps-extension.gif', 'Una mancuerna sobre la cabeza con ambas manos'],
   'prensa-horizontal': ['glutes/lever-horizontal-one-leg-press.gif', 'glutes/sled-lying-squat.gif', 'Prensa horizontal tumbado bilateral'],
@@ -58,15 +57,26 @@ export const SIN_GIF_EN_REPO = {
   'press-jm-smith': 'Sin GIF exacto: solo existen press JM con barra recta (triceps/barbell-jm-bench-press.gif) y barra Z (triceps/ez-barbell-jm-bench-press.gif), ninguno en multipower Smith.',
   'press-pallof': 'Sin GIF exacto: el press Pallof solo existe con banda elástica (abs/band-horizontal-pallof-press.gif, abs/band-vertical-pallof-press.gif), ninguno en polea.',
   'thruster-mancuernas': 'Sin GIF exacto: solo existen thruster con barra (delts/barbell-thruster.gif) y con kettlebells (delts/kettlebell-thruster.gif), ninguno con mancuernas.',
+  // Fase D (2.49): GIF del repositorio de otra variante; imagen anatómica propia.
+  'bulgara': 'dumbbell-single-leg-split-squat es con mancuernas (es bulgara-mancuernas); la ficha es sin material',
+  'gemelos-maquina': 'lever-seated-calf-raise es sentado (es gemelos-sentado); la ficha es de pie en máquina y no hay GIF de pie en máquina dedicada',
+  'ytw': 'dumbbell-lying-rear-lateral-raise es con mancuernas tumbado; la ficha es Y-T-W sin material en banco inclinado',
+  'plancha': 'power-point-plank levanta brazo y pierna contrarios; la ficha es plancha de antebrazos',
+  'plancha-lateral': 'bodyweight-incline-side-plank es inclinada con apoyo elevado y casi estática; la ficha es en el suelo sobre antebrazo',
+  'triceps-bandas': 'band-side-triceps-extension es lateral a una mano; la ficha es bilateral con anclaje alto',
+  'laterales-bandas': 'band-front-lateral-raise eleva al frente; la ficha es elevación lateral pisando la banda',
+  'elevacion-rodillas-colgado': 'hanging-leg-raise es piernas rectas (es elevacion-piernas); no hay GIF de rodillas al pecho colgado',
   'remo-ergometro': 'Sin GIF exacto: no hay máquina de remo/ergómetro de remo en el catálogo; el único ergómetro es de esquí (triceps/ski-ergometer.gif), ejercicio distinto.',
 };
 
-// 2.48: ejercicios sin GIF exacto en el repositorio (28 de SIN_GIF_EN_REPO
-// más plancha lateral) con imagen anatómica propia inicio/fin creada en el
+// 2.48/2.49: ejercicios sin GIF exacto en el repositorio (SIN_GIF_EN_REPO)
+// con imagen anatómica propia inicio/fin creada en el
 // mismo estilo ExerciseGymGifsDB (figura gris, músculos en rojo, fondo
 // blanco), verificada visualmente par a par. Animación por fundido.
 export const ANATOMICOS_CREADOS = new Set([
   'zancada-atras', 'superman', 'sentadilla-pared', 'curl-femoral-fitball', 'curl-toalla', 'hip-thrust-maquina', 'remo-alto-maquina', 'press-suelo-mancuernas', 'press-landmine', 'remo-t-barra', 'remo-invertido-supino', 'remo-kettlebell-una-mano', 'sentadilla-sumo-mancuerna', 'rumano-una-pierna', 'hip-thrust-mancuerna', 'zancadas-caminando', 'zancada-lateral', 'pistol-asistida', 'zancada-inversa-smith', 'extension-cuadriceps-una-pierna', 'curl-femoral-pie-una-pierna', 'abduccion-polea', 'lateral-inclinado-una-mano', 'frontal-polea-cuerda', 'press-jm-smith', 'press-pallof', 'thruster-mancuernas', 'remo-ergometro', 'plancha-lateral',
+  // Fase D (2.49): dudosos resueltos con imagen anatómica propia exacta.
+  'bulgara', 'gemelos-maquina', 'ytw', 'plancha', 'triceps-bandas', 'laterales-bandas', 'elevacion-rodillas-colgado',
 ]);
 
 // GIF que no deben mostrarse nunca (los de SIN_GIF_EN_REPO ya no están en
@@ -127,3 +137,20 @@ export const medioLocal = (id, cual) =>
 
 export const medioOculto = (id, medio) =>
   Boolean(id && (medio === 'gif' ? GIF_OCULTOS[id] : medio === 'repdb' ? REPDB_OCULTOS[id] : false));
+
+// Fase D (2.49): vídeos retirados porque el título no coincide con la
+// variante exacta de la ficha y no se pudo verificar el contenido; la
+// ficha queda completa con animación anatómica y pasos, y ofrece buscar
+// o guardar un vídeo. id -> motivo.
+export const VIDEOS_RETIRADOS = {
+  'bulgara': 'Título genérico; la ficha es sin material y el vídeo no lo garantiza',
+  'remo-maquina': '«Remo horizontal en máquina» genérico; la ficha es con pecho apoyado',
+  'flexiones-bandas': '«Press de pecho con bandas» genérico; la ficha es sentado con banda anclada a la espalda',
+  'press-hombro-mancuernas': 'Título genérico; la ficha es sentado con respaldo',
+  'remo-bandas': '«Remo con banda elástica» genérico; la ficha es a una mano con anclaje bajo',
+  'curl-femoral': 'El vídeo es curl femoral sentado; la ficha es tumbado en máquina',
+  'curl-femoral-fitball': 'El vídeo es con fitball; la ficha es deslizante con toalla',
+  'gemelos-maquina': '«Gemelos en máquina» genérico; la ficha es de pie en máquina',
+  'curl-biceps-maquina': 'Título genérico; la ficha es predicador en máquina',
+  'triceps-bandas': 'Título genérico; la ficha es bilateral con anclaje alto',
+};
