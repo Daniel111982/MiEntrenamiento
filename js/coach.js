@@ -10,7 +10,7 @@
 // «Dato real» (lo registrado) de la «Estimación» (lo calculado).
 // =====================================================================
 import { porId, MUSCULOS } from './ejercicios.js';
-import { OBJETIVOS, METODOS, SEMANAS_CICLO, fase, descansoRecomendado, unoRM, lunes, hoyIso, iso, sumarDias, alternativas } from './generador.js';
+import { OBJETIVOS, METODOS, SEMANAS_CICLO, fase, descansoRecomendado, unoRM, lunes, hoyIso, iso, sumarDias, alternativas, EQUIPAMIENTO, EQUIPAMIENTO_EXTRAS } from './generador.js';
 import { racha, volumenSesion, volumenMuscular, recuperacion, mejorSerie } from './stats.js';
 import { guiaEjercicio } from './tecnica.js';
 import { alimentoPorId, macrosDe, RECETAS, resumenReceta, sumarMacros } from './alimentos.js';
@@ -184,6 +184,14 @@ export function resumenParaIA(ctx) {
   const l = [];
   const p = ctx.perfil || {};
   l.push(`Objetivo: ${ctx.objetivo.nombre}. Nivel: ${p.nivel || '—'}. Días/semana: ${(p.diasSemana || []).length}. Lugar: ${p.lugar || '—'}. Duración objetivo: ${p.duracion || '—'} min.`);
+  // «Tu gimnasio» (fase E): el coach IA debe conocer el material real para
+  // no recomendar máquinas, polea o barras que el usuario no tiene. Sin
+  // preset elegido no se afirma nada: vale el lugar/equipo del cuestionario.
+  const presetGimnasio = EQUIPAMIENTO[p.equipamiento];
+  if (presetGimnasio) {
+    const extrasGimnasio = (p.equipamientoExtras || []).filter(x => x in EQUIPAMIENTO_EXTRAS).map(x => EQUIPAMIENTO_EXTRAS[x]);
+    l.push(`Tu gimnasio (equipamiento declarado): ${presetGimnasio.nombre}. ${presetGimnasio.desc}${extrasGimnasio.length ? ` Extras que sí tiene: ${extrasGimnasio.join(', ')}.` : ''} No recomiendes ejercicios con material fuera de este equipamiento${extrasGimnasio.length ? ' y sus extras' : ''}.`);
+  }
   l.push(`Semana ${ctx.semana} del ciclo de ${SEMANAS_CICLO} (fase ${ctx.fase.nombre}${ctx.fase.descarga ? ', semana de descarga' : ''}).`);
   l.push(`Sesiones completadas: ${ctx.sesiones}. Racha: ${ctx.racha} semanas. Esta semana: ${ctx.sesionesSemana} sesiones, ${n0(ctx.volumenSemana)} kg movidos.`);
   l.push(`Adherencia (sesiones previstas ya pasadas): ${ctx.adherencia.hechas}/${ctx.adherencia.total} (${ctx.adherencia.pct}%).`);

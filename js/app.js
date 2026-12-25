@@ -2,6 +2,7 @@ import { EJERCICIOS, EJERCICIOS_BASE, EQUIPOS, MUSCULOS, PATRONES, porId, sincro
 import {
   OBJETIVOS, METODOS, FRECUENCIAS, frecuenciaPosible, SEMANAS_CICLO, fase, prescribir, generarPrograma, generarAgenda, alternativas,
   duracionEstimada, ajustarDuracion, sesionALaCarta, descansoRecomendado, hoyIso, iso, deIso, lunes, sumarDias,
+  EQUIPAMIENTO, EQUIPAMIENTO_EXTRAS,
 } from './generador.js';
 import { pasosDibujo, guiaEjercicio } from './tecnica.js';
 import { medioOculto, medioLocal } from './verificacion-medios.js';
@@ -85,7 +86,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.49'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.50'; // versión de la app (ver VERSIONES/HISTORIAL.md)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -6080,7 +6081,7 @@ function dibujarGrafica() {
 function itemEjercicio(e) {
   const tg = videoEjercicio(e) ? '<span class="tg-badge" title="Con vídeo de técnica">🎬</span>' : '';
   return `<a class="celda ${e.propio ? 'ej-propio' : ''}" href="#ejercicio/${e.id}">${iconoReal(e)}
-    <span class="celda-t"><b>${esc(e.nombre)}${tg}</b><small>${e.musculos.map(m => MUSCULOS[m]).join(', ')} · ${equipoTxt(e)}${tecnicaLinea(e) ? ` · ${esc(tecnicaLinea(e))}` : ''}${e.propio ? ' · propio' : ''}</small></span><span class="chev">›</span></a>`;
+    <span class="celda-t"><b>${esc(e.nombre)}${tg}</b><small>${e.musculos.map(m => MUSCULOS[m]).join(', ')} · ${equipoTxt(e)}${tecnicaLinea(e) ? ` · ${esc(tecnicaLinea(e))}` : ''}${e.propio ? ' · propio' : ''}${e.motivo ? `<br>⇄ ${esc(e.motivo)}` : ''}</small></span><span class="chev">›</span></a>`;
 }
 
 function ejercicios() {
@@ -6335,9 +6336,12 @@ function ajustes() {
           <span class="selector-tema" role="group" aria-label="Tema de la aplicación">${[['claro', 'Claro'], ['oscuro', 'Oscuro'], ['sistema', 'Sistema']].map(([v, t]) =>
             `<button type="button" data-a="tema" data-v="${v}" aria-pressed="${temaGuardado() === v}" class="${temaGuardado() === v ? 'on' : ''}">${t}</button>`).join('')}</span></div>`)}
       ${grupo('Tu gimnasio',
-        `<div class="celda tema-celda"><span class="ic verde">${ICONO_ENTRENA}</span><span class="celda-t"><b>Equipamiento</b><small>Qué material tienes; se usará para filtrar programas y mostrar equivalencias de máquina</small></span>
-          <span class="selector-tema selector-equipo" role="group" aria-label="Equipamiento de tu gimnasio">${[['comercial', 'Comercial completo'], ['basico', 'Básico'], ['casa', 'Casa con mancuernas'], ['corporal', 'Peso corporal']].map(([v, t]) =>
-            `<button type="button" data-a="equipamiento" data-v="${v}" aria-pressed="${p.equipamiento === v}" class="${p.equipamiento === v ? 'on' : ''}">${t}</button>`).join('')}</span></div>`)}
+        `<div class="celda tema-celda"><span class="ic verde">${ICONO_ENTRENA}</span><span class="celda-t"><b>Equipamiento</b><small>${p.equipamiento && EQUIPAMIENTO[p.equipamiento] ? esc(EQUIPAMIENTO[p.equipamiento].desc) + ' Filtra los programas nuevos y las sustituciones; tu programa actual y tus récords no cambian.' : 'Qué material tienes; filtra los programas nuevos y las sustituciones. Sin elegir, se usa el material del cuestionario.'}</small></span>
+          <span class="selector-tema selector-equipo" role="group" aria-label="Equipamiento de tu gimnasio">${Object.entries(EQUIPAMIENTO).map(([v, t]) =>
+            `<button type="button" data-a="equipamiento" data-v="${v}" aria-pressed="${p.equipamiento === v}" class="${p.equipamiento === v ? 'on' : ''}">${t.nombre}</button>`).join('')}</span></div>` +
+        (p.equipamiento && p.equipamiento !== 'comercial' ? `<div class="celda tema-celda"><span class="ic verde">${ICONO_ENTRENA}</span><span class="celda-t"><b>Extras que sí tienes</b><small>Material suelto además de tu equipamiento, para no perder esos ejercicios</small></span>
+          <span class="selector-tema selector-equipo" role="group" aria-label="Extras de equipamiento que sí tienes">${Object.entries(EQUIPAMIENTO_EXTRAS).map(([v, t]) =>
+            `<button type="button" data-a="equipamientoExtra" data-v="${v}" aria-pressed="${(p.equipamientoExtras || []).includes(v)}" class="${(p.equipamientoExtras || []).includes(v) ? 'on' : ''}">${t}</button>`).join('')}</span></div>` : ''))}
       ${grupo('Recordatorios',
         celda('ajustes/recordatorios', ICONO_CAMPANA, 'Recordatorios', 'Entrenamiento, peso y medidas', 'naranja', estado.ajustes.recordatorio ? estado.ajustes.hora : 'No'))}
       ${grupo('Datos y privacidad',
@@ -10643,10 +10647,18 @@ document.addEventListener('click', async ev => {
     case 'nutriMacrosVista': ui.nutriVistaMacros = d.v === 'consumido' ? 'consumido' : 'restante'; render(); break;
     case 'equipamiento': {
       if (!estado.perfil) break;
-      if (['comercial', 'basico', 'casa', 'corporal'].includes(d.v)) {
+      if (d.v in EQUIPAMIENTO) {
         estado.perfil.equipamiento = d.v; guardar(); render();
-        toast('Equipamiento guardado');
+        toast('Equipamiento guardado: se aplica a programas nuevos y sustituciones');
       }
+      break;
+    }
+    case 'equipamientoExtra': {
+      if (!estado.perfil || !(d.v in EQUIPAMIENTO_EXTRAS)) break;
+      const extras = new Set(estado.perfil.equipamientoExtras || []);
+      if (extras.has(d.v)) extras.delete(d.v); else extras.add(d.v);
+      estado.perfil.equipamientoExtras = [...extras];
+      guardar(); render();
       break;
     }
     case 'tema': {
@@ -10920,7 +10932,7 @@ document.addEventListener('click', async ev => {
       const id = d.a === 'cambiar' ? estado.plan.sesiones[i].ejercicios[Number(d.j)].id : estado.enCurso.ejercicios[i].id;
       const alt = alternativas(id, estado.perfil);
       modal(`<h2>Cambiar ${esc(nombreEj(id))}</h2><p class="tenue">Ejercicios equivalentes que trabajan los mismos músculos con tu material.</p>
-        ${alt.length ? alt.map(e => `<button class="tarjeta item" data-a="${d.a === 'cambiar' ? 'sustituir' : 'sustituirSes'}" data-i="${i}" data-j="${d.j ?? ''}" data-id="${e.id}"><b>${esc(e.nombre)}</b><br><span class="tenue">${equipoTxt(e)}</span></button>`).join('')
+        ${alt.length ? alt.map(e => `<button class="tarjeta item" data-a="${d.a === 'cambiar' ? 'sustituir' : 'sustituirSes'}" data-i="${i}" data-j="${d.j ?? ''}" data-id="${e.id}"><b>${esc(e.nombre)}</b><br><span class="tenue">${equipoTxt(e)}${e.motivo ? ` · ⇄ ${esc(e.motivo)}` : ''}</span></button>`).join('')
           : '<p class="tenue">No hay alternativas con tu material.</p>'}`);
       break;
     }
@@ -12769,6 +12781,7 @@ document.addEventListener('submit', async ev => {
       objetivo: f.get('objetivo'), nivel: f.get('nivel'), diasSemana, frecuencia, duracion: Number(f.get('duracion')),
       lugar: f.get('lugar'), equipo: f.getAll('equipo'), enfoque: f.getAll('enfoque'), inicio: f.get('inicio') || hoy(),
       ...(estado.perfil?.equipamiento ? { equipamiento: estado.perfil.equipamiento } : {}),
+      ...(estado.perfil?.equipamientoExtras?.length ? { equipamientoExtras: estado.perfil.equipamientoExtras } : {}),
     };
     const nuevo = !estado.plan;
     if (!nuevo && !await confirmar('Se creará un programa nuevo desde la fecha elegida. Tu historial y tus récords se conservan.', { titulo: '¿Regenerar el programa?', ok: 'Regenerar' })) return;

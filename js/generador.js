@@ -1,5 +1,5 @@
 // Generador de programas de MiEntrenamiento.
-import { EJERCICIOS, EQUIPOS, porId } from './ejercicios.js';
+import { EJERCICIOS, EQUIPOS, TECNICA_VOCAB, porId } from './ejercicios.js';
 
 const NIVELES = ['principiante', 'intermedio', 'avanzado'];
 
@@ -92,17 +92,123 @@ const HUECO_ENFOQUE = {
   cuadriceps: 'cuadriceps_aisl', femorales: 'femoral', gluteos: 'bisagra', gemelos: 'gemelo', abdomen: 'core', antebrazos: 'antebrazo',
 };
 
+// ---- Equipamiento universal (fase E, 2.50) ----
+// Preset de «Tu gimnasio» (perfil.equipamiento). Cada preset declara de
+// forma explícita qué material incluye y qué implementos/manerales excluye
+// aunque su equipo genérico esté incluido (p. ej. el Smith va como
+// 'maquinas' y la barra Z como 'barra'). Sin preset elegido se mantiene el
+// comportamiento anterior (lugar/equipo del cuestionario), para no romper
+// a quien ya tiene programa. Cambiar de preset no toca el programa actual
+// ni los récords: solo afecta a programas nuevos y a sustituciones.
+export const EQUIPAMIENTO = {
+  comercial: {
+    nombre: 'Comercial completo',
+    desc: 'Todo el material: barra, mancuernas, banco, máquinas, polea, Smith, barra Z y manerales.',
+    equipo: Object.keys(EQUIPOS), implementosExcluidos: [], maneralesExcluidos: [],
+  },
+  basico: {
+    nombre: 'Básico',
+    desc: 'Barra, mancuernas, banco, máquinas guiadas, polea, barra de dominadas y bandas. Sin multipower (Smith), sin barra Z y sin kettlebell.',
+    equipo: ['barra', 'mancuernas', 'banco', 'maquinas', 'polea', 'dominadas', 'bandas'],
+    implementosExcluidos: ['smith', 'barra-z'], maneralesExcluidos: [],
+  },
+  casa: {
+    nombre: 'Casa con mancuernas',
+    desc: 'Mancuernas, banco y peso corporal. Sin barra, máquinas, polea ni multipower (Smith).',
+    equipo: ['mancuernas', 'banco'], implementosExcluidos: [], maneralesExcluidos: [],
+  },
+  corporal: {
+    nombre: 'Peso corporal',
+    desc: 'Sin material; solo un banco o silla de casa como apoyo.',
+    equipo: ['banco'], implementosExcluidos: [], maneralesExcluidos: [],
+  },
+};
+
+// Extras que el usuario puede declarar que sí tiene (perfil.equipamientoExtras):
+// añaden material o levantan una exclusión del preset (barra Z, Smith…).
+export const EQUIPAMIENTO_EXTRAS = {
+  'barra-z': 'Barra Z', smith: 'Multipower (Smith)', kettlebell: 'Kettlebell',
+  maquinas: 'Máquinas guiadas', polea: 'Polea', barra: 'Barra y discos',
+  dominadas: 'Barra de dominadas', bandas: 'Bandas elásticas',
+};
+
+const presetDe = perfil => EQUIPAMIENTO[perfil?.equipamiento] || null;
+const extrasDe = perfil => (perfil?.equipamientoExtras || []).filter(x => x in EQUIPAMIENTO_EXTRAS);
+
 export function equipoDisponible(perfil) {
+  const preset = presetDe(perfil);
+  if (preset) {
+    const eq = new Set(preset.equipo);
+    extrasDe(perfil).forEach(x => { if (x in EQUIPOS) eq.add(x); });
+    return eq;
+  }
   if (perfil.lugar === 'gimnasio') return new Set(Object.keys(EQUIPOS));
   return new Set(perfil.equipo || []);
+}
+
+// ¿Puede hacerse este ejercicio con el equipamiento declarado? Además del
+// equipo genérico, respeta las exclusiones de implemento/maneral del preset
+// salvo que el usuario lo haya declarado como extra.
+// Un extra de implemento cubre su equipo genérico solo para ese implemento:
+// declarar barra Z no desbloquea la sentadilla con barra, ni el Smith todas
+// las máquinas guiadas.
+const EXTRA_CUBRE = { 'barra-z': 'barra', smith: 'maquinas' };
+export function compatibleEquipamiento(ej, perfil, equipo = equipoDisponible(perfil)) {
+  const extras = extrasDe(perfil);
+  const faltantes = ej.equipo.filter(q => !equipo.has(q));
+  if (faltantes.length && !faltantes.every(q => EXTRA_CUBRE[ej.tecnica?.implemento] === q && extras.includes(ej.tecnica.implemento))) return false;
+  const preset = presetDe(perfil);
+  if (!preset) return true;
+  const t = ej.tecnica || {};
+  if (t.implemento && preset.implementosExcluidos.includes(t.implemento) && !extras.includes(t.implemento)) return false;
+  if (t.maneral && preset.maneralesExcluidos.includes(t.maneral) && !extras.includes(t.maneral)) return false;
+  return true;
 }
 
 export function candidatos(patron, perfil, equipo = equipoDisponible(perfil)) {
   const nivel = NIVELES.indexOf(perfil.nivel);
   return EJERCICIOS.filter(e =>
     e.patron === patron &&
-    e.equipo.every(q => equipo.has(q)) &&
+    compatibleEquipamiento(e, perfil, equipo) &&
     NIVELES.indexOf(e.nivelMin || 'principiante') <= nivel);
+}
+
+// ---- Diversidad de variante (fase E) ----
+// Al elegir entre candidatos del mismo hueco se puntúa que la variante
+// aporte algo distinto de lo ya elegido en la sesión y en la semana:
+// otro implemento, otro agarre, otro ángulo de banco y otro lado
+// (unilateral/bilateral). Repetir implemento+agarre del mismo patrón
+// penaliza fuerte: es casi el mismo ejercicio. Determinista: a igualdad
+// de puntos manda la rotación por uso del patrón, como antes.
+const claveInclinacion = e => typeof e.tecnica?.inclinacion === 'number' ? e.tecnica.inclinacion : null;
+export function puntuacionDiversidad(ej, contexto = []) {
+  const t = ej.tecnica || {};
+  let puntos = 0;
+  for (const otro of contexto) {
+    const o = otro.tecnica || {};
+    const mismoPatron = otro.patron === ej.patron;
+    const peso = mismoPatron ? 1 : 0.35; // la semana también cuenta, menos
+    if (t.implemento && o.implemento) puntos += (t.implemento !== o.implemento ? 3 : -2) * peso;
+    if (t.agarre && o.agarre) puntos += (t.agarre !== o.agarre ? 2 : -2) * peso;
+    const inc = claveInclinacion(ej), incO = claveInclinacion(otro);
+    if (inc !== null && incO !== null) puntos += (inc !== incO ? 2 : -1) * peso;
+    if (t.lado && o.lado) puntos += (t.lado !== o.lado ? 1 : 0) * peso;
+    if (t.posicion && o.posicion && t.posicion !== o.posicion) puntos += 0.5 * peso;
+    if (mismoPatron && t.implemento && t.implemento === o.implemento && t.agarre && t.agarre === o.agarre) puntos -= 4;
+  }
+  return puntos;
+}
+function elegirCandidato(lista, contexto, rotacion = 0) {
+  if (!lista.length) return null;
+  let mejor = null, mejorPuntos = -Infinity;
+  lista.forEach((ej, idx) => {
+    // Desempate por rotación: el orden de catálogo rota según el uso del
+    // patrón, para que sesiones repetidas no salgan idénticas.
+    const orden = (idx - rotacion % lista.length + lista.length) % lista.length;
+    const puntos = puntuacionDiversidad(ej, contexto) - orden * 0.01;
+    if (puntos > mejorPuntos) { mejorPuntos = puntos; mejor = ej; }
+  });
+  return mejor;
 }
 
 // Descanso recomendado (segundos) según objetivo, tipo de ejercicio y nivel.
@@ -182,10 +288,11 @@ export function ajustarDuracion(ejercicios, minutos) {
   return lista;
 }
 
-function construirSesion(nombre, huecos, perfil, usoPatron, equipo) {
+function construirSesion(nombre, huecos, perfil, usoPatron, equipo, contextoSemana = []) {
   const enfoque = perfil.enfoque || [];
   const max = 9;
   const usados = new Set();
+  const elegidos = []; // ejercicios de esta sesión, para puntuar diversidad
   let ejercicios = [];
   for (const h of huecos) {
     if (ejercicios.length >= max) break;
@@ -193,22 +300,28 @@ function construirSesion(nombre, huecos, perfil, usoPatron, equipo) {
     if (!lista.length) continue;
     const n = usoPatron[h] || 0;
     usoPatron[h] = n + 1;
-    const ej = lista[n % lista.length];
+    const ej = elegirCandidato(lista, [...contextoSemana, ...elegidos], n);
     usados.add(ej.id);
+    elegidos.push(ej);
     ejercicios.push(prescripcion(ej, perfil, enfoque));
   }
   // Los ejercicios de los músculos prioritarios pasan al principio.
   ejercicios = [...ejercicios.filter(e => e.foco), ...ejercicios.filter(e => !e.foco)];
   // Enfoque abdominal: bloque de core al final.
   if (enfoque.includes('abdomen')) {
-    const core = candidatos('core', perfil, equipo).filter(e => !usados.has(e.id)).slice(0, 2);
-    core.forEach(e => { usados.add(e.id); ejercicios.push(prescripcion(e, perfil, enfoque)); });
+    for (let k = 0; k < 2; k++) {
+      const lista = candidatos('core', perfil, equipo).filter(e => !usados.has(e.id));
+      const e = elegirCandidato(lista, [...contextoSemana, ...elegidos], k);
+      if (!e) break;
+      usados.add(e.id); elegidos.push(e); ejercicios.push(prescripcion(e, perfil, enfoque));
+    }
   }
   // Perder grasa y recomposición terminan con un bloque metabólico (Tabata).
   if (OBJETIVOS[perfil.objetivo]?.finalizador) {
-    const met = candidatos('metabolico', perfil, equipo).filter(e => !usados.has(e.id))[0];
-    if (met) ejercicios.push({ ...prescripcion(met, perfil, enfoque), metodo: 'tabata', final: true });
+    const met = elegirCandidato(candidatos('metabolico', perfil, equipo).filter(e => !usados.has(e.id)), [...contextoSemana, ...elegidos]);
+    if (met) { elegidos.push(met); ejercicios.push({ ...prescripcion(met, perfil, enfoque), metodo: 'tabata', final: true }); }
   }
+  contextoSemana.push(...elegidos);
   return { nombre, ejercicios: ajustarDuracion(ejercicios, perfil.duracion || 60) };
 }
 
@@ -216,6 +329,7 @@ export function generarPrograma(perfil) {
   const dias = perfil.diasSemana?.length || 3;
   const enfoque = perfil.enfoque || [];
   const usoPatron = {};
+  const contextoSemana = []; // variantes ya elegidas en la semana (diversidad)
   const equipo = equipoDisponible(perfil);
 
   const d = Math.min(6, Math.max(1, dias));
@@ -227,7 +341,7 @@ export function generarPrograma(perfil) {
       const h = HUECO_ENFOQUE[m];
       if (h && h !== 'core' && !huecos.slice(0, 4).includes(h)) huecos.splice(Math.min(3, huecos.length), 0, h);
     }
-    return construirSesion(plantilla.nombre, huecos, perfil, usoPatron, equipo);
+    return construirSesion(plantilla.nombre, huecos, perfil, usoPatron, equipo, contextoSemana);
   });
 
   const cuenta = {};
@@ -282,7 +396,10 @@ const HUECOS_MUSCULO = {
   femorales: ['bisagra', 'femoral'], gluteos: ['bisagra', 'zancada', 'gluteos_aisl'], gemelos: ['gemelo'], abdomen: ['core', 'core'],
 };
 export function sesionALaCarta({ musculos, lugar, equipo, duracion, nombre }, perfil) {
+  // La elección explícita de esta sesión (gimnasio/casa y material) manda
+  // sobre el preset de «Tu gimnasio».
   const p = { ...perfil, lugar, equipo, duracion, enfoque: [] };
+  delete p.equipamiento; delete p.equipamientoExtras;
   const eq = equipoDisponible(p);
   const huecos = [];
   const colas = musculos.map(m => [...(HUECOS_MUSCULO[m] || [])]);
@@ -292,10 +409,49 @@ export function sesionALaCarta({ musculos, lugar, equipo, duracion, nombre }, pe
   return s;
 }
 
+// Sustituciones por cercanía real (fase E): mismo patrón siempre, y se
+// ordenan por músculos compartidos y técnica parecida (implemento, agarre,
+// ángulo, lado, posición, compuesto y tipo), solo entre los compatibles
+// con el equipamiento declarado. Cada alternativa lleva su porqué visible
+// en `motivo` para enseñarlo en la UI. Devuelve copias: el catálogo no se
+// muta.
+export function cercania(ej, otro) {
+  const t = ej.tecnica || {}, o = otro.tecnica || {};
+  let puntos = 0;
+  const compartidos = otro.musculos.filter(m => ej.musculos.includes(m));
+  puntos += compartidos.length * 4;
+  if (otro.musculos[0] === ej.musculos[0]) puntos += 3;
+  if (Boolean(otro.compuesto) === Boolean(ej.compuesto)) puntos += 2;
+  if ((otro.tipo || 'reps') === (ej.tipo || 'reps')) puntos += 2;
+  if (t.implemento && t.implemento === o.implemento) puntos += 3;
+  if (t.agarre && t.agarre === o.agarre) puntos += 3;
+  const inc = claveInclinacion(ej), incO = claveInclinacion(otro);
+  if (inc !== null && incO !== null) puntos += inc === incO ? 2 : Math.abs(inc - incO) <= 15 ? 1 : 0;
+  if (t.lado && t.lado === o.lado) puntos += 1;
+  if (t.posicion && t.posicion === o.posicion) puntos += 1;
+  if (t.maneral && t.maneral === o.maneral) puntos += 1;
+  return puntos;
+}
+function motivoSustitucion(ej, otro) {
+  const t = ej.tecnica || {}, o = otro.tecnica || {};
+  const v = TECNICA_VOCAB;
+  const partes = ['mismo patrón'];
+  const compartidos = otro.musculos.filter(m => ej.musculos.includes(m));
+  if (compartidos.length) partes.push(compartidos.length === ej.musculos.length && compartidos.length === otro.musculos.length ? 'mismos músculos' : 'músculos en común');
+  if (t.agarre && o.agarre) partes.push(t.agarre === o.agarre ? (v.agarre[o.agarre] || o.agarre).toLowerCase() : `otro agarre: ${(v.agarre[o.agarre] || o.agarre).toLowerCase()}`);
+  const inc = claveInclinacion(ej), incO = claveInclinacion(otro);
+  if (inc !== null && incO !== null && inc !== incO) partes.push(`banco a ${incO}°`);
+  if (t.implemento && o.implemento && t.implemento !== o.implemento) partes.push(`con ${(v.implemento[o.implemento] || o.implemento).toLowerCase()}`);
+  if (t.lado && o.lado && t.lado !== o.lado) partes.push((v.lado[o.lado] || o.lado).toLowerCase());
+  return partes.join(' · ');
+}
 export function alternativas(id, perfil) {
   const ej = porId[id];
   if (!ej) return [];
-  return candidatos(ej.patron, perfil).filter(e => e.id !== id);
+  return candidatos(ej.patron, perfil)
+    .filter(e => e.id !== id)
+    .map(e => ({ ...e, cercania: cercania(ej, e), motivo: motivoSustitucion(ej, e) }))
+    .sort((a, b) => b.cercania - a.cercania || a.nombre.localeCompare(b.nombre, 'es'));
 }
 
 // 1RM estimado (fórmula de Epley).

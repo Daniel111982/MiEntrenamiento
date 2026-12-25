@@ -1,9 +1,24 @@
 {
-  "appVersion": "2.49",
-  "swVersion": "dantal-v10.27",
+  "appVersion": "2.50",
+  "swVersion": "dantal-v10.28",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.50",
+      "swVersion": "dantal-v10.28",
+      "date": "2026-12-26",
+      "type": "feature",
+      "title": "Generador según tu gimnasio",
+      "changes": [
+        "El ajuste «Tu gimnasio» de Perfil ya filtra los programas nuevos y las sustituciones: comercial completo (161 ejercicios), básico (148, sin multipower, barra Z ni kettlebell), casa con mancuernas (62) y peso corporal (30).",
+        "Puedes declarar extras que sí tienes (barra Z, multipower, kettlebell, polea, bandas…) para no perder esos ejercicios.",
+        "El generador varía ángulo de banco, agarre, implemento y lado unilateral/bilateral para no repetir casi el mismo ejercicio en la sesión ni en la semana.",
+        "Las sustituciones se ordenan por cercanía real y explican el porqué: mismo patrón, músculos en común y agarre.",
+        "Cambiar de equipamiento no toca tu programa actual ni tus récords: solo afecta a programas nuevos y sustituciones.",
+        "El coach IA también conoce tu equipamiento y tus extras, para no recomendarte material que no tienes."
+      ]
+    },
     {
       "version": "2.49",
       "swVersion": "dantal-v10.27",
