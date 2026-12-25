@@ -30,11 +30,11 @@ const EQUIPO_POR_IMPLEMENTO = {
   maquina: 'maquinas', banda: 'bandas', kettlebell: 'kettlebell',
   'barra-dominadas': 'dominadas', smith: 'maquinas',
 };
-const PATRONES_CON_AGARRE = ['empuje_h', 'empuje_v', 'tiron_h', 'tiron_v', 'biceps', 'triceps'];
+const PATRONES_CON_AGARRE = ['empuje_h', 'empuje_v', 'tiron_h', 'tiron_v', 'biceps', 'triceps', 'antebrazo'];
 const IMPLEMENTOS_CON_AGARRE = ['barra', 'barra-z', 'mancuernas', 'polea', 'banda', 'barra-dominadas', 'kettlebell'];
 
 const base = EJERCICIOS.filter(e => !e.propio && !e.global);
-if (base.length !== 82) errores.push(`Se esperaban 82 ejercicios base y hay ${base.length}`);
+if (base.length !== 161) errores.push(`Se esperaban 161 ejercicios base y hay ${base.length}`);
 if (new Set(base.map(e => e.id)).size !== base.length) errores.push('Ids duplicados en el catálogo base');
 
 for (const e of base) {
@@ -76,7 +76,7 @@ for (const e of base) {
     continue;
   }
   const contra = [];
-  const implGif = [['barbell', 'barra'], ['dumbbell', 'mancuernas'], ['cable', 'polea'],
+  const implGif = [['ez-bar', 'barra-z'], ['ez-barbell', 'barra-z'], ['barbell', 'barra'], ['dumbbell', 'mancuernas'], ['cable', 'polea'],
     ['lever', 'maquina'], ['sled', 'maquina'], ['kettlebell', 'kettlebell'],
     ['band', 'banda'], ['smith', 'smith']].find(([k]) => gif.includes(k));
   if (implGif && t.implemento !== implGif[1] && !(implGif[1] === 'banda' && t.implemento === 'banda')) {

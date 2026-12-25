@@ -54,6 +54,18 @@ const EQUIVALENCIAS_TECHNOGYM = {
 
   // ---- Core ----
   'crunch-polea': { linea: 'Kinesis One', maquina: 'Cable Crunch', musculo: 'Abdomen', ajuste: 'De rodillas con la cuerda junto a la cabeza. Flexiona el tronco llevando los codos a los muslos.' },
+  // ---- Fase C (2.47): equivalencias que corresponden a la variante ----
+  'curl-femoral-sentado': { linea: 'Selection 900', maquina: 'Leg Curl', musculo: 'Femorales', ajuste: 'Sentado con los muslos sujetos. Rodillo tras los tobillos; flexiona llevando los talones abajo y atrás.' },
+  'extension-cuadriceps-una-pierna': { linea: 'Selection 900', maquina: 'Leg Extension', musculo: 'Cuádriceps', ajuste: 'Una pierna cada vez, eje de la rodilla alineado con el pivote y rodillo sobre el empeine.' },
+  'gemelos-prensa': { linea: 'Selection 900', maquina: 'Leg Press', musculo: 'Gemelos', ajuste: 'Puntas en el borde bajo de la plataforma y rodillas casi extendidas. Empuja con las puntas.' },
+  'aperturas-posteriores-maquina': { linea: 'Selection 900', maquina: 'Pectoral (inverso)', musculo: 'Hombro posterior y espalda', ajuste: 'Pecho en el respaldo y asas al frente. Abre hacia atrás juntando las escápulas.' },
+  'cruce-poleas-alto': { linea: 'Kinesis One', maquina: 'Cable Crossover', musculo: 'Pecho', ajuste: 'Poleas altas, un paso al frente. Cruza las manos abajo al frente apretando el pecho.' },
+  'jalon-neutro-estrecho': { linea: 'Selection 900', maquina: 'Lat Machine', musculo: 'Espalda y bíceps', ajuste: 'Agarre triángulo neutro. Tira al pecho con los codos pegados al cuerpo.' },
+  'jalon-supino': { linea: 'Selection 900', maquina: 'Lat Machine', musculo: 'Espalda y bíceps', ajuste: 'Palmas hacia ti. Tira a la parte alta del pecho sin balancearte.' },
+  'remo-polea-barra-ancha': { linea: 'Selection 900', maquina: 'Seated Row', musculo: 'Espalda y bíceps', ajuste: 'Barra ancha con agarre prono. Tira hacia el pecho bajo con los codos atrás.' },
+  'remo-polea-una-mano': { linea: 'Selection 900', maquina: 'Seated Row', musculo: 'Espalda y bíceps', ajuste: 'Agarre en D a una mano. Tira hacia la cadera y vuelve estirando.' },
+  'extension-triceps-cuerda': { linea: 'Selection 900', maquina: 'Triceps Pushdown', musculo: 'Tríceps', ajuste: 'Cuerda en polea alta y codos pegados. Extiende separando la cuerda al final.' },
+  'remo-ergometro': { linea: 'Skill Line', maquina: 'Skillrow', musculo: 'Espalda, piernas y glúteos', ajuste: 'Pies sujetos y correa firme. Empuja con piernas, luego tronco y brazos; vuelve en orden inverso.' },
 };
 
 export const EQUIVALENCIAS = { technogym: EQUIVALENCIAS_TECHNOGYM };

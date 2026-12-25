@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.46",
-  "swVersion": "dantal-v10.24",
-  "releaseDate": "2026-12-25",
+  "appVersion": "2.47",
+  "swVersion": "dantal-v10.25",
+  "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.47",
+      "swVersion": "dantal-v10.25",
+      "date": "2026-12-26",
+      "type": "feature",
+      "title": "Catálogo ampliado a 161 ejercicios",
+      "changes": [
+        "79 ejercicios nuevos con la misma estructura y coherencia: animación anatómica con los músculos marcados o ilustración realista de inicio/fin, miniaturas anatómicas de paso 1 y paso 2, y técnica completa con agarre, posición e inclinación.",
+        "Nuevas variantes que faltaban: press inclinado y declinado, dominadas supinas y neutras, jalón neutro y supino, sentadilla frontal, peso muerto sumo, curl con barra Z, press francés con barra Z, fondos en paralelas, antebrazo y agarre, rueda abdominal, press Pallof, thruster y remo ergómetro.",
+        "El catálogo sirve para todos los gimnasios; la máquina Technogym sigue siendo una equivalencia opcional en la ficha."
+      ]
+    },
     {
       "version": "2.46",
       "swVersion": "dantal-v10.24",

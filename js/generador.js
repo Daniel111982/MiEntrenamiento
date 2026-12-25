@@ -89,7 +89,7 @@ const DIVISIONES = {
 // Hueco que refuerza cada músculo cuando el usuario lo prioriza.
 const HUECO_ENFOQUE = {
   pecho: 'pecho_aisl', espalda: 'tiron_h', hombros: 'hombro_lat', biceps: 'biceps', triceps: 'triceps',
-  cuadriceps: 'cuadriceps_aisl', femorales: 'femoral', gluteos: 'bisagra', gemelos: 'gemelo', abdomen: 'core',
+  cuadriceps: 'cuadriceps_aisl', femorales: 'femoral', gluteos: 'bisagra', gemelos: 'gemelo', abdomen: 'core', antebrazos: 'antebrazo',
 };
 
 export function equipoDisponible(perfil) {

@@ -36,6 +36,28 @@ export const SIN_GIF_EN_REPO = {
   'curl-toalla': 'No hay curl isométrico con toalla pisada',
   'hip-thrust-maquina': 'No hay hip thrust en máquina dedicada; lever-hip-extension es la patada de glúteo',
   'remo-alto-maquina': 'lever-high-row es remo alto sentado, no remo al cuello con codos fuera y arriba',
+  // Fase C (2.47): sin GIF exacto; ilustración realista inicio/fin.
+  'press-suelo-mancuernas': 'No hay press de suelo bilateral con mancuernas en el catálogo: solo kettlebell-one-arm-floor-press y barbell-one-arm-floor-press (unilaterales, otro implemento). Los candidatos con',
+  'press-landmine': 'No hay press landmine en el catálogo: solo abs/landmine-180 y delts/landmine-lateral-raise. ez-barbell-anti-gravity-press es otro ejercicio (apoyado en banco inclinado), verificado',
+  'remo-t-barra': 'No hay remo en T con barra libre/anclada: lever-t-bar-row es máquina de palanca en T (verificado: agarre neutro estrecho y posición coinciden, pero el implemento es palanca, no bar',
+  'remo-invertido-supino': 'Los remos invertidos del catálogo (inverted-row, -v-2, -on-bench, -bent-knees) no muestran agarre supino verificable; inverted-row se ve con agarre prono/medio en barra baja de Smi',
+  'remo-kettlebell-una-mano': 'El único remo kettlebell a una mano (upper-back/kettlebell-one-arm-row.gif) se apoya con la mano libre en la rodilla/muslo, sin banco; no hay variante con apoyo en banco en la list',
+  'sentadilla-sumo-mancuerna': 'No hay sentadilla sumo con una mancuerna: dumbbell-sumo-pull-through es bisagra/pull-through con mancuerna entre piernas (torso inclinado), smith-sumo-squat es multipower y dumbbel',
+  'rumano-una-pierna': 'Sin exacto con una mancuerna libre: dumbbell-single-leg-deadlift lleva DOS mancuernas; dumbbell-single-leg-deadlift-with-stepbox-support lleva una pero con pie trasero apoyado en s',
+  'hip-thrust-mancuerna': 'No hay hip thrust con mancuerna y espalda en banco: los glute-bridge on bench apoyan los pies en el banco y espalda en suelo (con barra o sin carga), y barbell-glute-bridge es en s',
+  'zancadas-caminando': 'walking-lunge.gif es sin carga, manos en caderas; dumbbell-lunge es zancada estática con mancuernas, no caminando.',
+  'zancada-lateral': 'Solo hay barbell-lateral-lunge (barra tras nuca); weighted-cossack-squats es sentadilla cosaca profunda con disco, otro ejercicio. Sin versión con mancuerna.',
+  'pistol-asistida': 'No hay pistol asistida con apoyo: single-leg-squat-pistol-male y dumbbell-single-leg-squat son sin apoyo (la segunda con mancuerna), potty-squat-with-support es bilateral agarrado ',
+  'zancada-inversa-smith': 'Sin zancada inversa (paso atrás) en Smith: smith-sprint-lunge es zancada estática en split sin paso atrás y smith-single-leg-split-squat es split búlgaro con pie trasero en banco.',
+  'extension-cuadriceps-una-pierna': 'Solo existe extensión en máquina bilateral (lever-leg-extension, ambas piernas a la vez); no hay variante a una pierna.',
+  'curl-femoral-pie-una-pierna': 'standing-single-leg-curl es de pie a una pierna pero sin máquina/peso; lever-kneeling-leg-curl es en máquina a una pierna pero de rodillas apoyado, no de pie.',
+  'abduccion-polea': 'No hay abducción de cadera en polea en la lista; el único cable de cadera lateral es cable-hip-adduction (aducción, movimiento contrario).',
+  'lateral-inclinado-una-mano': 'Sin leaning lateral raise: dumbbell-one-arm-lateral-raise-with-support es vertical con mano en banco sin inclinarse; dumbbell-incline-one-arm-lateral-raise es tumbado de lado en ba',
+  'frontal-polea-cuerda': 'cable-front-raise usa barra EZ/corta como maneral en polea baja, no cuerda (verificado con zoom).',
+  'press-jm-smith': 'Sin GIF exacto: solo existen press JM con barra recta (triceps/barbell-jm-bench-press.gif) y barra Z (triceps/ez-barbell-jm-bench-press.gif), ninguno en multipower Smith.',
+  'press-pallof': 'Sin GIF exacto: el press Pallof solo existe con banda elástica (abs/band-horizontal-pallof-press.gif, abs/band-vertical-pallof-press.gif), ninguno en polea.',
+  'thruster-mancuernas': 'Sin GIF exacto: solo existen thruster con barra (delts/barbell-thruster.gif) y con kettlebells (delts/kettlebell-thruster.gif), ninguno con mancuernas.',
+  'remo-ergometro': 'Sin GIF exacto: no hay máquina de remo/ergómetro de remo en el catálogo; el único ergómetro es de esquí (triceps/ski-ergometer.gif), ejercicio distinto.',
 };
 
 // GIF que no deben mostrarse nunca (los de SIN_GIF_EN_REPO ya no están en
@@ -87,6 +109,8 @@ export const MEDIOS_LOCALES = new Set([
   'aductores-maquina', 'patada-gluteo', 'pec-deck', 'press-inclinado-maquina',
   'pullover-maquina', 'remo-alto-maquina', 'curl-biceps-maquina', 'extension-triceps-maquina',
   'gemelos-sentado', 'crunch-maquina',
+  // Fase C (2.47): los 79 nuevos, mismo estándar anatómico.
+  'press-inclinado-barra', 'press-inclinado-mancuernas', 'press-declinado-mancuernas', 'press-banca-estrecho', 'press-banca-smith', 'press-suelo-mancuernas', 'flexiones-pies-elevados', 'press-militar-sentado', 'press-arnold', 'press-hombros-smith', 'press-landmine', 'aperturas-polea-baja', 'aperturas-inclinadas-mancuernas', 'cruce-poleas-alto', 'remo-pecho-apoyado-mancuernas', 'remo-t-barra', 'remo-polea-barra-ancha', 'remo-polea-una-mano', 'remo-smith-inclinado', 'remo-invertido-supino', 'remo-kettlebell-una-mano', 'dominadas-supinas', 'dominadas-neutras', 'jalon-neutro-estrecho', 'jalon-supino', 'pullover-polea-cuerda', 'sentadilla-frontal', 'sentadilla-smith', 'sentadilla-sumo-mancuerna', 'sentadilla-zercher', 'peso-muerto-sumo', 'rumano-una-pierna', 'buenos-dias', 'hip-thrust-mancuerna', 'extension-lumbar-romano', 'zancadas-caminando', 'zancada-lateral', 'subida-cajon', 'bulgara-mancuernas', 'pistol-asistida', 'zancada-inversa-smith', 'extension-cuadriceps-una-pierna', 'sentadilla-sissy', 'curl-femoral-sentado', 'curl-femoral-pie-una-pierna', 'abduccion-polea', 'patada-gluteo-polea', 'puente-gluteo-una-pierna', 'gemelos-prensa', 'gemelos-una-pierna', 'tibial-banda', 'lateral-inclinado-una-mano', 'laterales-maquina', 'aperturas-posteriores-maquina', 'pajaros-polea-cruzada', 'frontal-polea-cuerda', 'curl-barra-z', 'curl-inclinado-mancuernas', 'curl-predicador-barra-z', 'curl-martillo', 'curl-martillo-cuerda', 'curl-concentrado', 'press-frances-barra-z', 'extension-triceps-cuerda', 'extension-triceps-cabeza-cuerda', 'fondos-paralelas', 'patada-triceps-polea', 'press-jm-smith', 'curl-muneca', 'curl-inverso-barra-z', 'paseo-granjero', 'rueda-abdominal', 'press-pallof', 'rotacion-polea', 'elevacion-rodillas-colgado', 'crunch-inverso', 'plancha-toque-hombro', 'thruster-mancuernas', 'remo-ergometro',
 ]);
 
 export const medioLocal = (id, cual) =>

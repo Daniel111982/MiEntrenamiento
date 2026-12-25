@@ -85,7 +85,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.46'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.47'; // versión de la app (ver VERSIONES/HISTORIAL.md)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1016,7 +1016,7 @@ const fmtNum = n => Math.round(n).toLocaleString('es-ES');
 const ICONO_PATRON = {
   sentadilla: '🦵', bisagra: '🍑', zancada: '🚶', empuje_h: '🫸', empuje_v: '⬆️', tiron_h: '🚣', tiron_v: '🧗',
   cuadriceps_aisl: '🦵', femoral: '🦵', gemelo: '🦶', pecho_aisl: '💪', hombro_lat: '🤷', hombro_post: '🎯',
-  biceps: '💪', triceps: '💪', core: '🧱', metabolico: '🔥',
+  biceps: '💪', triceps: '💪', core: '🧱', metabolico: '🔥', antebrazo: '✊', gluteos_aisl: '🍑',
 };
 // Miniatura real del ejercicio (2.45): siempre anatómica, el fotograma
 // final de su propio GIF o su ilustración realista; nunca fondo azul.
@@ -9383,7 +9383,7 @@ function capaVisor(url, alt, clase = 'visor-img') {
 }
 
 function tecnicaHTML(e, { compacta = false } = {}) {
-  // Estructura única de ficha (fase A): en los 82 ejercicios, mismo orden y
+  // Estructura única de ficha (fase A): en los 161 ejercicios, mismo orden y
   // bloques — movimiento, inicio/fin, zonas, vídeo — con el medio correcto.
   // Animación principal: GIF anatómico verificado de Exercise Gym GIFs DB;
   // inicio/fin (2.45): fotogramas extremos anatómicos de ese mismo GIF o
