@@ -33,7 +33,9 @@ export const usuarioNube = () => sesion?.user || null;
 export const haySesionNube = () => Boolean(sesion?.access_token);
 
 // Petición genérica. `auth: false` para las rutas públicas (registro y acceso).
-export async function peticion(ruta, { metodo = 'GET', cuerpo, auth = true, cabeceras = {} } = {}) {
+// Si el access token ha caducado con la app abierta (401), refresca la
+// sesión una sola vez y reintenta la petición original con el token nuevo.
+async function peticionInterna(ruta, { metodo = 'GET', cuerpo, auth = true, cabeceras = {} } = {}) {
   if (!nubeConfigurada()) throw new Error('La nube no está configurada todavía.');
   const h = { apikey: NUBE.anon, 'Content-Type': 'application/json', ...cabeceras };
   if (auth && sesion?.access_token) h.Authorization = `Bearer ${sesion.access_token}`;
@@ -47,9 +49,41 @@ export async function peticion(ruta, { metodo = 'GET', cuerpo, auth = true, cabe
   try { datos = texto ? JSON.parse(texto) : null; } catch { datos = texto; }
   if (!res.ok) {
     const msg = datos?.msg || datos?.error_description || datos?.message || datos?.error || `Error ${res.status}`;
-    throw new Error(msg);
+    const error = new Error(msg);
+    error.status = res.status;
+    throw error;
   }
   return datos;
+}
+
+let refrescoEnCurso = null;
+function refrescarSesion() {
+  if (!sesion?.refresh_token) return Promise.resolve(null);
+  // Varias peticiones pueden fallar a la vez con 401: comparten un único
+  // refresco para no invalidar el refresh token rotándolo en paralelo.
+  if (!refrescoEnCurso) {
+    refrescoEnCurso = peticionInterna('/auth/v1/token?grant_type=refresh_token', {
+      metodo: 'POST', auth: false,
+      cuerpo: { refresh_token: sesion.refresh_token },
+    }).then(d => { guardarSesion(d); return d; })
+      .finally(() => { refrescoEnCurso = null; });
+  }
+  return refrescoEnCurso;
+}
+
+export async function peticion(ruta, opciones = {}) {
+  try {
+    return await peticionInterna(ruta, opciones);
+  } catch (error) {
+    const conSesion = opciones.auth !== false && sesion?.refresh_token;
+    if (error?.status !== 401 || !conSesion) throw error;
+    try {
+      await refrescarSesion();
+    } catch {
+      throw error; // el refresco también falló: se propaga el 401 original
+    }
+    return peticionInterna(ruta, opciones);
+  }
 }
 
 // ---------------------------------------------------------------- Acceso
@@ -120,13 +154,7 @@ export async function entrarNube(correo, clave) {
 }
 
 export async function refrescarNube() {
-  if (!sesion?.refresh_token) return null;
-  const d = await peticion('/auth/v1/token?grant_type=refresh_token', {
-    metodo: 'POST', auth: false,
-    cuerpo: { refresh_token: sesion.refresh_token },
-  });
-  guardarSesion(d);
-  return d;
+  return refrescarSesion();
 }
 
 export async function salirNube() {

@@ -3,7 +3,7 @@
 // archivo, se descarta la caché nueva y sigue vigente la anterior.
 // La activación no sustituye a la app que está en uso sin que la persona lo
 // acepte: se avisa a las ventanas y ellas piden skipWaiting al pulsar.
-const VERSION = 'dantal-v10.15';
+const VERSION = 'dantal-v10.16';
 const PREFIJO = 'dantal-';
 const ESPERA_RED = 1800; // ms: si la red tarda, se sirve la copia local
 const ARCHIVOS = [
@@ -14,7 +14,7 @@ const ARCHIVOS = [
   './js/gifs.js', './js/cuerpo-real.js',
   './js/coach.js', './js/contexto-ia.js', './js/llm.js', './js/avatares.js', './js/carrera.js', './js/beta.js', './js/nube.js',
   './js/logros.js', './js/informe.js', './js/informe-nutricion.js', './js/menu.js', './js/escaner.js', './js/planificador.js', './js/rgpd.js', './js/graficos.js',
-  './js/plan-comidas.js', './js/alimentos-importados.js', './js/alimentos-naturales.js', './js/recetas-catalogo.js', './js/catalogo-idb.js', './js/dieta.js',
+  './js/plan-comidas.js', './js/alimentos-importados.js', './js/alimentos-naturales.js', './js/recetas-catalogo.js', './js/recetas-biomusclelab.js', './js/catalogo-idb.js', './js/dieta.js',
   './js/suplementos.js', './js/suplementos-idb.js', './js/suplementos-ui.js', './js/escaner-identidad.js', './js/hsn-catalogo.js',
   './js/foto-comida.js', './js/calculadoras.js', './js/evolucion.js', './js/adaptacion.js',
   './icons/icono.svg', './icons/icono.ico', './icons/icono-192.png', './icons/icono-512.png',

@@ -1,9 +1,20 @@
 {
-  "appVersion": "2.37",
-  "swVersion": "dantal-v10.15",
-  "releaseDate": "2026-12-15",
+  "appVersion": "2.38",
+  "swVersion": "dantal-v10.16",
+  "releaseDate": "2026-12-25",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.38",
+      "swVersion": "dantal-v10.16",
+      "date": "2026-12-25",
+      "type": "fix",
+      "title": "Precarga offline completa y refresco de sesión",
+      "changes": [
+        "El módulo de recetas BioMuscleLab entra en la precarga del service worker: la app arranca sin conexión también en la primera instalación y tras actualizar.",
+        "Si el token de la cuenta caduca con la app abierta, la sesión se refresca automáticamente y la petición se reintenta, sin tener que cerrar y reabrir."
+      ]
+    },
     {
       "version": "2.37",
       "swVersion": "dantal-v10.15",
