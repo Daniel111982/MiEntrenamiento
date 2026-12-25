@@ -143,6 +143,11 @@ button.tarjeta { cursor: pointer; }
 .badge { font-size: .75rem; padding: 4px 10px; border-radius: 99px; background: color-mix(in srgb, var(--texto) 9%, transparent); font-weight: 600; white-space: nowrap; }
 .badge.aviso-b { background: var(--amarillo); color: #111; }
 .badge.prim { background: var(--acento); color: var(--sobre-acento); }
+/* Chips de técnica (fase B): texto siempre, color solo como refuerzo. */
+.tecnica-chips { margin-top: 8px; }
+.badge.tecnica-chip { background: color-mix(in srgb, var(--acento) 14%, transparent); color: var(--texto); white-space: normal; text-align: center; }
+.tecnica-linea { font-size: .82rem; }
+.selector-equipo { flex-wrap: wrap; border-radius: 18px; }
 
 /* ---------- Botones ---------- */
 .btn { display: block; width: 100%; padding: 14px 18px; margin: 10px 0 0; border: 0; border-radius: var(--radio-s);

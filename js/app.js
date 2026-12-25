@@ -1,4 +1,4 @@
-import { EJERCICIOS, EJERCICIOS_BASE, EQUIPOS, MUSCULOS, PATRONES, porId, sincronizarEjerciciosUsuario, sincronizarEjerciciosGlobales } from './ejercicios.js';
+import { EJERCICIOS, EJERCICIOS_BASE, EQUIPOS, MUSCULOS, PATRONES, porId, sincronizarEjerciciosUsuario, sincronizarEjerciciosGlobales, TECNICA_VOCAB, tecnicaChips, tecnicaLinea } from './ejercicios.js';
 import {
   OBJETIVOS, METODOS, FRECUENCIAS, frecuenciaPosible, SEMANAS_CICLO, fase, prescribir, generarPrograma, generarAgenda, alternativas,
   duracionEstimada, ajustarDuracion, sesionALaCarta, descansoRecomendado, hoyIso, iso, deIso, lunes, sumarDias,
@@ -85,7 +85,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.45'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.46'; // versión de la app (ver VERSIONES/HISTORIAL.md)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1950,7 +1950,7 @@ function listaEjercicios(ejs, { editable = false, i = null } = {}) {
         <a class="enlace fuerte" href="#ejercicio/${e.id}">${esc(nombreEj(e.id))}</a>
         ${e.foco ? '<span class="chip-mini">foco</span>' : ''}
         ${e.metodo && e.metodo !== 'normal' ? `<span class="chip-mini alt">${METODOS[e.metodo].nombre}</span>` : ''}
-        <br><span class="tenue">${e.metodo === 'tabata' ? '8 × 20 s / 10 s' : `${e.series} × ${objetivoTxt(e)}`}</span>
+        <br><span class="tenue">${e.metodo === 'tabata' ? '8 × 20 s / 10 s' : `${e.series} × ${objetivoTxt(e)}`}</span>${tecnicaLinea(ej) ? `<br><span class="tenue tecnica-linea">${esc(tecnicaLinea(ej))}</span>` : ''}
         ${e.metodo === 'tabata' ? '' : editable ? restControl(e, i, j) : `<span class="tenue"> · descanso ${e.descanso} s</span>`}
       </div>
       ${editable ? `<div class="acciones">
@@ -2589,7 +2589,8 @@ function sesion() {
           ${iconoEjercicio(ej)}
           <div><button class="enlace fuerte" data-a="detalle" data-id="${e.id}">${esc(nombreEj(e.id))}</button>
             ${e.metodo !== 'normal' ? `<span class="chip-mini alt">${METODOS[e.metodo].nombre}</span>` : ''}<br>
-            <span class="tenue">${e.series.filter(r => r.hecho).length}/${e.series.length} series · ${e.metodo === 'tabata' ? 'Tabata' : objetivoTxt(e)}</span></div>
+            <span class="tenue">${e.series.filter(r => r.hecho).length}/${e.series.length} series · ${e.metodo === 'tabata' ? 'Tabata' : objetivoTxt(e)}</span>
+            ${tecnicaLinea(ej) ? `<br><span class="tenue tecnica-linea">${esc(tecnicaLinea(ej))}</span>` : ''}</div>
           <div class="acciones">
             ${pos && pos.i !== i && e.series.some(r => !r.hecho) ? `<button class="icono" title="Hacer este ejercicio ahora" data-a="irEj" data-i="${i}">▶</button>` : ''}
             ${e.series.some(r => r.hecho) ? '' : `<button class="icono" title="Cambiar ejercicio" data-a="cambiarSes" data-i="${i}">⇄</button>`}
@@ -6079,7 +6080,7 @@ function dibujarGrafica() {
 function itemEjercicio(e) {
   const tg = videoEjercicio(e) ? '<span class="tg-badge" title="Con vídeo de técnica">🎬</span>' : '';
   return `<a class="celda ${e.propio ? 'ej-propio' : ''}" href="#ejercicio/${e.id}">${iconoReal(e)}
-    <span class="celda-t"><b>${esc(e.nombre)}${tg}</b><small>${e.musculos.map(m => MUSCULOS[m]).join(', ')} · ${equipoTxt(e)}${e.propio ? ' · propio' : ''}</small></span><span class="chev">›</span></a>`;
+    <span class="celda-t"><b>${esc(e.nombre)}${tg}</b><small>${e.musculos.map(m => MUSCULOS[m]).join(', ')} · ${equipoTxt(e)}${tecnicaLinea(e) ? ` · ${esc(tecnicaLinea(e))}` : ''}${e.propio ? ' · propio' : ''}</small></span><span class="chev">›</span></a>`;
 }
 
 function ejercicios() {
@@ -6119,6 +6120,10 @@ function ejercicios() {
 function technogymHTML(e) {
   const info = infoTechnogym(e);
   if (!info) return '';
+  // Equivalencia opcional por marca: el ejercicio genérico no cambia. Con
+  // preset de casa o peso corporal no se muestra máquina de gimnasio.
+  const preset = estado.perfil?.equipamiento;
+  if (!info.personalizada && (preset === 'casa' || preset === 'corporal')) return '';
   const vid = info.video || '';
   const esId = /^[A-Za-z0-9_-]{11}$/.test(vid); // identificador de YouTube incrustable
   const esUrl = /^https?:/i.test(vid);
@@ -6132,7 +6137,7 @@ function technogymHTML(e) {
     <div class="tg-ficha">
       ${ilustracion}
       <div>
-        <p class="tg-linea">${esc(info.linea)}${info.personalizada ? ' · propia' : ''}</p>
+        <p class="tg-linea">En tu gimnasio · Technogym ${esc(info.linea)}${info.personalizada ? ' · propia' : ''}</p>
         <p class="tg-maquina">${esc(info.maquina)}</p>
         ${info.musculo ? `<p class="tenue">${esc(info.musculo)}</p>` : ''}
         ${info.ajuste ? `<p class="tg-ajuste">${esc(info.ajuste)}</p>` : ''}
@@ -6184,6 +6189,7 @@ function ejercicioDetalle(id) {
       <div class="tarjeta">
         <div class="badges centro-flex">${e.musculos.map((m, i) => `<span class="badge ${i ? '' : 'prim'}">${MUSCULOS[m]}</span>`).join('')}
           <span class="badge">🧰 ${equipoTxt(e)}</span>${e.compuesto ? '<span class="badge">Multiarticular</span>' : '<span class="badge">Aislamiento</span>'}${e.propio ? '<span class="badge">🧩 Propio</span>' : ''}</div>
+        ${tecnicaChips(e).length ? `<div class="badges centro-flex tecnica-chips" aria-label="Técnica: ${esc(tecnicaChips(e).join(', '))}">${tecnicaChips(e).map(c => `<span class="badge tecnica-chip">${esc(c)}</span>`).join('')}</div>` : ''}
       </div>
       ${technogymHTML(e)}
       ${tecnicaHTML(e)}
@@ -6214,6 +6220,14 @@ function formEjercicio(e = null, nuevo = true) {
       <label class="campo">Tipo<select name="tipo"><option value="reps" ${p.tipo !== 'tiempo' ? 'selected' : ''}>Repeticiones</option><option value="tiempo" ${p.tipo === 'tiempo' ? 'selected' : ''}>Por tiempo</option></select></label>
       <label class="campo">¿Multiarticular?<select name="compuesto"><option value="si" ${p.compuesto ? 'selected' : ''}>Sí (compuesto)</option><option value="no" ${!p.compuesto ? 'selected' : ''}>No (aislamiento)</option></select></label>
     </div>
+    <fieldset><legend>Técnica (opcional)</legend>
+      <div class="nutri-grid">
+        <label class="campo">Implemento<select name="tecImplemento"><option value="">Sin indicar</option>${Object.entries(TECNICA_VOCAB.implemento).map(([k, v]) => `<option value="${k}" ${p.tecnica?.implemento === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label class="campo">Posición<select name="tecPosicion"><option value="">Sin indicar</option>${Object.entries(TECNICA_VOCAB.posicion).map(([k, v]) => `<option value="${k}" ${p.tecnica?.posicion === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label class="campo">Agarre<select name="tecAgarre"><option value="">Sin indicar</option>${Object.entries(TECNICA_VOCAB.agarre).map(([k, v]) => `<option value="${k}" ${p.tecnica?.agarre === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label class="campo">Inclinación del banco (°)<input type="number" name="tecInclinacion" min="-30" max="90" step="5" value="${p.tecnica?.inclinacion ?? ''}" placeholder="0 = plano"></label>
+      </div>
+    </fieldset>
     <label class="campo">Descripción / técnica<textarea name="desc" rows="3" maxlength="300" placeholder="Cómo se hace, en una o dos frases.">${esc(p.desc)}</textarea></label>
     <fieldset><legend>Máquina (opcional)</legend>
       <p class="tenue">Si lo haces en una máquina concreta, guarda sus datos para verlos en la ficha con su ilustración.</p>
@@ -6320,6 +6334,10 @@ function ajustes() {
         `<div class="celda tema-celda"><span class="ic azul">${ICONO_TEMA}</span><span class="celda-t"><b>Tema</b><small>Claro, oscuro o el de tu móvil</small></span>
           <span class="selector-tema" role="group" aria-label="Tema de la aplicación">${[['claro', 'Claro'], ['oscuro', 'Oscuro'], ['sistema', 'Sistema']].map(([v, t]) =>
             `<button type="button" data-a="tema" data-v="${v}" aria-pressed="${temaGuardado() === v}" class="${temaGuardado() === v ? 'on' : ''}">${t}</button>`).join('')}</span></div>`)}
+      ${grupo('Tu gimnasio',
+        `<div class="celda tema-celda"><span class="ic verde">${ICONO_ENTRENA}</span><span class="celda-t"><b>Equipamiento</b><small>Qué material tienes; se usará para filtrar programas y mostrar equivalencias de máquina</small></span>
+          <span class="selector-tema selector-equipo" role="group" aria-label="Equipamiento de tu gimnasio">${[['comercial', 'Comercial completo'], ['basico', 'Básico'], ['casa', 'Casa con mancuernas'], ['corporal', 'Peso corporal']].map(([v, t]) =>
+            `<button type="button" data-a="equipamiento" data-v="${v}" aria-pressed="${p.equipamiento === v}" class="${p.equipamiento === v ? 'on' : ''}">${t}</button>`).join('')}</span></div>`)}
       ${grupo('Recordatorios',
         celda('ajustes/recordatorios', ICONO_CAMPANA, 'Recordatorios', 'Entrenamiento, peso y medidas', 'naranja', estado.ajustes.recordatorio ? estado.ajustes.hora : 'No'))}
       ${grupo('Datos y privacidad',
@@ -10623,6 +10641,14 @@ document.addEventListener('click', async ev => {
     case 'registroRapido': registroRapido(); break;
     case 'nutreMas': nutreMas(); break;
     case 'nutriMacrosVista': ui.nutriVistaMacros = d.v === 'consumido' ? 'consumido' : 'restante'; render(); break;
+    case 'equipamiento': {
+      if (!estado.perfil) break;
+      if (['comercial', 'basico', 'casa', 'corporal'].includes(d.v)) {
+        estado.perfil.equipamiento = d.v; guardar(); render();
+        toast('Equipamiento guardado');
+      }
+      break;
+    }
     case 'tema': {
       const t = temaValido(d.v);
       try { localStorage.setItem(CLAVE_TEMA, t); } catch { /* sin almacenamiento: vale para esta sesión */ }
@@ -12500,6 +12526,15 @@ document.addEventListener('submit', async ev => {
       ajusteCustom: String(f.get('ajusteCustom') || '').trim(),
       videoCustom: idYouTube(f.get('videoCustom')) || String(f.get('videoCustom') || '').trim(),
     };
+    const tecPrevia = (estado.ejerciciosPropios || []).find(x => x.id === ev.target.dataset.id)?.tecnica || {};
+    const tecnica = { ...tecPrevia };
+    const tecSet = (campo, valor, vocab) => { if (valor && vocab[valor]) tecnica[campo] = valor; else delete tecnica[campo]; };
+    tecSet('implemento', String(f.get('tecImplemento') || ''), TECNICA_VOCAB.implemento);
+    tecSet('posicion', String(f.get('tecPosicion') || ''), TECNICA_VOCAB.posicion);
+    tecSet('agarre', String(f.get('tecAgarre') || ''), TECNICA_VOCAB.agarre);
+    const inc = f.get('tecInclinacion');
+    if (inc !== '' && inc !== null && Number.isFinite(Number(inc))) tecnica.inclinacion = Number(inc); else delete tecnica.inclinacion;
+    if (Object.keys(tecnica).length) datos.tecnica = tecnica;
     const idEdit = ev.target.dataset.id;
     if (idEdit) {
       const e = (estado.ejerciciosPropios || []).find(x => x.id === idEdit);
@@ -12733,6 +12768,7 @@ document.addEventListener('submit', async ev => {
     const perfil = {
       objetivo: f.get('objetivo'), nivel: f.get('nivel'), diasSemana, frecuencia, duracion: Number(f.get('duracion')),
       lugar: f.get('lugar'), equipo: f.getAll('equipo'), enfoque: f.getAll('enfoque'), inicio: f.get('inicio') || hoy(),
+      ...(estado.perfil?.equipamiento ? { equipamiento: estado.perfil.equipamiento } : {}),
     };
     const nuevo = !estado.plan;
     if (!nuevo && !await confirmar('Se creará un programa nuevo desde la fecha elegida. Tu historial y tus récords se conservan.', { titulo: '¿Regenerar el programa?', ok: 'Regenerar' })) return;

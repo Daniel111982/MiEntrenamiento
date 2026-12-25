@@ -1,6 +1,11 @@
-// Catálogo de máquinas Technogym de DanTal.
-// Relaciona los ejercicios con máquinas reales (líneas Selection 900, Pure Strength
-// y Kinesis One) y genera una ilustración biomecánica en SVG.
+// Equivalencias por marca de DanTal (fase B, 2.46).
+// El ejercicio canónico es genérico (js/ejercicios.js, campo tecnica) y sirve
+// para todos los gimnasios; esto es solo la capa opcional «en tu gimnasio»:
+// si tu gimnasio es Technogym, qué máquina equivale y cómo ajustarla.
+// Estructura preparada para más marcas: EQUIVALENCIAS[marca][idEjercicio].
+// Solo se listan máquinas que corresponden a la variante canónica; la
+// equivalencia de curl femoral se retiró en la 2.46 porque el ejercicio es
+// tumbado y la Leg Curl de Selection es sentada.
 //
 // Los vídeos de técnica de VIDEOS_TECHNOGYM son reales y se verificaron
 // (existencia e incrustación) el 17/11/2026. Si alguno deja de estar
@@ -13,11 +18,10 @@ import { VIDEOS_TECNICA } from './videos.js';
 // ---------------------------------------------------------------------
 // Máquinas: id del ejercicio -> línea, máquina y ajuste recomendado.
 // ---------------------------------------------------------------------
-export const EQUIPO_TECHNOGYM = {
+const EQUIVALENCIAS_TECHNOGYM = {
   // ---- Pierna ----
   'prensa': { linea: 'Selection 900', maquina: 'Leg Press', musculo: 'Cuádriceps y glúteos', ajuste: 'Respaldo atrás, pies a la anchura de los hombros en el centro de la plataforma. Rodillas a 90° sin despegar la lumbar.' },
   'extension-cuadriceps': { linea: 'Selection 900', maquina: 'Leg Extension', musculo: 'Cuádriceps', ajuste: 'Eje de la rodilla alineado con el pivote de la máquina. Rodillo justo encima del empeine.' },
-  'curl-femoral': { linea: 'Selection 900', maquina: 'Leg Curl', musculo: 'Femorales', ajuste: 'Rodillo por encima del talón. Cadera pegada al asiento durante todo el recorrido.' },
   'gemelos-maquina': { linea: 'Selection 900', maquina: 'Calf Raise', musculo: 'Gemelos', ajuste: 'Puntas sobre la plataforma, recorrido completo: estira abajo y pausa arriba.' },
   'hip-thrust-maquina': { linea: 'Pure Strength', maquina: 'Hip Thrust', musculo: 'Glúteos', ajuste: 'Espalda alta en el respaldo, almohadilla sobre la cadera. Extiende sin arquear la lumbar.' },
 
@@ -37,9 +41,23 @@ export const EQUIPO_TECHNOGYM = {
   'extension-triceps-polea': { linea: 'Selection 900', maquina: 'Triceps Pushdown', musculo: 'Tríceps', ajuste: 'Codos fijos al costado. Extiende por completo y aprieta abajo.' },
   'laterales-polea': { linea: 'Kinesis One', maquina: 'Cable Lateral Raise', musculo: 'Hombro lateral', ajuste: 'Polea baja, de lado al aparato. Eleva el brazo hasta la altura del hombro.' },
 
+  // ---- Máquinas guiadas del catálogo ----
+  'hack-squat': { linea: 'Pure Strength', maquina: 'Hack Squat', musculo: 'Cuádriceps y glúteos', ajuste: 'Espalda y hombros en el respaldo inclinado. Baja hasta muslos paralelos y empuja con todo el pie.' },
+  'abductores-maquina': { linea: 'Selection 900', maquina: 'Abductor', musculo: 'Glúteos', ajuste: 'Sentado con las piernas en las almohadillas. Abre contra la resistencia y vuelve despacio.' },
+  'aductores-maquina': { linea: 'Selection 900', maquina: 'Adductor', musculo: 'Aductores', ajuste: 'Sentado con las piernas abiertas. Cierra contra la resistencia y vuelve controlando.' },
+  'pec-deck': { linea: 'Selection 900', maquina: 'Pectoral', musculo: 'Pecho', ajuste: 'Asiento para que las asas queden a la altura del pecho. Junta los brazos al frente.' },
+  'press-inclinado-maquina': { linea: 'Pure Strength', maquina: 'Incline Chest Press', musculo: 'Pecho superior y hombros', ajuste: 'Asiento bajo para empujar en diagonal ascendente. Escápulas juntas.' },
+  'curl-biceps-maquina': { linea: 'Selection 900', maquina: 'Arm Curl', musculo: 'Bíceps', ajuste: 'Codos en la almohadilla predicadora. Flexiona sin mover los hombros.' },
+  'extension-triceps-maquina': { linea: 'Selection 900', maquina: 'Arm Extension', musculo: 'Tríceps', ajuste: 'Codos fijos junto al cuerpo. Extiende por completo y vuelve despacio.' },
+  'gemelos-sentado': { linea: 'Pure Strength', maquina: 'Seated Calf Raise', musculo: 'Gemelos (sóleo)', ajuste: 'Rodillas bajo la almohadilla y puntas en la plataforma. Estira abajo y pausa arriba.' },
+  'crunch-maquina': { linea: 'Selection 900', maquina: 'Abdominal Crunch', musculo: 'Abdomen', ajuste: 'Pecho en la almohadilla y pies fijos. Flexiona el tronco llevando el esternón a la pelvis.' },
+
   // ---- Core ----
   'crunch-polea': { linea: 'Kinesis One', maquina: 'Cable Crunch', musculo: 'Abdomen', ajuste: 'De rodillas con la cuerda junto a la cabeza. Flexiona el tronco llevando los codos a los muslos.' },
 };
+
+export const EQUIVALENCIAS = { technogym: EQUIVALENCIAS_TECHNOGYM };
+export const EQUIPO_TECHNOGYM = EQUIVALENCIAS.technogym;
 
 // Vídeos de técnica por máquina. Salen del catálogo general (js/videos.js), que
 // reúne un vídeo en español por ejercicio (verificado el 17/11/2026).

@@ -1,9 +1,22 @@
 {
-  "appVersion": "2.45",
-  "swVersion": "dantal-v10.23",
+  "appVersion": "2.46",
+  "swVersion": "dantal-v10.24",
   "releaseDate": "2026-12-25",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.46",
+      "swVersion": "dantal-v10.24",
+      "date": "2026-12-25",
+      "type": "feature",
+      "title": "Técnica y agarres en cada ejercicio",
+      "changes": [
+        "Cada ejercicio indica su variante exacta: implemento, posición, inclinación del banco, tipo y anchura de agarre, maneral y altura de polea, unilateral o bilateral y apoyo.",
+        "La técnica se ve como etiquetas en la ficha y como línea corta en la sesión, el programa y el listado de ejercicios.",
+        "La máquina de tu gimnasio pasa a ser una equivalencia opcional («En tu gimnasio · Technogym …»): el ejercicio vale para todos los gimnasios.",
+        "Nuevo ajuste de equipamiento en Perfil: comercial completo, básico, casa con mancuernas o peso corporal."
+      ]
+    },
     {
       "version": "2.45",
       "swVersion": "dantal-v10.23",

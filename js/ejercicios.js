@@ -30,193 +30,349 @@ export const MUSCULOS = {
   abdomen: 'Abdomen',
 };
 
+// Técnica estructurada (fase B del catálogo, 2.46): la variante canónica de
+// cada ejercicio, deducida del nombre, la animación y los pasos verificados.
+// Vocabulario cerrado: scripts/lint-catalogo.mjs falla si un valor sale de
+// aquí o si falta la técnica mínima. Un campo ausente = no deducible con
+// seguridad; nunca se rellena con un genérico. La marca del gimnasio no va
+// aquí: es una equivalencia opcional (js/technogym.js).
+export const TECNICA_VOCAB = {
+  implemento: {
+    barra: 'Barra', 'barra-z': 'Barra Z', mancuernas: 'Mancuernas', polea: 'Polea',
+    maquina: 'Máquina', smith: 'Multipower (Smith)', banda: 'Banda elástica',
+    corporal: 'Peso corporal', kettlebell: 'Kettlebell', 'barra-dominadas': 'Barra de dominadas',
+  },
+  posicion: {
+    'de-pie': 'De pie', sentado: 'Sentado', 'tumbado-boca-arriba': 'Tumbado boca arriba',
+    'tumbado-boca-abajo': 'Tumbado boca abajo', inclinado: 'Tronco inclinado',
+    'de-rodillas': 'De rodillas', colgado: 'Colgado', prono: 'En plancha', 'de-lado': 'De lado',
+  },
+  agarre: {
+    'ancho-prono': 'Agarre ancho prono', 'medio-prono': 'Agarre medio prono',
+    'estrecho-prono': 'Agarre estrecho prono', 'medio-supino': 'Agarre medio supino',
+    supino: 'Agarre supino', prono: 'Agarre prono', neutro: 'Agarre neutro', 'estrecho-neutro': 'Agarre estrecho neutro',
+    mixto: 'Agarre mixto', ancho: 'Manos anchas', medio: 'Manos a la anchura de los hombros',
+    estrecho: 'Manos juntas',
+  },
+  maneral: {
+    'barra-ancha': 'Barra ancha', 'barra-recta': 'Barra recta', 'barra-v': 'Barra en V',
+    cuerda: 'Cuerda', 'agarre-d': 'Agarre en D', asas: 'Asas de la máquina',
+  },
+  alturaPolea: { alta: 'Polea alta', media: 'Polea media', baja: 'Polea baja' },
+  lado: { bilateral: 'Bilateral', unilateral: 'Unilateral', alternado: 'Alternado' },
+  apoyo: {
+    'pecho-apoyado': 'Pecho apoyado', 'espalda-apoyada': 'Espalda apoyada',
+    'sin-apoyo': 'Sin apoyo', banco: 'Con banco', pared: 'Espalda en la pared',
+    suelo: 'En el suelo', talones: 'Apoyo en talones', antebrazos: 'Apoyo en antebrazos',
+    'manos-en-suelo': 'Manos en el suelo',
+  },
+};
+
+// Chips de técnica para la ficha, en orden de lectura: con qué, cómo y agarre.
+export function tecnicaChips(ej) {
+  const t = ej?.tecnica;
+  if (!t) return [];
+  const v = TECNICA_VOCAB;
+  const chips = [];
+  if (t.implemento) chips.push(v.implemento[t.implemento] || t.implemento);
+  if (t.posicion) chips.push(v.posicion[t.posicion] || t.posicion);
+  if (typeof t.inclinacion === 'number') chips.push(t.inclinacion === 0 ? 'Banco plano (0°)' : `Banco a ${t.inclinacion}°`);
+  if (t.agarre) chips.push(v.agarre[t.agarre] || t.agarre);
+  if (t.maneral) chips.push(v.maneral[t.maneral] || t.maneral);
+  if (t.alturaPolea) chips.push(t.implemento === 'banda'
+    ? `Anclaje ${t.alturaPolea === 'alta' ? 'alto' : t.alturaPolea === 'baja' ? 'bajo' : 'a media altura'}`
+    : v.alturaPolea[t.alturaPolea] || t.alturaPolea);
+  if (t.lado && t.lado !== 'bilateral') chips.push(v.lado[t.lado] || t.lado);
+  if (t.apoyo && t.apoyo !== 'sin-apoyo') chips.push(v.apoyo[t.apoyo] || t.apoyo);
+  if (t.nota) chips.push(t.nota);
+  return chips;
+}
+
+// Línea corta para sesión, programa y listados: agarre + posición/inclinación.
+export function tecnicaLinea(ej) {
+  const t = ej?.tecnica;
+  if (!t) return '';
+  const v = TECNICA_VOCAB;
+  const partes = [];
+  if (t.agarre) partes.push(v.agarre[t.agarre] || t.agarre);
+  if (t.maneral && t.implemento === 'polea') partes.push((v.maneral[t.maneral] || t.maneral).toLowerCase());
+  if (t.alturaPolea && t.implemento === 'polea') partes.push((v.alturaPolea[t.alturaPolea] || '').toLowerCase());
+  if (typeof t.inclinacion === 'number') partes.push(t.inclinacion === 0 ? 'banco plano' : `banco a ${t.inclinacion}°`);
+  else if (t.posicion && t.posicion !== 'de-pie') partes.push((v.posicion[t.posicion] || t.posicion).toLowerCase());
+  if (t.apoyo === 'pecho-apoyado') partes.push('pecho apoyado');
+  if (t.lado === 'unilateral') partes.push('unilateral');
+  return partes.filter(Boolean).join(' · ');
+}
+
 export const EJERCICIOS = [
   // Sentadilla
   { id: 'sentadilla-barra', nombre: 'Sentadilla con barra', patron: 'sentadilla', musculos: ['cuadriceps', 'gluteos'], equipo: ['barra'], compuesto: true,
+    tecnica: { implemento: 'barra', posicion: 'de-pie', agarre: 'medio-prono', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Barra sobre los trapecios' },
     desc: 'Barra sobre los trapecios, pies a la anchura de los hombros. Baja con la espalda neutra hasta que los muslos queden al menos paralelos al suelo y sube empujando con todo el pie.' },
   { id: 'prensa', nombre: 'Prensa de piernas', patron: 'sentadilla', musculos: ['cuadriceps', 'gluteos'], equipo: ['maquinas'], compuesto: true,
+    tecnica: { implemento: 'maquina', posicion: 'sentado', lado: 'bilateral', apoyo: 'espalda-apoyada', nota: 'Plataforma a 45°' },
     desc: 'Pies en el centro de la plataforma. Baja controlando hasta unos 90° de rodilla sin despegar la zona lumbar del respaldo y empuja sin bloquear las rodillas.' },
   { id: 'sentadilla-goblet', nombre: 'Sentadilla goblet', patron: 'sentadilla', musculos: ['cuadriceps', 'gluteos'], equipo: ['mancuernas'], compuesto: true,
+    tecnica: { implemento: 'mancuernas', posicion: 'de-pie', agarre: 'neutro', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Una mancuerna vertical al pecho' },
     desc: 'Sujeta una mancuerna vertical pegada al pecho. Baja entre las piernas manteniendo el torso erguido y los codos por dentro de las rodillas.' },
   { id: 'sentadilla-goblet-kb', nombre: 'Sentadilla goblet con kettlebell', patron: 'sentadilla', musculos: ['cuadriceps', 'gluteos'], equipo: ['kettlebell'], compuesto: true,
+    tecnica: { implemento: 'kettlebell', posicion: 'de-pie', agarre: 'neutro', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Por las asas, al pecho' },
     desc: 'Kettlebell sujeta por las asas a la altura del pecho. Baja profundo con el pecho alto y sube empujando el suelo.' },
   { id: 'sentadilla-peso', nombre: 'Sentadilla con peso corporal', patron: 'sentadilla', musculos: ['cuadriceps', 'gluteos'], equipo: [], compuesto: true,
+    tecnica: { implemento: 'corporal', posicion: 'de-pie', lado: 'bilateral', apoyo: 'sin-apoyo' },
     desc: 'Brazos al frente para equilibrar. Baja lo más profundo que puedas con la espalda recta y los talones en el suelo. Para progresar, haz pausas abajo o baja en 3 segundos.' },
 
   // Bisagra de cadera
   { id: 'peso-muerto-rumano', nombre: 'Peso muerto rumano', patron: 'bisagra', musculos: ['femorales', 'gluteos', 'espalda'], equipo: ['barra'], compuesto: true,
+    tecnica: { implemento: 'barra', posicion: 'de-pie', agarre: 'medio-prono', lado: 'bilateral', apoyo: 'sin-apoyo' },
     desc: 'Rodillas ligeramente flexionadas. Lleva la cadera atrás deslizando la barra pegada a las piernas hasta notar estiramiento en los femorales y vuelve apretando glúteos.' },
   { id: 'peso-muerto', nombre: 'Peso muerto', patron: 'bisagra', musculos: ['femorales', 'gluteos', 'espalda'], equipo: ['barra'], compuesto: true, nivelMin: 'intermedio',
+    tecnica: { implemento: 'barra', posicion: 'de-pie', agarre: 'medio-prono', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Barra en el suelo al empezar' },
     desc: 'Barra sobre el medio del pie. Agarra, tensa la espalda y empuja el suelo con las piernas manteniendo la barra pegada al cuerpo hasta quedar erguido.' },
   { id: 'rumano-mancuernas', nombre: 'Peso muerto rumano con mancuernas', patron: 'bisagra', musculos: ['femorales', 'gluteos'], equipo: ['mancuernas'], compuesto: true,
+    tecnica: { implemento: 'mancuernas', posicion: 'de-pie', agarre: 'neutro', lado: 'bilateral', apoyo: 'sin-apoyo' },
     desc: 'Mancuernas delante de los muslos. Lleva la cadera atrás con la espalda neutra hasta media tibia y vuelve a la posición inicial.' },
   { id: 'swing-kb', nombre: 'Swing con kettlebell', patron: 'bisagra', musculos: ['gluteos', 'femorales'], equipo: ['kettlebell'], compuesto: true,
+    tecnica: { implemento: 'kettlebell', posicion: 'de-pie', agarre: 'prono', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Dos manos en el asa' },
     desc: 'Balancea la kettlebell entre las piernas llevando la cadera atrás y proyéctala hasta la altura del pecho con un golpe explosivo de cadera.' },
   { id: 'puente-gluteo', nombre: 'Puente de glúteo', patron: 'bisagra', musculos: ['gluteos', 'femorales'], equipo: [], compuesto: false,
+    tecnica: { implemento: 'corporal', posicion: 'tumbado-boca-arriba', lado: 'bilateral', apoyo: 'suelo' },
     desc: 'Tumbado boca arriba con las rodillas flexionadas. Eleva la cadera apretando glúteos hasta alinear rodillas, cadera y hombros. Pausa 1 segundo arriba.' },
   { id: 'hip-thrust', nombre: 'Hip thrust con barra', patron: 'bisagra', musculos: ['gluteos'], equipo: ['barra', 'banco'], compuesto: true,
+    tecnica: { implemento: 'barra', posicion: 'tumbado-boca-arriba', agarre: 'medio-prono', lado: 'bilateral', apoyo: 'espalda-apoyada', nota: 'Espalda alta en el banco, barra en la cadera' },
     desc: 'Espalda alta apoyada en el banco, barra sobre la cadera. Empuja hasta la extensión completa de cadera con la barbilla recogida.' },
 
   // Zancada / unilateral
   { id: 'zancada-mancuernas', nombre: 'Zancadas con mancuernas', patron: 'zancada', musculos: ['cuadriceps', 'gluteos'], equipo: ['mancuernas'], compuesto: true,
+    tecnica: { implemento: 'mancuernas', posicion: 'de-pie', agarre: 'neutro', lado: 'unilateral', apoyo: 'sin-apoyo', nota: 'Alterna piernas' },
     desc: 'Da un paso largo hacia delante y baja hasta que la rodilla trasera casi toque el suelo. Alterna piernas.' },
   { id: 'bulgara', nombre: 'Sentadilla búlgara', patron: 'zancada', musculos: ['cuadriceps', 'gluteos'], equipo: ['banco'], compuesto: true,
+    tecnica: { implemento: 'corporal', posicion: 'de-pie', lado: 'unilateral', apoyo: 'banco', nota: 'Empeine trasero en el banco' },
     desc: 'Empeine trasero apoyado en el banco. Baja en vertical sobre la pierna delantera. Añade mancuernas cuando sea fácil.' },
   { id: 'zancada-atras', nombre: 'Zancada hacia atrás', patron: 'zancada', musculos: ['cuadriceps', 'gluteos'], equipo: [], compuesto: true,
+    tecnica: { implemento: 'corporal', posicion: 'de-pie', lado: 'unilateral', apoyo: 'sin-apoyo', nota: 'Paso atrás, alterna piernas' },
     desc: 'Da un paso atrás y baja la rodilla trasera hacia el suelo. Vuelve empujando con el talón de la pierna delantera.' },
 
   // Empuje horizontal
   { id: 'press-banca', nombre: 'Press de banca', patron: 'empuje_h', musculos: ['pecho', 'triceps', 'hombros'], equipo: ['barra', 'banco'], compuesto: true,
+    tecnica: { implemento: 'barra', posicion: 'tumbado-boca-arriba', inclinacion: 0, agarre: 'medio-prono', lado: 'bilateral', apoyo: 'banco' },
     desc: 'Escápulas juntas y pies firmes. Baja la barra controlada hasta el pecho, a la altura del esternón, y empuja hasta extender los brazos.' },
   { id: 'press-mancuernas', nombre: 'Press de banca con mancuernas', patron: 'empuje_h', musculos: ['pecho', 'triceps', 'hombros'], equipo: ['mancuernas', 'banco'], compuesto: true,
+    tecnica: { implemento: 'mancuernas', posicion: 'tumbado-boca-arriba', inclinacion: 0, agarre: 'prono', lado: 'bilateral', apoyo: 'banco' },
     desc: 'Mancuernas a los lados del pecho con los codos a unos 45°. Empuja hacia arriba juntándolas ligeramente.' },
   { id: 'press-maquina', nombre: 'Press de pecho en máquina', patron: 'empuje_h', musculos: ['pecho', 'triceps'], equipo: ['maquinas'], compuesto: true,
+    tecnica: { implemento: 'maquina', posicion: 'sentado', maneral: 'asas', lado: 'bilateral', apoyo: 'espalda-apoyada', nota: 'Asas a la altura del pecho' },
     desc: 'Ajusta el asiento para que las asas queden a la altura del pecho. Empuja sin despegar la espalda y vuelve controlando.' },
   { id: 'flexiones', nombre: 'Flexiones', patron: 'empuje_h', musculos: ['pecho', 'triceps', 'hombros'], equipo: [], compuesto: true,
+    tecnica: { implemento: 'corporal', posicion: 'prono', agarre: 'ancho', lado: 'bilateral', apoyo: 'manos-en-suelo', nota: 'Manos algo más abiertas que los hombros' },
     desc: 'Manos algo más abiertas que los hombros y cuerpo en línea recta. Baja hasta casi tocar el suelo con el pecho. Si cuestan, apoya las rodillas o las manos en un lugar elevado.' },
   { id: 'flexiones-bandas', nombre: 'Press de pecho con banda', patron: 'empuje_h', musculos: ['pecho', 'triceps'], equipo: ['bandas'], compuesto: true,
-    desc: 'Banda anclada a la espalda. Empuja hacia delante hasta extender los brazos y vuelve despacio.' },
+    tecnica: { implemento: 'banda', posicion: 'sentado', agarre: 'neutro', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Banda anclada a la espalda' },
+    desc: 'Sentado con la banda anclada a la espalda. Empuja hacia delante hasta extender los brazos y vuelve despacio.' },
 
   // Empuje vertical
   { id: 'press-militar', nombre: 'Press militar con barra', patron: 'empuje_v', musculos: ['hombros', 'triceps'], equipo: ['barra'], compuesto: true,
+    tecnica: { implemento: 'barra', posicion: 'de-pie', agarre: 'ancho-prono', lado: 'bilateral', apoyo: 'sin-apoyo' },
     desc: 'De pie, glúteos y abdomen apretados. Empuja la barra desde la clavícula hasta encima de la cabeza, metiendo la cabeza bajo la barra al final.' },
-  { id: 'press-hombro-mancuernas', nombre: 'Press de hombros con mancuernas', patron: 'empuje_v', musculos: ['hombros', 'triceps'], equipo: ['mancuernas'], compuesto: true,
-    desc: 'Sentado o de pie, mancuernas a la altura de las orejas. Empuja hacia arriba sin arquear la zona lumbar.' },
+  { id: 'press-hombro-mancuernas', nombre: 'Press de hombros sentado con mancuernas', patron: 'empuje_v', musculos: ['hombros', 'triceps'], equipo: ['mancuernas'], compuesto: true,
+    tecnica: { implemento: 'mancuernas', posicion: 'sentado', agarre: 'prono', lado: 'bilateral', apoyo: 'espalda-apoyada' },
+    desc: 'Sentado con la espalda apoyada, mancuernas a la altura de las orejas. Empuja hacia arriba sin arquear la zona lumbar.' },
   { id: 'press-hombro-maquina', nombre: 'Press de hombros en máquina', patron: 'empuje_v', musculos: ['hombros', 'triceps'], equipo: ['maquinas'], compuesto: true,
+    tecnica: { implemento: 'maquina', posicion: 'sentado', maneral: 'asas', lado: 'bilateral', apoyo: 'espalda-apoyada', nota: 'Asas a la altura de los hombros' },
     desc: 'Asas a la altura de los hombros. Empuja hacia arriba y baja controlando.' },
   { id: 'pike', nombre: 'Flexiones pike', patron: 'empuje_v', musculos: ['hombros', 'triceps'], equipo: [], compuesto: true,
+    tecnica: { implemento: 'corporal', posicion: 'prono', agarre: 'medio', lado: 'bilateral', apoyo: 'manos-en-suelo', nota: 'Cadera alta en V invertida' },
     desc: 'Cadera alta formando una V invertida. Flexiona los codos llevando la cabeza hacia el suelo entre las manos y empuja.' },
   { id: 'press-hombro-bandas', nombre: 'Press de hombros con banda', patron: 'empuje_v', musculos: ['hombros', 'triceps'], equipo: ['bandas'], compuesto: true,
+    tecnica: { implemento: 'banda', posicion: 'de-pie', agarre: 'neutro', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Pisa la banda' },
     desc: 'Pisa la banda y empuja los extremos desde los hombros hasta arriba.' },
 
   // Tirón horizontal
   { id: 'remo-barra', nombre: 'Remo con barra', patron: 'tiron_h', musculos: ['espalda', 'biceps'], equipo: ['barra'], compuesto: true,
+    tecnica: { implemento: 'barra', posicion: 'inclinado', agarre: 'medio-prono', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Torso inclinado unos 45°' },
     desc: 'Torso inclinado unos 45° con la espalda neutra. Tira de la barra hacia el ombligo juntando las escápulas.' },
   { id: 'remo-mancuerna', nombre: 'Remo con mancuerna a una mano', patron: 'tiron_h', musculos: ['espalda', 'biceps'], equipo: ['mancuernas'], compuesto: true,
+    tecnica: { implemento: 'mancuernas', posicion: 'inclinado', agarre: 'neutro', lado: 'unilateral', apoyo: 'banco', nota: 'Rodilla y mano en el banco' },
     desc: 'Rodilla y mano apoyadas en un banco o silla. Tira de la mancuerna hacia la cadera con el codo pegado.' },
   { id: 'remo-polea', nombre: 'Remo sentado en polea', patron: 'tiron_h', musculos: ['espalda', 'biceps'], equipo: ['polea'], compuesto: true,
+    tecnica: { implemento: 'polea', posicion: 'sentado', agarre: 'estrecho-neutro', maneral: 'barra-v', alturaPolea: 'baja', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Tira hacia el abdomen' },
     desc: 'Espalda recta. Tira del agarre hacia el abdomen llevando los codos atrás y vuelve estirando sin encorvarte.' },
-  { id: 'remo-maquina', nombre: 'Remo en máquina', patron: 'tiron_h', musculos: ['espalda', 'biceps'], equipo: ['maquinas'], compuesto: true,
+  { id: 'remo-maquina', nombre: 'Remo en máquina con pecho apoyado', patron: 'tiron_h', musculos: ['espalda', 'biceps'], equipo: ['maquinas'], compuesto: true,
+    tecnica: { implemento: 'maquina', posicion: 'sentado', agarre: 'neutro', maneral: 'asas', lado: 'bilateral', apoyo: 'pecho-apoyado' },
     desc: 'Pecho apoyado en el respaldo. Tira de las asas juntando las escápulas.' },
-  { id: 'remo-bandas', nombre: 'Remo con banda', patron: 'tiron_h', musculos: ['espalda', 'biceps'], equipo: ['bandas'], compuesto: true,
-    desc: 'Banda anclada delante a la altura del pecho. Tira hacia el abdomen juntando las escápulas.' },
+  { id: 'remo-bandas', nombre: 'Remo con banda a una mano', patron: 'tiron_h', musculos: ['espalda', 'biceps'], equipo: ['bandas'], compuesto: true,
+    tecnica: { implemento: 'banda', posicion: 'de-pie', agarre: 'neutro', alturaPolea: 'baja', lado: 'unilateral', apoyo: 'sin-apoyo', nota: 'Anclaje bajo, una mano' },
+    desc: 'De pie con la banda anclada en bajo. Tira con una mano hacia la cadera llevando el codo atrás y juntando la escápula.' },
   { id: 'remo-invertido', nombre: 'Remo invertido bajo mesa', patron: 'tiron_h', musculos: ['espalda', 'biceps'], equipo: [], compuesto: true,
+    tecnica: { implemento: 'corporal', posicion: 'tumbado-boca-arriba', agarre: 'medio-prono', lado: 'bilateral', apoyo: 'talones', nota: 'Bajo mesa o barra baja' },
     desc: 'Túmbate bajo una mesa robusta y agárrate al borde. Con el cuerpo recto, tira del pecho hacia la mesa. Asegúrate de que la mesa no vuelca.' },
 
   // Tirón vertical
   { id: 'dominadas', nombre: 'Dominadas', patron: 'tiron_v', musculos: ['espalda', 'biceps'], equipo: ['dominadas'], compuesto: true,
+    tecnica: { implemento: 'barra-dominadas', posicion: 'colgado', agarre: 'ancho-prono', lado: 'bilateral', apoyo: 'sin-apoyo' },
     desc: 'Agarre algo más ancho que los hombros. Tira hasta pasar la barbilla por encima de la barra y baja hasta extender los brazos. Si no puedes, haz solo la bajada en 4 segundos.' },
   { id: 'jalon', nombre: 'Jalón al pecho', patron: 'tiron_v', musculos: ['espalda', 'biceps'], equipo: ['polea'], compuesto: true,
+    tecnica: { implemento: 'polea', posicion: 'sentado', agarre: 'ancho-prono', maneral: 'barra-ancha', alturaPolea: 'alta', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Barra a la parte alta del pecho' },
     desc: 'Tira de la barra hacia la parte alta del pecho llevando los codos hacia abajo y atrás, sin balancearte.' },
   { id: 'jalon-bandas', nombre: 'Jalón con banda', patron: 'tiron_v', musculos: ['espalda', 'biceps'], equipo: ['bandas'], compuesto: true,
+    tecnica: { implemento: 'banda', posicion: 'de-rodillas', agarre: 'estrecho-prono', alturaPolea: 'alta', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Anclaje alto' },
     desc: 'Banda anclada en alto. De rodillas, tira hacia el pecho llevando los codos a los costados.' },
   { id: 'pullover-mancuerna', nombre: 'Pullover con mancuerna', patron: 'tiron_v', musculos: ['espalda', 'pecho'], equipo: ['mancuernas'], compuesto: false,
+    tecnica: { implemento: 'mancuernas', posicion: 'tumbado-boca-arriba', inclinacion: 0, agarre: 'neutro', lado: 'bilateral', apoyo: 'banco', nota: 'Una mancuerna con ambas manos' },
     desc: 'Tumbado con una mancuerna sobre el pecho. Llévala detrás de la cabeza con los brazos casi rectos y vuelve.' },
   { id: 'superman', nombre: 'Superman en el suelo', patron: 'tiron_v', musculos: ['espalda'], equipo: [], compuesto: false,
+    tecnica: { implemento: 'corporal', posicion: 'tumbado-boca-abajo', lado: 'bilateral', apoyo: 'suelo' },
     desc: 'Boca abajo, brazos en Y. Eleva pecho y brazos del suelo apretando la espalda y lleva los codos hacia las costillas.' },
 
   // Aislamiento pierna
   { id: 'extension-cuadriceps', nombre: 'Extensión de cuádriceps', patron: 'cuadriceps_aisl', musculos: ['cuadriceps'], equipo: ['maquinas'], compuesto: false,
+    tecnica: { implemento: 'maquina', posicion: 'sentado', lado: 'bilateral', apoyo: 'espalda-apoyada', nota: 'Rodillo sobre el empeine' },
     desc: 'Extiende las rodillas por completo, aprieta 1 segundo y baja controlando.' },
   { id: 'sentadilla-pared', nombre: 'Sentadilla isométrica en pared', patron: 'cuadriceps_aisl', musculos: ['cuadriceps'], equipo: [], compuesto: false, tipo: 'tiempo',
+    tecnica: { implemento: 'corporal', posicion: 'de-pie', lado: 'bilateral', apoyo: 'pared', nota: 'Rodillas a 90°' },
     desc: 'Espalda contra la pared y rodillas a 90°. Aguanta la posición.' },
-  { id: 'curl-femoral', nombre: 'Curl femoral en máquina', patron: 'femoral', musculos: ['femorales'], equipo: ['maquinas'], compuesto: false,
+  { id: 'curl-femoral', nombre: 'Curl femoral tumbado en máquina', patron: 'femoral', musculos: ['femorales'], equipo: ['maquinas'], compuesto: false,
+    tecnica: { implemento: 'maquina', posicion: 'tumbado-boca-abajo', lado: 'bilateral', apoyo: 'suelo', nota: 'Rodillo sobre el talón' },
     desc: 'Flexiona las rodillas llevando los talones hacia los glúteos y vuelve despacio.' },
   { id: 'curl-femoral-fitball', nombre: 'Curl femoral deslizante', patron: 'femoral', musculos: ['femorales'], equipo: [], compuesto: false,
+    tecnica: { implemento: 'corporal', posicion: 'tumbado-boca-arriba', lado: 'bilateral', apoyo: 'talones', nota: 'Talones sobre toalla deslizante' },
     desc: 'Boca arriba con los talones sobre una toalla en suelo liso. Eleva la cadera y desliza los talones hacia ti y lejos.' },
   { id: 'gemelos-pie', nombre: 'Elevación de gemelos de pie', patron: 'gemelo', musculos: ['gemelos'], equipo: [], compuesto: false,
+    tecnica: { implemento: 'corporal', posicion: 'de-pie', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Puntas en un escalón' },
     desc: 'Puntas sobre un escalón. Sube lo más alto posible, pausa y baja estirando los talones por debajo del escalón. Sujeta mancuernas para añadir carga.' },
   { id: 'gemelos-maquina', nombre: 'Elevación de gemelos en máquina', patron: 'gemelo', musculos: ['gemelos'], equipo: ['maquinas'], compuesto: false,
+    tecnica: { implemento: 'maquina', posicion: 'sentado', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Rodillas bajo la almohadilla' },
     desc: 'Recorrido completo: estira abajo y sube al máximo con pausa arriba.' },
 
   // Aislamiento tren superior
   { id: 'aperturas-mancuernas', nombre: 'Aperturas con mancuernas', patron: 'pecho_aisl', musculos: ['pecho'], equipo: ['mancuernas', 'banco'], compuesto: false,
+    tecnica: { implemento: 'mancuernas', posicion: 'tumbado-boca-arriba', inclinacion: 0, agarre: 'prono', lado: 'bilateral', apoyo: 'banco' },
     desc: 'Codos ligeramente flexionados. Abre los brazos hasta notar estiramiento en el pecho y vuelve como si abrazaras un árbol.' },
   { id: 'cruce-poleas', nombre: 'Cruce de poleas', patron: 'pecho_aisl', musculos: ['pecho'], equipo: ['polea'], compuesto: false,
+    tecnica: { implemento: 'polea', posicion: 'de-pie', agarre: 'neutro', maneral: 'agarre-d', alturaPolea: 'alta', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Un paso al frente' },
     desc: 'Lleva las manos desde los lados hacia el frente del pecho con los codos fijos.' },
   { id: 'flexiones-diamante', nombre: 'Flexiones cerradas', patron: 'pecho_aisl', musculos: ['pecho', 'triceps'], equipo: [], compuesto: false,
+    tecnica: { implemento: 'corporal', posicion: 'prono', agarre: 'estrecho', lado: 'bilateral', apoyo: 'manos-en-suelo', nota: 'Manos juntas bajo el pecho' },
     desc: 'Manos juntas bajo el pecho. Baja con los codos pegados al cuerpo.' },
   { id: 'elevaciones-laterales', nombre: 'Elevaciones laterales', patron: 'hombro_lat', musculos: ['hombros'], equipo: ['mancuernas'], compuesto: false,
+    tecnica: { implemento: 'mancuernas', posicion: 'de-pie', agarre: 'neutro', lado: 'bilateral', apoyo: 'sin-apoyo' },
     desc: 'Eleva las mancuernas hacia los lados hasta la altura de los hombros con los codos algo flexionados.' },
   { id: 'laterales-polea', nombre: 'Elevación lateral en polea', patron: 'hombro_lat', musculos: ['hombros'], equipo: ['polea'], compuesto: false,
+    tecnica: { implemento: 'polea', posicion: 'de-pie', agarre: 'neutro', maneral: 'agarre-d', alturaPolea: 'baja', lado: 'unilateral', apoyo: 'sin-apoyo', nota: 'De lado a la polea' },
     desc: 'Polea baja, de lado. Eleva el brazo hasta la altura del hombro.' },
   { id: 'laterales-bandas', nombre: 'Elevaciones laterales con banda', patron: 'hombro_lat', musculos: ['hombros'], equipo: ['bandas'], compuesto: false,
+    tecnica: { implemento: 'banda', posicion: 'de-pie', agarre: 'neutro', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Pisa la banda' },
     desc: 'Pisa la banda y eleva los brazos hacia los lados.' },
   { id: 'curl-barra', nombre: 'Curl de bíceps con barra', patron: 'biceps', musculos: ['biceps'], equipo: ['barra'], compuesto: false,
+    tecnica: { implemento: 'barra', posicion: 'de-pie', agarre: 'medio-supino', lado: 'bilateral', apoyo: 'sin-apoyo' },
     desc: 'Codos pegados al cuerpo. Flexiona sin balancear y baja controlando.' },
   { id: 'curl-mancuernas', nombre: 'Curl de bíceps con mancuernas', patron: 'biceps', musculos: ['biceps'], equipo: ['mancuernas'], compuesto: false,
+    tecnica: { implemento: 'mancuernas', posicion: 'de-pie', agarre: 'supino', lado: 'alternado', apoyo: 'sin-apoyo', nota: 'Gira las palmas al subir' },
     desc: 'Alterna o a la vez, girando las palmas hacia arriba al subir.' },
   { id: 'curl-polea', nombre: 'Curl de bíceps en polea', patron: 'biceps', musculos: ['biceps'], equipo: ['polea'], compuesto: false,
+    tecnica: { implemento: 'polea', posicion: 'de-pie', agarre: 'medio-supino', maneral: 'barra-recta', alturaPolea: 'baja', lado: 'bilateral', apoyo: 'sin-apoyo' },
     desc: 'Polea baja. Flexiona los codos manteniéndolos fijos.' },
   { id: 'curl-bandas', nombre: 'Curl de bíceps con banda', patron: 'biceps', musculos: ['biceps'], equipo: ['bandas'], compuesto: false,
+    tecnica: { implemento: 'banda', posicion: 'de-pie', agarre: 'supino', lado: 'alternado', apoyo: 'sin-apoyo', nota: 'Pisa la banda' },
     desc: 'Pisa la banda y flexiona los codos.' },
   { id: 'curl-toalla', nombre: 'Curl isométrico con toalla', patron: 'biceps', musculos: ['biceps'], equipo: [], compuesto: false, tipo: 'tiempo',
+    tecnica: { implemento: 'corporal', posicion: 'de-pie', agarre: 'supino', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Pisa la toalla, codos a 90°' },
     desc: 'Pisa una toalla y tira de ella con los codos a 90° con toda tu fuerza. Aguanta.' },
   { id: 'extension-triceps-polea', nombre: 'Extensión de tríceps en polea', patron: 'triceps', musculos: ['triceps'], equipo: ['polea'], compuesto: false,
+    tecnica: { implemento: 'polea', posicion: 'de-pie', agarre: 'estrecho-prono', maneral: 'barra-v', alturaPolea: 'alta', lado: 'bilateral', apoyo: 'sin-apoyo' },
     desc: 'Codos pegados. Extiende los brazos hacia abajo por completo.' },
-  { id: 'press-frances', nombre: 'Extensión de tríceps con mancuerna', patron: 'triceps', musculos: ['triceps'], equipo: ['mancuernas'], compuesto: false,
+  { id: 'press-frances', nombre: 'Extensión de tríceps sentado con mancuerna', patron: 'triceps', musculos: ['triceps'], equipo: ['mancuernas'], compuesto: false,
+    tecnica: { implemento: 'mancuernas', posicion: 'sentado', agarre: 'neutro', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Una mancuerna con ambas manos tras la nuca' },
     desc: 'Mancuerna sobre la cabeza con ambas manos. Baja detrás de la nuca flexionando solo los codos.' },
   { id: 'fondos-banco', nombre: 'Fondos en banco o silla', patron: 'triceps', musculos: ['triceps'], equipo: [], compuesto: false,
+    tecnica: { implemento: 'corporal', posicion: 'sentado', agarre: 'medio', lado: 'bilateral', apoyo: 'banco', nota: 'Manos en el borde, pies en el suelo' },
     desc: 'Manos en el borde de una silla estable. Baja flexionando los codos hacia atrás hasta 90°.' },
   { id: 'triceps-bandas', nombre: 'Extensión de tríceps con banda', patron: 'triceps', musculos: ['triceps'], equipo: ['bandas'], compuesto: false,
+    tecnica: { implemento: 'banda', posicion: 'de-pie', agarre: 'prono', alturaPolea: 'alta', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Anclaje alto' },
     desc: 'Banda anclada en alto. Extiende los codos hacia abajo.' },
   { id: 'face-pull', nombre: 'Face pull', patron: 'hombro_post', musculos: ['hombros', 'espalda'], equipo: ['polea'], compuesto: false,
-    desc: 'Cuerda a la altura de la cara. Tira hacia la frente separando las manos y llevando los codos altos.' },
+    tecnica: { implemento: 'polea', posicion: 'de-rodillas', agarre: 'neutro', maneral: 'cuerda', alturaPolea: 'media', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Cuerda a la altura de la cara' },
+    desc: 'De rodillas con la cuerda a la altura de la cara. Tira hacia la frente separando las manos y llevando los codos altos.' },
   { id: 'pajaro', nombre: 'Pájaros con mancuernas', patron: 'hombro_post', musculos: ['hombros', 'espalda'], equipo: ['mancuernas'], compuesto: false,
+    tecnica: { implemento: 'mancuernas', posicion: 'inclinado', agarre: 'neutro', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Torso inclinado' },
     desc: 'Torso inclinado. Abre los brazos hacia los lados juntando las escápulas.' },
   { id: 'aperturas-bandas', nombre: 'Aperturas posteriores con banda', patron: 'hombro_post', musculos: ['hombros', 'espalda'], equipo: ['bandas'], compuesto: false,
+    tecnica: { implemento: 'banda', posicion: 'de-pie', agarre: 'prono', alturaPolea: 'media', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Anclaje delante, a la altura del pecho' },
     desc: 'Banda delante con los brazos extendidos. Ábrela hasta tocar el pecho.' },
   { id: 'ytw', nombre: 'Elevaciones Y-T-W boca abajo', patron: 'hombro_post', musculos: ['hombros', 'espalda'], equipo: [], compuesto: false,
+    tecnica: { implemento: 'corporal', posicion: 'tumbado-boca-abajo', lado: 'bilateral', apoyo: 'banco', nota: 'Pecho apoyado en banco inclinado' },
     desc: 'Boca abajo, eleva los brazos formando una Y, luego una T y luego una W. Eso es una repetición.' },
 
   // Core
   { id: 'plancha', nombre: 'Plancha', patron: 'core', musculos: ['abdomen'], equipo: [], compuesto: false, tipo: 'tiempo',
+    tecnica: { implemento: 'corporal', posicion: 'prono', lado: 'bilateral', apoyo: 'antebrazos' },
     desc: 'Antebrazos en el suelo, cuerpo recto de la cabeza a los talones. Aprieta abdomen y glúteos.' },
   { id: 'dead-bug', nombre: 'Dead bug', patron: 'core', musculos: ['abdomen'], equipo: [], compuesto: false,
+    tecnica: { implemento: 'corporal', posicion: 'tumbado-boca-arriba', lado: 'alternado', apoyo: 'suelo', nota: 'Brazo y pierna contrarios' },
     desc: 'Boca arriba con brazos y piernas en el aire. Extiende brazo y pierna contrarios sin despegar la zona lumbar del suelo.' },
   { id: 'elevacion-piernas', nombre: 'Elevación de piernas colgado', patron: 'core', musculos: ['abdomen'], equipo: ['dominadas'], compuesto: false, nivelMin: 'intermedio',
+    tecnica: { implemento: 'barra-dominadas', posicion: 'colgado', agarre: 'medio-prono', lado: 'bilateral', apoyo: 'sin-apoyo' },
     desc: 'Colgado de la barra, eleva las rodillas o las piernas rectas sin balancearte.' },
   { id: 'crunch-polea', nombre: 'Crunch en polea', patron: 'core', musculos: ['abdomen'], equipo: ['polea'], compuesto: false,
+    tecnica: { implemento: 'polea', posicion: 'de-rodillas', agarre: 'neutro', maneral: 'cuerda', alturaPolea: 'alta', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Cuerda junto a la cabeza' },
     desc: 'De rodillas con la cuerda junto a la cabeza. Flexiona el tronco llevando los codos a los muslos.' },
   { id: 'plancha-lateral', nombre: 'Plancha lateral', patron: 'core', musculos: ['abdomen'], equipo: [], compuesto: false, tipo: 'tiempo',
+    tecnica: { implemento: 'corporal', posicion: 'de-lado', lado: 'unilateral', apoyo: 'antebrazos', nota: 'Cambia de lado a mitad de tiempo' },
     desc: 'Apoyado en un antebrazo y el lateral del pie, cadera alta. Cambia de lado a mitad de tiempo.' },
 
   // Cardio metabólico (para pérdida de peso)
   { id: 'burpees', nombre: 'Burpees', patron: 'metabolico', musculos: ['cuadriceps', 'pecho'], equipo: [], compuesto: true,
+    tecnica: { implemento: 'corporal', posicion: 'de-pie', lado: 'bilateral', apoyo: 'sin-apoyo' },
     desc: 'Agáchate, lleva los pies atrás a plancha, vuelve y salta con los brazos arriba.' },
   { id: 'escaladores', nombre: 'Escaladores', patron: 'metabolico', musculos: ['abdomen', 'cuadriceps'], equipo: [], compuesto: false, tipo: 'tiempo',
+    tecnica: { implemento: 'corporal', posicion: 'prono', lado: 'alternado', apoyo: 'manos-en-suelo', nota: 'Plancha alta' },
     desc: 'En plancha alta, lleva las rodillas al pecho alternando a ritmo rápido.' },
   { id: 'jumping-jacks', nombre: 'Saltos de tijera', patron: 'metabolico', musculos: ['gemelos'], equipo: [], compuesto: false, tipo: 'tiempo',
+    tecnica: { implemento: 'corporal', posicion: 'de-pie', lado: 'bilateral', apoyo: 'sin-apoyo' },
     desc: 'Salta abriendo piernas y brazos y vuelve a cerrar. Ritmo constante.' },
 
   // ---- Máquinas guiadas (Technogym Selection 900 / Pure Strength) ----
   { id: 'prensa-horizontal', nombre: 'Prensa horizontal', patron: 'sentadilla', musculos: ['cuadriceps', 'gluteos'], equipo: ['maquinas'], compuesto: true,
+    tecnica: { implemento: 'maquina', posicion: 'tumbado-boca-arriba', lado: 'bilateral', apoyo: 'espalda-apoyada', nota: 'Empuje horizontal, pies en la plataforma' },
     desc: 'Pies en el centro de la plataforma. Baja hasta unos 90° de rodilla sin despegar la zona lumbar del respaldo y empuja sin bloquear las rodillas.' },
   { id: 'hack-squat', nombre: 'Hack squat', patron: 'sentadilla', musculos: ['cuadriceps', 'gluteos'], equipo: ['maquinas'], compuesto: true,
+    tecnica: { implemento: 'maquina', posicion: 'de-pie', lado: 'bilateral', apoyo: 'espalda-apoyada', nota: 'Espalda y hombros en el respaldo inclinado' },
     desc: 'Espalda y hombros apoyados. Baja controlando hasta que los muslos queden paralelos y empuja con todo el pie.' },
   { id: 'hip-thrust-maquina', nombre: 'Hip thrust en máquina', patron: 'bisagra', musculos: ['gluteos', 'femorales'], equipo: ['maquinas'], compuesto: true,
+    tecnica: { implemento: 'maquina', posicion: 'sentado', lado: 'bilateral', apoyo: 'espalda-apoyada', nota: 'Almohadilla sobre la cadera' },
     desc: 'Espalda alta en el respaldo y almohadilla sobre la cadera. Extiende la cadera apretando glúteos sin arquear la lumbar.' },
   { id: 'abductores-maquina', nombre: 'Abductores en máquina', patron: 'gluteos_aisl', musculos: ['gluteos'], equipo: ['maquinas'], compuesto: false,
+    tecnica: { implemento: 'maquina', posicion: 'sentado', lado: 'bilateral', apoyo: 'espalda-apoyada' },
     desc: 'Sentado con las piernas en las almohadillas. Abre las piernas contra la resistencia y vuelve despacio.' },
   { id: 'aductores-maquina', nombre: 'Aductores en máquina', patron: 'gluteos_aisl', musculos: ['gluteos'], equipo: ['maquinas'], compuesto: false,
+    tecnica: { implemento: 'maquina', posicion: 'sentado', lado: 'bilateral', apoyo: 'espalda-apoyada' },
     desc: 'Sentado con las piernas abiertas. Cierra las piernas contra la resistencia y vuelve controlando.' },
   { id: 'patada-gluteo', nombre: 'Patada de glúteo en máquina', patron: 'gluteos_aisl', musculos: ['gluteos'], equipo: ['maquinas'], compuesto: false,
+    tecnica: { implemento: 'maquina', posicion: 'de-pie', lado: 'unilateral', apoyo: 'pecho-apoyado', nota: 'Apoyado en la máquina, una pierna' },
     desc: 'Apoyado en la máquina, empuja la pierna hacia atrás hasta extender la cadera. Aprieta el glúteo arriba.' },
   { id: 'pec-deck', nombre: 'Aperturas en máquina (pec deck)', patron: 'pecho_aisl', musculos: ['pecho'], equipo: ['maquinas'], compuesto: false,
+    tecnica: { implemento: 'maquina', posicion: 'sentado', maneral: 'asas', lado: 'bilateral', apoyo: 'espalda-apoyada', nota: 'Codos a la altura del pecho' },
     desc: 'Codos a la altura del pecho. Junta los brazos al frente apretando el pecho y vuelve controlando el estiramiento.' },
   { id: 'press-inclinado-maquina', nombre: 'Press inclinado en máquina', patron: 'empuje_h', musculos: ['pecho', 'hombros', 'triceps'], equipo: ['maquinas'], compuesto: true,
+    tecnica: { implemento: 'maquina', posicion: 'sentado', maneral: 'asas', lado: 'bilateral', apoyo: 'espalda-apoyada', nota: 'Empuje diagonal ascendente' },
     desc: 'Asiento bajo para empujar en diagonal. Escápulas juntas y recorrido completo.' },
   { id: 'pullover-maquina', nombre: 'Pullover en máquina', patron: 'tiron_v', musculos: ['espalda', 'pecho'], equipo: ['maquinas'], compuesto: false,
+    tecnica: { implemento: 'maquina', posicion: 'sentado', lado: 'bilateral', apoyo: 'espalda-apoyada', nota: 'Codos en la almohadilla' },
     desc: 'Codos sobre la almohadilla. Baja los brazos en arco hasta las caderas llevando los codos al cuerpo.' },
   { id: 'remo-alto-maquina', nombre: 'Remo al cuello en máquina', patron: 'hombro_post', musculos: ['hombros', 'espalda'], equipo: ['maquinas'], compuesto: false,
+    tecnica: { implemento: 'maquina', posicion: 'sentado', maneral: 'asas', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Asas altas, codos fuera y arriba' },
     desc: 'Asas altas. Tira llevando los codos hacia fuera y arriba, juntando las escápulas.' },
-  { id: 'curl-biceps-maquina', nombre: 'Curl de bíceps en máquina', patron: 'biceps', musculos: ['biceps'], equipo: ['maquinas'], compuesto: false,
+  { id: 'curl-biceps-maquina', nombre: 'Curl de bíceps predicador en máquina', patron: 'biceps', musculos: ['biceps'], equipo: ['maquinas'], compuesto: false,
+    tecnica: { implemento: 'maquina', posicion: 'sentado', agarre: 'supino', maneral: 'asas', lado: 'bilateral', apoyo: 'banco', nota: 'Codos en la almohadilla predicadora' },
     desc: 'Codos apoyados en la almohadilla. Flexiona sin mover los hombros y baja controlando.' },
   { id: 'extension-triceps-maquina', nombre: 'Extensión de tríceps en máquina', patron: 'triceps', musculos: ['triceps'], equipo: ['maquinas'], compuesto: false,
+    tecnica: { implemento: 'maquina', posicion: 'sentado', maneral: 'asas', lado: 'bilateral', apoyo: 'espalda-apoyada' },
     desc: 'Codos fijos. Extiende los brazos por completo y vuelve despacio sin mover los hombros.' },
   { id: 'gemelos-sentado', nombre: 'Gemelos sentado en máquina', patron: 'gemelo', musculos: ['gemelos'], equipo: ['maquinas'], compuesto: false,
+    tecnica: { implemento: 'maquina', posicion: 'sentado', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Rodillas bajo la almohadilla' },
     desc: 'Rodillas bajo la almohadilla y puntas en la plataforma. Estira abajo y sube al máximo con pausa.' },
   { id: 'crunch-maquina', nombre: 'Crunch en máquina', patron: 'core', musculos: ['abdomen'], equipo: ['maquinas'], compuesto: false,
+    tecnica: { implemento: 'maquina', posicion: 'sentado', lado: 'bilateral', apoyo: 'pecho-apoyado', nota: 'Pecho en la almohadilla, pies fijos' },
     desc: 'Sujeto con los brazos y los pies fijos. Flexiona el tronco llevando el esternón hacia la pelvis.' },
 ];
 
@@ -247,6 +403,7 @@ export function sincronizarEjerciciosUsuario(propios = []) {
       equipo: (e.equipo || []).filter(q => q in EQUIPOS), compuesto: Boolean(e.compuesto), desc: e.desc || '',
       tipo: e.tipo === 'tiempo' ? 'tiempo' : undefined,
       ...(e.nivelMin ? { nivelMin: e.nivelMin } : {}),
+      ...(e.tecnica ? { tecnica: e.tecnica } : {}),
       ...(e.videoCustom ? { videoCustom: e.videoCustom } : {}),
       ...(e.maquinaCustom ? {
         maquinaCustom: e.maquinaCustom, lineaCustom: e.lineaCustom,
@@ -280,6 +437,8 @@ export function sincronizarEjerciciosGlobales(lista = []) {
       id: e.id, nombre: e.nombre, patron: e.patron, musculos: e.musculos || [],
       equipo: (e.equipo || []).filter(q => q in EQUIPOS), compuesto: Boolean(e.compuesto), desc: e.desc || '',
       ...((e.nivelMin || actual?.nivelMin) ? { nivelMin: e.nivelMin || actual.nivelMin } : {}),
+      // La técnica canónica no se pierde si el panel publica sin ella.
+      ...((e.tecnica || actual?.tecnica) ? { tecnica: e.tecnica || actual.tecnica } : {}),
       ...(e.tipo === 'tiempo' ? { tipo: 'tiempo' } : {}),
       ...(e.videoCustom ? { videoCustom: e.videoCustom } : {}),
       ...(e.maquinaCustom ? {
