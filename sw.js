@@ -3,7 +3,7 @@
 // archivo, se descarta la caché nueva y sigue vigente la anterior.
 // La activación no sustituye a la app que está en uso sin que la persona lo
 // acepte: se avisa a las ventanas y ellas piden skipWaiting al pulsar.
-const VERSION = 'dantal-v10.20';
+const VERSION = 'dantal-v10.21';
 const PREFIJO = 'dantal-';
 const ESPERA_RED = 1800; // ms: si la red tarda, se sirve la copia local
 const ARCHIVOS = [
@@ -17,6 +17,7 @@ const ARCHIVOS = [
   './js/plan-comidas.js', './js/alimentos-importados.js', './js/alimentos-naturales.js', './js/recetas-catalogo.js', './js/recetas-biomusclelab.js', './js/catalogo-idb.js', './js/dieta.js',
   './js/suplementos.js', './js/suplementos-idb.js', './js/suplementos-ui.js', './js/escaner-identidad.js', './js/hsn-catalogo.js',
   './js/foto-comida.js', './js/calculadoras.js', './js/evolucion.js', './js/adaptacion.js',
+  './js/medios-locales.js',
   './icons/icono.svg', './icons/icono.ico', './icons/icono-192.png', './icons/icono-512.png',
   './icons/cuerpo-frente.webp', './icons/cuerpo-espalda.webp',
 ];

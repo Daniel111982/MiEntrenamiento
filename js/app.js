@@ -3,8 +3,8 @@ import {
   OBJETIVOS, METODOS, FRECUENCIAS, frecuenciaPosible, SEMANAS_CICLO, fase, prescribir, generarPrograma, generarAgenda, alternativas,
   duracionEstimada, ajustarDuracion, sesionALaCarta, descansoRecomendado, hoyIso, iso, deIso, lunes, sumarDias,
 } from './generador.js';
-import { pasosDibujo, guiaEjercicio, dibujoSVG } from './tecnica.js';
-import { medioOculto } from './verificacion-medios.js';
+import { pasosDibujo, guiaEjercicio } from './tecnica.js';
+import { medioOculto, medioLocal } from './verificacion-medios.js';
 import { urlGif, GIF_ATRIBUCION, GIF_URL } from './gifs.js';
 import { CUERPO_REAL, ZONA_A_GRUPOS, NOMBRES_GRUPOS } from './cuerpo-real.js';
 import { aplicarAyudas, esconder as esconderAyuda } from './ayudas.js';
@@ -85,7 +85,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.42'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.43'; // versión de la app (ver VERSIONES/HISTORIAL.md)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1023,10 +1023,10 @@ const ICONO_PATRON = {
 const iconoReal = e => {
   const emoji = ICONO_PATRON[e?.patron] || '🏋️';
   const gif = urlGif(e?.id);
-  const src = (!medioOculto(e?.id, 'repdb') && e?.media_url) || gif;
-  // Sin medio real correcto, miniatura con la animación propia de DanTal:
-  // mismo encuadre y estilo en todos los ejercicios, nunca otro movimiento.
-  if (!src) return e ? `<span class="ic-foto ic-dibujo" aria-hidden="true">${dibujoSVG(e, { postura: 'B' })}</span>` : `<span class="ic azul">${emoji}</span>`;
+  const src = (!medioOculto(e?.id, 'repdb') && e?.media_url) || gif || medioLocal(e?.id, 'fin');
+  // Sin medio real correcto (ejercicio propio sin foto), emoji del patrón:
+  // nunca un dibujo esquemático ni la imagen de otro ejercicio.
+  if (!src) return `<span class="ic azul">${emoji}</span>`;
   const fallback = gif && src !== gif ? esc(gif) : '';
   return `<span class="ic-foto" data-icono="${emoji}" data-fallback="${fallback}"><img class="ic-foto-img" src="${esc(src)}" alt="" loading="lazy" decoding="async"></span>`;
 };
@@ -6123,11 +6123,11 @@ function technogymHTML(e) {
   const esUrl = /^https?:/i.test(vid);
   const gif = urlGif(e.id);
   const mediaRep = medioOculto(e.id, 'repdb') ? '' : e.media_url;
-  const media = gif || mediaRep;
+  const media = gif || mediaRep || medioLocal(e.id, 'fin');
   const fallback = gif && mediaRep ? mediaRep : '';
   const ilustracion = media
     ? `<img class="tg-ilus tg-foto" src="${esc(media)}" alt="Movimiento de ${esc(e.nombre)}" data-fallback="${esc(fallback)}" loading="lazy" decoding="async">`
-    : `<span class="tg-ilus tg-dibujo" aria-hidden="true">${dibujoSVG(e)}</span>`;
+    : '';
   return `<div class="tarjeta">
     <div class="tg-ficha">
       ${ilustracion}
@@ -9367,15 +9367,18 @@ function capaVisor(url, alt, clase = 'visor-img') {
 function tecnicaHTML(e, { compacta = false } = {}) {
   // Estructura única de ficha (fase A): en los 82 ejercicios, mismo orden y
   // bloques — movimiento, inicio/fin, zonas, vídeo — con el medio correcto.
-  // Un GIF o una imagen RepDB contradictorios se sustituyen por la animación
-  // e imágenes propias de DanTal (js/tecnica.js), mismo estilo y encuadre.
+  // Animación principal: GIF anatómico verificado de Exercise Gym GIFs DB;
+  // inicio/fin: RepDB correcto, fotogramas del GIF o ilustración realista
+  // local (js/medios-locales.js). Sin dibujos esquemáticos (decisión 2.43).
   const g = guiaEjercicio(e);
   const [ini, fin] = pasosDibujo(e);
   const lista = (cls, items) => `<ul class="${cls}">${items.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
   const repdbOk = !medioOculto(e.id, 'repdb') && Boolean(e.media_url);
-  const mediaIni = repdbOk ? e.media_url : null;
-  const mediaFin = repdbOk ? e.media_url_end : null;
   const gif = urlGif(e.id);
+  // Inicio/fin: RepDB correcto; si no, imagen local (fotograma del GIF o
+  // ilustración); si tampoco, el propio GIF correcto en ambos paneles.
+  const mediaIni = repdbOk ? e.media_url : (medioLocal(e.id, 'ini') || gif);
+  const mediaFin = repdbOk ? e.media_url_end : (medioLocal(e.id, 'fin') || gif);
   const pasos = (repdbOk && e.execution_steps?.length) ? e.execution_steps : g.pasos;
   const principales = repdbOk ? (e.primary_muscles || []) : [];
   const secundarios = repdbOk ? (e.secondary_muscles || []) : [];
@@ -9401,7 +9404,7 @@ function tecnicaHTML(e, { compacta = false } = {}) {
   const figura = (media, postura, pie, n) => `
           <figure>
             ${media ? capaVisor(media, `${n === 1 ? 'Postura inicial' : 'Postura final'} de ${e.nombre}`)
-              : `<div class="visor-capas visor-dibujo" aria-hidden="true">${dibujoSVG(e, { postura })}</div>`}
+              : `<div class="visor-capas visor-sin-foto" aria-hidden="true">${ICONO_PATRON[e.patron] || '🏋️'}</div>`}
             <figcaption><b>${n}</b>${esc(pie)}</figcaption>
           </figure>`;
   const posturas = `
@@ -9409,9 +9412,13 @@ function tecnicaHTML(e, { compacta = false } = {}) {
           ${figura(mediaIni, 'A', ini, 1)}
           ${figura(mediaFin, 'B', fin, 2)}
         </div>`;
+  // Animación principal: GIF anatómico del repositorio; si el ejercicio no
+  // tiene GIF exacto, fundido inicio/fin de su ilustración realista.
   const movimiento = gif
     ? capaVisor(gif, `Animación del movimiento de ${e.nombre}`, 'visor-gif')
-    : `<div class="visor-capas visor-dibujo" role="img" aria-label="Animación del movimiento de ${esc(e.nombre)}">${dibujoSVG(e)}</div>`;
+    : (mediaIni && mediaFin)
+      ? `<div class="visor-capas visor-fundido" role="img" aria-label="Animación del movimiento de ${esc(e.nombre)}"><img class="visor-img fundido-a" src="${esc(mediaIni)}" alt="" loading="lazy" decoding="async"><img class="visor-img fundido-b" src="${esc(mediaFin)}" alt="" loading="lazy" decoding="async"></div>`
+      : `<div class="visor-capas visor-sin-foto" role="img" aria-label="Animación del movimiento de ${esc(e.nombre)}">${ICONO_PATRON[e.patron] || '🏋️'}</div>`;
   return `
     <div class="tarjeta tecnica">
       <h2>🎬 Cómo se hace</h2>

@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.42",
-  "swVersion": "dantal-v10.20",
+  "appVersion": "2.43",
+  "swVersion": "dantal-v10.21",
   "releaseDate": "2026-12-25",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.43",
+      "swVersion": "dantal-v10.21",
+      "date": "2026-12-25",
+      "type": "fix",
+      "title": "Animaciones anatómicas correctas, sin dibujos esquemáticos",
+      "changes": [
+        "La animación principal de cada ejercicio es el GIF anatómico con los músculos marcados del repositorio de la app, verificado ejercicio a ejercicio: remo en máquina con pecho apoyado, pec deck, pullover en máquina, búlgara con empeine en banco y más.",
+        "Los ejercicios sin GIF exacto en el repositorio (zancada atrás, superman, sentadilla en pared, curl deslizante, curl con toalla, hip thrust en máquina y remo al cuello en máquina) se animan con su ilustración realista de inicio y fin.",
+        "Miniaturas e inicio/fin con la imagen correcta del mismo ejercicio en todas las fichas."
+      ]
+    },
     {
       "version": "2.42",
       "swVersion": "dantal-v10.20",

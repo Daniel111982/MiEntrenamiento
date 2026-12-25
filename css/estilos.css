@@ -1766,9 +1766,12 @@ button.enlace { display: inline-flex; align-items: center; min-height: 44px; }
 /* Fase A: estructura visual única de ficha de ejercicio */
 .dibujo-grande .visor-capas, .posturas .visor-capas { aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; border-radius: var(--radio-s); background: var(--tarjeta2); }
 .dibujo-grande .visor-gif, .dibujo-grande .visor-img { width: 100%; height: 100%; }
-.visor-dibujo .dibujo { width: 100%; height: 100%; }
 .posturas figure .visor-img { width: 100%; height: 100%; }
-.ic-foto.ic-dibujo { display: block; background: var(--tarjeta2); }
-.ic-foto.ic-dibujo .dibujo { width: 100%; height: 100%; }
-.tg-dibujo { display: block; width: 150px; aspect-ratio: 1; background: var(--tarjeta2); border-radius: var(--radio-s); overflow: hidden; }
-.tg-dibujo .dibujo { width: 100%; height: 100%; }
+/* 2.43: sin GIF exacto en el repositorio, la animación principal es el
+   fundido inicio/fin de la ilustración realista local. */
+.visor-fundido { position: relative; }
+.visor-fundido .visor-img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.visor-fundido .fundido-b { animation: fundido-medios 2.4s ease-in-out infinite alternate; }
+@keyframes fundido-medios { 0%, 18% { opacity: 0; } 82%, 100% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .visor-fundido .fundido-b { animation: none; opacity: 1; } }
+.visor-sin-foto { font-size: 3rem; }
