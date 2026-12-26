@@ -1,9 +1,26 @@
 {
-  "appVersion": "2.59",
-  "swVersion": "dantal-v10.37",
+  "appVersion": "2.60",
+  "swVersion": "dantal-v10.38",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.60",
+      "swVersion": "dantal-v10.38",
+      "date": "2026-12-26",
+      "type": "feature",
+      "title": "Tu coach, siempre arriba y registra tu comida hablando",
+      "changes": [
+        "El botón «Preguntar a tu coach» vive ahora en la cabecera fija, arriba del todo: se ve siempre al deslizar en Hoy, Entrena, Nutre, Evoluciona, Perfil y el resto de pantallas, sin tener que buscarlo.",
+        "También en plena sesión y en el entrenamiento de running: la cabecera se queda fija con el botón, y al preguntar se abre la misma conversación de siempre sin salir de donde estabas.",
+        "Las tarjetas de «Preguntar a tu coach» que había dentro de Nutre, el planificador, la ficha de ejercicio y running se retiran porque el botón de arriba las sustituye; la pregunta sugerida de cada pantalla sigue apareciendo al abrirlo.",
+        "En la pantalla de tu coach y en la de nutrición con IA no se duplica el botón, porque ya estás hablando con él.",
+        "Ahora puedes registrar comidas hablando o escribiendo a tu coach: «Añade al desayuno 20 g de nueces, un yogur natural y un kiwi». Te enseña la propuesta con calorías y macros del catálogo y nada se guarda hasta que pulses «Añadir al desayuno»; lo que no está en el catálogo o es ambiguo te lo dice y queda fuera, sin inventar valores.",
+        "Botón de micrófono en tu coach para dictar la frase si tu navegador lo permite: solo se activa al pulsarlo, el texto queda para revisarlo antes de enviarlo y DanTal no guarda el audio. En Chrome el audio viaja a Google para reconocerlo.",
+        "Política de privacidad v1.4 por ese dictado por voz: al abrir la app verás el resumen de lo que cambia y tendrás que aceptarla para seguir, como pediste.",
+        "Catálogo de alimentos revisado: 37 básicos que faltaban (kéfir natural y desnatado, frutos rojos, frambuesas, moras, canela de Ceilán, sardinas, judías verdes, rúcula, edamame, café solo, cacao puro…) con valores de BEDCA, USDA u Open Food Facts, y alias naturales para encontrarlos dictando o buscando («boniato», «uvas», «anacardos»). Tu frase del desayuno ya se registra completa."
+      ]
+    },
     {
       "version": "2.59",
       "swVersion": "dantal-v10.37",

@@ -14,7 +14,7 @@ import { buscarTemaApp, mapaDanTalParaIA, normalizar } from './asistente.js';
 import { OBJETIVOS, METODOS, SEMANAS_CICLO, fase, descansoRecomendado, unoRM, lunes, hoyIso, iso, sumarDias, alternativas, EQUIPAMIENTO, EQUIPAMIENTO_EXTRAS } from './generador.js';
 import { racha, volumenSesion, volumenMuscular, recuperacion, mejorSerie } from './stats.js';
 import { guiaEjercicio } from './tecnica.js';
-import { alimentoPorId, macrosDe, RECETAS, resumenReceta, sumarMacros } from './alimentos.js';
+import { ALIMENTOS, alimentoPorId, macrosDe, RECETAS, resumenReceta, sumarMacros } from './alimentos.js';
 import { proponerComidasPlan } from './plan-comidas.js';
 import { resumenIntegralParaIA } from './contexto-ia.js';
 import { ico, icoDe } from './iconos.js';
@@ -1046,7 +1046,206 @@ function respuestaCarga(ctx, item, { porQue = false } = {}) {
   }, enlaces);
 }
 
+
+// ---------------------------------------------------------------------
+// Registro de comidas hablando o escribiendo al coach (2.60)
+// ---------------------------------------------------------------------
+// «Añade al desayuno 20 g de nueces, un yogur natural y un kiwi» se
+// interpreta EN EL DISPOSITIVO contra el catálogo existente (base +
+// naturales/importados ya descargados por coachEnviar). Nada se guarda
+// hasta pulsar «Añadir a…», igual que en Cámara mágica: la respuesta es
+// una propuesta con kcal/macros del catálogo, y lo que no se encuentra
+// o es ambiguo se dice y queda fuera, sin inventar valores.
+// Una pregunta nunca registra nada.
+const NUMEROS_PALABRA = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, medio: 0.5, media: 0.5 };
+const FRANJAS_TEXTO = { desayuno: 'desayuno', comida: 'comida', almuerzo: 'comida', cena: 'cena', snack: 'snack', merienda: 'snack' };
+// Medidas caseras y su equivalencia visible en gramos (orientativa).
+const MEDIDAS_CASERAS = [
+  { re: /^(cucharaditas?|cucharadas? (pequenas?|de postre|de cafe)|cucharas? (pequenas?|de postre|de cafe))\b/, gramos: 5, texto: 'cucharada pequeña ≈ 5 g' },
+  { re: /^(cucharadas? (soperas?|grandes?)|cucharas? (soperas?|grandes?)|cucharadas?|cucharas?)\b/, gramos: 15, texto: 'cucharada grande o sopera ≈ 15 g' },
+  { re: /^punados?\b/, gramos: 30, texto: 'puñado ≈ 30 g' },
+  { re: /^vasos?\b/, gramos: 250, texto: 'vaso ≈ 250 ml' },
+  { re: /^tazas?\b/, gramos: 240, texto: 'taza ≈ 240 ml' },
+];
+const raizAlimento = w => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w);
+const tokensAlimento = t => normalizar(t).split(' ').filter(w => w && !['de', 'del', 'la', 'el', 'en', 'con', 'sin'].includes(w)).map(raizAlimento);
+
+// Busca un alimento del catálogo por el texto dictado. Solo acepta si
+// todas las palabras del texto están en el nombre (o al revés): «frutos
+// rojos» no se convierte en otra cosa. Empate claro = ambiguo.
+function buscarAlimentoDictado(texto, catalogo) {
+  const buscados = tokensAlimento(texto);
+  if (!buscados.length) return { estado: 'no-encontrado' };
+  let mejor = null; let empatados = [];
+  for (const a of catalogo) {
+    if (!a?.nombre || a.kcal == null) continue;
+    // Nombre y alias naturales («boniato», «kéfir», «uvas»): gana la
+    // mejor coincidencia de cualquiera de ellos.
+    let puntos = null;
+    for (const candidato of [a.nombre, ...(a.alias || [])]) {
+      const nombre = tokensAlimento(candidato);
+      if (!nombre.length) continue;
+      const enNombre = buscados.every(w => nombre.includes(w));
+      const nombreEnTexto = nombre.every(w => buscados.includes(w));
+      if (!enNombre && !nombreEnTexto) continue;
+      const exacto = nombre.length === buscados.length && enNombre;
+      const p = (exacto ? 100 : nombreEnTexto ? 90 - (buscados.length - nombre.length) : 70 - (nombre.length - buscados.length) * 5) + (nombre[0] === buscados[0] ? 3 : 0);
+      if (puntos == null || p > puntos) puntos = p;
+    }
+    if (puntos == null) continue;
+    if (!mejor || puntos > mejor.puntos) { mejor = { alimento: a, puntos }; empatados = [a]; }
+    else if (puntos === mejor.puntos && a.id !== mejor.alimento.id) empatados.push(a);
+  }
+  if (!mejor) return { estado: 'no-encontrado' };
+  // Empate entre variantes de lo mismo («leche» desnatada o entera) es
+  // ambiguo y se pregunta. Empate entre alimentos distintos que comparten
+  // palabra («avena»: copos, harina, aceite) se resuelve por el orden del
+  // catálogo, donde la forma habitual va primero, y la propuesta lo enseña.
+  if (empatados.length > 1 && mejor.puntos < 100
+    && empatados.every(a => tokensAlimento(a.nombre)[0] === tokensAlimento(empatados[0].nombre)[0])) {
+    return { estado: 'ambiguo', candidatos: empatados.slice(0, 3) };
+  }
+  return { estado: 'ok', alimento: empatados[0] || mejor.alimento };
+}
+
+// Interpreta un fragmento («20 gramos de nueces», «un puñado de frutos
+// rojos», «una cucharada pequeña de semillas de chía», «un kiwi»).
+function interpretarFragmento(fragmento, catalogo) {
+  let resto = fragmento.trim().replace(/^(y|e)\s+/, '').replace(/^(un poco|algo|un chorro|un chorrito)\s+(de\s+)?/, '');
+  const original = resto;
+  let cantidad = null; let medida = null; let textoCantidad = '';
+  const num = t => NUMEROS_PALABRA[t] ?? (Number.isFinite(Number(t.replace(',', '.'))) ? Number(t.replace(',', '.')) : null);
+  // Cantidad con unidad de peso/volumen, al principio o al final.
+  const mPeso = resto.match(/(\d+(?:[.,]\d+)?|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|medio|media)\s*(gramos?|g|kilos?|kg|mililitros?|ml|litros?|l)\b/);
+  if (mPeso) {
+    const n = num(mPeso[1]);
+    const factor = /^(kilos?|kg|litros?|l)$/.test(mPeso[2]) ? 1000 : 1;
+    cantidad = n * factor;
+    textoCantidad = `${fmtDec(cantidad)} g`;
+    resto = resto.replace(mPeso[0], ' ').replace(/\s+/g, ' ').trim();
+  } else {
+    // Cantidad + medida casera («un puñado de…», «dos cucharas grandes de…»).
+    const mCant = resto.match(/^(un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|medio|media|\d+(?:[.,]\d+)?)\s+(.*)$/);
+    const trasCantidad = mCant ? mCant[2] : resto;
+    const casera = MEDIDAS_CASERAS.find(m => m.re.test(trasCantidad));
+    if (casera) {
+      const n = mCant ? num(mCant[1]) : 1;
+      cantidad = n * casera.gramos;
+      medida = casera.texto;
+      textoCantidad = `${fmtDec(n)} × ${casera.texto} = ${fmtDec(cantidad)} g`;
+      resto = trasCantidad.replace(casera.re, ' ').replace(/^\s*o\s+(soperas?|grandes?|pequenas?)\b/, ' ').replace(/\s+/g, ' ').trim();
+    } else if (mCant) {
+      // Unidades («2 huevos», «un yogur natural»): ración habitual del catálogo.
+      cantidad = num(mCant[1]);
+      medida = 'unidades';
+      resto = trasCantidad;
+    }
+  }
+  resto = resto.replace(/^(un poco|algo|un chorro|un chorrito)\s+(de\s+)?/, '').replace(/^(de|del)\s+/, '').trim();
+  if (!resto) return { estado: 'sin-alimento', texto: original, textoCantidad };
+  const hallado = buscarAlimentoDictado(resto, catalogo);
+  if (hallado.estado !== 'ok') return { ...hallado, texto: resto, textoCantidad };
+  const a = hallado.alimento;
+  const porcion = Number(a.porcion) || 100;
+  let gramos; let detalle;
+  if (medida === 'unidades') {
+    gramos = Math.round(cantidad * porcion);
+    detalle = `${fmtDec(cantidad)} × ración habitual (${fmtDec(porcion)} g) = ${fmtDec(gramos)} g`;
+  } else if (cantidad != null) {
+    gramos = Math.round(cantidad);
+    detalle = textoCantidad;
+  } else {
+    gramos = Math.round(porcion);
+    detalle = `ración habitual (${fmtDec(gramos)} g)`;
+  }
+  return { estado: 'ok', alimento: a, gramos, detalle, macros: macrosDe(a, gramos) };
+}
+
+/**
+ * ¿La frase pide registrar comida? Devuelve null si no (preguntas
+ * incluidas) o la propuesta { comida, franjaSupuesta, items, total }.
+ * Pura y comprobable en Node con un catálogo dado.
+ */
+export function interpretarRegistroComida(texto, { catalogo = ALIMENTOS, hora = new Date().getHours() } = {}) {
+  const bruto = String(texto || '').trim();
+  if (!bruto || /[¿?]/.test(bruto)) return null;
+  let p = normalizar(bruto)
+    .replace(/\banaden?al\b/g, 'anade al').replace(/\banadeal\b/g, 'anade al');
+  if (/^(que|como|cuanto|cuanta|cuantos|cuantas|cual|cuales|donde|cuando|por que|puedo|debo|deberia|es|son|hay)\b/.test(p)) return null;
+  const verbo = p.match(/\b(anade|anadir|anademe|apunta|apuntar|apuntame|registra|registrar|registrame|agrega|agregar|mete|meteme|pon|ponme|incluye|suma|he comido|acabo de comer|he desayunado|he cenado|he merendado)\b/);
+  if (!verbo) return null;
+  let comida = null;
+  for (const [palabra, clave] of Object.entries(FRANJAS_TEXTO)) {
+    if (new RegExp(`\\b${palabra}\\b`).test(p)) { comida = clave; break; }
+  }
+  if (!comida && verbo[1] === 'he desayunado') comida = 'desayuno';
+  if (!comida && verbo[1] === 'he cenado') comida = 'cena';
+  if (!comida && verbo[1] === 'he merendado') comida = 'snack';
+  const franjaSupuesta = !comida;
+  if (!comida) comida = comidaSiguiente(hora);
+  // Fuera el verbo, la franja y muletillas; queda la lista de alimentos.
+  // Ojo: normalizar() borra las comas que separan alimentos, así que la
+  // lista se limpia desde el texto original conservándolas.
+  let lista = bruto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9,\s]/g, ' ').replace(/\banaden?al\b/g, 'anade al').replace(/\banadeal\b/g, 'anade al')
+    .replace(verbo[0], ' ')
+    .replace(/\b(al|a la|a el|en el|en la|para el|para la|de|del)\s+(desayuno|comida|almuerzo|cena|snack|merienda)\b/g, ' ')
+    .replace(/\b(desayuno|comida|almuerzo|cena|snack|merienda)\b/g, ' ')
+    .replace(/\b(de hoy|hoy|por favor|gracias)\b/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+  if (!lista) return null;
+  const fragmentos = lista.split(/\s*,\s*|\s+y\s+|\s+e\s+/)
+    .flatMap(f => f.split(/\s+(?=(?:un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|medio|media|\d+(?:[.,]\d+)?)\s+(?:punados?|cucharaditas?|cucharadas?|cucharas?|vasos?|tazas?|gramos?|g|kg|ml)\b)/))
+    .flatMap(f => f.split(/\s+(?=(?:un|una)\s+[a-z])/))
+    .map(f => f.trim()).filter(Boolean);
+  if (!fragmentos.length) return null;
+  const items = fragmentos.map(f => interpretarFragmento(f, catalogo));
+  // Sin franja dicha y sin ningún alimento reconocido no es un registro:
+  // es otra cosa («ponme un ejemplo») y sigue su camino normal.
+  if (franjaSupuesta && !items.some(i => i.estado === 'ok')) return null;
+  if (/^(pon|ponme|mete|meteme|suma|incluye)$/.test(verbo[1]) && !items.some(i => i.estado === 'ok')) return null;
+  const total = sumarMacros(items.filter(i => i.estado === 'ok').map(i => i.macros));
+  return { comida, franjaSupuesta, items, total, texto: bruto };
+}
+
+function respuestaRegistroComida(propuesta) {
+  const nombreFranja = COMIDA_NOMBRES[propuesta.comida] || propuesta.comida;
+  const ok = propuesta.items.filter(i => i.estado === 'ok');
+  const fuera = propuesta.items.filter(i => i.estado !== 'ok');
+  const filas = propuesta.items.map(i => {
+    if (i.estado === 'ok') {
+      const m = i.macros;
+      return `<li><b>${esc(i.alimento.nombre)}</b> · ${esc(i.detalle)} · ${n0(m.kcal)} kcal · ${fmtDec(m.prot)} g proteína · ${fmtDec(m.carbs)} g hidratos · ${fmtDec(m.grasa)} g grasa · ${fmtDec(m.fibra)} g fibra</li>`;
+    }
+    if (i.estado === 'ambiguo') return `<li>${ico('aviso')} «${esc(i.texto)}» puede ser ${i.candidatos.map(c => esc(c.nombre)).join(' o ')}: dime cuál y lo añado.</li>`;
+    if (i.estado === 'sin-alimento') return `<li>${ico('aviso')} «${esc(i.texto)}»: falta decir de qué alimento es esa cantidad.</li>`;
+    return `<li>${ico('aviso')} «${esc(i.texto)}» no está en el catálogo de DanTal, así que no invento sus valores: no se añadirá. Puedes buscarlo en Nutre · Registrar comida o decirme otro nombre.</li>`;
+  }).join('');
+  const t = propuesta.total;
+  const accion = {
+    tipo: 'diarioAnadirVarios',
+    propuesta: `voz-${Date.now()}`,
+    comida: propuesta.comida,
+    items: ok.map(i => ({ id: i.alimento.id, gramos: i.gramos, nombre: i.alimento.nombre })),
+  };
+  return conEnlaces({
+    titulo: `¿Añado esto a tu ${nombreFranja} de hoy?`,
+    html: `<p>He entendido esto de tu frase${propuesta.franjaSupuesta ? ` y, como no has dicho la comida, lo pondría en tu <b>${esc(nombreFranja)}</b> por la hora que es` : ''}. Revísalo: <b>nada se guarda hasta que pulses el botón</b>.</p>
+      <ul class="ciencia-puntos">${filas}</ul>
+      ${ok.length ? `<p><b>Total de lo que se añadiría:</b> ${n0(t.kcal)} kcal · ${fmtDec(t.prot)} g proteína · ${fmtDec(t.carbs)} g hidratos · ${fmtDec(t.grasa)} g grasa · ${fmtDec(t.fibra)} g fibra.</p>` : '<p>No he podido reconocer ningún alimento de la frase, así que no hay nada que añadir.</p>'}
+      ${fuera.length && ok.length ? `<p class="tenue">Lo marcado con aviso queda fuera de este añadido; corrige la frase y te lo propongo de nuevo completo.</p>` : ''}
+      <p class="coach-registro-botones">
+        ${ok.length ? `<button class="btn" data-a="coachAccion" data-acc="${esc(JSON.stringify(accion))}">Añadir al ${esc(nombreFranja)}</button>` : ''}
+        <button class="btn sec" data-a="coachCorregirRegistro" data-q="${esc(propuesta.texto)}">Corregir / no añadir</button>
+      </p>`,
+  }, [{ ruta: 'nutricion', texto: 'Nutre · Diario' }]);
+}
+
 function responderLocal(pregunta, ctx) {
+  // Registro de comida dictado o escrito: propuesta local con
+  // confirmación, antes que cualquier otra intención (y sin IA).
+  const registro = interpretarRegistroComida(pregunta);
+  if (registro) return respuestaRegistroComida(registro);
   const p = normalizar(pregunta);
   const tiene = (...ws) => ws.some(w => p.includes(normalizar(w)));
   const re = (rx) => rx.test(p);

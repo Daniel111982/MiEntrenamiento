@@ -7,14 +7,14 @@
 // =====================================================================
 
 export const POLITICA = {
-  version: '1.3',
+  version: '1.4',
   responsable: 'DanTal',
   correo: 'dantal.admin@gmail.com',
   actualizada: '2026-12-26',
   cambios: [
+    'Nuevo dictado por voz en tu coach: solo si pulsas el botón del micrófono, tu navegador convierte tu voz en texto para que puedas registrar comidas hablando. En Chrome ese audio viaja a Google para reconocerlo; DanTal no guarda el audio y el texto queda en el campo para que lo revises antes de enviarlo. Si no pulsas el micrófono, no se usa.',
     'Se explica que, cuando la política cambie de forma importante, la app pedirá aceptarla de nuevo antes de seguir usándola, con un resumen de lo que cambia.',
-    'Se nombran envíos que ya ocurrían y no estaban claros: imágenes de recetas, miniaturas de vídeo al abrir listas y fichas, clasificación de incidencias con IA solo si la autorizas, copias técnicas de sincronización en tu dispositivo y copia de seguridad cifrada del servidor.',
-    'La edad mínima pasa a 18 años: DanTal es solo para personas adultas. También se aclara qué pasa al retirar un consentimiento y qué queda en tu dispositivo al borrar la cuenta.',
+    'La edad mínima es 18 años: DanTal es solo para personas adultas. También se aclara qué pasa al retirar un consentimiento y qué queda en tu dispositivo al borrar la cuenta.',
   ],
   edad: 'DanTal es solo para personas mayores de 18 años. No está dirigida a menores de edad y no debes crear una cuenta si tienes menos de 18 años.',
   reaceptacion: 'Cuando cambiemos esta política de forma importante (nuevas finalidades, nuevos destinatarios, nuevas categorías de datos o cambios que afecten a tus derechos), al abrir la app verás un mensaje con el resumen de lo que cambia y podrás leer la política completa. No podrás seguir usando la app hasta aceptarla; si no la aceptas, podrás descargar una copia de tus datos, cerrar sesión o borrar tu cuenta. Los cambios menores de redacción que no afecten a tus datos se publicarán con nueva fecha sin bloquear el uso. Aceptar la política no activa por sí solo la sincronización ni la asistencia con IA: esas finalidades se deciden por separado y puedes retirarlas en Perfil · Privacidad y protección de datos (RGPD), con efecto desde ese momento y sin afectar a lo ya tratado legalmente.',
@@ -23,7 +23,7 @@ export const POLITICA = {
     {
       id: 'esencial',
       titulo: 'Funcionamiento esencial de la app',
-      desc: 'Guardar tus datos en este dispositivo, mostrar el programa, las sesiones y las preferencias, y conservar los mensajes que tú escribas en la bandeja de ideas e incidencias en este dispositivo. Incluye entregar la app y sus archivos desde el servidor que entrega la aplicación; al mostrar listas y fichas se cargan animaciones de ejercicios, miniaturas e imágenes de recetas y, al abrir una ficha, el reproductor de vídeo; y solo cuando escaneas, se consulta el código de barras. Base jurídica: ejecución del contrato del servicio que has solicitado. Es obligatoria: sin ella la app no puede funcionar.',
+      desc: 'Guardar tus datos en este dispositivo, mostrar el programa, las sesiones y las preferencias, y conservar los mensajes que tú escribas en la bandeja de ideas e incidencias en este dispositivo. Incluye entregar la app y sus archivos desde el servidor que entrega la aplicación; al mostrar listas y fichas se cargan animaciones de ejercicios, miniaturas e imágenes de recetas y, al abrir una ficha, el reproductor de vídeo; y solo cuando escaneas, se consulta el código de barras. Base jurídica: ejecución del contrato del servicio que has solicitado. Es obligatoria: sin ella la app no puede funcionar. Solo si pulsas el micrófono de tu coach, se usa el reconocimiento de voz de tu navegador para convertir tu voz en texto; es opcional y sin pulsarlo no se capta audio.',
       obligatoria: true,
     },
     {
@@ -46,6 +46,7 @@ export const POLITICA = {
     { titulo: 'Datos que tú decides compartir', desc: 'Los mensajes de la bandeja de ideas e incidencias y, si los rellenas, tu correo o WhatsApp de contacto. Se guardan solo en este dispositivo y no se sincronizan. Solo salen de él si tú abres un enlace externo que la app te ofrece (por ejemplo, enviar el texto por WhatsApp).' },
     { titulo: 'Fotos de técnica y corporales', desc: 'Las fotos que añadas a los ejercicios y tus fotos de progreso se guardan solo en tu dispositivo: no se sincronizan con la nube.' },
     { titulo: 'Foto de comida (Cámara Mágica)', desc: 'La foto que hagas o elijas para analizar una comida vive solo en memoria mientras dura el análisis y DanTal no la guarda ni la sincroniza. Pero sí sale de tu dispositivo si marcas la autorización y pulsas «Analizar con IA»: se envía comprimida a tu proveedor de IA configurado (si analiza imágenes) o a la IA del servidor de DanTal en Supabase, que la reenvía a Google Gemini, con la única finalidad de identificar los alimentos. Sin esa autorización no se envía.' },
+    { titulo: 'Dictado por voz en tu coach', desc: 'Solo si pulsas el botón del micrófono y concedes el permiso: tu navegador capta tu voz y la convierte en texto para que puedas dictar una frase, por ejemplo registrar una comida. En Chrome el audio viaja a Google para reconocerlo; en otros navegadores depende de su proveedor de reconocimiento. DanTal no guarda el audio ni lo sincroniza: solo queda el texto, en el campo de tu coach, para que lo revises antes de enviarlo. Si no pulsas el micrófono, no se capta audio. También puedes dictar con el micrófono de tu teclado, que depende de tu teclado y no de DanTal.' },
     { titulo: 'Código de barras escaneado', desc: 'Cuando escaneas un producto, solo se envía el código de barras a Open Food Facts para obtener su ficha nutricional. No se envían tu nombre, tu peso ni tu historial. La ficha recibida se guarda en la caché de tu dispositivo.' },
     { titulo: 'Resumen para el coach con IA', desc: 'Cuando preguntas al coach con IA, junto a tus mensajes viaja un resumen de salud y nutrición generado en tu dispositivo: objetivo, nivel, equipamiento, sesiones, racha y volumen, peso y cambio en 30 días, cintura si la has registrado, metas y consumo real de hoy y de los últimos 7, 30 y 90 días, alimentos frecuentes, preferencias de recetas, suplementos (con marca y componentes), running (fechas, distancia y ritmo), planificador, actividad y pasos, pantalla en la que estás y sesión en curso con el ejercicio actual. El historial de la conversación se guarda en tu dispositivo y, si tienes la sincronización activada, también en Supabase como parte de tus datos.' },
     { titulo: 'Datos de uso del servidor', desc: 'Contadores de consultas de IA por día y registros técnicos de límites de uso (huellas cifradas de la dirección IP, el correo o el usuario) para evitar abusos. No contienen tus datos de salud.' },
@@ -59,6 +60,7 @@ export const POLITICA = {
     'Cloudflare Pages y GitHub Pages, como servidor que entrega la aplicación: entregan el sitio web y los archivos de la aplicación y reciben los datos técnicos de tu conexión.',
     'Google Gemini, cuando usas tu coach o la Cámara Mágica a través del servidor: recibe tus mensajes y el resumen de salud y nutrición, o la foto de la comida, para generar la respuesta o el análisis. La clave de acceso está en el servidor y nunca viaja a tu dispositivo.',
     'Solo si tú lo configuras: el proveedor de IA que elijas (OpenAI, Google Gemini, Anthropic, Groq, OpenRouter o Mistral), que recibe directamente tus mensajes y el resumen de tu coach y, si es Google Gemini, también la foto de la Cámara Mágica. Tu clave de acceso (API) se guarda solo en tu dispositivo y se envía a ese proveedor para autenticar tus peticiones.',
+    'El proveedor de reconocimiento de voz de tu navegador (en Chrome, Google), solo si pulsas el micrófono de tu coach: recibe el audio de tu frase para devolverlo en texto. DanTal no guarda ese audio.',
     'Open Food Facts, solo cuando escaneas un producto: recibe el código de barras y los datos técnicos de la conexión, y devuelve la ficha nutricional.',
     'jsDelivr, cuando se muestran las animaciones de ejercicios que sirve su red de distribución: recibe los datos técnicos de la conexión y qué animación se ha pedido.',
     'Google (YouTube), cuando se carga la miniatura o el vídeo de técnica de un ejercicio, y también si abres un enlace a YouTube o a su buscador: recibe los datos técnicos de la conexión y el vídeo solicitado.',
@@ -67,7 +69,7 @@ export const POLITICA = {
     'Los servidores de las direcciones que tú configures (importación de datos de salud, avatar o vídeo propio) y los servicios de los enlaces externos que tú abras, como WhatsApp. DanTal no vende tus datos ni los cede para publicidad.',
   ],
 
-  transferencias: 'Si usas tu coach o la Cámara Mágica, tus mensajes, el resumen de salud y nutrición o la foto de la comida se envían a Google Gemini o al proveedor que hayas configurado. Algunos de esos proveedores están en Estados Unidos y pueden acogerse al Marco de Privacidad de Datos UE-EE. UU. o a cláusulas contractuales tipo; puedes pedir información sobre las garantías aplicables escribiendo al correo de contacto. Cloudflare, GitHub, jsDelivr, YouTube y Open Food Facts también pueden tratar datos técnicos de conexión fuera del Espacio Económico Europeo para entregar sus contenidos. Tus datos de seguimiento permanecen en tu dispositivo salvo que actives la sincronización, uses tu coach o la Cámara Mágica, escanees un código de barras o cargues contenidos externos como animaciones y vídeos, en cuyo caso viaja solo lo indicado en cada caso.',
+  transferencias: 'Si usas tu coach o la Cámara Mágica, tus mensajes, el resumen de salud y nutrición o la foto de la comida se envían a Google Gemini o al proveedor que hayas configurado. Algunos de esos proveedores están en Estados Unidos y pueden acogerse al Marco de Privacidad de Datos UE-EE. UU. o a cláusulas contractuales tipo; puedes pedir información sobre las garantías aplicables escribiendo al correo de contacto. Cloudflare, GitHub, jsDelivr, YouTube y Open Food Facts también pueden tratar datos técnicos de conexión fuera del Espacio Económico Europeo para entregar sus contenidos. Tus datos de seguimiento permanecen en tu dispositivo salvo que actives la sincronización, uses tu coach o la Cámara Mágica, pulses el micrófono para dictar, escanees un código de barras o cargues contenidos externos como animaciones y vídeos, en cuyo caso viaja solo lo indicado en cada caso.',
 
   conservacion: [
     'Datos en el dispositivo: hasta que borres la cuenta, borres el contenido o desinstales la app.',
@@ -75,6 +77,7 @@ export const POLITICA = {
     'Mensajes de ideas e incidencias: hasta que se marquen como resueltos o archivados, o hasta que los borres.',
     'Foto de comida de la Cámara Mágica: DanTal no la conserva; se descarta al terminar o cancelar el análisis. El proveedor de IA que la analiza la trata según sus propias condiciones.',
     'Mensajes y resumen enviados al coach con IA y foto enviada a la Cámara Mágica: el proveedor de IA que los recibe los trata según sus propias condiciones. El historial de la conversación que ves en la app se conserva como el resto de tus datos.',
+    'Audio del dictado por voz: DanTal no lo conserva; el proveedor de reconocimiento de tu navegador lo trata según sus propias condiciones.',
     'Fichas de productos escaneados: en la caché de tu dispositivo, hasta que borres los datos de la app.',
     'Registro del consentimiento: mientras sea válido y durante el tiempo necesario para acreditar su otorgamiento.',
   ],

@@ -551,6 +551,22 @@ export const CASOS = [
     respuesta: 'El temporizador de descanso aparece en grande en la propia sesión al marcar una serie como hecha, donde estás registrando, sin tener que deslizar: cuenta atrás con aviso al terminar y botones para sumar o quitar 15 s, saltarlo o deshacer la serie.',
   },
   {
+    id: 'registrar_comida_voz',
+    nombre: 'Registrar comida hablando con tu coach',
+    corto: 'Comida por voz',
+    paraQue: 'dictar o escribir tu comida',
+    accion: 'responder', soloChat: true,
+    enlaces: [
+      { ruta: 'coach', texto: 'Tu coach' },
+      { ruta: 'nutricion', texto: 'Nutre · Diario' },
+    ],
+    claves: [
+      'registrar comida hablando', 'comida por voz', 'dictar comida', 'hablar con el coach', 'microfono del coach',
+      'anadir comida hablando', 'registrar hablando', 'dictado por voz', 'anade al desayuno como',
+    ],
+    respuesta: 'Sí: dile o escríbele a tu coach una frase como «Añade al desayuno 20 g de nueces, un yogur natural y un kiwi». DanTal la interpreta en tu dispositivo contra su catálogo, te enseña la propuesta con calorías y macros y nada se guarda hasta que pulses «Añadir al desayuno»; si algo no está en el catálogo o es ambiguo, te lo dice y queda fuera. Con el botón del micrófono puedes dictarla: al pulsarlo, tu navegador convierte tu voz en texto (en Chrome el audio viaja a Google; DanTal no guarda el audio) y revisas el texto antes de enviarlo. También vale el micrófono de tu teclado.',
+  },
+  {
     id: 'coach_ia',
     nombre: 'Coach con IA y su clave',
     corto: 'Coach con IA',

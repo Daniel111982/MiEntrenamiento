@@ -88,7 +88,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.59'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.60'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1101,12 +1101,31 @@ function pintarBadges() {
 }
 
 // ---------- Piezas comunes de las páginas ----------
-function pagina({ titulo, padre = null, sub = '', extra = '', cuerpo }) {
+// 2.60: el acceso al coach vive en la cabecera fija, siempre visible al
+// deslizar en cualquier pantalla (corrección de Daniel con captura de
+// Nutre: la tarjeta dentro del scroll desaparecía). Es la misma hoja en
+// contexto de la fase H (mismo historial y coachEnviar), con texto claro
+// y a todo el ancho para tocarlo sin buscarlo. No aparece en la propia
+// pantalla del coach ni en la de nutrición con IA (sinCoach), ni sin
+// sesión desbloqueada con plan y perfil: en acceso, registro, bienvenida
+// y con el aviso de política bloqueante no hay botón que salte el bloqueo.
+function botonCoachFijo(sugerencia = '') {
+  return `<button type="button" class="coach-fijo" data-a="coachHoja" data-q="${esc(sugerencia)}" aria-haspopup="dialog">
+      <span class="coach-fijo-ic" aria-hidden="true">✦</span>
+      <span class="coach-fijo-txt">Preguntar a tu coach</span>
+      <span class="chev" aria-hidden="true">›</span>
+    </button>`;
+}
+const coachFijoVisible = () => desbloqueado && Boolean(estado.plan && estado.perfil) && !debeReaceptar();
+function pagina({ titulo, padre = null, sub = '', extra = '', cuerpo, sinCoach = false, coachSugerencia = '' }) {
   return `<header class="barra ${padre ? 'con-atras' : ''}">
-      ${padre ? `<a class="atras" href="#${padre}" aria-label="Volver">‹</a>` : ''}
-      <div class="barra-tit"><h1>${titulo}</h1>${sub ? `<p class="tenue">${sub}</p>` : ''}</div>
-      <span class="estado-conexion" id="estadoConexion" role="status" aria-live="polite">${textoIndicadorConexion()}</span>
-      ${extra}
+      <div class="barra-fila">
+        ${padre ? `<a class="atras" href="#${padre}" aria-label="Volver">‹</a>` : ''}
+        <div class="barra-tit"><h1>${titulo}</h1>${sub ? `<p class="tenue">${sub}</p>` : ''}</div>
+        <span class="estado-conexion" id="estadoConexion" role="status" aria-live="polite">${textoIndicadorConexion()}</span>
+        ${extra}
+      </div>
+      ${!sinCoach && coachFijoVisible() ? botonCoachFijo(coachSugerencia) : ''}
     </header>
     ${cuerpo}`;
 }
@@ -2418,8 +2437,8 @@ function panelCoach(pos) {
   lista.push(...sugerenciasSesion(s, estado.perfil, ctx, { minutos }));
   const visibles = lista.filter(x => !ui.coachIgnorados.includes(x.id));
   // Fase I: la explicación y las sugerencias van plegadas tras la lista de
-  // ejercicios; el acceso a preguntar (fase H) va aparte y compacto, en
-  // flujo, sin tapar la tabla de series ni el descanso.
+  // ejercicios; preguntar vive en el botón fijo de la cabecera (2.60), sin
+  // tapar la tabla de series ni el descanso.
   if (!expl && !visibles.length) return '';
   return `<details class="coach-panel">
     <summary class="coach-panel-t">Tu coach · explicación y sugerencias${visibles.length ? ` (${visibles.length})` : ''}</summary>
@@ -2428,17 +2447,17 @@ function panelCoach(pos) {
   </details>`;
 }
 
-// Acceso compacto a preguntar en plena sesión (fase H), sin el panel entero
-// antes del ejercicio actual.
-function accesoCoachSesion(pos) {
+// Pregunta contextual de la sesión (fase H): desde la 2.60 la lleva el
+// botón fijo de la cabecera de sesión como primer chip de la hoja.
+function sugerenciaCoachSesion(pos) {
   const s = estado.enCurso;
   if (!s) return '';
+  if (s.pausado) return '¿Cómo ha ido mi sesión hasta ahora?';
   const item = pos ? s.ejercicios[pos.i] : null;
   const conPeso = item && item.tipo !== 'tiempo' && porId[item.id]?.equipo?.length;
-  const sugerencia = item
+  return item
     ? (conPeso ? `¿Por qué este peso en ${nombreEj(item.id)}?` : `¿Por qué este objetivo en ${nombreEj(item.id)}?`)
     : '¿Cómo ha ido mi sesión?';
-  return accesoCoachHTML(sugerencia, item ? `Sobre ${nombreEj(item.id)}, sin salir de la sesión` : 'Sin salir de la sesión');
 }
 
 // Aplica la acción de una sugerencia. Solo se ejecuta si el usuario la confirma.
@@ -2513,6 +2532,22 @@ function coachAplicar(d) {
       } else toast('No he podido añadirlo: ya no está en el catálogo.');
       return;
     }
+    case 'diarioAnadirVarios': {
+      // Registro dictado/escrito al coach: solo se guarda al pulsar
+      // «Añadir a…» en la propuesta, y una sola vez por propuesta.
+      const hechas = estado.registroCoachHechos = Array.isArray(estado.registroCoachHechos) ? estado.registroCoachHechos : [];
+      if (accion.propuesta && hechas.includes(accion.propuesta)) { toast('Esa propuesta ya la añadiste a tu diario.'); return; }
+      const comida = COMIDAS[accion.comida] ? accion.comida : 'cena';
+      const entradas = (accion.items || [])
+        .map(i => crearEntradaAlimento(i.id, Number(i.gramos) || undefined))
+        .filter(Boolean);
+      if (!entradas.length) { toast('No he podido añadirlo: ya no está en el catálogo.'); return; }
+      if (accion.propuesta) { hechas.push(accion.propuesta); estado.registroCoachHechos = hechas.slice(-30); }
+      ui.diaNutri = hoy();
+      entradas.forEach(e => anadirEntrada(comida, e, hoy()));
+      toast(`${entradas.length} ${entradas.length === 1 ? 'alimento añadido' : 'alimentos añadidos'} a ${COMIDAS[comida].nombre.toLowerCase()} de hoy`);
+      return;
+    }
     case 'perfil': ir('ajustes/perfil'); return;
     case 'nutricion': ir('nutricion/objetivos'); return;
     default: descartar(); render(); return;
@@ -2534,14 +2569,54 @@ function coachIgnorar(id) {
 // con el foco en el botón que la abrió (lo hace modal()).
 // =====================================================================
 
-// Botón discreto e integrado para preguntar sin salir de la pantalla.
-// `sugerencia` es la pregunta contextual que la hoja ofrece como chip.
-function accesoCoachHTML(sugerencia = '', sub = '') {
-  return `<button type="button" class="coach-acceso" data-a="coachHoja" data-q="${esc(sugerencia)}" aria-haspopup="dialog">
-    <span class="coach-acceso-ic" aria-hidden="true">✦</span>
-    <span class="celda-t"><b>Preguntar a tu coach</b>${sub || sugerencia ? `<small>${esc(sub || sugerencia)}</small>` : ''}</span>
-    <span class="chev" aria-hidden="true">›</span>
-  </button>`;
+
+// Entrada del coach, una sola para la hoja en contexto y las dos
+// pantallas: texto + dictado por voz si el navegador lo permite. El
+// micrófono solo se activa al pulsar; el texto dictado queda en el campo
+// para revisarlo antes de enviar, nunca se envía solo.
+function hayDictadoVoz() {
+  return typeof window !== 'undefined' && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+}
+function formCoachHTML(id, placeholder, aria) {
+  const micro = hayDictadoVoz()
+    ? `<button type="button" class="btn sec coach-micro" data-a="coachDictar" data-f="${id}" aria-label="Dictar por voz" title="Dictar por voz">${ico('microfono')}</button>`
+    : '';
+  const aviso = hayDictadoVoz()
+    ? '<p class="tenue coach-dictado-aviso">Puedes dictar con el micrófono: al pulsarlo, tu navegador convierte tu voz en texto (en Chrome el audio viaja a Google para reconocerlo; DanTal no guarda el audio). Revisa el texto antes de enviarlo. Ejemplo: «Añade al desayuno 20 g de nueces y un yogur natural».</p>'
+    : '<p class="tenue coach-dictado-aviso">Puedes dictar con el micrófono de tu teclado. Ejemplo: «Añade al desayuno 20 g de nueces y un yogur natural».</p>';
+  return `<form id="${id}" class="coach-entrada">
+      <input type="text" name="q" value="${esc(ui.coachBorrador || '')}" placeholder="${esc(placeholder)}" autocomplete="off" enterkeyhint="send" aria-label="${esc(aria)}">
+      ${micro}
+      <button class="btn" type="submit" aria-label="Enviar">➤</button>
+    </form>${aviso}`;
+}
+let reconocimientoVoz = null;
+function dictarAlCoach(formId) {
+  const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const campo = document.querySelector(`#${formId} input[name=q]`);
+  if (!Rec || !campo) { toast('Este navegador no permite dictar aquí; usa el micrófono de tu teclado.'); return; }
+  try { reconocimientoVoz?.stop(); } catch { /* ya parado */ }
+  const rec = new Rec();
+  reconocimientoVoz = rec;
+  rec.lang = 'es-ES';
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+  toast('Escuchando… di tu frase y revisa el texto antes de enviarlo.');
+  rec.onresult = ev => {
+    const texto = ev.results?.[0]?.[0]?.transcript?.trim();
+    if (texto) {
+      campo.value = campo.value ? `${campo.value.trim()} ${texto}` : texto;
+      guardarBorradorCoach(campo.value);
+      campo.focus();
+      campo.setSelectionRange(campo.value.length, campo.value.length);
+    }
+  };
+  rec.onerror = ev => {
+    toast(ev.error === 'not-allowed' || ev.error === 'service-not-allowed'
+      ? 'Sin permiso de micrófono no puedo dictar; puedes escribir o usar el micrófono de tu teclado.'
+      : 'No te he entendido; inténtalo otra vez o escribe la frase.');
+  };
+  try { rec.start(); } catch { toast('No he podido abrir el micrófono; escribe la frase o usa el dictado de tu teclado.'); }
 }
 
 function coachHojaHTML() {
@@ -2553,10 +2628,7 @@ function coachHojaHTML() {
       ${ui.coachPensando ? '<div class="chat-b coach pensando" aria-label="Tu coach está pensando"><span></span><span></span><span></span></div>' : ''}
     </div>
     ${chips.length ? `<div class="chips coach-chips coach-hoja-chips">${chips.map(q => `<button type="button" class="chip" data-a="coachPreg" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
-    <form id="formCoachHoja" class="coach-entrada">
-      <input type="text" name="q" value="${esc(ui.coachBorrador || '')}" placeholder="Escribe tu pregunta…" autocomplete="off" enterkeyhint="send" aria-label="Escribe tu pregunta">
-      <button class="btn" type="submit" aria-label="Enviar">➤</button>
-    </form>`;
+    ${formCoachHTML('formCoachHoja', 'Pregunta o dicta tu comida…', 'Escribe tu pregunta')}`;
 }
 
 function abrirCoachHoja(sugerencia = '') {
@@ -2757,6 +2829,7 @@ function coach() {
         <span class="celda-t"><b>¿Quieres conversar con un IA externa?</b><small>Conecta tu clave de OpenAI, Gemini o Claude. Es opcional.</small></span><span class="chev">›</span></a>`;
   return pagina({
     titulo: 'Tu coach',
+    sinCoach: true,
     sub,
     extra: `<button class="icono" data-a="ir" data-v="ajustes/coach" title="Configuración de tu coach con IA" aria-label="Configuración de tu coach con IA">${ico('ajustes')}</button>`,
     cuerpo: `
@@ -2768,10 +2841,7 @@ function coach() {
         ${ui.coachChat.length ? ui.coachChat.map(burbujaChat).join('') : mensajeBienvenidaCoach(ctx)}
         ${ui.coachPensando ? '<div class="chat-b coach pensando"><span></span><span></span><span></span></div>' : ''}
       </div>
-      <form id="formCoach" class="coach-entrada">
-        <input type="text" name="q" value="${esc(ui.coachBorrador || '')}" placeholder="Pregúntame el cuánto y el porqué…" autocomplete="off" enterkeyhint="send" aria-label="Escribe tu pregunta">
-        <button class="btn" type="submit" aria-label="Enviar">➤</button>
-      </form>
+      ${formCoachHTML('formCoach', 'Pregúntame el cuánto y el porqué… o dicta tu comida', 'Escribe tu pregunta')}
       ${chips.length ? `<div class="chips coach-chips">${chips.map(q => `<button class="chip" data-a="coachPreg" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
       ${semana.length ? `<h2 class="coach-h">Sugerencias para tu semana</h2>${semana.map(x => tarjetaSugerencia(x)).join('')}` : ''}
       ${ui.coachChat.length ? '<button class="enlace centro bloque" data-a="coachLimpiar">' + ico('papelera') + ' Empezar una conversación nueva</button>' : ''}
@@ -2789,11 +2859,6 @@ function ajCoach() {
   return pagina({
     titulo: 'Configuración de tu coach con IA', padre: 'ajustes', sub: 'Clave y cómo responde tu coach · la conversación es otra pantalla',
     cuerpo: `
-      <a class="coach-hoy" href="#coach">
-        <span class="coach-hoy-estrella" aria-hidden="true">✦</span>
-        <span><b>Preguntar a tu coach</b><small>Ir a la conversación con tu coach</small></span>
-        <span class="chev" aria-hidden="true">›</span>
-      </a>
       <div class="tarjeta">
         <h2>${ico('cerebro')} Cómo funciona</h2>
         <p>Tu coach de DanTal <b>ya funciona sin configurar nada</b>: te explica el cuánto y el porqué y adapta tus cargas con reglas basadas en tus datos.</p>
@@ -2837,9 +2902,9 @@ function ajCoach() {
   });
 }
 
-// Rediseño fase 1: tu entrenador se abre desde la estrella central y desde la
-// recomendación de Hoy; el botón flotante duplicaba ese acceso y tapaba
-// contenido, así que ya no se crea (se retira si venía de una versión previa).
+// Rediseño fase 1: sin botón flotante (tapaba contenido). Desde la 2.60 el
+// acceso siempre visible es el botón de la cabecera fija; la estrella, la
+// recomendación de Hoy y Perfil siguen llevando a la conversación completa.
 function coachFab() {
   $('#coachFab')?.remove();
 }
@@ -2894,15 +2959,17 @@ function sesion() {
   const hechas = s.ejercicios.reduce((t, e) => t + e.series.filter(r => r.hecho).length, 0);
   const pos = actual();
   return `
-    <header class="cab-sesion">
-      <button class="icono" data-a="salirSesion" title="Salir (la sesión queda guardada)">‹ Salir</button>
-      <div class="centro"><b>${esc(s.nombre)}</b><br><span id="crono" class="crono"></span></div>
-      <button class="icono" data-a="pausa" title="${s.pausado ? 'Reanudar' : 'Pausar'}">${ico(s.pausado ? 'play' : 'pausa')}</button>
-    </header>
+    <div class="cab-fija">
+      <header class="cab-sesion">
+        <button class="icono" data-a="salirSesion" title="Salir (la sesión queda guardada)">‹ Salir</button>
+        <div class="centro"><b>${esc(s.nombre)}</b><br><span id="crono" class="crono"></span></div>
+        <button class="icono" data-a="pausa" title="${s.pausado ? 'Reanudar' : 'Pausar'}">${ico(s.pausado ? 'play' : 'pausa')}</button>
+      </header>
+      ${botonCoachFijo(sugerenciaCoachSesion(pos))}
+    </div>
     <div class="progreso-ses"><i style="width:${total ? hechas / total * 100 : 0}%"></i></div>
     <p class="tenue centro">${hechas} de ${total} series${s.fase ? ` · Semana ${s.fase.semana} · ${s.fase.nombre}${s.fase.descarga ? ' (descarga)' : ''}` : ''}</p>
-    ${s.pausado ? `<div class="alerta centro"><b>Sesión en pausa</b><br><button class="btn" data-a="pausa">Reanudar</button></div>
-      ${accesoCoachHTML('¿Cómo ha ido mi sesión hasta ahora?', 'Sin salir de la sesión en pausa')}` : accesoCoachSesion(pos)}
+    ${s.pausado ? '<div class="alerta centro"><b>Sesión en pausa</b><br><button class="btn" data-a="pausa">Reanudar</button></div>' : ''}
     ${pos && !s.pausado && s.ejercicios[pos.i].series[pos.k].tabata ? guiado(pos) : ''}
     ${!pos ? '<p class="alerta centro"><b>Todas las series hechas.</b> Termina la sesión cuando quieras.</p>' : ''}
     <div class="fila"><h2>Ejercicios</h2><span class="tenue">Anterior · kilos · repeticiones</span></div>
@@ -4740,6 +4807,7 @@ function nutricion() {
     : '';
   return pagina({
     titulo: 'Nutre', sub: MARCA.eslogan,
+    coachSugerencia: '¿Qué me falta hoy y qué puedo cenar?',
     cuerpo: `
       ${segmentosNutre('diario')}
       ${navegadorDiasNutri()}
@@ -4748,7 +4816,6 @@ function nutricion() {
       ${tipoDiaHTML(f, metas)}
       ${queComerHTML(f, metas, consumo)}
       ${revisionSemanalHTML()}
-      ${accesoCoachHTML('¿Qué me falta hoy y qué puedo cenar?', 'Sobre tu diario de hoy, sin salir de Nutre')}
       ${duplicidad.avisos.map(a => `<p class="aviso">${ico('aviso')} ${esc(a.texto)}</p>`).join('')}
       ${avisoDato ? `<p class="aviso">${ico('aviso')} ${avisoDato}</p>` : entradasHoy.some(esSuplemento) ? '<p class="tenue">Las tomas de suplementos se identifican como «Suplemento». Las que no declaran composición no añaden cifras al resumen: se mantienen como dato desconocido.</p>' : ''}
       ${ui.ultimaEntrada?.fecha === f ? `<div class="ultima-entrada entrance">
@@ -5453,10 +5520,10 @@ function nutricionPlanificador() {
  const pKcal = pctObjetivo(tot.kcal, objetivos.kcal);
  return pagina({
  titulo: 'Planificador', padre: 'nutricion/menu', sub: 'Nutre · Plan',
+ coachSugerencia: '¿Cómo completo mi plan de comidas de esta semana?',
  sub: 'Organiza tu semana. El diario solo cambia cuando tú lo confirmes.',
  cuerpo: `
       ${segmentosNutre('plan')}${accesosPlanNutre('nutricion/planificador')}
-      ${accesoCoachHTML('¿Cómo completo mi plan de comidas de esta semana?', 'Sobre tu planificador, sin salir de Nutre')}
       <div class="tarjeta">
         <div class="fila plan-cab"><h2>${ico('calendario')} Tu semana</h2><span class="chips">
           <button class="chip" data-a="planSemana" data-d="-7">‹ Semana</button>
@@ -6152,7 +6219,7 @@ function nutricionIA() {
        ${dato(`${hoyReal.fibra} g`, `de ${metas ? metas.fibraG : '—'} g fibra`)}`
  : `${dato('—', 'sin comidas registradas hoy')}${metas ? dato(`${fmtNum(metas.kcal)} kcal`, `meta estimada · ${metas.protG} g proteína`) : dato('—', 'sin objetivo calculado')}`;
  return pagina({
- titulo: 'Coach con IA nutricional', padre: 'nutricion', sub: `Nutre · Más · ${sub}`,
+ titulo: 'Coach con IA nutricional', padre: 'nutricion', sinCoach: true, sub: `Nutre · Más · ${sub}`,
  cuerpo: `
       ${segmentosNutre('mas')}
       <div class="coach-nutri-cabecera">
@@ -6179,10 +6246,7 @@ function nutricionIA() {
  </div>`}
         ${ui.coachPensando ? '<div id="coachPensando" class="chat-b coach pensando" aria-label="Tu coach está pensando"><span></span><span></span><span></span></div>' : ''}
       </div>
-      <form id="formCoach" class="coach-entrada">
-        <input type="text" name="q" value="${esc(ui.coachBorrador || '')}" placeholder="Pregúntame por tu alimentación…" autocomplete="off" enterkeyhint="send" aria-label="Escribe tu pregunta nutricional">
-        <button class="btn" type="submit" aria-label="Enviar">➤</button>
-      </form>
+      ${formCoachHTML('formCoach', 'Pregúntame por tu alimentación… o dicta tu comida', 'Escribe tu pregunta nutricional')}
       ${chips.length ? `<div class="chips coach-chips">${chips.map(q => `<button class="chip" data-a="coachPreg" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
       <details class="coach-nutri-avisos">
         <summary>Avisos e insights de tus datos</summary>
@@ -6835,6 +6899,7 @@ function ejercicioDetalle(id) {
  const enPlan = estado.plan.sesiones.filter(s => !s.oculta && s.ejercicios.some(x => x.id === id)).map(s => s.nombre);
  return pagina({
  titulo: esc(e.nombre), padre: e.propio ? 'ejercicios/mios' : 'ejercicios', sub: `Entrena · Ejercicios · ${PATRONES[e.patron]}`,
+ coachSugerencia: `¿Cómo se hace ${e.nombre} y cuánto peso pongo?`,
  extra: e.propio ? `<a class="icono" href="#ejercicio/${id}/editar" title="Editar ejercicio">✎</a>` : '',
  cuerpo: `
       ${segmentosEntrena('ejercicios')}
@@ -6843,7 +6908,6 @@ function ejercicioDetalle(id) {
           <span class="badge">${ico('caja-herramientas')} ${equipoTxt(e)}</span>${e.compuesto ? '<span class="badge">Multiarticular</span>' : '<span class="badge">Aislamiento</span>'}${e.propio ? '<span class="badge">' + ico('puzzle') + ' Propio</span>' : ''}</div>
         ${tecnicaChips(e).length ? `<div class="badges centro-flex tecnica-chips" aria-label="Técnica: ${esc(tecnicaChips(e).join(', '))}">${tecnicaChips(e).map(c => `<span class="badge tecnica-chip">${esc(c)}</span>`).join('')}</div>` : ''}
       </div>
-      ${accesoCoachHTML(`¿Cómo se hace ${e.nombre} y cuánto peso pongo?`, `Sobre ${e.nombre}, sin perder la ficha`)}
       ${technogymHTML(e)}
       ${tecnicaHTML(e)}
       ${videoHTML(e)}
@@ -10551,6 +10615,7 @@ function carrera() {
   const p = progresoCarrera(sem, plan.semanas);
   return pagina({
     titulo: 'Entrena',
+    coachSugerencia: '¿Cómo va mi plan de running y qué toca esta semana?',
     sub: `Running · ${objetivo.nombre || ''} · ${nivel.nombre || ''} · ${plan.dias.length} días/semana · ${plan.semanas} semanas`,
     extra: '<a class="icono" href="#carrera/nueva" title="Cambiar el plan" aria-label="Cambiar el plan de running">✎</a>',
     cuerpo: `
@@ -10564,7 +10629,6 @@ function carrera() {
  ${tile(ICONO_RUNNING, rh.veces, 'carreras', 'azul')}
  ${tile(ICONO_OBJETIVO, rh.veces ? `${fmtDec(rh.km)} km` : '—', 'recorridos', 'azul')}
  </div>
- ${accesoCoachHTML('¿Cómo va mi plan de running y qué toca esta semana?', 'Sobre tu running, sin salir de Entrena')}
  <div class="tarjeta">
  <div class="fila"><div><p class="eyebrow">Semana ${sem} de ${plan.semanas}</p><h2>${p.nombre}</h2></div>
  <div class="anillo-mini" style="--p:${sem / plan.semanas}"><b>${sem}/${plan.semanas}</b></div></div>
@@ -10585,11 +10649,11 @@ function carreraVacia() {
   const hechas = carHechas();
   return pagina({
     titulo: 'Entrena',
+    coachSugerencia: '¿Cómo empiezo a correr sin lesionarme?',
     sub: 'Running · Tu plan de running',
     cuerpo: `
  ${segmentosEntrena('semana')}
  ${vacioMsg('✦', 'Empieza a correr', 'Crea un plan adaptado a tu objetivo: empezar desde cero, ganar resistencia o velocidad, preparar un 5K, un 10K o una media maratón.', '<a class="btn" href="#carrera/nueva">Crear mi plan de running</a>')}
- ${accesoCoachHTML('¿Cómo empiezo a correr sin lesionarme?', 'Sobre correr, sin salir de Entrena')}
  ${grupo('Herramientas',
         celda('carrera/calculadora', ICONO_RELOJ, 'Calculadora de ritmos y marcas', 'Calcula tus tiempos y tus ritmos de entrenamiento', 'violeta') +
         celda('carrera/historial', ICONO_LISTA, 'Historial de carreras', hechas.length ? `${hechas.length} registradas` : 'Aún no has registrado ninguna', 'azul'))}
@@ -10618,6 +10682,7 @@ function carreraSesion(id) {
   const hecha = s.estado === 'hecha';
   return pagina({
     titulo: esc(s.nombre), padre: 'carrera/plan',
+    coachSugerencia: `¿A qué ritmo debo hacer «${s.nombre}»?`,
     sub: `Entrena · Running · ${fmtFecha(s.fecha)} · Semana ${s.semana} · ${esc(s.foco)}`,
     cuerpo: `
  ${segmentosEntrena('semana')}
@@ -10629,7 +10694,6 @@ function carreraSesion(id) {
  ${hecha ? '' : `<button class="btn sec" data-a="carHechaYa" data-id="${s.id}">✓ Ya la he hecho</button>`}
  </div>
  </div>
- ${accesoCoachHTML(`¿A qué ritmo debo hacer «${s.nombre}»?`, 'Sobre esta sesión de carrera')}
  <div class="tarjeta">${bloquesHTML(s.bloques)}</div>
  `,
   });
@@ -10642,15 +10706,17 @@ function carreraEntreno() {
   const hechos = c.bloques.filter(b => b.hecho).length;
   const pos = c.bloques.findIndex(b => !b.hecho);
   return `
+ <div class="cab-fija">
  <header class="cab-sesion">
  <button class="icono" data-a="carSalir" title="Salir (el entrenamiento queda abierto)">‹ Salir</button>
  <div class="centro"><b>${icoDe(c.icono)} ${esc(c.nombre)}</b><br><span id="cronoCar" class="crono"></span></div>
  <button class="icono" data-a="carPausa" title="${c.pausado ? 'Reanudar' : 'Pausar'}">${ico(c.pausado ? 'play' : 'pausa')}</button>
  </header>
+ ${botonCoachFijo('¿A qué ritmo debo hacer este bloque de carrera?')}
+ </div>
  <div class="progreso-ses"><i style="width:${total ? (hechos / total) * 100 : 0}%"></i></div>
  <p class="tenue centro">${hechos} de ${total} bloques</p>
  ${c.pausado ? '<div class="alerta centro"><b>Entrenamiento en pausa</b><br><button class="btn" data-a="carPausa">Reanudar</button></div>' : ''}
- ${accesoCoachHTML('¿A qué ritmo debo hacer este bloque de carrera?', 'Sin salir del entrenamiento')}
  ${pos === -1 ? `<div class="hero ok"><h2>¡Entrenamiento completado! ${ico('fiesta')}</h2><p>Guarda tu carrera para el historial.</p><button class="btn" data-a="carTerminar">Guardar y terminar</button></div>`
       : `<div class="guiado">
  <p class="eyebrow">${esc(c.bloques[pos].etiqueta || '')} · bloque ${pos + 1} de ${total}</p>
@@ -12487,6 +12553,19 @@ document.addEventListener('click', async ev => {
     case 'coachAccion': coachAplicar(d); break;
     case 'coachIgnorar': coachIgnorar(d.sug); break;
     case 'coachPreg': coachEnviar(d.q); break;
+    case 'coachDictar': dictarAlCoach(d.f || 'formCoach'); break;
+    case 'coachCorregirRegistro': {
+      // La frase vuelve al campo para corregirla; no se ha guardado nada.
+      guardarBorradorCoach(d.q || '');
+      const campo = document.querySelector('#formCoachHoja input[name=q], #formCoach input[name=q]');
+      if (campo) {
+        campo.value = d.q || '';
+        campo.focus();
+        campo.setSelectionRange(campo.value.length, campo.value.length);
+      } else render();
+      toast('No se ha añadido nada. Corrige la frase y vuelve a enviarla.');
+      break;
+    }
     case 'coachLimpiar':
       ui.coachChat = []; estado.coachChat = []; guardar(); ui.coachIgnorados = [];
       guardarBorradorCoach(''); render();

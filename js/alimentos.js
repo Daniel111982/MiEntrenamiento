@@ -384,11 +384,87 @@ export function sumarMacros(lista) {
   return out;
 }
 
+// Alias naturales de búsqueda y dictado (2.60): cómo lo dice un usuario
+// español al registrar por voz o en el buscador («boniato», «uvas»,
+// «anacardos») apuntando a la entrada que ya existe, sin duplicar
+// alimentos ni cambiar ids. Los alimentos nuevos llevan su alias en su
+// propia ficha (alimentos-importados.js).
+const ALIAS_ALIMENTOS = {
+  batata: ['boniato', 'camote'],
+  'off-limon': ['limón', 'limones'],
+  'usda-n-uva-europea-cruda': ['uvas', 'uva'],
+  'usda-n-melon-cantalupo': ['melón'],
+  'usda-pera': ['pera', 'peras'],
+  'usda-n-anacardos-crudos': ['anacardos'],
+  'usda-n-pistachos-crudos': ['pistachos'],
+  'usda-cacahuetes': ['cacahuetes', 'maní'],
+  'usda-n-macadamias-crudas': ['macadamias', 'nueces de macadamia'],
+  'usda-pinones': ['piñones'],
+  'usda-pepino': ['pepino'],
+  'usda-n-esparrago-cocido': ['espárragos', 'espárrago'],
+  'usda-n-anchoa-europea-cruda': ['boquerones', 'anchoas'],
+  'usda-n-mejillon-azul-cocido': ['mejillones'],
+  'usda-n-bacalao-del-atlantico-cocido': ['bacalao'],
+  'usda-n-leche-semidesnatada-2-con-vitaminas-a-y-d': ['leche semidesnatada'],
+  'queso-batido': ['queso batido'],
+  'usda-col': ['col', 'repollo'],
+  'usda-n-acelga-cocida': ['acelgas'],
+  'usda-berenjena': ['berenjena'],
+  'usda-n-alcachofa-cruda': ['alcachofas', 'alcachofa'],
+  'usda-remolacha': ['remolacha'],
+  'usda-n-mango-crudo': ['mango'],
+  'usda-n-papaya-cruda': ['papaya'],
+  'usda-n-sandia-cruda': ['sandía'],
+  'usda-n-higos-crudos': ['higos'],
+  'usda-n-melocoton-amarillo-crudo': ['melocotón'],
+  'usda-n-albaricoque-crudo': ['albaricoques', 'albaricoque'],
+  'usda-n-mandarinas': ['mandarina'],
+  'usda-n-pomelo-crudo': ['pomelo'],
+  huevo: ['huevos', 'huevo'],
+  'clara-huevo': ['claras', 'claras de huevo'],
+  avena: ['avena'],
+  'usda-n-lubina-cocida': ['lubina'],
+  'usda-n-trucha-cocida': ['trucha'],
+  'usda-n-pulpo-comun-crudo': ['pulpo'],
+  'usda-n-calamar-crudo': ['calamares', 'calamar'],
+  'usda-n-sepia-cocida': ['sepia'],
+  'usda-n-caballa-espanola-cocida': ['caballa'],
+  tofu: ['tofu'],
+  'usda-hummus': ['hummus'],
+  'usda-n-semillas-de-calabaza-tostadas-sin-sal': ['semillas de calabaza', 'pipas de calabaza'],
+  'usda-n-semillas-de-girasol-tostadas-sin-sal': ['semillas de girasol', 'pipas de girasol', 'pipas'],
+  'usda-n-mantequilla-de-almendra-sin-sal': ['crema de almendra', 'crema de almendras'],
+  'usda-n-aceite-de-girasol-linoleico': ['aceite de girasol'],
+  'usda-mostaza': ['mostaza'],
+  'usda-n-polvo-de-curry': ['curry'],
+  'usda-n-hoja-de-laurel': ['laurel'],
+  'usda-n-clavo-molido': ['clavo'],
+  'usda-n-pimienta-roja-o-cayena': ['cayena'],
+  'chocolate-85': ['chocolate negro'],
+  'usda-pasas': ['pasas'],
+  'usda-n-altramuces-cocidos': ['altramuces'],
+  'usda-n-soja-cocida': ['soja'],
+  'usda-n-habas-cocidas': ['habas'],
+  'usda-n-cuscus-cocido': ['cuscús'],
+  'usda-n-bulgur-cocido': ['bulgur'],
+  'usda-n-espelta-cocida': ['espelta'],
+  'usda-n-alforfon': ['trigo sarraceno'],
+  'usda-n-mijo-cocido': ['mijo'],
+  'usda-n-amaranto-cocido': ['amaranto'],
+};
+function aplicarAlias(a) {
+  const alias = a && ALIAS_ALIMENTOS[a.id];
+  if (alias && !a.alias) a.alias = alias;
+  return a;
+}
+for (const a of ALIMENTOS) aplicarAlias(a);
+
 // Busca alimentos por nombre, marca, código o categoría.
 // Con 26.000 productos de supermercado, solo se incluyen cuando hay búsqueda:
 // así la lista inicial sigue siendo rápida y manejable.
+const sinAcentos = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 export function buscarAlimentos(texto = '', categoria = '') {
-  const q = texto.trim().toLowerCase();
+  const q = sinAcentos(texto.trim());
   const palabras = q.split(/\s+/).filter(Boolean);
   const fuente = palabras.length ? [...ALIMENTOS, ...productosSupermercado] : ALIMENTOS;
   const vistos = new Set();
@@ -396,7 +472,7 @@ export function buscarAlimentos(texto = '', categoria = '') {
   for (const a of fuente) {
     if (categoria && a.cat !== categoria) continue;
     if (vistos.has(a.id)) continue;
-    const textoAlimento = `${a.nombre} ${a.marca || ''} ${a.ean || ''}`.toLowerCase();
+    const textoAlimento = sinAcentos(`${a.nombre} ${(a.alias || []).join(' ')} ${a.marca || ''} ${a.ean || ''}`);
     if (!palabras.every(p => textoAlimento.includes(p))) continue;
     vistos.add(a.id);
     resultados.push(a);
@@ -452,7 +528,7 @@ const cargaCatalogos = crearCargaDiferida('alimentos y recetas', async () => {
   const ya = new Set(ALIMENTOS.map(a => a.id));
   for (const lista of [importados.ALIMENTOS_IMPORTADOS, naturales.ALIMENTOS_NATURALES]) {
     for (const a of lista || []) {
-      if (a && a.id && !ya.has(a.id)) { ALIMENTOS.push(a); ya.add(a.id); }
+      if (a && a.id && !ya.has(a.id)) { ALIMENTOS.push(aplicarAlias(a)); ya.add(a.id); }
     }
   }
   const [recetas, bml] = await Promise.all([

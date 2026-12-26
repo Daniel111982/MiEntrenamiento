@@ -58,6 +58,7 @@ const TRAZOS = {
   'lapiz': '<path d="M16.5 4.5l3 3L8 19l-4 1 1-4z"/><path d="m14.5 6.5 3 3"/>',
   'nota': '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h6M9 16h6"/>',
   'buscar': '<circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.6-4.6"/>',
+  'microfono': '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
   'camara': '<rect x="3" y="7" width="18" height="13" rx="2.5"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8.5 7l1.2-2.5h4.6L15.5 7"/>',
   'luna': ICONOS_AVATAR.moon,
   'sol': ICONOS_AVATAR.sun,
