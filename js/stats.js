@@ -2,11 +2,33 @@
 import { porId, MUSCULOS } from './ejercicios.js';
 import { unoRM, lunes, hoyIso, sumarDias, iso } from './generador.js';
 
+// ---- Tipos de serie (fase K, 2.57) ----
+// Cada serie guardada puede llevar `tipo`: 'normal' | 'calentamiento' |
+// 'descendente' | 'fallo'. Compatibilidad: los registros antiguos no tienen
+// `tipo` y cuentan como normales; la antigua marca `drop: true` equivale a
+// 'descendente'. Criterio de conteo, documentado y único en toda la app:
+// el calentamiento NO es serie efectiva (no cuenta en series por músculo,
+// recuperación ni récords); normal, descendente y al fallo sí cuentan como
+// efectivas. El volumen en kg movidos sí incluye el calentamiento, porque
+// ese peso se ha movido de verdad.
+export const TIPOS_SERIE = {
+  normal: 'Normal',
+  calentamiento: 'Calentamiento',
+  descendente: 'Descendente',
+  fallo: 'Al fallo',
+};
+export function tipoSerie(s) {
+  if (s && TIPOS_SERIE[s.tipo]) return s.tipo;
+  return s?.drop ? 'descendente' : 'normal';
+}
+export const esEfectiva = s => tipoSerie(s) !== 'calentamiento';
+export const seriesEfectivas = series => (series || []).filter(esEfectiva);
+
 export const volumenSesion = h => Math.round(h.ejercicios.reduce((t, e) => t + e.series.reduce((a, s) => a + (s.kg || 0) * (s.reps || 0), 0), 0));
 
 export function mejorSerie(series) {
   let mejor = null;
-  for (const s of series) {
+  for (const s of seriesEfectivas(series)) {
     const rm = s.kg ? unoRM(s.kg, s.reps) : 0;
     const val = rm || s.reps;
     if (!mejor || val > mejor.val) mejor = { ...s, rm, val };
@@ -43,16 +65,36 @@ export function racha(historial) {
   return n;
 }
 
-// Series efectivas por músculo en los últimos 7 días (primario cuenta 1, secundario 0,5).
-export function volumenMuscular(historial, dias = 7) {
-  const desde = Date.now() - dias * 864e5;
+// Series efectivas por músculo en los últimos 7 días (primario cuenta 1,
+// secundario 0,5; el calentamiento no cuenta, ver criterio arriba).
+export function volumenMuscular(historial, dias = 7, momento = Date.now()) {
+  const desde = momento - dias * 864e5;
   const res = Object.fromEntries(Object.keys(MUSCULOS).map(m => [m, 0]));
   for (const h of historial) {
-    if (new Date(h.fecha).getTime() < desde) continue;
+    const t = new Date(h.fecha).getTime();
+    if (t < desde || t > momento) continue;
     for (const e of h.ejercicios) {
       const ej = porId[e.id];
       if (!ej) continue;
-      ej.musculos.forEach((m, i) => { res[m] += e.series.length * (i === 0 ? 1 : 0.5); });
+      const n = seriesEfectivas(e.series).length;
+      ej.musculos.forEach((m, i) => { res[m] += n * (i === 0 ? 1 : 0.5); });
+    }
+  }
+  return res;
+}
+
+// Series efectivas por músculo en la semana natural en curso (lunes a hoy).
+export function seriesSemanaNatural(historial, hoy = hoyIso()) {
+  const lun = lunes(hoy);
+  const res = Object.fromEntries(Object.keys(MUSCULOS).map(m => [m, 0]));
+  for (const h of historial || []) {
+    const fecha = String(h?.fecha || '').slice(0, 10);
+    if (!fecha || fecha < lun || fecha > hoy) continue;
+    for (const e of h.ejercicios) {
+      const ej = porId[e.id];
+      if (!ej) continue;
+      const n = seriesEfectivas(e.series).length;
+      ej.musculos.forEach((m, i) => { res[m] += n * (i === 0 ? 1 : 0.5); });
     }
   }
   return res;
@@ -96,7 +138,9 @@ export function recuperacion(historial, momento = Date.now()) {
     for (const e of h.ejercicios) {
       const ej = porId[e.id];
       if (!ej) continue;
-      ej.musculos.forEach((m, i) => { carga[m] = (carga[m] || 0) + e.series.length * (i === 0 ? 1 : 0.5); });
+      const n = seriesEfectivas(e.series).length;
+      if (!n) continue;
+      ej.musculos.forEach((m, i) => { carga[m] = (carga[m] || 0) + n * (i === 0 ? 1 : 0.5); });
     }
     for (const [m, series] of Object.entries(carga)) {
       // Más series => más tiempo de recuperación (de 36 h a 72 h).
@@ -129,9 +173,36 @@ export function recuperacionDiaria(historial, dias = 14, hoy = hoyIso()) {
   });
 }
 
+// Frescura honesta por músculo (fase K): días desde el último estímulo
+// efectivo, series efectivas de los últimos 7 días y de la semana natural,
+// y el % de recuperación ya existente. Sin historial de ese músculo:
+// diasUltimo null y estado 'sin-dato' (nunca se inventa un «listo»).
+export function frescuraMuscular(historial, momento = Date.now()) {
+  const rec = recuperacion(historial, momento);
+  const sem7 = volumenMuscular(historial, 7, momento);
+  const hoy = iso(new Date(momento));
+  const semNat = seriesSemanaNatural(historial, hoy);
+  const ultimo = {};
+  for (const h of historial || []) {
+    const t = new Date(h?.fecha).getTime();
+    if (!Number.isFinite(t) || t > momento) continue;
+    for (const e of h.ejercicios || []) {
+      const ej = porId[e.id];
+      if (!ej || !seriesEfectivas(e.series).length) continue;
+      for (const m of ej.musculos) if (!ultimo[m] || t > ultimo[m]) ultimo[m] = t;
+    }
+  }
+  return Object.fromEntries(Object.keys(MUSCULOS).map(m => {
+    const diasUltimo = ultimo[m] ? Math.floor((momento - ultimo[m]) / 864e5) : null;
+    const pct = rec[m]?.pct ?? 100;
+    const estado = diasUltimo == null ? 'sin-dato' : pct >= 90 ? 'listo' : pct >= 60 ? 'casi' : 'cargado';
+    return [m, { diasUltimo, series7: sem7[m] || 0, seriesSemana: semNat[m] || 0, pct, estado }];
+  }));
+}
+
 export function historialCSV(historial) {
-  const filas = [['fecha', 'sesion', 'ejercicio', 'serie', 'kg', 'repeticiones', 'peso_maximo_estimado']];
+  const filas = [['fecha', 'sesion', 'ejercicio', 'serie', 'kg', 'repeticiones', 'peso_maximo_estimado', 'tipo_serie']];
   for (const h of historial) for (const e of h.ejercicios) e.series.forEach((s, i) =>
-    filas.push([h.fecha.slice(0, 10), h.nombre, porId[e.id]?.nombre || e.id, i + 1, s.kg || 0, s.reps || 0, unoRM(s.kg, s.reps) || '']));
+    filas.push([h.fecha.slice(0, 10), h.nombre, porId[e.id]?.nombre || e.id, i + 1, s.kg || 0, s.reps || 0, unoRM(s.kg, s.reps) || '', TIPOS_SERIE[tipoSerie(s)]]));
   return filas.map(f => f.map(v => /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(';')).join('\n');
 }

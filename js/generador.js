@@ -199,14 +199,27 @@ export function puntuacionDiversidad(ej, contexto = []) {
   }
   return puntos;
 }
-function elegirCandidato(lista, contexto, rotacion = 0) {
+// Frescura por músculo como filtro SUAVE (fase K): puntúa, nunca excluye.
+// `frescura` es { musculo: { pct, estado } } de stats.js (o null). Un
+// músculo cargado resta; uno listo suma un poco; sin dato no mueve nada,
+// para no inventar recuperación donde no hay historial.
+export function puntuacionFrescura(ej, frescura) {
+  if (!frescura || !ej?.musculos?.length) return 0;
+  const f = frescura[ej.musculos[0]];
+  if (!f || f.estado === 'sin-dato' || typeof f.pct !== 'number') return 0;
+  if (f.pct < 50) return -6;
+  if (f.pct < 75) return -3;
+  if (f.pct >= 90) return 1;
+  return 0;
+}
+function elegirCandidato(lista, contexto, rotacion = 0, frescura = null) {
   if (!lista.length) return null;
   let mejor = null, mejorPuntos = -Infinity;
   lista.forEach((ej, idx) => {
     // Desempate por rotación: el orden de catálogo rota según el uso del
     // patrón, para que sesiones repetidas no salgan idénticas.
     const orden = (idx - rotacion % lista.length + lista.length) % lista.length;
-    const puntos = puntuacionDiversidad(ej, contexto) - orden * 0.01;
+    const puntos = puntuacionDiversidad(ej, contexto) + puntuacionFrescura(ej, frescura) - orden * 0.01;
     if (puntos > mejorPuntos) { mejorPuntos = puntos; mejor = ej; }
   });
   return mejor;
@@ -289,7 +302,7 @@ export function ajustarDuracion(ejercicios, minutos) {
   return lista;
 }
 
-function construirSesion(nombre, huecos, perfil, usoPatron, equipo, contextoSemana = []) {
+function construirSesion(nombre, huecos, perfil, usoPatron, equipo, contextoSemana = [], frescura = null) {
   const enfoque = perfil.enfoque || [];
   const max = 9;
   const usados = new Set();
@@ -301,7 +314,7 @@ function construirSesion(nombre, huecos, perfil, usoPatron, equipo, contextoSema
     if (!lista.length) continue;
     const n = usoPatron[h] || 0;
     usoPatron[h] = n + 1;
-    const ej = elegirCandidato(lista, [...contextoSemana, ...elegidos], n);
+    const ej = elegirCandidato(lista, [...contextoSemana, ...elegidos], n, frescura);
     usados.add(ej.id);
     elegidos.push(ej);
     ejercicios.push(prescripcion(ej, perfil, enfoque));
@@ -312,21 +325,21 @@ function construirSesion(nombre, huecos, perfil, usoPatron, equipo, contextoSema
   if (enfoque.includes('abdomen')) {
     for (let k = 0; k < 2; k++) {
       const lista = candidatos('core', perfil, equipo).filter(e => !usados.has(e.id));
-      const e = elegirCandidato(lista, [...contextoSemana, ...elegidos], k);
+      const e = elegirCandidato(lista, [...contextoSemana, ...elegidos], k, frescura);
       if (!e) break;
       usados.add(e.id); elegidos.push(e); ejercicios.push(prescripcion(e, perfil, enfoque));
     }
   }
   // Perder grasa y recomposición terminan con un bloque metabólico (Tabata).
   if (OBJETIVOS[perfil.objetivo]?.finalizador) {
-    const met = elegirCandidato(candidatos('metabolico', perfil, equipo).filter(e => !usados.has(e.id)), [...contextoSemana, ...elegidos]);
+    const met = elegirCandidato(candidatos('metabolico', perfil, equipo).filter(e => !usados.has(e.id)), [...contextoSemana, ...elegidos], 0, frescura);
     if (met) { elegidos.push(met); ejercicios.push({ ...prescripcion(met, perfil, enfoque), metodo: 'tabata', final: true }); }
   }
   contextoSemana.push(...elegidos);
   return { nombre, ejercicios: ajustarDuracion(ejercicios, perfil.duracion || 60) };
 }
 
-export function generarPrograma(perfil) {
+export function generarPrograma(perfil, { frescura = null } = {}) {
   const dias = perfil.diasSemana?.length || 3;
   const enfoque = perfil.enfoque || [];
   const usoPatron = {};
@@ -342,7 +355,7 @@ export function generarPrograma(perfil) {
       const h = HUECO_ENFOQUE[m];
       if (h && h !== 'core' && !huecos.slice(0, 4).includes(h)) huecos.splice(Math.min(3, huecos.length), 0, h);
     }
-    return construirSesion(plantilla.nombre, huecos, perfil, usoPatron, equipo, contextoSemana);
+    return construirSesion(plantilla.nombre, huecos, perfil, usoPatron, equipo, contextoSemana, frescura);
   });
 
   const cuenta = {};
@@ -396,7 +409,7 @@ const HUECOS_MUSCULO = {
   biceps: ['biceps'], triceps: ['triceps'], cuadriceps: ['sentadilla', 'zancada', 'cuadriceps_aisl'],
   femorales: ['bisagra', 'femoral'], gluteos: ['bisagra', 'zancada', 'gluteos_aisl'], gemelos: ['gemelo'], abdomen: ['core', 'core'],
 };
-export function sesionALaCarta({ musculos, lugar, equipo, duracion, nombre }, perfil) {
+export function sesionALaCarta({ musculos, lugar, equipo, duracion, nombre }, perfil, { frescura = null } = {}) {
   // La elección explícita de esta sesión (gimnasio/casa y material) manda
   // sobre el preset de «Tu gimnasio».
   const p = { ...perfil, lugar, equipo, duracion, enfoque: [] };
@@ -405,7 +418,7 @@ export function sesionALaCarta({ musculos, lugar, equipo, duracion, nombre }, pe
   const huecos = [];
   const colas = musculos.map(m => [...(HUECOS_MUSCULO[m] || [])]);
   while (colas.some(c => c.length)) colas.forEach(c => { if (c.length) huecos.push(c.shift()); });
-  const s = construirSesion(nombre || 'Sesión a la carta', huecos, p, {}, eq);
+  const s = construirSesion(nombre || 'Sesión a la carta', huecos, p, {}, eq, [], frescura);
   s.personal = true;
   return s;
 }

@@ -199,14 +199,14 @@ export const CASOS = [
     enlaces: [
       { ruta: 'nutricion', texto: 'Nutre · Diario' },
       { ruta: 'nutricion/escaner', texto: 'Escáner' },
-      { ruta: 'nutricion/foto-comida', texto: 'Cámara Mágica' },
+      { ruta: 'nutricion/foto-comida', texto: 'Cámara mágica' },
     ],
     claves: [
       'registrar la comida', 'apuntar la comida', 'anadir comida', 'registrar lo que como', 'apuntar lo que como',
       'diario de comidas', 'donde apunto la merienda', 'registrar un snack', 'apuntar el snack', 'no se como apuntar la comida', 'contar calorias', 'contar las calorias', 'contar macros',
       'anotar lo que como', 'donde apunto lo que como', 'apuntar una comida', 'registrar una comida',
     ],
-    respuesta: 'En Nutre → Diario apuntas lo que comes y bebes por comida (desayuno, comida, snack y cena) y la app calcula calorías, proteína, hidratos y grasa. También puedes registrar con el Escáner de código de barras o con una foto en Cámara Mágica.',
+    respuesta: 'En Nutre → Diario apuntas lo que comes y bebes por comida (desayuno, comida, snack y cena) y la app calcula calorías, proteína, hidratos y grasa. También puedes registrar con el Escáner de código de barras o con la Cámara mágica: foto al plato y te estima las calorías.',
   },
   {
     id: 'ver_progreso',
@@ -324,15 +324,16 @@ export const CASOS = [
   },
   {
     id: 'camara_magica',
-    nombre: 'Cámara Mágica',
-    corto: 'Cámara Mágica',
+    nombre: 'Cámara mágica',
+    corto: 'Cámara mágica',
     accion: 'responder', soloChat: true,
-    enlaces: [{ ruta: 'nutricion/foto-comida', texto: 'Cámara Mágica' }],
+    enlaces: [{ ruta: 'nutricion/foto-comida', texto: 'Cámara mágica' }],
     claves: [
       'camara magica', 'foto de la comida', 'foto a la comida', 'registrar con una foto', 'foto del plato',
-      'escanear la comida con foto',
+      'escanear la comida con foto', 'calorias de una foto', 'calorias del plato', 'foto y calorias',
+      'calorias tiene este plato', 'calorias de este plato',
     ],
-    respuesta: 'La Cámara Mágica está en Nutre → Más: haces o eliges una foto de tu plato y la app propone qué es y sus nutrientes para que lo confirmes antes de apuntarlo en el diario. Es una estimación a partir de la foto, así que revisa cantidades antes de guardar.',
+    respuesta: 'La Cámara mágica está en Nutre → Diario, encima de la tarjeta de hoy (y también en Nutre → Más y en la estrella de registro): foto al plato y te estima las calorías y los macros. Propone qué alimentos son y sus gramos para que los revises y corrijas antes de apuntarlo en el diario; nada se guarda solo. Es una estimación a partir de la foto, así que revisa las cantidades. La foto solo se envía a la IA si marcas la autorización de ese uso; sin marcarla no se envía nada y puedes registrar los alimentos a mano.',
   },
   {
     id: 'escaner',

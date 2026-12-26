@@ -1,9 +1,26 @@
 {
-  "appVersion": "2.56",
-  "swVersion": "dantal-v10.34",
+  "appVersion": "2.57",
+  "swVersion": "dantal-v10.35",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.57",
+      "swVersion": "dantal-v10.35",
+      "date": "2026-12-26",
+      "type": "feature",
+      "title": "Decisión diaria: objetivo de cada serie, frescura por músculo y qué comer con lo que te queda",
+      "changes": [
+        "En la sesión, cada serie muestra su objetivo sugerido (kilos y repeticiones) según tu último registro; sin historial se dice, no se inventa una cifra.",
+        "Tipos de serie tocando su nombre: Normal, Calentamiento, Descendente y Al fallo, más botón «+ Calentamiento» con la mitad de tu carga de trabajo. El calentamiento no cuenta como serie efectiva en series por músculo, recuperación ni récords.",
+        "Evoluciona · Equilibrio muscular: series de esta semana y de los últimos 7 días, cuándo tocaste cada músculo por última vez y si está listo o todavía cargado. Al generar un programa o una sesión a la carta, el generador prefiere músculos listos sin excluir ninguno.",
+        "Objetivos por tipo de día (opcional, desactivado por defecto): ajuste de kcal para entrenamiento, descanso y día social, que marcas tú en el Diario. El ajuste recalcula los hidratos manteniendo proteína y grasa.",
+        "Revisión semanal en el Diario cuando toca: analiza tu evolución con la adaptación de siempre y te propone el ajuste; nada cambia sin que lo aceptes.",
+        "«Qué comer con lo que te queda» en el Diario y en tu coach: opciones de tus habituales y recetas que caben en tu restante, con botón «Añadir al diario». Nada se apunta solo.",
+        "El botón del aviso de política de privacidad ahora dice simplemente «Aceptar».",
+        "En Nutre · Diario, registrar comida y escanear van lo primero, encima de la tarjeta de kcal y macros del día, y el botón «Foto» pasa a ser «Cámara mágica» a todo el ancho: foto al plato y te estima las calorías. También está en la hoja «Añadir» de cada comida, en Nutre · Más y en la estrella de registro, siempre con el mismo nombre. Al analizar, el botón queda apagado hasta que marcas la autorización de ese uso (sin marcarla no se envía nada y puedes registrar a mano) y mientras analiza no se puede repetir el envío."
+      ]
+    },
     {
       "version": "2.56",
       "swVersion": "dantal-v10.34",

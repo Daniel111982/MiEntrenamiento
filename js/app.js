@@ -9,7 +9,7 @@ import { medioOculto, medioLocal, cargarMediosLocales, mediosLocalesListos, esta
 import { urlGif, GIF_ATRIBUCION, GIF_URL } from './gifs.js';
 import { CUERPO_REAL, ZONA_A_GRUPOS, NOMBRES_GRUPOS } from './cuerpo-real.js';
 import { aplicarAyudas, esconder as esconderAyuda } from './ayudas.js';
-import { volumenSesion, mejorSerie, recordAntes, recordsDeSesion, racha, volumenMuscular, recuperacion, volumenSemanas, recuperacionDiaria, historialCSV } from './stats.js';
+import { volumenSesion, mejorSerie, recordAntes, recordsDeSesion, racha, volumenMuscular, recuperacion, volumenSemanas, recuperacionDiaria, historialCSV, TIPOS_SERIE, tipoSerie, esEfectiva, seriesEfectivas, frescuraMuscular } from './stats.js';
 import { MARCA, logoDantal, isotipoCuadrado, cabeceraMarca } from './marca.js';
 import { COMIDAS, CATEGORIAS_ALIMENTO, ALIMENTOS, alimentoPorId, macrosDe, sumarMacros, buscarAlimentos, RECETAS, categoriasEnEspanol, resumenReceta, resumenRecetaPorRacion, estadoDatosReceta, sincronizarAlimentosGlobales, cargarCatalogoSupermercados, hayMicros, macrosEntrada, microsEntrada, detalleComercial, alergenosDe, ALERGENOS_UE, habitualesComida, entradasParaCopiar, cargarCatalogosAlimentos, catalogosAlimentosListos, estadoCatalogosAlimentos, mensajeCatalogosSinDescargar } from './alimentos.js';
 import { FILTROS_DIETA, clasificarReceta, recetaCumpleDieta, etiquetaDieta } from './dieta.js';
@@ -31,7 +31,7 @@ import { analizar, promptClasificar, interpretarIA } from './asistente.js';
 import { interpretarSalud, fusionarMedidas, fusionarActividad } from './salud.js';
 import { htmlCiencia } from './ciencia.js';
 import {
-  construirContextoCoach, resumenParaIA, explicarEjercicio, sugerenciaEnVivo, sugerenciasSesion, sugerenciasSemana, preguntasSugeridas, responder,
+  construirContextoCoach, resumenParaIA, explicarEjercicio, sugerenciaEnVivo, sugerenciasSesion, sugerenciasSemana, preguntasSugeridas, responder, comidaSiguiente,
 } from './coach.js';
 import { PROVEEDORES, leerConfig, guardarConfig, borrarConfig, chatear, probar, analizarImagen } from './llm.js';
 import { ICONOS_AVATAR, LISTA_ICONOS } from './avatares.js';
@@ -86,7 +86,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.56'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.57'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -132,6 +132,10 @@ const NUTRICION_DEF = {
   sexo: null, edad: null, altura: null, peso: null, actividad: null,
   objetivo: 'mantener', adaptativo: true, kcalManual: null, objetivos: null,
   adaptacion: adaptacionVacia(),
+  // Fase K: objetivos por tipo de día, desactivados por defecto. Los
+  // ajustes los pone la persona; DanTal no impone ninguna cifra.
+  objetivosDia: { activo: false, entrenamiento: 0, descanso: 0, social: 0 },
+  diasSociales: [],
 };
 const VASO_ML = 250; // capacidad de un vaso de agua
 const vacio = () => ({
@@ -752,7 +756,9 @@ function ultimoRegistro(id) {
 function sugerencia(item) {
   const ult = ultimoRegistro(item.id);
   if (!ult || item.tipo === 'tiempo') return null;
-  const normales = ult.series.filter(s => !s.drop);
+  // Fase K: la carga se sugiere desde las series de trabajo (normal/al
+  // fallo); calentamiento y descendente no cuentan para la sugerencia.
+  const normales = ult.series.filter(s => ['normal', 'fallo'].includes(tipoSerie(s)));
   const kgs = normales.map(s => s.kg).filter(k => k > 0);
   if (!kgs.length) {
     const todas = normales.every(s => s.reps >= item.repsMax);
@@ -786,9 +792,9 @@ function seriesObjetivo(item) {
       reps = Math.round(item.repsMax - (item.repsMax - item.repsMin) * k / (n - 1)) + (k === 0 ? 2 : 0);
       kg = base ? Math.round(base * (0.85 + 0.15 * k / (n - 1)) * 2) / 2 : 0;
     }
-    filas.push({ objetivo: reps, kgSug: kg, kg: null, reps: null, hecho: false });
+    filas.push({ objetivo: reps, kgSug: kg, kg: null, reps: null, hecho: false, tipo: 'normal' });
   }
-  if (item.metodo === 'dropset') filas.push({ objetivo: 'fallo', kgSug: base ? Math.round(base * 0.75 * 2) / 2 : 0, kg: null, reps: null, hecho: false, drop: true });
+  if (item.metodo === 'dropset') filas.push({ objetivo: 'fallo', kgSug: base ? Math.round(base * 0.75 * 2) / 2 : 0, kg: null, reps: null, hecho: false, drop: true, tipo: 'descendente' });
   if (item.metodo === 'tabata') return [{ objetivo: 8, kgSug: 0, kg: null, reps: null, hecho: false, tabata: true }];
   return filas;
 }
@@ -916,7 +922,7 @@ function pantallaReaceptar() {
         <input type="checkbox" id="reaceptaSync" ${sync ? 'checked' : ''}></label>
       <label class="interruptor"><span><b>Asistencia con IA</b><br><small class="tenue">Coach con IA e incidencias, solo cuando los usas. La foto de comida pide autorización cada vez.</small></span>
         <input type="checkbox" id="reaceptaIA" ${ia ? 'checked' : ''}></label>
-      <button class="btn" data-a="reaceptarPolitica">Acepto la política y sigo</button>
+      <button class="btn" data-a="reaceptarPolitica">Aceptar</button>
       <button class="btn sec" data-a="verPolitica">Leer la política completa</button>
     </div>
     <p class="tenue">Si no la aceptas, no podrás seguir usando la app, pero sí salir con tus datos:</p>
@@ -1173,7 +1179,7 @@ function nutreMas() {
     ['nutricion/adaptacion', ICONO_GRAFICO, 'Adaptación', 'Ajustes graduales con tus datos'],
     ['nutricion/informe', ICONO_LISTA, 'Informe', 'Tu periodo en cifras'],
     ['nutricion/escaner', ICONO_ESCANER, 'Escáner', 'Código de barras con confirmación'],
-    ['nutricion/foto-comida', ICONO_CAMARA, 'Cámara Mágica', 'Registra desde una foto'],
+    ['nutricion/foto-comida', ICONO_CAMARA, 'Cámara mágica', 'Foto al plato y te estima las calorías'],
     ['nutricion/ia', ICONO_ESTRELLA, 'Coach de nutrición', 'Dudas de nutrición con tus registros'],
     ['seguimiento/calculadora/nutricion', ICONO_CALCULADORA, 'Calculadoras', 'Energía y nutrientes a mano'],
   ];
@@ -1412,9 +1418,35 @@ function objetivosGuardados(n = estado.nutricion) {
   return salida;
 }
 
+// ---- Objetivos por tipo de día (fase K) ----
+// El tipo de día sale de datos reales: social si la persona lo marca para
+// esa fecha; entrenamiento si hay sesión en la agenda o en el historial
+// ese día; si no, descanso. El ajuste (kcal que suma o resta) lo elige la
+// persona en Objetivos y viene desactivado: sin activarlo, nada cambia.
+const TIPOS_DIA = { entrenamiento: 'Día de entrenamiento', descanso: 'Día de descanso', social: 'Día social' };
+function objetivosDiaDe(n = estado.nutricion) {
+  const o = n?.objetivosDia || {};
+  const num = v => Number.isFinite(Number(v)) ? Math.max(-1000, Math.min(1000, Math.round(Number(v)))) : 0;
+  return { activo: !!o.activo, entrenamiento: num(o.entrenamiento), descanso: num(o.descanso), social: num(o.social) };
+}
+function tipoDia(fecha = hoy()) {
+  if ((estado.nutricion?.diasSociales || []).includes(fecha)) return 'social';
+  if (agenda().some(c => c.fecha === fecha)) return 'entrenamiento';
+  if ((estado.historial || []).some(h => String(h.fecha || '').slice(0, 10) === fecha)) return 'entrenamiento';
+  return 'descanso';
+}
+function ajusteDia(n, fecha) {
+  const o = objetivosDiaDe(n);
+  if (!o.activo) return { tipo: tipoDia(fecha), ajuste: 0, activo: false };
+  const tipo = tipoDia(fecha);
+  return { tipo, ajuste: o[tipo] || 0, activo: true };
+}
+
 // Punto de integración: conserva la firma y el papel de metasNutricion().
-// Toda la app sigue leyendo aquí los objetivos activos.
-function metasNutricion(n = estado.nutricion) {
+// Toda la app sigue leyendo aquí los objetivos activos. `fecha` decide el
+// tipo de día (por defecto hoy); el ajuste se suma a las kcal y se
+// recalculan los hidratos manteniendo proteína y grasa.
+function metasNutricion(n = estado.nutricion, fecha = hoy()) {
   const auto = metasAutoNutricion(n);
   if (!auto) return null;
   const aplicadas = aplicarObjetivosNutricion({
@@ -1426,12 +1458,18 @@ function metasNutricion(n = estado.nutricion) {
     grasaPct: n?.objetivos?.grasaPct ?? 25,
   });
   if (!aplicadas.ok) return null;
+  const dia = ajusteDia(n, fecha);
+  const kcalDia = Math.max(800, aplicadas.valores.kcal + dia.ajuste);
+  const carbsDia = dia.ajuste
+    ? Math.max(0, Math.round((kcalDia - aplicadas.valores.protG * 4 - aplicadas.valores.grasaG * 9) / 4))
+    : aplicadas.valores.carbsG;
   return {
     ...auto,
-    kcal: aplicadas.valores.kcal,
+    tipoDia: dia.tipo, ajusteDia: dia.ajuste, objetivosDiaActivos: dia.activo,
+    kcal: kcalDia,
     protG: aplicadas.valores.protG,
     grasaG: aplicadas.valores.grasaG,
-    carbsG: aplicadas.valores.carbsG,
+    carbsG: carbsDia,
     fibraG: aplicadas.valores.fibraG,
     aguaMl: aplicadas.valores.aguaMl,
     ajuste: aplicadas.valores.kcal - auto.kcalBase,
@@ -1919,6 +1957,7 @@ function registroRapido() {
     : ['programa', 'Entrenamiento', 'Tu sesión de hoy y tu programa'];
   const opciones = [
     ['__comida', 'Registrar comida', 'Tus habituales y el registro de hoy'],
+    ['__camara', 'Cámara mágica', 'Foto al plato y te estima las calorías'],
     ['seguimiento/medidas', 'Peso y medidas', 'Registra tu peso de hoy'],
     entreno,
     ['nutricion/hidratacion', 'Agua', 'Registra lo que has bebido'],
@@ -1926,7 +1965,7 @@ function registroRapido() {
   ];
   modal(`<h2 class="registro-tit"><span aria-hidden="true">✦</span> Registrar</h2>
     <div class="celdas registro-rapido">${opciones.map(([v, titulo, sub]) => `
-      <button class="celda" data-a="${v === '__comida' ? 'registroComidaDirecto' : 'ir'}" data-v="${v}">
+      <button class="celda" data-a="${v === '__comida' ? 'registroComidaDirecto' : v === '__camara' ? 'fotoComidaAbrir' : 'ir'}" data-v="${v}"${v === '__camara' ? ` data-comida="${comidaSugerida()}"` : ''}>
         <span class="celda-t"><b>${titulo}</b><small>${sub}</small></span>
         <span class="chev" aria-hidden="true">›</span>
       </button>`).join('')}
@@ -2367,7 +2406,7 @@ function panelCoach(pos) {
     if (viva) lista.push({ ...viva, i: pos.i });
     // Explicación «cuánto y por qué» del ejercicio actual. En la sesión las
     // series son filas, así que se le pasa el número de series efectivas.
-    const nSeries = (item.series || []).filter(r => !r.drop).length;
+    const nSeries = seriesEfectivas(item.series || []).length;
     const e = explicarEjercicio({ ...item, series: nSeries }, estado.perfil, ctx.semana, ctx);
     expl = `<details class="coach-expl"><summary>¿Cuánto y por qué este ejercicio?</summary>${e.html}</details>`;
   }
@@ -2453,6 +2492,20 @@ function coachAplicar(d) {
         descartar(); guardar(); render();
         toast(`Añadido al plan del ${fmtCorta(fecha)}`);
       } else { descartar(); render(); }
+      return;
+    }
+    case 'diarioAnadir': {
+      // Fase K: el coach propone y la persona decide con el botón. Se añade
+      // al diario de hoy con las mismas entradas de siempre.
+      const comida = COMIDAS[accion.comida] ? accion.comida : 'cena';
+      const entrada = accion.entradaTipo === 'receta'
+        ? (() => { const r = recetaPorId(accion.id); return r ? crearEntradaReceta(r, { racion: Number(accion.racion) || 1 }) : null; })()
+        : crearEntradaAlimento(accion.id, Number(accion.gramos) || undefined);
+      if (entrada) {
+        ui.diaNutri = hoy();
+        anadirEntrada(comida, entrada, hoy());
+        toast(`${accion.nombre || entrada.nombre} añadido a ${COMIDAS[comida].nombre.toLowerCase()} de hoy`);
+      } else toast('No he podido añadirlo: ya no está en el catálogo.');
       return;
     }
     case 'perfil': ir('ajustes/perfil'); return;
@@ -2906,26 +2959,53 @@ function sesion() {
 function tablaSeries(e, i) {
   const tiempo = e.tipo === 'tiempo';
   const ult = ultimoRegistro(e.id);
+  const sug = tiempo ? null : sugerencia(e);
+  // «Anterior» empareja por grupo de tipo: calentamiento con calentamiento,
+  // descendente con descendente, normal/al fallo con series de trabajo.
+  const grupo = r => tipoSerie(r) === 'calentamiento' ? 'calentamiento'
+    : tipoSerie(r) === 'descendente' ? 'descendente' : 'trabajo';
   const anterior = (r, k) => {
     if (!ult) return '—';
-    const prev = ult.series.filter(x => !!x.drop === !!r.drop)[r.drop ? 0 : k];
+    const delGrupo = ult.series.filter(x => grupo(x) === grupo(r));
+    const pos = e.series.slice(0, k).filter(x => grupo(x) === grupo(r)).length;
+    const prev = delGrupo[pos];
     if (!prev) return '—';
     if (tiempo) return prev.reps ? `${prev.reps} s` : '—';
     return prev.kg ? `${prev.kg} × ${prev.reps}` : `${prev.reps}`;
   };
+  // Objetivo sugerido visible como texto (fase K), no solo como placeholder.
+  // Sin historial no se inventa cifra: se dice.
+  const objetivoTxt = r => {
+    if (tiempo) return `Obj. ${r.objetivo} s`;
+    const reps = r.objetivo === 'fallo' ? 'al fallo' : `${r.objetivo} veces`;
+    if (r.kgSug) return `Obj. ${r.kgSug} kg × ${reps}`;
+    return ult ? `Obj. ${reps}` : `Obj. ${reps} · sin historial`;
+  };
+  let nTrabajo = 0;
+  const etiquetaSerie = r => {
+    if (r.tabata) return 'Tabata (intervalos)';
+    const t = tipoSerie(r);
+    if (t === 'calentamiento') return 'Calentamiento';
+    if (t === 'descendente') return 'Descendente';
+    nTrabajo += 1;
+    return t === 'fallo' ? `${nTrabajo} · al fallo` : `${nTrabajo}`;
+  };
   return `<table class="series">
     <thead><tr><th scope="col">Serie</th><th scope="col">Anterior</th>${tiempo ? '' : '<th scope="col">Kilos</th>'}<th scope="col">${tiempo ? 'Segundos' : 'Veces'}</th><th scope="col">Hecho</th></tr></thead>
     <tbody>${e.series.map((r, k) => `
-      <tr class="${r.hecho ? 'hecho' : ''}">
-        <td>${r.drop ? 'Bajada' : r.tabata ? 'Tabata (intervalos)' : k + 1}</td>
+      <tr class="${r.hecho ? 'hecho' : ''} tipo-${tipoSerie(r)}">
+        <td>${r.tabata ? etiquetaSerie(r) : `<button class="tipo-serie" data-a="tipoSerie" data-i="${i}" data-k="${k}" aria-label="Tipo de serie: ${TIPOS_SERIE[tipoSerie(r)]}. Tocar para cambiar">${etiquetaSerie(r)}</button>`}<br><small class="objetivo-serie">${objetivoTxt(r)}</small></td>
         <td class="anterior">${anterior(r, k)}</td>
         ${tiempo ? '' : `<td><input type="number" inputmode="decimal" step="0.5" min="0" value="${r.kg ?? ''}" placeholder="${r.kgSug || 0}" data-a="dato" data-i="${i}" data-k="${k}" data-c="kg" aria-label="Kilos, serie ${k + 1}"></td>`}
         <td><input type="number" inputmode="numeric" min="0" value="${r.reps ?? ''}" placeholder="${r.objetivo}" data-a="dato" data-i="${i}" data-k="${k}" data-c="reps" aria-label="${tiempo ? 'Segundos' : 'Repeticiones'}, serie ${k + 1}"></td>
         <td><button class="check" data-a="hecho" data-i="${i}" data-k="${k}" aria-pressed="${r.hecho ? 'true' : 'false'}" aria-label="Serie ${k + 1} ${r.hecho ? 'hecha' : 'sin hacer'}">${r.hecho ? '✓' : ''}</button></td>
       </tr>`).join('')}</tbody>
   </table>
+  ${sug ? `<p class="tenue sugerencia-serie">🤖 ${esc(sug.texto)}${sug.kg ? ` · objetivo ${sug.kg} kg` : ''}</p>` : (!ult && !tiempo ? '<p class="tenue sugerencia-serie">Sin historial de este ejercicio: elige una carga que te deje 2 repeticiones en reserva.</p>' : '')}
   <div class="fila series-acciones"><button class="enlace" data-a="serie" data-i="${i}" data-d="1">+ Serie</button>
-  ${e.series.length > 1 ? `<button class="enlace" data-a="serie" data-i="${i}" data-d="-1">− Serie</button>` : ''}</div>`;
+  ${tiempo ? '' : `<button class="enlace" data-a="calentamiento" data-i="${i}">+ Calentamiento</button>`}
+  ${e.series.length > 1 ? `<button class="enlace" data-a="serie" data-i="${i}" data-d="-1">− Serie</button>` : ''}</div>
+  <p class="tenue nota-tipos">Toca el tipo de serie para cambiarlo: Normal → Calentamiento → Descendente → Al fallo. El calentamiento no cuenta como serie efectiva.</p>`;
 }
 
 function guiado({ i, k }) {
@@ -2934,7 +3014,7 @@ function guiado({ i, k }) {
   const ej = porId[e.id];
   const tiempo = e.tipo === 'tiempo';
   const sug = sugerencia(e);
-  const nSeries = e.series.filter(x => !x.drop).length;
+  const nSeries = seriesEfectivas(e.series).length;
   if (r.tabata) {
     return `<div class="guiado">
       <p class="eyebrow">Tabata (intervalos cortos) · ${esc(ej.nombre)}</p>
@@ -2951,7 +3031,7 @@ function guiado({ i, k }) {
   const sig = siguienteTexto(i, k);
   return `<div class="guiado">
     <div class="fila">
-      <p class="eyebrow">${r.drop ? 'Serie descendente · sin descanso' : `Serie ${k + 1} de ${nSeries}`}${e.foco ? ' · prioritario' : ''}</p>
+      <p class="eyebrow">${tipoSerie(r) === 'descendente' ? 'Serie descendente · sin descanso' : tipoSerie(r) === 'calentamiento' ? 'Calentamiento' : tipoSerie(r) === 'fallo' ? 'Serie al fallo' : `Serie ${k + 1} de ${nSeries}`}${e.foco ? ' · prioritario' : ''}</p>
       <button class="icono peq" data-a="detalle" data-id="${e.id}" title="Cómo se hace">?</button>
     </div>
     <h2>${esc(ej.nombre)}</h2>
@@ -2986,7 +3066,7 @@ function siguienteTexto(i, k) {
   const resto = e.series.slice(k + 1).findIndex(r => !r.hecho);
   if (resto !== -1) {
     const r = e.series[k + 1 + resto];
-    return r.drop ? 'serie descendente' : `serie ${k + 2 + resto} de ${nombreEj(e.id)}`;
+    return tipoSerie(r) === 'descendente' ? 'serie descendente' : tipoSerie(r) === 'calentamiento' ? 'calentamiento' : `serie ${k + 2 + resto} de ${nombreEj(e.id)}`;
   }
   for (let j = i + 1; j < ejs.length; j++) if (ejs[j].series.some(r => !r.hecho)) return nombreEj(ejs[j].id);
   for (let j = 0; j < i; j++) if (ejs[j].series.some(r => !r.hecho)) return nombreEj(ejs[j].id);
@@ -3144,17 +3224,30 @@ function segRecuperacion() {
 
 function segEquilibrio() {
   const vol = volumenMuscular(estado.historial);
+  const frescura = frescuraMuscular(estado.historial);
+  const hayHistorial = (estado.historial || []).some(h => h.ejercicios?.some(e => seriesEfectivas(e.series).length));
   const color = v => !v ? 'var(--cuerpo)' : v < 10 ? 'var(--acento2)' : v <= 20 ? 'var(--acento)' : 'var(--amarillo)';
+  const estadoTxt = f => f.estado === 'sin-dato' ? 'sin dato todavía'
+    : f.estado === 'listo' ? 'listo para entrenar'
+    : f.estado === 'casi' ? 'casi recuperado' : 'todavía cargado';
+  const diasTxt = f => f.diasUltimo == null ? 'nunca registrado'
+    : f.diasUltimo === 0 ? 'hoy' : f.diasUltimo === 1 ? 'ayer' : `hace ${f.diasUltimo} días`;
+  const num = v => Math.round(v * 10) / 10;
   return pagina({
-    titulo: 'Equilibrio muscular', padre: 'seguimiento', sub: 'Evoluciona · Fuerza · Series efectivas por músculo en los últimos 7 días',
+    titulo: 'Equilibrio muscular', padre: 'seguimiento', sub: 'Evoluciona · Fuerza · Series efectivas por músculo y frescura',
     cuerpo: `${cabeceraEvoluciona('fuerza', 'seguimiento/equilibrio')}
+      ${hayHistorial ? `
       <div class="tarjeta">${cuerpoSVG(Object.fromEntries(Object.entries(vol).map(([m, v]) => [m, color(v)])))}
         <p class="leyenda centro"><i class="lg" style="background:var(--acento2)"></i>menos de 10 <i class="lg" style="background:var(--acento)"></i>10-20 <i class="lg" style="background:var(--amarillo)"></i>más de 20</p></div>
       <div class="tarjeta">
-        ${Object.entries(vol).sort((a, b) => b[1] - a[1]).map(([m, v]) => `<div class="barra-m vol"><span>${MUSCULOS[m]}</span>
-          <div><em></em><i style="width:${Math.min(100, v / 25 * 100)}%"></i></div><b>${Math.round(v * 10) / 10}</b></div>`).join('')}
+        <h2>Series y frescura por músculo</h2>
+        <p class="tenue">Semana en curso (lunes a hoy) y últimos 7 días. El calentamiento no cuenta como serie efectiva.</p>
+        ${Object.entries(vol).sort((a, b) => b[1] - a[1]).map(([m, v]) => { const f = frescura[m]; return `<div class="barra-m vol"><span>${MUSCULOS[m]}</span>
+          <div><em></em><i style="width:${Math.min(100, v / 25 * 100)}%"></i></div><b>${num(v)}</b></div>
+          <p class="tenue frescura-linea">Esta semana: <b>${num(f.seriesSemana)}</b> · último estímulo: ${diasTxt(f)} · ${estadoTxt(f)}${f.estado !== 'sin-dato' ? ` (${f.pct} %)` : ''}</p>`; }).join('')}
       </div>
-      <p class="tenue">La franja verde marca el rango orientativo para ganar músculo (10-20 series por semana). Los músculos secundarios de un ejercicio cuentan media serie.</p>
+      <p class="tenue">La franja verde marca el rango orientativo para ganar músculo (10-20 series por semana). Los músculos secundarios de un ejercicio cuentan media serie. Al generar un programa nuevo o una sesión a la carta, el generador tiene en cuenta esta frescura como filtro suave: prefiere músculos listos, sin excluir ninguno.</p>`
+      : `<div class="tarjeta"><p class="tenue centro">Todavía no hay sesiones guardadas, así que no hay series ni frescura que mostrar. Cuando completes tu primera sesión, aquí verás las series por músculo y cuándo tocaste cada uno por última vez.</p></div>`}
     `,
   });
 }
@@ -4111,7 +4204,7 @@ function mostrarPropuestaInicial() {
 const fechaLargaNutri = f => deIso(f).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
 
 function resumenDia(fecha = diaNutri()) {
-  const metas = metasNutricion();
+  const metas = metasNutricion(estado.nutricion, fecha);
   const consumo = macrosDia(fecha);
   const entradas = entradasDelDia(fecha);
   const vasos = vasosDia(fecha);
@@ -4194,7 +4287,7 @@ function contextoNutricionalCoach() {
         const nombre = receta?.nombre || al?.nombre || en.nombre || en.id;
         if (!nombre) continue;
         const m = macrosEntrada(en);
-        const x = conteo.get(nombre) || { nombre, id: receta?.id || al?.id || null, veces: 0, gramos: 0, kcal: 0, prot: 0, carbs: 0, grasa: 0, fibra: 0 };
+        const x = conteo.get(nombre) || { nombre, id: receta?.id || al?.id || null, tipo: receta ? 'receta' : 'alimento', veces: 0, gramos: 0, kcal: 0, prot: 0, carbs: 0, grasa: 0, fibra: 0 };
         x.veces++;
         x.gramos += Number(en.gramos) || 0;
         for (const k of ['kcal', 'prot', 'carbs', 'grasa', 'fibra']) x[k] += Number(m[k]) || 0;
@@ -4205,7 +4298,7 @@ function contextoNutricionalCoach() {
   const frecuentes = [...conteo.values()]
     .sort((a, b) => b.veces - a.veces).slice(0, 8)
     .map(x => ({
-      nombre: x.nombre, id: x.id, veces: x.veces,
+      nombre: x.nombre, id: x.id, tipo: x.tipo, veces: x.veces,
       gramos: x.gramos ? red(x.gramos / x.veces) : null,
       kcal: red(x.kcal / x.veces), prot: red(x.prot / x.veces),
       carbs: red(x.carbs / x.veces), grasa: red(x.grasa / x.veces),
@@ -4448,12 +4541,19 @@ const comidaSugerida = () => {
   const h = new Date().getHours();
   return h < 11 ? 'desayuno' : h < 16 ? 'comida' : h < 19 ? 'snack' : 'cena';
 };
+// Registro primero en el Diario (corrección de Daniel, 2026-12-26): los
+// botones de registrar van encima de la tarjeta «Hoy» de kcal/macros, justo
+// tras el selector de día, para que sea lo primero que ve el usuario. Son 3
+// (Registrar comida, Escanear y Cámara mágica destacada a todo el ancho,
+// corrección de Daniel 2026-12-26: «Foto» no decía qué hacía) + habituales
+// de la franja; Receta vive
+// en la hoja «Añadir» de cada comida (4 bloques), total 7 como en la fase I.
 function accesosRegistroNutre() {
   const c = comidaSugerida();
   return `<div class="accesos-registro">
     <button class="btn" data-a="anadirComida" data-comida="${c}">＋ Registrar comida</button>
     <a class="btn sec" href="#nutricion/escaner">${ICONO_ESCANER} Escanear</a>
-    <button class="btn sec" data-a="fotoComidaAbrir" data-comida="${c}">${ICONO_CAMARA} Foto</button>
+    <button class="btn sec camara-magica" data-a="fotoComidaAbrir" data-comida="${c}">${ICONO_CAMARA}<span><b>Cámara mágica</b><small>Foto al plato y te estima las calorías</small></span></button>
   </div>
   ${habitualesHTML(c)}`;
 }
@@ -4514,7 +4614,7 @@ function anadirComidaHoja(clave) {
     <div class="celdas">
       <button class="celda" data-a="addAlimento" data-comida="${clave}"><span class="celda-t"><b>Buscar alimento</b><small>Catálogo y marcas de supermercado</small></span><span class="chev" aria-hidden="true">›</span></button>
       <button class="celda" data-a="addReceta" data-comida="${clave}"><span class="celda-t"><b>Receta</b><small>De tu biblioteca de recetas</small></span><span class="chev" aria-hidden="true">›</span></button>
-      <button class="celda" data-a="fotoComidaAbrir" data-comida="${clave}"><span class="celda-t"><b>Foto</b><small>Cámara Mágica: analiza tu plato</small></span><span class="chev" aria-hidden="true">›</span></button>
+      <button class="celda" data-a="fotoComidaAbrir" data-comida="${clave}"><span class="celda-t"><b>Cámara mágica</b><small>Foto al plato y te estima las calorías</small></span><span class="chev" aria-hidden="true">›</span></button>
       <a class="celda" href="#nutricion/escaner"><span class="celda-t"><b>Escanear</b><small>Código de barras con confirmación</small></span><span class="chev" aria-hidden="true">›</span></a>
       <a class="celda" href="#nutricion/suplementos"><span class="celda-t"><b>Suplemento</b><small>Registra una toma</small></span><span class="chev" aria-hidden="true">›</span></a>
     </div>`);
@@ -4538,6 +4638,68 @@ function detalleDiaNutreHTML(consumo, comidas, fecha, metas = null, aguaMl = 0, 
   </details>`;
 }
 
+// Tipo de día en el Diario (fase K): se ve el ajuste aplicado y se puede
+// marcar/desmarcar el día social. Sin objetivos por tipo de día activos,
+// solo se informa del tipo y se ofrece activarlos en Objetivos.
+function tipoDiaHTML(fecha, metas) {
+  const tipo = metas?.tipoDia || tipoDia(fecha);
+  const social = tipo === 'social';
+  const ajuste = metas?.ajusteDia || 0;
+  return `<div class="fila tipo-dia">
+    <span class="tenue">${tipo === 'entrenamiento' ? '🏋️' : tipo === 'social' ? '🎉' : '🛋️'} ${TIPOS_DIA[tipo]}${metas?.objetivosDiaActivos ? (ajuste ? ` · ajuste <b>${ajuste > 0 ? '+' : ''}${fmtNum(ajuste)} kcal</b>` : ' · sin ajuste') : ''}</span>
+    <span>${metas?.objetivosDiaActivos ? '' : '<a class="enlace" href="#nutricion/objetivos">Objetivos por tipo de día</a> · '}
+    <button class="enlace" data-a="diaSocial" data-f="${fecha}">${social ? 'Quitar día social' : 'Marcar día social'}</button></span>
+  </div>`;
+}
+
+// Revisión semanal adaptativa (fase K): reutiliza la adaptación existente.
+// Si el último análisis tiene 7 días o más (o no hay ninguno) y no hay
+// propuesta pendiente, se ofrece analizar. Tono sin culpa y sin cambios
+// automáticos: la propuesta se acepta, rechaza o pospone como siempre.
+function revisionSemanalHTML() {
+  const ad = adaptacionEstado();
+  if (ad.historial.some(p => p?.estado === 'pendiente')) return '';
+  const ultimo = ad.ultimoAnalisis?.fecha || ad.historial.map(p => p?.fecha).filter(Boolean).sort().pop() || null;
+  const dias = ultimo ? Math.floor((new Date(hoy()) - new Date(String(ultimo).slice(0, 10))) / 864e5) : null;
+  if (dias != null && dias < 7) return '';
+  return `<div class="tarjeta revision-semanal">
+    <h2>🧠 Revisión semanal</h2>
+    <p class="tenue">${ultimo ? `Tu último análisis fue hace ${dias} días.` : 'Todavía no has hecho ningún análisis de tu evolución.'}
+    Si quieres, DanTal mira tu peso, tu ingesta registrada y tus sesiones y te propone un ajuste gradual de objetivos. Nada cambia sin que lo aceptes.</p>
+    <div class="botones"><button class="btn sec" data-a="adaptAnalizar">Analizar mi evolución</button>
+    <a class="btn sec" href="#nutricion/adaptacion">Ver adaptación</a></div>
+  </div>`;
+}
+
+// «Qué comer con lo que te queda» (fase K): habituales reales de la franja
+// siguiente que caben en el restante de hoy, con añadir en 1 toque. Solo
+// con metas, restante positivo y habituales con dato; si no, no aparece.
+function queComerHTML(fecha, metas, consumo) {
+  if (fecha !== hoy() || !metas?.kcal) return '';
+  const restante = Math.round(metas.kcal - (consumo?.kcal || 0));
+  const protRestante = Math.round((metas.protG || 0) - (consumo?.prot || 0));
+  if (restante < 100) return '';
+  const clave = comidaSiguiente();
+  const lista = habitualesDe(clave)
+    .map(h => ({ ...h, macros: macrosEntrada(h.plantilla) }))
+    .filter(h => h.macros.kcal > 0 && h.macros.kcal <= restante)
+    .sort((a, b) => (protRestante > 20 ? b.macros.prot - a.macros.prot : b.macros.kcal - a.macros.kcal))
+    .slice(0, 3);
+  if (!lista.length) return '';
+  (ui.habituales = ui.habituales || {})[clave] = habitualesDe(clave);
+  const indice = h => (ui.habituales[clave] || []).findIndex(x => x.id === h.id && x.tipo === h.tipo);
+  return `<div class="tarjeta que-comer">
+    <h2>🍽️ Qué comer con lo que te queda</h2>
+    <p class="tenue">Te quedan <b>${fmtNum(restante)} kcal</b>${protRestante > 0 ? ` y <b>${fmtNum(protRestante)} g de proteína</b>` : ''}. De tus habituales de ${COMIDAS[clave].nombre.toLowerCase()}, estos caben:</p>
+    <div class="chips habituales-chips">${lista.map(h => `
+      <button type="button" class="chip habitual" data-a="habitual" data-comida="${clave}" data-i="${indice(h)}"
+        aria-label="Añadir ${esc(h.nombre)} a ${COMIDAS[clave].nombre.toLowerCase()}">
+        ＋ ${esc(h.nombre)} <small>${fmtNum(h.macros.kcal)} kcal · ${fmtNum(h.macros.prot)} g proteína</small>
+      </button>`).join('')}</div>
+    <p class="tenue">1 toque y se apunta en ${COMIDAS[clave].nombre.toLowerCase()} de hoy. ¿Otra cosa? Pregunta a tu coach: «¿Qué puedo cenar con lo que me queda?».</p>
+  </div>`;
+}
+
 function nutricion() {
   const f = diaNutri();
   const { metas, consumo, aguaMl, aguaMeta, sinDato, parciales, conDato } = resumenDia(f);
@@ -4552,9 +4714,12 @@ function nutricion() {
     cuerpo: `
       ${segmentosNutre('diario')}
       ${navegadorDiasNutri()}
-      ${bloqueMacrosHTML(consumo, metas, f, aguaMl, aguaMeta, conDato)}
-      ${accesoCoachHTML('¿Qué me falta hoy y qué puedo cenar?', 'Sobre tu diario de hoy, sin salir de Nutre')}
       ${accesosRegistroNutre()}
+      ${bloqueMacrosHTML(consumo, metas, f, aguaMl, aguaMeta, conDato)}
+      ${tipoDiaHTML(f, metas)}
+      ${queComerHTML(f, metas, consumo)}
+      ${revisionSemanalHTML()}
+      ${accesoCoachHTML('¿Qué me falta hoy y qué puedo cenar?', 'Sobre tu diario de hoy, sin salir de Nutre')}
       ${duplicidad.avisos.map(a => `<p class="aviso">⚠️ ${esc(a.texto)}</p>`).join('')}
       ${avisoDato ? `<p class="aviso">⚠️ ${avisoDato}</p>` : entradasHoy.some(esSuplemento) ? '<p class="tenue">Las tomas de suplementos se identifican como «Suplemento». Las que no declaran composición no añaden cifras al resumen: se mantienen como dato desconocido.</p>' : ''}
       ${ui.ultimaEntrada?.fecha === f ? `<div class="ultima-entrada entrance">
@@ -5968,6 +6133,27 @@ function nutricionIA() {
   });
 }
 
+// Objetivos por tipo de día (fase K): ajuste de kcal que la persona elige
+// para entrenamiento, descanso y día social. Desactivado por defecto.
+function formObjetivosDiaHTML() {
+  const o = objetivosDiaDe();
+  const campo = (clave, etiqueta) => `<label class="campo">${etiqueta}
+    <input type="number" data-a="objetivoDia" data-c="${clave}" inputmode="numeric" step="50" min="-1000" max="1000" value="${o[clave] || ''}" placeholder="0">
+    <small class="tenue">kcal que suma o resta (ej.: 200 o −200)</small></label>`;
+  return `<form id="formObjetivosDia" class="tarjeta" novalidate>
+    <h2>📅 Objetivos según el tipo de día</h2>
+    <p class="tenue">Opcional y desactivado por defecto: DanTal no impone ninguna cifra. Si lo activas, el ajuste se suma a tus kcal del día y se recalculan los hidratos, manteniendo proteína y grasa. El tipo de día sale de tu agenda y tu historial; el día social lo marcas tú en el Diario.</p>
+    <label class="chip"><input type="checkbox" data-a="objetivosDiaActivo" ${o.activo ? 'checked' : ''}> Usar objetivos por tipo de día</label>
+    <div class="nutri-grid">
+      ${campo('entrenamiento', '🏋️ Entrenamiento')}
+      ${campo('descanso', '🛋️ Descanso')}
+      ${campo('social', '🎉 Social')}
+    </div>
+    <p class="tenue">Hoy es <b>${TIPOS_DIA[tipoDia(hoy())].toLowerCase()}</b>${o.activo ? ` · ajuste de hoy: <b>${o[tipoDia(hoy())] > 0 ? '+' : ''}${o[tipoDia(hoy())]} kcal</b>` : ' · sin ajuste aplicado'}.</p>
+    <div class="botones"><button type="button" class="btn" data-a="objetivosDiaGuardar">Guardar tipo de día</button></div>
+  </form>`;
+}
+
 function nutricionObjetivos() {
   return pagina({
     titulo: 'Objetivos', padre: 'nutricion', sub: 'Nutre · Más · Gasto diario, nutrientes, fibra, agua e índice de masa corporal',
@@ -5977,6 +6163,7 @@ function nutricionObjetivos() {
       ${formNutricionHTML()}
       <div id="nutriResultados"></div>
       ${formObjetivosHTML()}
+      ${formObjetivosDiaHTML()}
       <div class="botones"><a class="btn sec" href="#seguimiento/medidas">⚖️ Registrar mi peso</a>
         <a class="btn sec" href="#seguimiento/calculadora">🧮 Ver desglose y calculadoras</a>
         <a class="btn sec" href="#nutricion/adaptacion">🧠 Ver adaptación inteligente</a></div>
@@ -10015,10 +10202,11 @@ function marcarSerie(i, k) {
     if (r.reps == null) r.reps = typeof r.objetivo === 'number' ? r.objetivo : e.repsMin;
     if (r.kg == null && e.tipo !== 'tiempo') r.kg = r.kgSug || 0;
     // Las series siguientes proponen la carga que acabas de usar (salvo pirámide, que la calcula).
-    if (r.kg && e.metodo !== 'piramide') e.series.slice(k + 1).forEach(x => { if (!x.hecho) x.kgSug = x.drop ? Math.round(r.kg * 0.75 * 2) / 2 : r.kg; });
+    // El calentamiento no propaga su carga a las series de trabajo.
+    if (r.kg && e.metodo !== 'piramide' && tipoSerie(r) !== 'calentamiento') e.series.slice(k + 1).forEach(x => { if (!x.hecho && tipoSerie(x) !== 'calentamiento') x.kgSug = tipoSerie(x) === 'descendente' ? Math.round(r.kg * 0.75 * 2) / 2 : r.kg; });
     const sig = e.series[k + 1];
     const pos = actual();
-    if (pos && !(sig && sig.drop && !sig.hecho)) {
+    if (pos && !(sig && tipoSerie(sig) === 'descendente' && !sig.hecho)) {
       const proximo = pos.i !== i ? nombreEj(s.ejercicios[pos.i].id) : `Serie ${pos.k + 1} de ${nombreEj(e.id)}`;
       empezarDescanso(e.descanso, proximo, 'Descanso', () => { estado.enCurso = JSON.parse(antes); guardar(); render(); });
     } else if (!pos) {
@@ -10034,7 +10222,7 @@ async function terminar() {
   const s = estado.enCurso;
   const ejercicios = s.ejercicios.map(e => ({
     id: e.id,
-    series: e.series.filter(r => r.hecho).map(r => ({ kg: Number(r.kg) || 0, reps: Number(r.reps) || 0, ...(r.drop ? { drop: true } : {}) })),
+    series: e.series.filter(r => r.hecho).map(r => ({ kg: Number(r.kg) || 0, reps: Number(r.reps) || 0, ...(tipoSerie(r) !== 'normal' ? { tipo: tipoSerie(r) } : {}), ...(tipoSerie(r) === 'descendente' ? { drop: true } : {}) })),
   })).filter(e => e.series.length);
   if (!ejercicios.length) {
     if (await confirmar('No has marcado ninguna serie, así que no hay nada que guardar.', { titulo: '¿Salir de la sesión?', ok: 'Salir sin guardar', peligro: true })) {
@@ -10079,9 +10267,10 @@ function guardarSesion(valoracion) {
     <div class="centro"><div class="logo">${prs.length ? '🏆' : '💪'}</div><h2>¡Sesión completada!</h2></div>
     <div class="stats mini">
       <div><b>${Math.round(h.duracion / 60)}</b><span>minutos</span></div>
-      <div><b>${h.ejercicios.reduce((t, e) => t + e.series.length, 0)}</b><span>series</span></div>
+      <div><b>${h.ejercicios.reduce((t, e) => t + seriesEfectivas(e.series).length, 0)}</b><span>series efectivas</span></div>
       <div><b>${volumenSesion(h).toLocaleString('es-ES')}</b><span>kg movidos</span></div>
     </div>
+    ${h.ejercicios.some(e => e.series.some(x => tipoSerie(x) === 'calentamiento')) ? `<p class="tenue centro">Más ${h.ejercicios.reduce((t, e) => t + e.series.filter(x => tipoSerie(x) === 'calentamiento').length, 0)} de calentamiento (no cuentan como efectivas).</p>` : ''}
     ${prs.length ? `<h3>Nuevos récords</h3>${prs.map(p => `<p>🏆 <b>${esc(nombreEj(p.id))}</b>: ${p.antes} → ${p.ahora}${p.kg ? ' kg (peso máximo estimado)' : ' repeticiones'}</p>`).join('')}` : ''}
     <button class="btn sec" data-a="pdfHist" data-i="${idx}">📄 Resumen PDF</button>
   `);
@@ -10159,7 +10348,9 @@ function regenerar(perfil) {
   // Se conservan las sesiones ya hechas de la agenda anterior para el calendario.
   const hechas = agenda().filter(c => c.estado === 'hecha');
   estado.perfil = perfil;
-  estado.plan = generarPrograma(perfil);
+  // Fase K: el generador de siempre, con la frescura real por músculo como
+  // filtro suave (puntúa, nunca excluye; sin historial no mueve nada).
+  estado.plan = generarPrograma(perfil, { frescura: frescuraMuscular(estado.historial || []) });
   const desde = perfil.inicio;
   estado.plan.agenda = [...hechas.filter(c => c.fecha < desde).map(c => ({ ...c, id: 'h' + c.id, sesion: Math.min(c.sesion, estado.plan.sesiones.length - 1) })), ...estado.plan.agenda];
   guardar();
@@ -11126,6 +11317,29 @@ document.addEventListener('click', async ev => {
       break;
     }
     case 'objetivosGuardar': guardarObjetivos(); break;
+    case 'objetivosDiaGuardar': {
+      estado.nutricion = estado.nutricion || { ...NUTRICION_DEF };
+      const leer = c => {
+        const v = Number(document.querySelector(`#formObjetivosDia [data-c="${c}"]`)?.value);
+        return Number.isFinite(v) ? Math.max(-1000, Math.min(1000, Math.round(v))) : 0;
+      };
+      estado.nutricion.objetivosDia = {
+        activo: !!document.querySelector('#formObjetivosDia [data-a="objetivosDiaActivo"]')?.checked,
+        entrenamiento: leer('entrenamiento'), descanso: leer('descanso'), social: leer('social'),
+      };
+      guardar(); render();
+      toast(estado.nutricion.objetivosDia.activo ? 'Objetivos por tipo de día guardados' : 'Objetivos por tipo de día desactivados');
+      break;
+    }
+    case 'diaSocial': {
+      estado.nutricion = estado.nutricion || { ...NUTRICION_DEF };
+      const lista = new Set(estado.nutricion.diasSociales || []);
+      const fecha = d.f || diaNutri();
+      if (lista.has(fecha)) lista.delete(fecha); else lista.add(fecha);
+      estado.nutricion.diasSociales = [...lista].sort();
+      guardar(); render();
+      break;
+    }
     case 'objetivosCancelar': render(); toast('Cambios cancelados'); break;
     case 'objetivosAuto': {
       estado.nutricion = estado.nutricion || { ...NUTRICION_DEF };
@@ -11435,8 +11649,36 @@ document.addEventListener('click', async ev => {
     case 'verLista': ui.listaSesion = !ui.listaSesion; render(); break;
     case 'serie': {
       const e = estado.enCurso.ejercicios[i];
-      if (Number(d.d) > 0) { const u = e.series.filter(r => !r.drop).pop(); const pos = e.series.findIndex(r => r.drop); const fila = { objetivo: u?.objetivo ?? e.repsMax, kgSug: u?.kgSug || 0, kg: u?.kg ?? null, reps: null, hecho: false }; pos === -1 ? e.series.push(fila) : e.series.splice(pos, 0, fila); }
+      if (Number(d.d) > 0) { const u = e.series.filter(r => ['normal', 'fallo'].includes(tipoSerie(r))).pop(); const pos = e.series.findIndex(r => tipoSerie(r) === 'descendente'); const fila = { objetivo: u?.objetivo ?? e.repsMax, kgSug: u?.kgSug || 0, kg: u?.kg ?? null, reps: null, hecho: false, tipo: 'normal' }; pos === -1 ? e.series.push(fila) : e.series.splice(pos, 0, fila); }
       else e.series.pop();
+      marcarSesionCambiada();
+      guardar(); render(); break;
+    }
+    case 'tipoSerie': {
+      // Fase K: tocar el tipo lo rota Normal → Calentamiento → Descendente
+      // → Al fallo. La descendente conserva la marca antigua `drop`.
+      const e = estado.enCurso.ejercicios[i];
+      const r = e?.series[Number(d.k)];
+      if (r && !r.tabata) {
+        const orden = ['normal', 'calentamiento', 'descendente', 'fallo'];
+        r.tipo = orden[(orden.indexOf(tipoSerie(r)) + 1) % orden.length];
+        if (r.tipo === 'descendente') { r.drop = true; if (r.objetivo !== 'fallo') r.objetivo = 'fallo'; }
+        else { delete r.drop; if (r.objetivo === 'fallo') r.objetivo = e.repsMax; }
+        marcarSesionCambiada();
+        guardar(); render();
+      }
+      break;
+    }
+    case 'calentamiento': {
+      // Inserta una serie de calentamiento al principio, con la mitad de la
+      // carga sugerida de trabajo (sin historial, sin cifra inventada).
+      const e = estado.enCurso.ejercicios[i];
+      const trabajo = e.series.find(r => ['normal', 'fallo'].includes(tipoSerie(r)));
+      const base = trabajo?.kgSug || 0;
+      e.series.unshift({
+        objetivo: e.repsMin || 8, kgSug: base ? Math.round(base * 0.5 * 2) / 2 : 0,
+        kg: null, reps: null, hecho: false, tipo: 'calentamiento',
+      });
       marcarSesionCambiada();
       guardar(); render(); break;
     }
@@ -13326,7 +13568,7 @@ document.addEventListener('submit', async ev => {
     const s = sesionALaCarta({
       musculos, nombre: f.get('nombre') || 'Mi sesión', duracion: Number(f.get('duracion')),
       lugar: lugar === 'gimnasio' ? 'gimnasio' : 'casa', equipo: lugar === 'casa' ? estado.perfil.equipo : [],
-    }, estado.perfil);
+    }, estado.perfil, { frescura: frescuraMuscular(estado.historial || []) });
     ui.cartaPrev = { ...s, musculos };
     render();
     $('#cartaPrev')?.scrollIntoView({ behavior: 'smooth', block: 'start' });

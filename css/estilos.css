@@ -1696,7 +1696,10 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .bloque-agua { display: flex; align-items: center; gap: 6px; margin: 14px 0 0; font-variant-numeric: tabular-nums; }
 .bloque-agua .ic { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; }
 .bloque-agua .ic svg { width: 17px; height: 17px; }
-.accesos-registro { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; gap: 8px; margin: 0 0 14px; }
+.accesos-registro { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; margin: 0 0 14px; }
+.accesos-registro .camara-magica { grid-column: 1 / -1; justify-content: flex-start; text-align: left; padding: 10px 14px; }
+.accesos-registro .camara-magica span { display: grid; gap: 1px; }
+.accesos-registro .camara-magica small { font-weight: 500; color: var(--tenue); }
 .accesos-registro .btn { min-height: 48px; display: inline-flex; align-items: center; justify-content: center;
   gap: 6px; text-decoration: none; padding: 10px 6px; }
 .accesos-registro .btn svg { width: 19px; height: 19px; flex: none; }
@@ -1887,3 +1890,18 @@ details.plegable[open] > summary { margin-bottom: 10px; }
   .peso-rapido-card .peso-rapido { grid-template-columns: 1fr; }
   .chip.habitual { width: 100%; }
 }
+/* Fase K: decisión diaria. Tipo de serie tocable y objetivo visible en la
+   tabla; frescura por músculo; tipo de día en el Diario. */
+.series td:first-child { width: 92px; }
+.tipo-serie { min-height: 44px; padding: 4px 8px; border: 1px solid var(--borde); border-radius: 10px;
+  background: transparent; color: var(--texto); font: inherit; font-size: .85rem; font-weight: 800; cursor: pointer; }
+.tipo-serie:focus-visible { outline: 3px solid color-mix(in srgb, var(--acento) 45%, transparent); outline-offset: 2px; }
+tr.tipo-calentamiento .tipo-serie { color: var(--tenue); border-style: dashed; }
+tr.tipo-descendente .tipo-serie, tr.tipo-fallo .tipo-serie { border-color: var(--acento); color: var(--acento); }
+.objetivo-serie { display: block; margin-top: 2px; color: var(--tenue); font-size: .72rem; font-weight: 600;
+  font-variant-numeric: tabular-nums; }
+.sugerencia-serie { margin: 6px 0 0; font-size: .88rem; }
+.nota-tipos { margin: 4px 0 0; font-size: .78rem; }
+.frescura-linea { margin: 0 0 10px; font-size: .82rem; }
+.tipo-dia { align-items: center; gap: 8px; margin: 0 0 12px; font-size: .9rem; }
+.tipo-dia .enlace { min-height: 44px; }

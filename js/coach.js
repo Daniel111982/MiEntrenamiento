@@ -595,6 +595,13 @@ export function preguntasSugeridas(ctx) {
 // Un vaso del diario son 250 ml, igual que en la pantalla de Hidratación.
 const VASO_ML_COACH = 250;
 const COMIDA_NOMBRES = { desayuno: 'desayuno', comida: 'comida', snack: 'snack', cena: 'cena' };
+// Franja siguiente según la hora (fase K): a dónde iría lo que añadas ahora.
+export function comidaSiguiente(hora = new Date().getHours()) {
+  if (hora < 11) return 'desayuno';
+  if (hora < 16) return 'comida';
+  if (hora < 20) return 'snack';
+  return 'cena';
+}
 const NUTRIENTES_COACH = [
   { k: 'prot', meta: 'protG', nombre: 'proteína', uni: 'g', umbral: 5, icono: '🥩' },
   { k: 'carbs', meta: 'carbsG', nombre: 'hidratos', uni: 'g', umbral: 15, icono: '🍚' },
@@ -646,6 +653,8 @@ function opcionesNutri(d, nutrient, { comida = null, max = 2 } = {}) {
       nombre: x.nombre,
       detalle: `~${n0(x[nutrient.k])} ${nutrient.uni} por ración habitual${x.gramos ? ` (~${x.gramos} g)` : ''}`,
       href: d.recetas.some(r => r.id === x.id) ? `#nutricion/receta/${x.id}` : '#nutricion',
+      // Fase K: botón para añadirlo al diario de hoy (nada se añade solo).
+      accion: x.id ? { tipo: 'diarioAnadir', comida: comida || comidaSiguiente(), entradaTipo: x.tipo === 'receta' || d.recetas.some(r => r.id === x.id) ? 'receta' : 'alimento', id: x.id, gramos: x.gramos || null, nombre: x.nombre } : null,
     }));
   alimentos.forEach(x => vistos.add(x.nombre));
 
@@ -661,6 +670,7 @@ function opcionesNutri(d, nutrient, { comida = null, max = 2 } = {}) {
       nombre: r.nombre,
       detalle: `${n0(total.kcal)} kcal · ${n0(total[nutrient.k])} ${nutrient.uni} por ración`,
       href: `#nutricion/receta/${r.id}`,
+      accion: { tipo: 'diarioAnadir', comida: comida || comidaSiguiente(), entradaTipo: 'receta', id: r.id, racion: 1, nombre: r.nombre },
     }));
   return { alimentos, recetas };
 }
@@ -669,7 +679,8 @@ function opcionesNutriHTML(opciones) {
   const filas = [...(opciones?.alimentos || []), ...(opciones?.recetas || [])].slice(0, 4);
   if (!filas.length) return '';
   return `<ul class="ciencia-puntos">${filas.map(o =>
-    `<li>${o.href ? `<a href="${esc(o.href)}">${esc(o.nombre)}</a>` : esc(o.nombre)} · ${esc(o.detalle)}</li>`).join('')}</ul>`;
+    `<li>${o.href ? `<a href="${esc(o.href)}">${esc(o.nombre)}</a>` : esc(o.nombre)} · ${esc(o.detalle)}${o.accion ? ` <button class="btn peq" data-a="coachAccion" data-acc="${esc(JSON.stringify(o.accion))}">Añadir al diario (${esc(COMIDA_NOMBRES[o.accion.comida] || o.accion.comida)})</button>` : ''}</li>`).join('')}</ul>
+  <p class="tenue">Nada se apunta solo: se añade a tu diario de hoy solo si pulsas el botón.</p>`;
 }
 
 function metasNutriTxt(d) {

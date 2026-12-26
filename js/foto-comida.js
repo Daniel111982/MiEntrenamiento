@@ -386,8 +386,9 @@ function renderPaso() {
   const acciones = (extra = '') => `<div class="botones fc-acciones">${extra}</div>`;
 
   if (ui.paso === 'elegir') {
-    api.modal(`<h2>📸 Analizar comida por foto</h2>
-      <p class="tenue">La imagen se procesa solo mientras dura el análisis: no se guarda en la app, no se sincroniza y se descarta al cancelar. La cámara se abre únicamente cuando pulsa el botón.</p>
+    api.modal(`<h2>📸 Cámara mágica</h2>
+      <p><b>Foto al plato y te estima las calorías</b> y los macros. Después revisas y corriges los alimentos y los gramos: nada se apunta en el Diario hasta que tú lo confirmas.</p>
+      <p class="tenue">La imagen se procesa solo mientras dura el análisis: no se guarda en la app, no se sincroniza y se descarta al cancelar. La cámara se abre únicamente cuando pulsas el botón.</p>
       ${error}
       ${acciones(`
         <button class="btn" data-fc-a="camara">📷 Abrir cámara</button>
@@ -417,13 +418,14 @@ function renderPaso() {
       <label class="fc-consent"><input type="checkbox" data-fc-a="consentir"${ui.consentido ? ' checked' : ''}>
         Autorizo enviar esta imagen a un servicio externo de IA para analizarla.</label>
       <p class="tenue">El análisis con IA estima los alimentos visibles y los gramos; después podrás corregirlos. Los totales se calculan con el catálogo y el motor de la app, no con la estimación de la IA.</p>
-      ${enLinea ? '' : '<p class="aviso">⚠️ Sin conexión: el análisis con IA requiere red. Puede identificar los alimentos a mano sin perder la foto todavía.</p>'}
+      ${enLinea ? '' : '<p class="aviso">⚠️ Sin conexión: el análisis con IA requiere red. Puedes identificar los alimentos a mano sin perder la foto todavía.</p>'}
+      ${ui.consentido ? '' : '<p class="tenue">Sin marcar la autorización no se envía nada: el botón de analizar queda apagado y puedes registrar los alimentos a mano.</p>'}
       ${error}
       ${acciones(`
-        <button class="btn" data-fc-a="analizar">Analizar con IA</button>
-        ${ui.sinVision ? '<button class="btn" data-fc-a="manual">Registrar los alimentos a mano</button>' : ''}
-        <button class="btn sec" data-fc-a="repetir">Repetir foto</button>
-        <button class="btn sec" data-fc-a="cancelar">Descartar y volver al Diario</button>`)}`);
+        <button class="btn" data-fc-a="analizar"${ui.consentido && enLinea && !ui.analizando ? '' : ' disabled'}>${ui.analizando ? 'Analizando tu plato…' : 'Analizar con IA'}</button>
+        <button class="btn sec" data-fc-a="manual"${ui.analizando ? ' disabled' : ''}>Registrar los alimentos a mano</button>
+        <button class="btn sec" data-fc-a="repetir"${ui.analizando ? ' disabled' : ''}>Repetir foto</button>
+        <button class="btn sec" data-fc-a="cancelar"${ui.analizando ? ' disabled' : ''}>Descartar y volver al Diario</button>`)}`);
     return;
   }
 
@@ -515,7 +517,7 @@ function actualizarTotales() {
 async function iniciarCamara() {
   if (!ui || ui.paso !== 'camara') return;
   if (!navigator.mediaDevices?.getUserMedia) {
-    ui.error = 'Este navegador no ofrece acceso a la cámara. Puede elegir una foto de la galería.';
+    ui.error = 'Este navegador no ofrece acceso a la cámara. Puedes elegir una foto de la galería.';
     ui.paso = 'elegir'; renderPaso(); return;
   }
   try {
@@ -566,20 +568,21 @@ function irAEditar() {
 }
 
 async function analizar() {
-  if (!ui || !ui.foto) return;
+  if (!ui || !ui.foto || ui.analizando) return;
   if (navigator.onLine === false) {
-    ui.error = 'Sin conexión: el análisis con IA requiere red. Puede identificar los alimentos a mano.';
+    ui.error = 'Sin conexión: el análisis con IA requiere red. Puedes identificar los alimentos a mano.';
     renderPaso(); return;
   }
   if (!ui.consentido) {
-    ui.error = 'Marque la autorización para enviar la imagen antes de analizarla.';
+    ui.error = 'Marca la autorización para enviar la imagen antes de analizarla. Sin marcarla no se ha enviado nada.';
     renderPaso(); return;
   }
   if (typeof api.analizarImagen !== 'function') {
     ui.sinVision = true;
-    ui.error = 'El servicio de visión de IA aún no está disponible. Puede registrar los alimentos a mano.';
+    ui.error = 'El servicio de visión de IA aún no está disponible. Puedes registrar los alimentos a mano.';
     renderPaso(); return;
   }
+  ui.analizando = true; ui.error = ''; renderPaso();
   try {
     // Validar que tenemos un blob válido
     if (!ui.foto?.blob || !(ui.foto.blob instanceof Blob) || ui.foto.blob.size === 0) {
@@ -653,9 +656,11 @@ async function analizar() {
       ui.borrador.ocultos = (ui.borrador.ocultos ? ui.borrador.ocultos + '. ' : '') + resultado.notasGenerales;
     }
 
+    ui.analizando = false;
     irAEditar();
   } catch (err) {
-    ui.error = err.message || 'No se ha podido analizar la imagen. Inténtelo de nuevo o registre los alimentos a mano.';
+    if (ui) ui.analizando = false;
+    ui.error = err.message || 'No se ha podido analizar la imagen. Inténtalo de nuevo o registra los alimentos a mano.';
     renderPaso();
   }
 }
@@ -664,9 +669,9 @@ function guardar() {
   if (!ui || ui.guardado) return;
   leerFormulario();
   const comida = ui.borrador.comida;
-  if (!COMIDAS[comida]) { ui.error = 'Elija una comida válida.'; renderPaso(); return; }
+  if (!COMIDAS[comida]) { ui.error = 'Elige una comida válida.'; renderPaso(); return; }
   if (!ui.borrador.ingredientes.some(i => i.alimentoId && numero(i.gramos))) {
-    ui.error = 'Necesita al menos un alimento del catálogo con gramos indicados. No se guardan cantidades desconocidas como cero.';
+    ui.error = 'Necesitas al menos un alimento del catálogo con gramos indicados. No se guardan cantidades desconocidas como cero.';
     renderPaso(); return;
   }
   let yaGuardado = false;
@@ -709,7 +714,7 @@ function registrarListeners() {
             if (ui.stream) { ui.stream.getTracks().forEach(t => t.stop()); ui.stream = null; }
             ui.error = ''; ui.paso = 'preview'; renderPaso();
           } catch (err) {
-            ui.error = err.message || 'No se ha podido capturar la foto. Inténtelo de nuevo.';
+            ui.error = err.message || 'No se ha podido capturar la foto. Inténtalo de nuevo.';
             renderPaso();
           }
         })();
@@ -809,7 +814,7 @@ export function abrirFotoComida({ comida = '', fecha = null } = {}) {
   limpiar();
   const hoy = api.hoy?.();
   ui = {
-    paso: 'elegir', foto: null, stream: null, video: null, consentido: false,
+    paso: 'elegir', foto: null, stream: null, video: null, consentido: false, analizando: false,
     sinVision: false, guardado: false, error: '', analisisId: crearAnalisisId(),
     borrador: {
       comida: COMIDAS[comida] ? comida : '', fecha: fecha || hoy || '',
