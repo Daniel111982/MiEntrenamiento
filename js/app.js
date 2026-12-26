@@ -89,7 +89,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.65'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.66'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -2734,14 +2734,17 @@ function mensajeBienvenidaCoach(ctx) {
 async function coachEnviar(texto) {
   const q = String(texto || '').trim();
   if (!q || ui.coachPensando) return;
-  // El borrador se conserva hasta que haya una respuesta real (o del motor
-  // local). Nunca se limpia al enviar: si la IA falla, el usuario no pierde
-  // lo que escribió y puede volver a intentarlo al recuperar la conexión.
-  guardarBorradorCoach(q);
+  // 2.66: el campo se limpia en cuanto se envía y el indicador de
+  // «pensando» sale al momento. Si algo falla, la pregunta vuelve al
+  // campo para reintentarla o corregirla: no se pierde.
+  guardarBorradorCoach('');
   ui.coachChat.push({ rol: 'usuario', texto: q });
+  ui.coachPensando = true;
+  const pintar = () => { if (ui.coachHoja && $('#modal')?.open) pintarCoachHoja(); else render(); };
+  pintar();
   // Fase J: recetas y alimentos completos para responder de nutrición;
   // si no están descargados y no hay conexión, responde con la base.
-  await cargarCatalogosAlimentos();
+  try { await cargarCatalogosAlimentos(); } catch { /* sin catálogos se responde con la base */ }
   const ctx = coachContexto();
   // La respuesta local se calcula una sola vez: sirve para decidir el
   // camino y como red de seguridad si la IA no puede responder.
@@ -2760,7 +2763,6 @@ async function coachEnviar(texto) {
   } catch { respuestaLocal = null; }
   // Con la hoja en contexto abierta se repinta solo la hoja; en la pantalla
   // de tu entrenador (o la nutricional) se re-renderiza como siempre.
-  const pintar = () => { if (ui.coachHoja && $('#modal')?.open) pintarCoachHoja(); else render(); };
   const terminar = añadir => {
     ui.coachChat.push(...añadir.filter(Boolean));
     estado.coachChat = ui.coachChat.slice(-60);
@@ -2781,13 +2783,14 @@ async function coachEnviar(texto) {
     if (motorCoach().tipo !== 'local' && respuestaLocal) {
       respuestaLocal = { ...respuestaLocal, texto: `${respuestaLocal.texto} (Respuesta sin IA: no has autorizado la asistencia con IA; puedes activarla en Perfil · Privacidad y protección de datos.)` };
     }
-    if (respuestaLocal) guardarBorradorCoach('');
+    if (!respuestaLocal) guardarBorradorCoach(q);
     terminar([respuestaLocal || errorLocal]);
     return;
   }
   // Sin red no se finge una respuesta del servicio: se dice claro y se
   // entrega solo la respuesta dla respuesta sin conexión, que sí funciona offline.
   if (navigator.onLine === false) {
+    guardarBorradorCoach(q);
     terminar([
       { rol: 'coach', error: true, texto: 'Sin conexión: la IA necesita Internet para generar una respuesta nueva. Tu texto se conserva y puedes reintentarlo al recuperar la red. Te respondo con la respuesta sin conexión.' },
       respuestaLocal || errorLocal,
@@ -2795,16 +2798,21 @@ async function coachEnviar(texto) {
     return;
   }
   const mensajes = ui.coachChat.filter(m => m.texto).map(m => ({ rol: m.rol, texto: m.texto }));
-  ui.coachPensando = true;
-  pintar();
-  const res = await chatear({ mensajes, contexto: resumenParaIA(ctx) });
+  let res;
+  try {
+    res = await chatear({ mensajes, contexto: resumenParaIA(ctx) });
+  } catch (e) {
+    res = { ok: false, error: e?.message || 'La IA no ha podido responder.' };
+  }
   if (res.ok) {
     guardarBorradorCoach('');
     terminar([{ rol: 'coach', texto: res.texto, fuente: res.fuente }]);
     return;
   }
-  // Fallo del servicio (429 de límite, clave inválida, 502…): se muestra el
-  // error tal cual y se etiqueta la respuesta local como local.
+  // Fallo del servicio (429 de límite, clave inválida, 502, espera
+  // agotada…): se muestra el error tal cual, la pregunta vuelve al campo
+  // para reintentarla y se etiqueta la respuesta local como local.
+  guardarBorradorCoach(q);
   terminar([
     { rol: 'coach', error: true, texto: `${res.error} No se ha generado una respuesta IA. Tu texto se conserva; te respondo con la respuesta sin conexión.` },
     respuestaLocal || errorLocal,
@@ -13963,8 +13971,8 @@ document.addEventListener('submit', async ev => {
   }
   if (ev.target.id === 'formCoach' || ev.target.id === 'formCoachHoja') {
     const q = String(f.get('q') || '');
-    // No se hace reset() aquí: coachEnviar() conserva el texto si la IA falla
-    // y solo lo borra cuando hay una respuesta real (o dla respuesta sin conexión).
+    // coachEnviar() limpia el campo al enviar y, si la IA falla, devuelve
+    // la pregunta al campo para reintentarla sin perderla.
     await coachEnviar(q);
     return;
   }

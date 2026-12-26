@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.65",
-  "swVersion": "dantal-v10.43",
+  "appVersion": "2.66",
+  "swVersion": "dantal-v10.44",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.66",
+      "swVersion": "dantal-v10.44",
+      "date": "2026-12-26",
+      "type": "fix",
+      "title": "Tu coach ya no se queda pensando",
+      "changes": [
+        "Al preguntar a tu coach, el campo se limpia en cuanto envías y el indicador de que está pensando aparece al momento.",
+        "La espera de la IA tiene límite: si el servidor tarda demasiado o falla, tu coach te lo dice con claridad, te responde con lo que sabe sin conexión y tu pregunta vuelve al campo para reintentarla, en vez de quedarse pensando para siempre.",
+        "Vale para la hoja de tu coach, su pantalla y el coach de nutrición: comparten la misma conversación y el mismo arreglo."
+      ]
+    },
     {
       "version": "2.65",
       "swVersion": "dantal-v10.43",

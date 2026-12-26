@@ -35,15 +35,28 @@ export const haySesionNube = () => Boolean(sesion?.access_token);
 // Petición genérica. `auth: false` para las rutas públicas (registro y acceso).
 // Si el access token ha caducado con la app abierta (401), refresca la
 // sesión una sola vez y reintenta la petición original con el token nuevo.
-async function peticionInterna(ruta, { metodo = 'GET', cuerpo, auth = true, cabeceras = {} } = {}) {
+async function peticionInterna(ruta, { metodo = 'GET', cuerpo, auth = true, cabeceras = {}, timeoutMs = 0 } = {}) {
   if (!nubeConfigurada()) throw new Error('La nube no está configurada todavía.');
   const h = { apikey: NUBE.anon, 'Content-Type': 'application/json', ...cabeceras };
   if (auth && sesion?.access_token) h.Authorization = `Bearer ${sesion.access_token}`;
-  const res = await fetch(`${NUBE.url}${ruta}`, {
-    method: metodo,
-    headers: h,
-    body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
-  });
+  // 2.66: espera con límite cuando se pide (coach IA): sin él, una red
+  // lenta dejaba el chat «pensando» para siempre y sin respuesta.
+  const ctrl = timeoutMs > 0 && typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const temporizador = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+  let res;
+  try {
+    res = await fetch(`${NUBE.url}${ruta}`, {
+      method: metodo,
+      headers: h,
+      body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+      ...(ctrl ? { signal: ctrl.signal } : {}),
+    });
+  } catch (e) {
+    if (e?.name === 'AbortError') throw new Error('La IA ha tardado demasiado en responder. Inténtalo de nuevo.');
+    throw e;
+  } finally {
+    if (temporizador) clearTimeout(temporizador);
+  }
   const texto = await res.text();
   let datos = null;
   try { datos = texto ? JSON.parse(texto) : null; } catch { datos = texto; }
@@ -63,7 +76,7 @@ function refrescarSesion() {
   // refresco para no invalidar el refresh token rotándolo en paralelo.
   if (!refrescoEnCurso) {
     refrescoEnCurso = peticionInterna('/auth/v1/token?grant_type=refresh_token', {
-      metodo: 'POST', auth: false,
+      metodo: 'POST', auth: false, timeoutMs: 15000,
       cuerpo: { refresh_token: sesion.refresh_token },
     }).then(d => { guardarSesion(d); return d; })
       .finally(() => { refrescoEnCurso = null; });
@@ -201,7 +214,7 @@ export async function consultarCoachIA({ mensajes = [], contexto = '' } = {}) {
     }));
   if (!historial.length) throw new Error('No hay nada que preguntar.');
   const res = await peticion('/functions/v1/coach-ia', {
-    metodo: 'POST',
+    metodo: 'POST', timeoutMs: 60000,
     cuerpo: { mensajes: historial, contexto: String(contexto || '').slice(0, 6000) },
   });
   if (!res?.texto) throw new Error(res?.error || 'El servidor de IA no ha devuelto respuesta.');
@@ -223,7 +236,7 @@ export async function analizarImagenComida(dataUrl) {
   }
   console.log('[nube.js] enviando imagen a coach-ia: MIME=' + m[1] + ', base64 length=' + m[2].length);
   const res = await peticion('/functions/v1/coach-ia', {
-    metodo: 'POST',
+    metodo: 'POST', timeoutMs: 60000,
     cuerpo: { imagen: dataUrl },
   });
   if (!res || !Array.isArray(res.alimentos)) {

@@ -222,7 +222,16 @@ export async function chatear({ mensajes, contexto = '', cfg = leerConfig() } = 
   let errorServidor = '';
   if (haySesionNube()) {
     try {
-      const texto = await consultarCoachIA({ mensajes: msgs, contexto });
+      // 2.66: aunque la petición ya lleva su límite, esta red garantiza
+      // que chatear() siempre vuelve y el chat nunca se queda colgado.
+      let temporizador;
+      const texto = await Promise.race([
+        consultarCoachIA({ mensajes: msgs, contexto }),
+        new Promise((_, rechazar) => {
+          temporizador = setTimeout(
+            () => rechazar(new Error('La IA ha tardado demasiado en responder. Inténtalo de nuevo.')), 65000);
+        }),
+      ]).finally(() => clearTimeout(temporizador));
       return { ok: true, texto, fuente: 'servidor' };
     } catch (e) {
       errorServidor = /failed to fetch|networkerror/i.test(e?.message || '')

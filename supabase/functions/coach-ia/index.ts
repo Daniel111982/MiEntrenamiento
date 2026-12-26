@@ -104,6 +104,8 @@
    ];
  }
 
+ // 2.66: espera con límite; sin él la función podía quedarse colgada
+ // esperando a Gemini y el chat del móvil «pensando» para siempre.
  async function llamarGemini(clave: string, modelo: string, systemInstruction: string, contents: unknown, maxOutputTokens: number): Promise<Response> {
    return fetch(
      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent?key=${encodeURIComponent(clave)}`,
@@ -115,6 +117,7 @@
          contents,
          generationConfig: { maxOutputTokens, temperature: 0.3 },
        }),
+       signal: AbortSignal.timeout(20000),
      },
    );
  }
@@ -135,6 +138,7 @@
      // Verificamos el token contra Supabase además del verify_jwt del gateway.
      const quien = await fetch(`${url}/auth/v1/user`, {
        headers: { apikey: anon, Authorization: `Bearer ${token}` },
+       signal: AbortSignal.timeout(10000),
      });
      if (!quien.ok) return json({ error: 'La sesión ha caducado. Vuelve a entrar.' }, 401);
 
@@ -157,6 +161,7 @@
          method: 'POST',
          headers: { apikey: anon, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
          body: JSON.stringify({ p_limite: 10 }),
+        signal: AbortSignal.timeout(10000),
        });
        if (!uso.ok) return json({ error: await textoError(uso) }, 429);
 
@@ -177,7 +182,12 @@
        let respuesta: Response | null = null;
        let ultimoError = '';
        for (const modelo of [...new Set(modelos)]) {
-         respuesta = await llamarGemini(clave, modelo, sistema, contents, 1500);
+         try {
+          respuesta = await llamarGemini(clave, modelo, sistema, contents, 1500);
+        } catch {
+          ultimoError = 'La IA ha tardado demasiado en responder. Inténtalo de nuevo.';
+          break;
+        }
          if (respuesta.ok) break;
          ultimoError = await textoError(respuesta);
          const modeloNoExiste = respuesta.status === 404 || /model|not found|no encontrado/i.test(ultimoError);
@@ -250,6 +260,7 @@
          'Content-Type': 'application/json',
        },
        body: JSON.stringify({ p_limite: 25 }),
+      signal: AbortSignal.timeout(10000),
      });
      if (!uso.ok) return json({ error: await textoError(uso) }, 429);
 
@@ -258,7 +269,12 @@
      let respuesta: Response | null = null;
      let ultimoError = '';
      for (const modelo of [...new Set(modelos)]) {
-       respuesta = await llamarGemini(clave, modelo, sistema, mensajes, 600);
+       try {
+        respuesta = await llamarGemini(clave, modelo, sistema, mensajes, 600);
+      } catch {
+        ultimoError = 'La IA ha tardado demasiado en responder. Inténtalo de nuevo.';
+        break;
+      }
        if (respuesta.ok) break;
        ultimoError = await textoError(respuesta);
        const modeloNoExiste = respuesta.status === 404 || /model|not found|no encontrado/i.test(ultimoError);
