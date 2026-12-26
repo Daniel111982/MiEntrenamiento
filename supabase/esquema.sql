@@ -26,6 +26,8 @@ create table if not exists public.perfiles (
   beta_expira    date,                       -- vacío = sin límite
   plan           text not null default 'gratis',   -- gratis | premium
   premium_hasta  timestamptz,
+  politica_version     text,                       -- aceptación al registrarse (ver esquema-politica-registro.sql)
+  politica_aceptada_en timestamptz,
   creado         timestamptz not null default now(),
   actualizado    timestamptz not null default now()
 );
@@ -102,6 +104,8 @@ begin
     new.beta_etiqueta := old.beta_etiqueta;
     new.beta_inicio   := old.beta_inicio;
     new.beta_expira   := old.beta_expira;
+    new.politica_version     := old.politica_version;
+    new.politica_aceptada_en := old.politica_aceptada_en;
   end if;
   new.actualizado := now();
   return new;

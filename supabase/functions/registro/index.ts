@@ -6,10 +6,21 @@
 // - Si falta el pepper, el registro beta se rechaza de forma segura.
 // - No confía en metadatos/permisos enviados por el cliente.
 // - No expone SUPABASE_SERVICE_ROLE_KEY ni BETA_CODIGO_PEPPER.
+// - Exige la aceptación de la política de privacidad vigente y la guarda
+//   junto a la cuenta (perfiles.politica_version / politica_aceptada_en,
+//   vía RPC server-only guardar_aceptacion_politica). Sin aceptación
+//   vigente no se crea la cuenta. Requiere haber ejecutado antes
+//   supabase/esquema-politica-registro.sql en el proyecto.
 //
-// NOTA: No desplegada. Revisión local. Antes de producción: configurar
-// Auth (signup público, confirmación, SMTP) y secretos de servidor.
+// NOTA: código listo en el repo; despliegue pendiente en Supabase
+// (primero el SQL, después desplegar esta función tal cual).
 // =====================================================================
+
+// Versión vigente de la política de privacidad. Debe coincidir con
+// POLITICA.version de js/rgpd.js: al publicar una política nueva hay que
+// actualizar ambas y redesplegar esta función, o el registro rechazará
+// la aceptación de la versión nueva.
+const POLITICA_VERSION_VIGENTE = '1.4';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -54,6 +65,37 @@ function normalizarCodigo(valor: unknown): string {
     .toUpperCase()
     .replace(/[^A-Z0-9]+/g, '')
     .trim();
+}
+
+type PoliticaValidacion =
+  | { ok: true; version: string }
+  | { ok: false; error: string };
+
+// La aceptación debe venir explícita y ser de la versión vigente.
+// La fecha que manda el cliente no se persiste: se guarda la hora del
+// servidor al crear la cuenta, que es la que acredita el registro.
+function validarPolitica(valor: unknown): PoliticaValidacion {
+  if (!valor || typeof valor !== 'object' || Array.isArray(valor)) {
+    return {
+      ok: false,
+      error: 'Para crear la cuenta tienes que aceptar la política de privacidad vigente. Actualiza la app e inténtalo de nuevo.',
+    };
+  }
+  const politica = valor as Record<string, unknown>;
+  if (politica.aceptada !== true) {
+    return {
+      ok: false,
+      error: 'Para crear la cuenta tienes que aceptar la política de privacidad.',
+    };
+  }
+  const version = String(politica.version ?? '').trim();
+  if (version !== POLITICA_VERSION_VIGENTE) {
+    return {
+      ok: false,
+      error: `La política aceptada no es la vigente (v${POLITICA_VERSION_VIGENTE}). Actualiza la app, lee la política actual y acéptala para crear la cuenta.`,
+    };
+  }
+  return { ok: true, version };
 }
 
 function etiquetaDuracion(dias: number): string {
@@ -328,6 +370,45 @@ async function activarBetaRegistro(params: {
   return { ok: false, reason: 'invalid' };
 }
 
+// Guarda la aceptación junto a la cuenta (perfiles) mediante la RPC
+// server-only de esquema-politica-registro.sql. El perfil lo crea un
+// trigger al insertar en auth.users y puede tardar un instante: se
+// reintenta igual que la activación beta.
+async function guardarAceptacionPolitica(params: {
+  supabaseUrl: string;
+  serviceKey: string;
+  userId: string;
+  version: string;
+}): Promise<{ ok: true; fecha: string } | { ok: false }> {
+  for (let intento = 0; intento < 5; intento++) {
+    try {
+      const res = await fetch(`${params.supabaseUrl}/rest/v1/rpc/guardar_aceptacion_politica`, {
+        method: 'POST',
+        headers: {
+          apikey: params.serviceKey,
+          Authorization: `Bearer ${params.serviceKey}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ p_usuario: params.userId, p_version: params.version }),
+      });
+      if (res.ok) {
+        const data = await res.json().catch(() => null);
+        return { ok: true, fecha: String(data?.politica_aceptada_en || new Date().toISOString()) };
+      }
+      const texto = await res.text().catch(() => '');
+      if (texto.toLowerCase().includes('no existe el perfil') && intento < 4) {
+        await new Promise((r) => setTimeout(r, 250 * (intento + 1)));
+        continue;
+      }
+      return { ok: false };
+    } catch {
+      return { ok: false };
+    }
+  }
+  return { ok: false };
+}
+
 async function borrarUsuarioAuth(supabaseUrl: string, serviceKey: string, userId: string): Promise<void> {
   try {
     await fetch(`${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
@@ -358,6 +439,10 @@ Deno.serve(async (req) => {
   if (!nombre || nombre.length < 2) return json({ ok: false, error: 'Indica un nombre válido.' }, 400);
   if (!emailValido(email)) return json({ ok: false, error: 'Indica un correo válido.' }, 400);
   if (password.length < 8 || password.length > 72) return json({ ok: false, error: 'La contraseña debe tener al menos 8 caracteres.' }, 400);
+
+  // Sin aceptación de la política vigente no hay cuenta (también en beta).
+  const politica = validarPolitica(body?.politica);
+  if (!politica.ok) return json({ ok: false, error: politica.error }, 400);
 
   // Comportamiento real de Auth: si el proyecto confirma automáticamente los
   // correos, la cuenta se crea ya confirmada y no se promete ningún envío.
@@ -395,6 +480,19 @@ Deno.serve(async (req) => {
     return json({ ok: false, error: 'No se ha podido completar el registro.' }, 400);
   }
 
+  // La aceptación queda guardada junto a la cuenta antes de seguir; si no
+  // se puede guardar, no queda cuenta creada sin su registro.
+  const aceptacion = await guardarAceptacionPolitica({
+    supabaseUrl, serviceKey, userId: creado.userId, version: politica.version,
+  });
+  if (!aceptacion.ok) {
+    await borrarUsuarioAuth(supabaseUrl, serviceKey, creado.userId);
+    return json({
+      ok: false,
+      error: 'No se ha podido guardar la aceptación de la política. Inténtalo de nuevo más tarde.',
+    }, 503);
+  }
+
   // Solo se informa de "revisa tu correo" después de que Auth acepte el envío.
   if (!auth.mailerAutoconfirm) {
     const enviado = await enviarConfirmacion(supabaseUrl, serviceKey, email);
@@ -422,5 +520,6 @@ Deno.serve(async (req) => {
     modo: beta && beta.ok ? 'beta' : 'normal',
     requiresEmailConfirmation: !auth.mailerAutoconfirm,
     beta: beta && beta.ok ? { dias: beta.dias, etiqueta: beta.etiqueta, expira: beta.expira } : null,
+    politica: { version: politica.version, aceptada: true, fecha: aceptacion.fecha },
   }, 201);
 });
