@@ -95,6 +95,13 @@ if (conocidos.length !== ids.length) {
   const faltan = [...ids].filter(id => !MAPA[id]);
   console.log('Sin GIF asignado:', faltan.join(', '));
 }
+// El mapa revisado a mano quedó atrás respecto al catálogo (228) y a
+// js/gifs.js (192 asignados): regenerar ahora borraría GIFs válidos.
+// Hasta poner MAPA al día, el script se detiene sin escribir nada.
+if (conocidos.length < ids.size * 0.9) {
+  console.error(`MAPA desactualizado: ${conocidos.length} asignados para ${ids.size} ejercicios. No se escribe js/gifs.js.`);
+  process.exit(1);
+}
 
 const resultados = await Promise.all(conocidos.map(async id => {
   const r = await fetch(BASE + MAPA[id], { method: 'HEAD' });

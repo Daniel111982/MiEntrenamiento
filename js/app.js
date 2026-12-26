@@ -41,7 +41,7 @@ import {
   resumenPlan, resumenHechas, ritmosDe, facilDesdeMarca, marcasDesde, leerTiempo, fmtRitmo, fmtTiempo, fmtKm,
 } from './carrera.js';
 import {
-  generarCodigo, leerCodigo, sumarDiasIso, estaCaducada, diasRestantes, etiquetaDuracion,
+  leerCodigo, sumarDiasIso, estaCaducada, diasRestantes, etiquetaDuracion,
 } from './beta.js';
 import {
   nubeConfigurada, usuarioNube, haySesionNube, registrarNube, entrarNube, refrescarNube, salirNube,
@@ -86,7 +86,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.51'; // versión de la app (ver VERSIONES/HISTORIAL.md)
+const APP_VERSION = '2.52'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -125,8 +125,11 @@ const recordatoriosCorporalesDef = () => ({
 });
 // `objetivos` vive DENTRO de estado.nutricion: no es un modelo paralelo.
 // { valores, origen, grasaPct, aceptadoEn } · origen: calculado | manual | aceptado.
+// Sin declarar sexo, edad, altura o actividad no hay metas que calcular:
+// desconocido es null («sin dato»), nunca un defecto disfrazado de dato
+// propio. Los datos ya guardados por cada usuario se conservan tal cual.
 const NUTRICION_DEF = {
-  sexo: 'hombre', edad: 30, altura: 175, peso: null, actividad: 'moderado',
+  sexo: null, edad: null, altura: null, peso: null, actividad: null,
   objetivo: 'mantener', adaptativo: true, kcalManual: null, objetivos: null,
   adaptacion: adaptacionVacia(),
 };
@@ -1278,7 +1281,9 @@ function metasAutoNutricion(n = estado.nutricion) {
   const cm = Number(n?.altura) || 0;
   const edad = Number(n?.edad) || 0;
   if (!peso || !cm || !edad) return null;
-  const act = ACTIVIDADES[n.actividad] || ACTIVIDADES.moderado;
+  if (n?.sexo !== 'hombre' && n?.sexo !== 'mujer') return null;
+  const act = ACTIVIDADES[n.actividad];
+  if (!act) return null;
   const obj = OBJETIVOS_NUTRI[n.objetivo] || OBJETIVOS_NUTRI.mantener;
   const bmr = 10 * peso + 6.25 * cm - 5 * edad + (n.sexo === 'mujer' ? -161 : 5);
   const tdee = bmr * act.factor;
@@ -1420,7 +1425,7 @@ function generarPropuestaAdaptacion() {
   const n = estado.nutricion || {};
   const m = metasNutricion(n);
   if (!m) {
-    return { ok: false, motivo: 'Faltan peso, altura o edad en el perfil. Sin esos datos no se calcula ninguna propuesta.' };
+    return { ok: false, motivo: 'Faltan datos del perfil (sexo, edad, altura, peso o actividad). Sin declararlos no se calcula ninguna propuesta.' };
   }
   const manual = CAMPOS_META.some(c => (m.objetivos?.origen?.[c] === 'manual')
     || (c === 'kcal' && Number(n.kcalManual) > 0 && !m.objetivos?.origen?.kcal));
@@ -2781,9 +2786,9 @@ function segRendimiento() {
   const ids = ejerciciosEntrenados();
   ui.fuerzaSel = ids.includes(ui.fuerzaSel) ? ui.fuerzaSel : ids[0] || null;
   const activas = semanas.filter(s => s.sesiones > 0);
-  const media = activas.length ? Math.round(activas.reduce((t, s) => t + s.kg, 0) / activas.length) : 0;
+  const media = activas.length ? Math.round(activas.reduce((t, s) => t + s.kg, 0) / activas.length) : null;
   const sesiones8 = semanas.reduce((t, s) => t + s.sesiones, 0);
-  const recActual = dias[dias.length - 1]?.pct ?? 100;
+  const recActual = hist.length ? (dias[dias.length - 1]?.pct ?? null) : null;
   const selector = ids.length
     ? `<select id="fuerzaSel" data-a="selFuerza" aria-label="Ejercicio">${ids.map(id =>
         `<option value="${esc(id)}" ${id === ui.fuerzaSel ? 'selected' : ''}>${esc(nombreEj(id))}</option>`).join('')}</select>`
@@ -2792,9 +2797,9 @@ function segRendimiento() {
     titulo: 'Rendimiento', padre: 'seguimiento', sub: 'Evoluciona · Fuerza',
     cuerpo: `${cabeceraEvoluciona('fuerza', 'seguimiento/rendimiento')}
       <div class="tiles cuatro">
-        ${tile('📦', fmtNum(media), 'kg/semana (media)', 'verde')}
+        ${tile('📦', media == null ? '—' : fmtNum(media), 'kg/semana (media)', 'verde')}
         ${tile('🏋️', sesiones8, 'sesiones · 8 semanas', 'azul')}
-        ${tile('💤', `${recActual}%`, 'recuperación media', 'violeta')}
+        ${tile('💤', recActual == null ? '—' : `${recActual}%`, 'recuperación media', 'violeta')}
         ${tile('🔥', racha(hist), 'semanas seguidas', 'naranja')}
       </div>
       <div class="tarjeta">
@@ -2832,8 +2837,8 @@ function segActividad() {
       </div>
       <div class="tiles">
         ${tile('🏋️', delMes.length, 'sesiones este mes', 'azul')}
-        ${tile('⏱', fmtNum(delMes.reduce((t, { h }) => t + h.duracion, 0) / 60), 'minutos', 'violeta')}
-        ${tile('📦', fmtNum(delMes.reduce((t, { h }) => t + volumenSesion(h), 0)), 'kg movidos', 'verde')}
+        ${tile('⏱', delMes.length ? fmtNum(delMes.reduce((t, { h }) => t + h.duracion, 0) / 60) : '—', 'minutos', 'violeta')}
+        ${tile('📦', delMes.length ? fmtNum(delMes.reduce((t, { h }) => t + volumenSesion(h), 0)) : '—', 'kg movidos', 'verde')}
       </div>
       ${delMes.length ? `<div class="celdas">${delMes.reverse().map(({ h, i }) => celda(`historial/${i}`, '🏋️', esc(h.nombre), `${fmtCorta(h.fecha)} · ${Math.round(h.duracion / 60)} min`, 'azul', `${fmtNum(volumenSesion(h))} kg`)).join('')}</div>`
         : '<p class="tenue centro">No hay sesiones este mes.</p>'}
@@ -3351,14 +3356,22 @@ const actividadPorDias = d => d <= 3 ? 'ligero' : d <= 5 ? 'moderado' : d <= 6 ?
 function nutricionDeForm(f) {
   const actividad = String(f.get('actividad') || '');
   const objetivo = String(f.get('objetivo') || '');
+  const numONulo = v => {
+    const t = String(v ?? '').trim();
+    const n = Number(t);
+    return t !== '' && Number.isFinite(n) && n > 0 ? n : null;
+  };
   return {
-    sexo: f.get('sexo') === 'mujer' ? 'mujer' : 'hombre',
-    edad: Number(f.get('edad')) || 0,
-    altura: Number(f.get('altura')) || 0,
+    sexo: ['hombre', 'mujer'].includes(f.get('sexo')) ? f.get('sexo') : null,
+    edad: numONulo(f.get('edad')),
+    altura: numONulo(f.get('altura')),
     peso: String(f.get('peso') || '').trim() === '' ? null : Number(f.get('peso')),
-    actividad: ACTIVIDADES[actividad] ? actividad : 'moderado',
+    actividad: ACTIVIDADES[actividad] ? actividad : null,
     objetivo: OBJETIVOS_NUTRI[objetivo] ? objetivo : 'mantener',
-    adaptativo: f.has('adaptativo'),
+    // El alta no pregunta por el ajuste adaptativo: no se desactiva en
+    // silencio por la ausencia del checkbox (solo manda si el formulario
+    // de nutrición lo incluye, marcado con adaptativoPresente).
+    adaptativo: f.has('adaptativoPresente') ? f.has('adaptativo') : true,
     kcalManual: String(f.get('kcalManual') || '').trim() === '' ? null : Number(f.get('kcalManual')),
   };
 }
@@ -3457,15 +3470,17 @@ function formNutricionHTML() {
   return `<form id="formNutricion" class="tarjeta" novalidate>
     <div class="nutri-grid">
       <label class="campo">Sexo<select name="sexo" data-a="nutricion">
+        <option value="" ${!n.sexo ? 'selected' : ''}>Sin declarar</option>
         <option value="hombre" ${n.sexo === 'hombre' ? 'selected' : ''}>Hombre</option>
         <option value="mujer" ${n.sexo === 'mujer' ? 'selected' : ''}>Mujer</option>
       </select></label>
-      <label class="campo">Edad<input type="number" name="edad" inputmode="numeric" min="14" max="100" value="${n.edad || 30}" data-a="nutricion"></label>
-      <label class="campo">Altura (cm)<input type="number" name="altura" inputmode="numeric" min="120" max="230" value="${n.altura || 175}" data-a="nutricion"></label>
+      <label class="campo">Edad<input type="number" name="edad" inputmode="numeric" min="14" max="100" value="${n.edad ?? ''}" placeholder="—" data-a="nutricion"></label>
+      <label class="campo">Altura (cm)<input type="number" name="altura" inputmode="numeric" min="120" max="230" value="${n.altura ?? ''}" placeholder="—" data-a="nutricion"></label>
       <label class="campo">Peso (kg)<input type="number" name="peso" inputmode="decimal" step="0.1" min="30" max="400" value="${peso}" placeholder="—" data-a="nutricion"></label>
     </div>
     <div class="nutri-grid">
       <label class="campo">Actividad<select name="actividad" data-a="nutricion">
+        <option value="" ${!n.actividad ? 'selected' : ''}>Sin declarar</option>
         ${Object.entries(ACTIVIDADES).map(([k, a]) => `<option value="${k}" ${n.actividad === k ? 'selected' : ''}>${a.nombre} · ${a.desc}</option>`).join('')}
       </select></label>
       <label class="campo">Objetivo<select name="objetivo" data-a="nutricion">
@@ -3473,7 +3488,7 @@ function formNutricionHTML() {
       </select></label>
     </div>
     <div class="nutri-grid">
-      <label class="chip"><input type="checkbox" name="adaptativo" data-a="nutricion" ${n.adaptativo !== false ? 'checked' : ''}> 🔁 Ajustar según mi evolución</label>
+      <label class="chip"><input type="hidden" name="adaptativoPresente" value="1"><input type="checkbox" name="adaptativo" data-a="nutricion" ${n.adaptativo !== false ? 'checked' : ''}> 🔁 Ajustar según mi evolución</label>
       <label class="campo">Objetivo fijo (kcal, opcional)<input type="number" name="kcalManual" inputmode="numeric" min="1200" max="5000" step="50" value="${n.kcalManual || ''}" placeholder="—" data-a="nutricion"></label>
     </div>
     <p class="tenue" id="nutriPesoNota">${notaPesoHTML(n, ult)}</p>
@@ -3502,7 +3517,7 @@ function actualizarNutricion() {
   if (nota) nota.innerHTML = notaPesoHTML(n, ult);
   const m = metasNutricion(n);
   if (!m) {
-    cont.innerHTML = '<div class="tarjeta"><p class="tenue centro">Completa peso, altura y edad para ver el cálculo.</p></div>';
+    cont.innerHTML = `<div class="tarjeta"><p class="tenue centro">Sin dato: falta declarar <b>${esc(datosNutricionFaltantes(n).join(', ') || 'datos del perfil')}</b> para ver el cálculo. No se inventa ninguna cifra.</p></div>`;
     return;
   }
   const { bmr, tdee, kcal, protMin, protMax, protG, grasaG, carbsG, fibraG, imc, act, obj } = m;
@@ -3592,9 +3607,11 @@ function datosNutricionFaltantes(n = estado.nutricion) {
   const ult = ultimoPeso();
   const peso = n?.peso != null && String(n.peso).trim() !== '' ? n.peso : ult?.v;
   const faltan = [];
+  if (n?.sexo !== 'hombre' && n?.sexo !== 'mujer') faltan.push('sexo');
   if (!numero(n?.edad, { min: 14, max: 100 }).ok) faltan.push('edad');
   if (!numero(n?.altura, { min: 120, max: 230 }).ok) faltan.push('altura');
   if (!numero(peso, { min: 30, max: 400 }).ok) faltan.push('peso');
+  if (!ACTIVIDADES[n?.actividad]) faltan.push('actividad');
   return faltan;
 }
 
@@ -3677,7 +3694,7 @@ function formObjetivosHTML() {
     const c = META_CONFIG[campo];
     return `<label class="campo">${ETIQUETAS_META[campo]} ${origenChipHTML(origen[campo])}
         <input type="number" data-a="objetivo" data-c="${campo}" inputmode="${campo === 'kcal' ? 'numeric' : 'decimal'}"
-          min="${c.min}" max="${c.max}" step="${c.step}" value="${valores[campo] ?? ''}" placeholder="automático">
+          min="${c.min}" max="${c.max}" step="${c.step}" value="${valores[campo] ?? ''}" placeholder="${m ? 'automático' : 'sin dato'}">
         <small class="tenue">${c.unidad}</small></label>`;
   }).join('')}
     </div>
@@ -3747,7 +3764,7 @@ function actualizarObjetivos() {
 
 function guardarObjetivos() {
   const auto = metasAutoNutricion();
-  if (!auto) { toast('Completa peso, altura y edad antes de guardar objetivos.'); return; }
+  if (!auto) { toast(`Completa tu perfil antes de guardar objetivos: falta ${datosNutricionFaltantes().join(', ') || 'datos del perfil'}.`); return; }
   const { overrides, avisos } = objetivosDelFormulario();
   if (avisos.length) { toast(avisos[0]); return; }
   const pct = grasaPctDe(overrides, auto);
@@ -3978,7 +3995,7 @@ function contextoNutricionalCoach() {
   // que falte nada: solo se pide el dato.
   const sugerencias = [];
   if (!metas) {
-    sugerencias.push({ icono: '🎯', titulo: 'Faltan datos para comparar', texto: 'Añade peso, altura y edad en Objetivos para calcular metas estimadas.', motivo: 'Sin esos datos no hay una referencia fiable.' });
+    sugerencias.push({ icono: '🎯', titulo: 'Faltan datos para comparar', texto: 'Declara sexo, edad, altura, peso y actividad en Objetivos para calcular metas estimadas.', motivo: 'Sin esos datos no hay una referencia fiable.' });
   } else if (!registradoHoy) {
     sugerencias.push({ icono: '📝', titulo: 'Hoy aún sin registros', texto: 'No puedo decir qué te falta hoy: un día sin anotaciones no es consumo cero.', motivo: 'Las comparaciones se hacen solo con entradas reales del diario.' });
   } else {
@@ -4143,7 +4160,7 @@ function bloqueMacrosHTML(consumo, metas, fecha, aguaMl = 0, aguaMeta = 0, conDa
       ${barraMacroNutre('Fibra', consumo.fibra, metas?.fibraG, 'fibra', vista, conDato)}
     </div>
     ${miniSemanaNutri(fecha, metas, consumo, conDato)}
-    <p class="tenue bloque-agua"><span class="ic azul">${ICONO_GOTA}</span> ${(aguaMl / 1000).toFixed(2)} L ${aguaMeta ? `de ${(aguaMeta / 1000).toFixed(1)} L` : 'registrados'} · <a class="enlace" href="#nutricion/hidratacion">Registrar agua</a></p>
+    <p class="tenue bloque-agua"><span class="ic azul">${ICONO_GOTA}</span> ${aguaMl || aguaMeta ? `${(aguaMl / 1000).toFixed(2)} L ${aguaMeta ? `de ${(aguaMeta / 1000).toFixed(1)} L` : 'registrados'}` : 'sin agua registrada'} · <a class="enlace" href="#nutricion/hidratacion">Registrar agua</a></p>
   </section>`;
 }
 // Comida sugerida según la hora para el registro rápido del Diario; el
@@ -4441,7 +4458,7 @@ function nutricionInforme() {
           <b>${ui.informeNutriOffset ? `${esc(per.etiqueta)} del ${fmtCorta(desde)}` : `Este ${esc((per.etiqueta || 'semanal').toLowerCase())}`}</b>
           <button class="icono" data-a="informeNutriMover" data-d="1" aria-label="Periodo siguiente">›</button>
         </div>`}
-        <p class="tenue">${esc(per.etiqueta || 'Semanal')}: ${fmtCorta(desde)} – ${fmtCorta(hasta)} · ${per.dias || 0} día(s). ${comparacion.disponible
+        <p class="tenue">${esc(per.etiqueta || 'Semanal')}: ${fmtCorta(desde)} – ${fmtCorta(hasta)} · ${per.dias || '—'} día(s). ${comparacion.disponible
     ? comparacion.suficiente ? 'Hay registros suficientes para comparar con el periodo anterior.'
       : `Comparativa orientativa: ${esc((comparacion.motivos || []).join('. '))}.`
     : 'Todavía no hay registros en el periodo anterior para comparar.'}</p>
@@ -4452,12 +4469,12 @@ function nutricionInforme() {
       ${!inf.diasRegistrados && (inf.alimentos.diasConRegistros || supInf.diasConRegistros)
     ? '<p class="aviso">Hay registros, pero su contenido nutricional es desconocido: cuentan como consumo, no como cero ni como dato válido.</p>' : ''}
       <div class="tiles">
-        ${tile('🗓️', `${inf.diasRegistrados}/${per.dias || 0}`, 'días con datos', 'azul')}
+        ${tile('🗓️', `${inf.diasRegistrados}/${per.dias || '—'}`, 'días con datos', 'azul')}
         ${tile('❓', `${inf.diasConRegistros || 0}`, 'días con registros', 'violeta')}
-        ${tile('🔥', fmtNum(inf.medias.kcal), metas ? `media de ${fmtNum(metas.kcal)} kcal` : 'kcal de media', 'naranja')}
-        ${tile('🥩', `${fmtDec(inf.medias.prot)} g`, metas ? `de ${metas.protG} g de proteína` : 'proteína media', 'verde')}
-        ${tile('🌾', `${fmtDec(inf.medias.fibra)} g`, metas ? `de ${metas.fibraG} g de fibra` : 'fibra media', 'verde')}
-        ${tile('💧', fmtDec(inf.medias.vasos), metas ? `vasos/día de ${fmtDec(metas.aguaMl / VASO_ML)}` : 'vasos/día', 'azul')}
+        ${tile('🔥', inf.diasRegistrados ? fmtNum(inf.medias.kcal) : '—', metas ? `media de ${fmtNum(metas.kcal)} kcal` : 'kcal de media', 'naranja')}
+        ${tile('🥩', inf.diasRegistrados ? `${fmtDec(inf.medias.prot)} g` : '—', metas ? `de ${metas.protG} g de proteína` : 'proteína media', 'verde')}
+        ${tile('🌾', inf.diasRegistrados ? `${fmtDec(inf.medias.fibra)} g` : '—', metas ? `de ${metas.fibraG} g de fibra` : 'fibra media', 'verde')}
+        ${tile('💧', inf.diasRegistrados ? fmtDec(inf.medias.vasos) : '—', metas ? `vasos/día de ${fmtDec(metas.aguaMl / VASO_ML)}` : 'vasos/día', 'azul')}
       </div>
       <div class="tarjeta">
         <div class="fila"><h2>🎯 Objetivo</h2><span class="badge">${esc(metas?.modo || 'sin calcular')}</span></div>
@@ -4470,7 +4487,7 @@ function nutricionInforme() {
           ${tile('💧', `${fmtDec(metas.aguaMl / 1000)} L`, 'agua', 'azul')}
         </div>
         <p class="tenue">Objetivo nutricional: <b>${esc(objetivoNombre)}</b> · modo ${esc(metas.modo)}. Las metas son orientativas y se calculan con tus datos del perfil.</p>`
-    : '<p class="tenue">Aún no hay objetivos calculados. Añade peso, altura y edad para verlos.</p>'}
+    : `<p class="tenue">Aún no hay objetivos calculados: falta declarar ${esc(datosNutricionFaltantes().join(', ') || 'datos del perfil')}.</p>`}
         <p><a class="btn sec" href="#nutricion/objetivos">Editar objetivos</a></p>
       </div>
       <div class="tarjeta">
@@ -4490,7 +4507,7 @@ function nutricionInforme() {
       </div>
       <div class="tarjeta">
         <h2>🥗 Reparto medio de macros</h2>
-        ${donutMacros(inf.medias)}
+        ${inf.diasRegistrados ? donutMacros(inf.medias) : '<p class="tenue">Sin días con datos en este periodo: no hay reparto que mostrar.</p>'}
         ${metas ? barrasMacros(inf.medias, metas) : '<p class="tenue">Configura tus objetivos para comparar con tus metas.</p>'}
       </div>
       <div class="tarjeta">
@@ -4523,11 +4540,11 @@ function nutricionInforme() {
         <p class="tenue">Medias calculadas solo sobre los días que declararon el dato, incluido un 0 declarado. Los bloques no se suman entre sí porque la etiqueta puede expresar unidades distintas.</p>
       </div>
       <div class="tarjeta sup-informe">
-        <div class="fila"><h2>💊 Suplementos (aparte)</h2><span class="badge">${supInf.diasRegistrados || 0}/${per.dias || 0} días</span></div>
+        <div class="fila"><h2>💊 Suplementos (aparte)</h2><span class="badge">${supInf.diasRegistrados || 0}/${per.dias || '—'} días</span></div>
         <p class="tenue">Sus nutrientes NO se han mezclado con los de los alimentos ni con tus objetivos. Una toma sin composición sigue siendo una toma registrada: no se cuenta como cero.</p>
         <div class="tiles">
-          ${tile('🔥', fmtNum(supInf.medias?.kcal || 0), 'kcal/día de suplementos', 'naranja')}
-          ${tile('🥩', `${fmtDec(supInf.medias?.prot || 0)} g`, 'proteína/día', 'verde')}
+          ${tile('🔥', supInf.diasRegistrados ? fmtNum(supInf.medias?.kcal || 0) : '—', 'kcal/día de suplementos', 'naranja')}
+          ${tile('🥩', supInf.diasRegistrados ? `${fmtDec(supInf.medias?.prot || 0)} g` : '—', 'proteína/día', 'verde')}
           ${tile('💊', `${supInf.registros || 0}`, 'tomas registradas', 'azul')}
           ${tile('?', `${supInf.sinDato || 0}`, 'sin composición declarada', 'violeta')}
         </div>
@@ -4545,7 +4562,7 @@ function nutricionInforme() {
       <div class="tarjeta">
         <h2>🧾 Total combinado</h2>
         <p class="tenue">${esc(combInf.nota || 'Solo datos declarados y comparables.')}</p>
-        <p><b>${fmtNum(combInf.medias?.kcal || 0)} kcal/día</b> · ${fmtDec(combInf.medias?.prot || 0)} g proteína · ${fmtDec(combInf.medias?.carbs || 0)} g hidratos · ${fmtDec(combInf.medias?.grasa || 0)} g grasa · ${fmtDec(combInf.medias?.fibra || 0)} g fibra</p>
+        ${combInf.diasConDatos ? `<p><b>${fmtNum(combInf.medias?.kcal || 0)} kcal/día</b> · ${fmtDec(combInf.medias?.prot || 0)} g proteína · ${fmtDec(combInf.medias?.carbs || 0)} g hidratos · ${fmtDec(combInf.medias?.grasa || 0)} g grasa · ${fmtDec(combInf.medias?.fibra || 0)} g fibra</p>` : '<p><b>—</b> <span class="tenue">sin días con datos en este periodo</span></p>'}
         <p class="tenue">Calculado sobre ${combInf.diasConDatos || 0} día(s) con datos; ${combInf.diasConAmbos || 0} con alimentos y suplementos a la vez. Cafeína, creatina, aminoácidos y otros componentes no entran en esta suma.</p>
       </div>
       <div class="tarjeta"><h2>📝 Lo que dice tu registro</h2>
@@ -4860,14 +4877,16 @@ function nutricionPlanificador() {
   // metasNutricion usa sufijos G; los macros de alimentos.js no. Normalizo
   // aquí para comparar siempre contra los objetivos reales del usuario.
   const objetivos = {
-    kcal: metas.kcal || 0, prot: metas.protG || 0, carbs: metas.carbsG || 0,
-    grasa: metas.grasaG || 0, fibra: metas.fibraG || 0,
+    kcal: metas.kcal ?? null, prot: metas.protG ?? null, carbs: metas.carbsG ?? null,
+    grasa: metas.grasaG ?? null, fibra: metas.fibraG ?? null,
   };
+  const metaTxt = v => v == null ? '—' : fmtNum(v);
   const fSel = ui.planFecha && /^\d{4}-\d{2}-\d{2}$/.test(ui.planFecha) ? ui.planFecha : diaNutri();
   const plan = estado.planComidas || {};
   const semana = semanaDelPlan(plan, fSel, estado.comidas);
   const dia = diaDelPlan(plan, fSel);
   const tot = macrosDiaPlan(dia);
+  const hayPlan = Object.values(dia.comidas || {}).some(l => l?.length);
   const rel = compararConObjetivos(tot, objetivos);
   const consumo = estado.comidas?.[fSel]
     ? macrosComidaPlan(Object.values(estado.comidas[fSel]).flat()) : null;
@@ -4889,7 +4908,7 @@ function nutricionPlanificador() {
             data-a="planDia" data-f="${s.fecha}" aria-label="${DIAS[s.indice]} ${fmtCorta(s.fecha)}">
             <b>${DIAS[s.indice]}</b>
             <small>${deIso(s.fecha).getDate()}/${deIso(s.fecha).getMonth() + 1}</small>
-            <small>${fmtNum(s.macros.kcal)} kcal</small>
+            <small>${Object.values(s.comidas || {}).some(l => l?.length) ? `${fmtNum(s.macros.kcal)} kcal` : '— kcal'}</small>
             <div class="plan-mini"><i style="width:${Math.min(100, pctObjetivo(s.macros.kcal, objetivos.kcal) || 0)}%"></i></div>
           </button>`).join('')}</div>
         <p class="tenue">${consumo
@@ -4903,13 +4922,13 @@ function nutricionPlanificador() {
             <button class="chip" data-a="planCoach">🤖 Pedir propuestas</button>
           </span></div>
         <div class="plan-totales">
-          <span class="${pKcal != null && pKcal > 105 ? 'over' : ''}"><b>${fmtNum(tot.kcal)}</b> / ${fmtNum(objetivos.kcal)} kcal · ${pKcal == null ? '—' : pKcal + ' %'}</span>
-          <span><b>${Math.round(tot.prot)}</b> / ${Math.round(objetivos.prot)} g proteína · ${rel.prot == null ? '—' : rel.prot + ' %'}</span>
-          <span><b>${Math.round(tot.carbs)}</b> / ${Math.round(objetivos.carbs)} g hidratos · ${rel.carbs == null ? '—' : rel.carbs + ' %'}</span>
-          <span><b>${Math.round(tot.grasa)}</b> / ${Math.round(objetivos.grasa)} g grasa · ${rel.grasa == null ? '—' : rel.grasa + ' %'}</span>
-          <span><b>${Math.round(tot.fibra)}</b> / ${Math.round(objetivos.fibra)} g fibra · ${rel.fibra == null ? '—' : rel.fibra + ' %'}</span>
+          <span class="${pKcal != null && pKcal > 105 ? 'over' : ''}"><b>${hayPlan ? fmtNum(tot.kcal) : '—'}</b> / ${metaTxt(objetivos.kcal)} kcal · ${pKcal == null ? '—' : pKcal + ' %'}</span>
+          <span><b>${hayPlan ? Math.round(tot.prot) : '—'}</b> / ${metaTxt(objetivos.prot)} g proteína · ${rel.prot == null ? '—' : rel.prot + ' %'}</span>
+          <span><b>${hayPlan ? Math.round(tot.carbs) : '—'}</b> / ${metaTxt(objetivos.carbs)} g hidratos · ${rel.carbs == null ? '—' : rel.carbs + ' %'}</span>
+          <span><b>${hayPlan ? Math.round(tot.grasa) : '—'}</b> / ${metaTxt(objetivos.grasa)} g grasa · ${rel.grasa == null ? '—' : rel.grasa + ' %'}</span>
+          <span><b>${hayPlan ? Math.round(tot.fibra) : '—'}</b> / ${metaTxt(objetivos.fibra)} g fibra · ${rel.fibra == null ? '—' : rel.fibra + ' %'}</span>
         </div>
-        <p class="tenue">Comparado con tus objetivos personales (${esc(OBJETIVOS_NUTRI[estado.nutricion?.objetivo || 'mantener']?.nombre || 'mantener')}). Un día sin registros en el diario no es consumo cero.</p>
+        <p class="tenue">${objetivos.kcal != null ? `Comparado con tus objetivos personales (${esc(OBJETIVOS_NUTRI[estado.nutricion?.objetivo || 'mantener']?.nombre || 'mantener')}).` : `Sin objetivo calculado: falta declarar ${esc(datosNutricionFaltantes().join(', ') || 'datos del perfil')} en <a class="enlace" href="#nutricion/objetivos">Objetivos</a>.`} Un día sin registros en el diario no es consumo cero.</p>
       </div>
       ${COMIDA_KEYS.map(c => planComidaHTML(c, dia, fSel)).join('')}
       <p class="tenue centro">Los valores salen de los alimentos verificados de la app (USDA FoodData Central, CC0, y Open Food Facts, ODbL). No es consejo médico.</p>
@@ -4928,7 +4947,7 @@ function nutricionCompra() {
   ui.compraTexto = texto;
   return pagina({
     titulo: 'Lista de la compra', padre: 'nutricion/menu', sub: 'Nutre · Plan',
-    sub: `Semana del ${fmtCorta(inicio)} al ${fmtCorta(fin)} · ${comprados}/${lista.length} comprados`,
+    sub: `Semana del ${fmtCorta(inicio)} al ${fmtCorta(fin)} · ${lista.length ? `${comprados}/${lista.length} comprados` : 'sin ingredientes'}`,
     cuerpo: `
       ${segmentosNutre('plan')}${accesosPlanNutre('nutricion/compra')}
       <div class="tarjeta">
@@ -4965,7 +4984,7 @@ function planComidaHTML(clave, dia, fecha) {
   const pendientes = entradas.filter(e => !e.pasadoAlDiario);
   return `<section class="tarjeta plan-comida">
     <div class="fila"><h3>${info.icono} ${info.nombre}</h3>
-      <span class="plan-kcal">${fmtNum(m.kcal)} kcal · ${Math.round(m.prot)} g P · ${Math.round(m.carbs)} g C · ${Math.round(m.grasa)} g G · ${Math.round(m.fibra)} g fibra</span></div>
+      <span class="plan-kcal">${entradas.length ? `${fmtNum(m.kcal)} kcal · ${Math.round(m.prot)} g P · ${Math.round(m.carbs)} g C · ${Math.round(m.grasa)} g G · ${Math.round(m.fibra)} g fibra` : '—'}</span></div>
     ${entradas.length ? entradas.map(e => {
       const em = macrosEntrada(e);
       return `<div class="plan-entrada">
@@ -5088,7 +5107,10 @@ function planPedirCoach() {
   const fecha = ui.planFecha || diaNutri();
   const metas = metasNutricion() || {};
   const m = macrosDiaPlan(diaDelPlan(estado.planComidas, fecha));
-  const q = `Propón opciones reales para completar mi plan del ${fecha}. Objetivo: ${fmtNum(metas.kcal || 0)} kcal y ${Math.round(metas.protG || 0)} g de proteína. Ya tengo planificadas ${fmtNum(m.kcal)} kcal y ${Math.round(m.prot)} g de proteína. Usa solo mis recetas y alimentos disponibles y mis preferencias. Quiero revisar las propuestas antes de añadirlas al plan.`;
+  const objetivoTxt = metas.kcal != null
+    ? `Objetivo: ${fmtNum(metas.kcal)} kcal y ${Math.round(metas.protG)} g de proteína.`
+    : 'Todavía no tengo objetivo calculado porque faltan datos de mi perfil: no inventes unas kcal para mí.';
+  const q = `Propón opciones reales para completar mi plan del ${fecha}. ${objetivoTxt} Ya tengo planificadas ${fmtNum(m.kcal)} kcal y ${Math.round(m.prot)} g de proteína. Usa solo mis recetas y alimentos disponibles y mis preferencias. Quiero revisar las propuestas antes de añadirlas al plan.`;
   ui.planPregunta = q;
   ir('nutricion/ia');
   coachEnviar(q);
@@ -5541,7 +5563,7 @@ function nutricionIA() {
        ${dato(`${hoyReal.carbs} g`, `de ${metas ? metas.carbsG : '—'} g hidratos`)}
        ${dato(`${hoyReal.grasa} g`, `de ${metas ? metas.grasaG : '—'} g grasa`)}
        ${dato(`${hoyReal.fibra} g`, `de ${metas ? metas.fibraG : '—'} g fibra`)}`
-    : `${dato('—', 'sin comidas registradas hoy')}${metas ? dato(`${fmtNum(metas.kcal)} kcal`, `meta estimada · ${metas.protG} g proteína`) : ''}`;
+    : `${dato('—', 'sin comidas registradas hoy')}${metas ? dato(`${fmtNum(metas.kcal)} kcal`, `meta estimada · ${metas.protG} g proteína`) : dato('—', 'sin objetivo calculado')}`;
   return pagina({
     titulo: 'Coach IA nutricional', padre: 'nutricion', sub: `Nutre · Más · ${sub}`,
     cuerpo: `
@@ -5631,7 +5653,7 @@ function analisisAdaptacionHTML(a) {
       ${a.periodo?.semanas ? ` · ${a.periodo.semanas} semanas con media` : ''}.
       Datos: ${d.pesos || 0} pesos, ${d.mediasSemanales || 0} medias semanales, ${d.camposMedidos || 0} medidas corporales,
       ${d.diasIngesta || 0} días de ingesta, ${d.diasActividad || 0} días de actividad,
-      ${d.sesionesReales || 0}/${d.sesionesProgramadas || 0} sesiones realizadas/programadas.</p>
+      ${d.sesionesReales || 0}/${d.sesionesProgramadas || '—'} sesiones realizadas/programadas.</p>
     ${a.suficiente ? '<p class="tenue">Hay datos suficientes para valorar una propuesta. Siempre puedes aceptarla, rechazarla o posponerla.</p>'
       : '<p><b>No se genera ninguna propuesta.</b> Los datos disponibles no bastan o se contradicen; no se inventan valores.</p>'}
     ${a.limitaciones?.length ? `<details><summary class="tenue">Limitaciones de este análisis</summary><ul>${a.limitaciones.map(x => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
@@ -5900,7 +5922,7 @@ function actualizarCalcEnergia() {
   const n = leerNutricion() || estado.nutricion || {};
   const m = metasNutricion(n);
   if (!m) {
-    cont.innerHTML = '<div class="tarjeta"><p class="tenue">Faltan peso, altura o edad en el perfil. Complétalos arriba para ver el desglose energético.</p></div>';
+    cont.innerHTML = `<div class="tarjeta"><p class="tenue">Sin dato: falta declarar <b>${esc(datosNutricionFaltantes(n).join(', ') || 'datos del perfil')}</b>. Complétalos arriba para ver el desglose energético.</p></div>`;
     return;
   }
   const r = desgloseEnergia({
@@ -6958,18 +6980,12 @@ function ajBeta() {
   if (modoNube()) return ajBetaNube();
   const codigos = estado.beta?.codigos || [];
   const betas = usuarios.lista.filter(esBeta);
-  const opciones = [[7, '1 semana'], [14, '2 semanas'], [30, '1 mes'], [90, '3 meses'], [180, '6 meses'], [365, '1 año'], [0, 'Sin límite']];
   return pagina({
-    titulo: 'Beta testers', padre: 'ajustes', sub: 'Reparte códigos de invitación con su duración',
+    titulo: 'Beta testers', padre: 'ajustes', sub: 'Códigos de invitación validados en el servidor',
     cuerpo: `
       <div class="tarjeta">
-        <h2>🎟️ Crear un código</h2>
-        <p class="tenue">Elige cuánto durará el acceso y pasa el código a quien quieras. La persona lo canjea desde <b>Tengo un código beta</b> en la pantalla de acceso.${modoNube() ? ' El servidor comprueba el código y activa su cuenta.' : ' Funciona sin conexión y sin servidor.'}</p>
-        <div class="chips">
-          ${opciones.map(([d, t]) => `<button class="chip" data-a="betaGenerar" data-d="${d}">${t}</button>`).join('')}
-        </div>
-        <label class="campo">Días personalizados
-          <span class="fila"><input type="number" name="betaDiasCustom" min="1" max="3650" placeholder="Por ejemplo: 45" data-a="betaDiasCustom" class="hora"><button class="btn sec" data-a="betaGenerarCustom">Crear</button></span></label>
+        <h2>🎟️ Códigos beta en la nube</h2>
+        <p class="tenue">Los códigos locales ya no se generan ni se canjean en el dispositivo. Entra con tu cuenta en la nube para crear códigos que valida el servidor. Quien ya tenía la beta local activada la conserva hasta su fecha de fin.</p>
       </div>
       ${codigos.length ? grupo('Códigos creados', codigos.map(c => `
         <div class="celda beta-codigo">
@@ -8420,7 +8436,9 @@ function login() {
 // Beta testers: canjear un código de invitación y pantalla de fin de beta
 // =====================================================================
 function betaCodigo() {
-  if (modoNube()) return registroNube(); // en nube el registro beta se hace por backend
+  // Fase G: ningún código se canjea en el cliente; el registro beta
+  // se hace siempre contra el servidor (beta nube).
+  return registroNube();
   return `<div class="login">
     ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
     <h1>Acceso beta</h1>
@@ -8783,11 +8801,12 @@ function formMedidasHTML() {
     <h3 class="sub-leg">Tus medidas</h3>
     <p class="tenue">Con estos datos calculo tus calorías, tu proteína y ajusto tus sesiones desde el primer día.</p>
     <div class="nutri-grid">
-      <label class="campo">Sexo<select name="sexo">
+      <label class="campo">Sexo<select name="sexo" required>
+        <option value="">Elige…</option>
         <option value="hombre">Hombre</option><option value="mujer">Mujer</option>
       </select></label>
-      <label class="campo">Edad<input type="number" name="edad" inputmode="numeric" min="14" max="100" value="30" required></label>
-      <label class="campo">Altura (cm)<input type="number" name="altura" inputmode="numeric" min="120" max="230" value="175" required></label>
+      <label class="campo">Edad<input type="number" name="edad" inputmode="numeric" min="14" max="100" placeholder="—" required></label>
+      <label class="campo">Altura (cm)<input type="number" name="altura" inputmode="numeric" min="120" max="230" placeholder="—" required></label>
       <label class="campo">Peso (kg)<input type="number" name="peso" inputmode="decimal" step="0.1" min="30" max="400" placeholder="—" required></label>
     </div>
     <p class="tenue">La actividad y el objetivo los eliges en el siguiente paso, junto a tu nivel y tus días.</p>`;
@@ -9867,9 +9886,9 @@ function carrera() {
         <button class="btn" data-a="ir" data-v="carrera/entreno">Continuar entrenamiento</button></div>` : ''}
       ${prox ? tarjetaProxCarrera(prox) : `<div class="hero"><p class="eyebrow">Plan terminado</p><h2>Has completado tu plan</h2><p>Crea uno nuevo para seguir mejorando.</p><a class="btn" href="#carrera/nueva">Nuevo plan</a></div>`}
       <div class="tiles">
-        ${tile(ICONO_CALENDARIO, `${hechasSem}/${ses.length}`, 'esta semana', 'azul')}
+        ${tile(ICONO_CALENDARIO, `${hechasSem}/${ses.length || '—'}`, 'esta semana', 'azul')}
         ${tile(ICONO_RUNNING, rh.veces, 'carreras', 'azul')}
-        ${tile(ICONO_OBJETIVO, `${fmtDec(rh.km)} km`, 'recorridos', 'azul')}
+        ${tile(ICONO_OBJETIVO, rh.veces ? `${fmtDec(rh.km)} km` : '—', 'recorridos', 'azul')}
       </div>
       <div class="tarjeta">
         <div class="fila"><div><p class="eyebrow">Semana ${sem} de ${plan.semanas}</p><h2>${p.nombre}</h2></div>
@@ -10215,12 +10234,12 @@ function segInforme() {
         <button class="icono" data-a="informeSemana" data-d="1" aria-label="Semana siguiente">›</button>
       </div>
       <div class="tiles">
-        ${tile('🏋️', inf.numeros.sesiones, `de ${inf.numeros.planificadas} previstas`, 'azul')}
-        ${tile('⏱', fmtNum(inf.numeros.minutos), 'minutos', 'violeta')}
-        ${tile('📦', fmtNum(inf.numeros.volumen), 'kg movidos', 'verde')}
+        ${tile('🏋️', inf.numeros.sesiones, `de ${inf.numeros.planificadas || '—'} previstas`, 'azul')}
+        ${tile('⏱', inf.numeros.sesiones ? fmtNum(inf.numeros.minutos) : '—', 'minutos', 'violeta')}
+        ${tile('📦', inf.numeros.sesiones ? fmtNum(inf.numeros.volumen) : '—', 'kg movidos', 'verde')}
         ${tile('🏆', inf.numeros.racha, 'semanas de racha', 'amarillo')}
         ${tile('⚖️', inf.numeros.deltaPeso == null ? '—' : fmtDeltaMedida(inf.numeros.deltaPeso, 'peso'), 'peso', 'naranja')}
-        ${tile('💧', fmtDec(inf.numeros.vasosPromedio || 0), 'vasos/día', 'azul')}
+        ${tile('💧', inf.numeros.vasosPromedio ? fmtDec(inf.numeros.vasosPromedio) : '—', 'vasos/día', 'azul')}
       </div>
       ${lista('Avances', '📈', inf.avances)}
       ${lista('Dificultades', '🧗', inf.dificultades)}
@@ -10315,9 +10334,11 @@ const preferenciasMenu = () => estado.menuPreferencias || { favoritas: [], exclu
 // Menú guardado o, si todavía no se ha generado, uno nuevo con las preferencias.
 function menuActual() {
   if (estado.menu) return estado.menu;
+  const metas = metasNutricion();
+  if (!metas) return null; // sin datos del perfil no se genera a 2000 kcal
   const pref = preferenciasMenu();
   return generarMenu({
-    kcal: Math.round(metasNutricion()?.kcal || 2000),
+    kcal: Math.round(metas.kcal),
     objetivo: estado.nutricion?.objetivo || 'mantener',
     semilla: ui.menuSemilla, favoritas: pref.favoritas, excluidas: pref.excluidas,
   });
@@ -10328,23 +10349,31 @@ function menuActual() {
 function objetivoKcalComida(dia, comida) {
   const actual = estado.menu?.[dia]?.comidas?.[comida];
   if (actual?.macros?.kcal > 0) return Math.round(actual.macros.kcal);
-  const kcal = Math.round(metasNutricion()?.kcal || 2000);
-  const parte = planAlimentacion({ kcal, objetivo: estado.nutricion?.objetivo || 'mantener' })[comida];
-  return Math.round(parte?.kcal || 300);
+  const metas = metasNutricion();
+  if (!metas) return null;
+  const parte = planAlimentacion({ kcal: Math.round(metas.kcal), objetivo: estado.nutricion?.objetivo || 'mantener' })[comida];
+  return parte?.kcal ? Math.round(parte.kcal) : null;
 }
 
 function nutricionMenu() {
   const metas = metasNutricion();
-  const kcal = Math.round(metas?.kcal || 2000);
   const objetivo = estado.nutricion?.objetivo || 'mantener';
   const pref = preferenciasMenu();
+  if (!metas && !estado.menu) {
+    return pagina({
+      titulo: 'Menú semanal', padre: 'nutricion', sub: 'Nutre · Plan · Sin objetivo calculado',
+      cuerpo: `${segmentosNutre('plan')}${accesosPlanNutre('nutricion/menu')}
+        ${vacioMsg('🍽️', 'Faltan datos de tu perfil', `Para generar tu menú necesito declarar ${datosNutricionFaltantes().join(', ') || 'tus datos'}. Sin eso no invento unas calorías.`, '<a class="btn" href="#nutricion/objetivos">Completar mi perfil</a>')}`,
+    });
+  }
+  const kcal = metas ? Math.round(metas.kcal) : null;
   const menu = estado.menu || generarMenu({ kcal, objetivo, semilla: ui.menuSemilla, favoritas: pref.favoritas, excluidas: pref.excluidas });
   const compra = listaCompra(menu);
   const diaHoy = menu[Math.min(menu.length - 1, Math.max(0, (new Date().getDay() + 6) % 7))];
   const personalizadas = menu.reduce((n, d) => n + Object.values(d?.comidas || {}).filter(c => c?.personalizada).length, 0);
   return pagina({
     titulo: 'Menú semanal', padre: 'nutricion',
-    sub: `${kcal} kcal/día${metas?.ajuste ? ` · ${metas.ajuste > 0 ? '+' : '−'}${Math.abs(metas.ajuste)} kcal adaptadas` : ''} · objetivo ${OBJETIVOS_NUTRI[objetivo]?.nombre || objetivo}`,
+    sub: metas ? `${kcal} kcal/día${metas.ajuste ? ` · ${metas.ajuste > 0 ? '+' : '−'}${Math.abs(metas.ajuste)} kcal adaptadas` : ''} · objetivo ${OBJETIVOS_NUTRI[objetivo]?.nombre || objetivo}` : 'Menú guardado · sin objetivo calculado (faltan datos del perfil)',
     cuerpo: `
       ${segmentosNutre('plan')}${accesosPlanNutre('nutricion/menu')}
       <div class="tarjeta">
@@ -10355,7 +10384,7 @@ function nutricionMenu() {
       </div>
       <div class="celdas">${menu.map((dia, i) => `
         <div class="tarjeta ${diaHoy === dia ? 'menu-hoy' : ''}">
-          <div class="fila"><h2>${DIAS[i]}</h2><span class="tenue">${fmtNum(dia.macros.kcal)} kcal · ${Math.round(dia.macros.prot)} g P</span></div>
+          <div class="fila"><h2>${DIAS[i]}</h2><span class="tenue">${Object.values(dia.comidas || {}).some(c => c) ? `${fmtNum(dia.macros.kcal)} kcal · ${Math.round(dia.macros.prot)} g P` : '—'}</span></div>
           ${Object.entries(COMIDAS).map(([clave, info]) => {
             const c = dia.comidas[clave];
             if (!c) return `<div class="fila info-comida"><span class="tenue">${info.icono} ${info.nombre} libre</span>
@@ -10406,7 +10435,7 @@ function menuCambiar(dia, comida) {
   const kcal = objetivoKcalComida(dia, comida);
   const candidatas = candidatasReceta(comida, pref.favoritas, pref.excluidas);
   modal(`<h2>🔄 Cambiar ${COMIDAS[comida].nombre.toLowerCase()}</h2>
-    <p class="tenue">Elige otra receta y la ajustaremos a ${fmtNum(kcal)} kcal para no romper tu objetivo del día.</p>
+    <p class="tenue">${kcal ? `Elige otra receta y la ajustaremos a ${fmtNum(kcal)} kcal para no romper tu objetivo del día.` : 'Elige otra receta: sin objetivo calculado se pondrá en su ración base, sin inventar calorías.'}</p>
     <div class="celdas">${candidatas.map(r => `<button class="celda" data-a="menuElegirReceta" data-dia="${dia}" data-comida="${comida}" data-id="${r.id}">
       <span class="ic naranja">${r.icono}</span>
       <span class="celda-t"><b>${esc(r.nombre)}</b><small>${pref.favoritas.includes(r.id) ? '⭐ Favorita · ' : ''}${fmtNum(resumenReceta(r).total.kcal)} kcal de base</small></span>
@@ -11069,20 +11098,25 @@ document.addEventListener('click', async ev => {
     }
     case 'metaQuitar': estado.metaCorporal = null; guardar(); render(); toast('Meta corporal eliminada'); break;
     case 'menuGenerar': {
+      const metasMenu = metasNutricion();
+      if (!metasMenu) { toast(`Completa tu perfil para generar el menú: falta ${datosNutricionFaltantes().join(', ') || 'datos del perfil'}.`); break; }
       const pref = preferenciasMenu();
       ui.menuSemilla = (ui.menuSemilla || 0) + 1;
       estado.menu = generarMenu({
-        kcal: Math.round(metasNutricion()?.kcal || 2000),
+        kcal: Math.round(metasMenu.kcal),
         objetivo: estado.nutricion?.objetivo || 'mantener',
         semilla: ui.menuSemilla, favoritas: pref.favoritas, excluidas: pref.excluidas,
       });
       guardar(); render(); toast('Menú y lista de la compra actualizados');
       break;
     }
-    case 'menuGuardar':
-      estado.menu = menuActual();
+    case 'menuGuardar': {
+      const menuGuardado = menuActual();
+      if (!menuGuardado) { toast('Completa tu perfil antes de guardar un menú.'); break; }
+      estado.menu = menuGuardado;
       guardar(); toast('Menú guardado en tu dispositivo');
       break;
+    }
     case 'menuPreferencias': menuPreferencias(); break;
     case 'prefReceta': {
       const pref = estado.menuPreferencias || (estado.menuPreferencias = { favoritas: [], excluidas: [] });
@@ -11105,7 +11139,7 @@ document.addEventListener('click', async ev => {
       const receta = RECETAS.find(r => r.id === d.id);
       const dia = estado.menu?.[Number(d.dia)];
       if (!receta || !dia) break;
-      const kcal = objetivoKcalComida(Number(d.dia), d.comida);
+      const kcal = objetivoKcalComida(Number(d.dia), d.comida) ?? resumenReceta(receta).total.kcal;
       dia.comidas[d.comida] = { ...comidaConReceta(receta, kcal), personalizada: true };
       estado.menu[Number(d.dia)] = recalcularDia(dia);
       cerrarModal(); guardar(); render(); toast(`${receta.nombre} puesta en tu menú`);
@@ -11135,7 +11169,7 @@ document.addEventListener('click', async ev => {
       break;
     }
     case 'menuAnadir': {
-      const comida = menuActual()[Number(d.dia)]?.comidas?.[d.comida];
+      const comida = menuActual()?.[Number(d.dia)]?.comidas?.[d.comida];
       const receta = comida?.receta;
       if (!receta) { toast('No hay receta para ese día.'); break; }
       anadirEntrada(d.comida, {
@@ -11145,10 +11179,17 @@ document.addEventListener('click', async ev => {
       toast(`${receta.nombre} añadida a tu diario`);
       break;
     }
-    case 'copiarCompra': copiarTexto(textoListaCompra(listaCompra(menuActual()))); break;
-    case 'descargarCompra':
-      descargarTexto(`dantal-compra-${hoy()}.txt`, textoListaCompra(listaCompra(menuActual())));
+    case 'copiarCompra': {
+      const menuCompra = menuActual();
+      if (!menuCompra) { toast('Sin menú todavía: completa tu perfil para generarlo.'); break; }
+      copiarTexto(textoListaCompra(listaCompra(menuCompra))); break;
+    }
+    case 'descargarCompra': {
+      const menuCompra = menuActual();
+      if (!menuCompra) { toast('Sin menú todavía: completa tu perfil para generarlo.'); break; }
+      descargarTexto(`dantal-compra-${hoy()}.txt`, textoListaCompra(listaCompra(menuCompra)));
       break;
+    }
     case 'copiarCompraPlan': copiarTexto(ui.compraTexto || ''); break;
     case 'descargarCompraPlan':
       descargarTexto(`dantal-compra-plan-${hoy()}.txt`, ui.compraTexto || '');
@@ -11481,13 +11522,7 @@ document.addEventListener('click', async ev => {
         } catch (e) { toast(traducirErrorNube(e.message)); }
         break;
       }
-      const codigo = await generarCodigo(dias);
-      estado.beta = estado.beta || { codigos: [] };
-      estado.beta.codigos.unshift({ codigo, dias: Math.max(0, dias), creado: new Date().toISOString() });
-      guardar(); render();
-      navigator.clipboard?.writeText(codigo)
-        .then(() => toast(`Código copiado para ${etiquetaDuracion(dias)}: ${codigo}`, { ms: 9000 }),
-          () => toast(`Código para ${etiquetaDuracion(dias)}: ${codigo}`, { ms: 9000 }));
+      toast('Genera el código desde tu cuenta en la nube: los códigos locales están retirados.');
       break;
     }
     case 'betaCopiar':
@@ -12653,7 +12688,7 @@ document.addEventListener('submit', async ev => {
     if (!correo) { toast('Escribe tu correo: lo usaré para recuperar tu contraseña'); return; }
     if (usuarios.lista.some(u => normalizarCorreo(datosUsuario(u.id)?.seguridad?.correo) === normalizarCorreo(correo))) { toast('Ya hay una cuenta con ese correo'); return; }
     const nutricion = nutricionDeForm(f);
-    if (!nutricion.peso || !nutricion.altura || !nutricion.edad) { toast('Completa tu peso, tu altura y tu edad'); return; }
+    if (!nutricion.sexo || !nutricion.peso || !nutricion.altura || !nutricion.edad) { toast('Completa tu sexo, tu peso, tu altura y tu edad'); return; }
     const seguridad = await construirSeguridad({ clave, correo });
     const nuevoId = crearUsuario({
       nombre, avatar, color, nutricion, seguridad,

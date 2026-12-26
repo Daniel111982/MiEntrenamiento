@@ -1,4 +1,4 @@
-// Empareja nuestros 82 ejercicios con los GIFs de Exercise Gym GIFs DB.
+// Empareja los ejercicios del catálogo actual, 228, con los GIFs de Exercise Gym GIFs DB.
 // Genera un listado de candidatos para revisar a mano antes de publicar nada.
 import fs from 'fs';
 import { EJERCICIOS } from '../js/ejercicios.js';

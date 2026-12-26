@@ -1,61 +1,51 @@
 // =====================================================================
-// Beta testers: códigos de invitación firmados y caducidad de la cuenta.
-// La app no tiene servidor, así que el propio código lleva dentro cuántos
-// días dura el acceso. Se firma con una clave interna para que no se pueda
-// inventar uno cualquiera: si alguien cambia un carácter, la firma no cuadra.
-// Formato: DTB-XXX-XXXXXXXX-XXXX
-//   XXX       duración en días en base 36 (000 = sin límite)
-//   XXXXXXXX  token aleatorio
-//   XXXX      firma (resumen del día + token + clave secreta)
+// Beta testers · solo lectura local (fase G).
+//
+// Antes este módulo firmaba códigos DTB en el cliente con una clave
+// interna. Como la clave viajaba en el código de la app, cualquiera
+// podía forjar un código local válido. Esa firma se ha retirado:
+//   · Ya no se generan códigos locales (generarCodigo rechaza).
+//   · Ya no se canjea ningún código en el cliente (leerCodigo rechaza
+//     siempre): los códigos nuevos son los de la beta nube, que se
+//     generan y se validan en el servidor (Supabase, ver nube.js:
+//     generarCodigoBetaNube / canjearBetaNube y el registro con código).
+//   · Quien ya tenía la beta local activada la conserva: su estado
+//     guardado (u.beta: etiqueta, inicio, expira) se sigue leyendo con
+//     estaCaducada / diasRestantes / estadoBetaLocal hasta su fecha de
+//     fin, sin revalidar el código con el que se activó.
 // =====================================================================
 
-const SECRETO = 'dantal-beta-v1';
-const PREFIJO = 'DTB';
+// Los códigos locales ya no activan nada; solo queda la lectura del
+// estado beta ya guardado en el dispositivo.
+export const CODIGOS_LOCALES_ACTIVOS = false;
+
 const MAX_DIAS = 3650; // 10 años, más que de sobra
-// Alfabeto sin caracteres que se confunden al leerlos o copiarlos (I, O, 0, 1…).
-const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const RE_CODIGO = /^DTB-([0-9A-Z]{3})-([0-9A-Z]{8})-([0-9A-Z]{4})$/;
+// Formato histórico DTB-XXX-XXXXXXXX-XXXX, solo para reconocerlo y
+// explicar que está retirado. Ya no hay clave ni firma que comprobar.
+const RE_CODIGO_LOCAL = /^DTB-([0-9A-Z]{3})-([0-9A-Z]{8})-([0-9A-Z]{4})$/;
 
 const acotarDias = n => Math.max(0, Math.min(MAX_DIAS, Math.floor(Number(n) || 0)));
-const aBase36 = n => acotarDias(n).toString(36).toUpperCase().padStart(3, '0');
-const deBase36 = s => parseInt(s, 36) || 0;
 
-function alAzar(n) {
-  const bytes = new Uint8Array(n);
-  crypto.getRandomValues(bytes);
-  return [...bytes].map(b => ALFABETO[b % ALFABETO.length]).join('');
+const ERROR_RETIRADO = 'Los códigos beta locales (DTB-…) ya no activan el acceso: ahora los códigos se validan en el servidor. Pide un código nuevo y canjéalo con tu cuenta en la nube. Si ya tenías la beta activada en este dispositivo, se conserva hasta su fecha de fin.';
+const ERROR_NO_LOCAL = 'Ese código no se puede canjear en este dispositivo: los códigos beta se validan en el servidor. Entra con tu cuenta en la nube y canjéalo allí, o pide un código nuevo.';
+
+// Retirado: ya no se firman códigos en el cliente. Se mantiene la
+// exportación para no romper a quien la importa (app.js), pero rechaza
+// siempre en lugar de entregar un código forjable.
+export async function generarCodigo() {
+  throw new Error('Los códigos beta ya no se generan en el dispositivo: genéralos desde tu cuenta en la nube, donde el servidor los valida.');
 }
 
-async function resumen(texto) {
-  const datos = new TextEncoder().encode(texto);
-  const buf = await crypto.subtle.digest('SHA-256', datos);
-  return new Uint8Array(buf);
-}
-
-async function firma(dias36, token) {
-  const bytes = await resumen(`${SECRETO}|${dias36}|${token}`);
-  return [...bytes.slice(0, 4)].map(b => ALFABETO[b % ALFABETO.length]).join('');
-}
-
-// Crea un código de invitación válido durante `dias` días (0 = sin límite).
-export async function generarCodigo(dias) {
-  const d = aBase36(dias);
-  const token = alAzar(8);
-  return `${PREFIJO}-${d}-${token}-${await firma(d, token)}`;
-}
-
-// Lee un código escrito a mano o pegado. Devuelve { ok: true, dias } o { ok: false, error }.
+// Retirado como canje: ningún código activa la beta en el cliente, ni
+// siquiera uno DTB con la antigua firma correcta. Devuelve siempre
+// { ok: false, error } con el motivo, para que la interfaz lo muestre.
 export async function leerCodigo(texto) {
   const limpio = String(texto || '')
     .toUpperCase()
     .replace(/[^0-9A-Z]+/g, '-')
     .replace(/-{2,}/g, '-')
     .replace(/^-+|-+$/g, '');
-  const m = limpio.match(RE_CODIGO);
-  if (!m) return { ok: false, error: 'El código no tiene el formato correcto. Debe ser parecido a DTB-030-XXXXXXXX-XXXX.' };
-  const [, d, token, check] = m;
-  if (await firma(d, token) !== check) return { ok: false, error: 'Ese código no es válido. Revisa que esté completo y bien copiado.' };
-  return { ok: true, dias: deBase36(d) };
+  return { ok: false, error: RE_CODIGO_LOCAL.test(limpio) ? ERROR_RETIRADO : ERROR_NO_LOCAL };
 }
 
 // Fecha local en formato 'AAAA-MM-DD' a milisegundos UTC (a medianoche).
@@ -83,6 +73,23 @@ export function diasRestantes(expira, hoyIso) {
   if (!expira) return null;
   const dif = aMs(expira) - aMs(hoyIso);
   return Number.isNaN(dif) ? null : Math.round(dif / 86400000);
+}
+
+// Lee el estado beta ya guardado en el dispositivo (u.beta), tal como se
+// activó en su día, sin revalidar ningún código. Es la vía de
+// compatibilidad para quien ya tenía la beta local activada.
+export function estadoBetaLocal(beta, hoyIso) {
+  if (!beta || typeof beta !== 'object') return null;
+  const expira = beta.expira ? String(beta.expira).slice(0, 10) : null;
+  const caducada = estaCaducada(expira, hoyIso);
+  return {
+    etiqueta: String(beta.etiqueta || ''),
+    inicio: beta.inicio ? String(beta.inicio).slice(0, 10) : null,
+    expira,
+    caducada,
+    activa: !caducada,
+    diasRestantes: diasRestantes(expira, hoyIso),
+  };
 }
 
 // Texto corto y claro para una duración en días.

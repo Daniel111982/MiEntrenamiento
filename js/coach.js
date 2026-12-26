@@ -619,7 +619,7 @@ function opcionesNutriHTML(opciones) {
 
 function metasNutriTxt(d) {
   const m = d.metas;
-  if (!numC(m.kcal)) return 'sin metas calculadas: añade peso, altura y edad en <a href="#nutricion/objetivos">Objetivos</a>';
+  if (!numC(m.kcal)) return 'sin metas calculadas: declara sexo, edad, altura, peso y actividad en <a href="#nutricion/objetivos">Objetivos</a>';
   return `${n0(m.kcal)} kcal, ${n0(m.protG)} g proteína, ${n0(m.carbsG)} g hidratos, ${n0(m.grasaG)} g grasa, ${n0(m.fibraG)} g fibra y ${(numC(m.aguaMl) / 1000).toFixed(1)} L de agua`;
 }
 
@@ -637,7 +637,7 @@ function responderNutricion(pregunta, ctx, tipo) {
   if (!numC(d.metas.kcal)) return {
     titulo: 'Nutrición sin metas calculadas',
     html: `<p><b>Dato real:</b> ${sinRegistro ? 'hoy no hay comidas registradas (no es 0 kcal)' : `${n0(h.kcal)} kcal y ${h.prot || 0} g de proteína anotados`}.</p>
-      <p>Añade peso, altura y edad en <a href="#nutricion/objetivos">Nutrición → Objetivos</a> para tener metas estimadas y poder comparar.</p>${AVISO_NUTRI}`,
+      <p>Declara sexo, edad, altura, peso y actividad en <a href="#nutricion/objetivos">Nutrición → Objetivos</a> para tener metas estimadas y poder comparar.</p>${AVISO_NUTRI}`,
   };
   const huecosHTML = lista => lista.length
     ? `<ul class="ciencia-puntos">${lista.map(x => `<li><b>${x.nombre}:</b> ${n0(x.cons)} de ${n0(x.meta)} ${x.uni}; faltan ${n0(x.falta)} ${x.uni}.</li>`).join('')}</ul>`
@@ -688,7 +688,7 @@ function responderNutricion(pregunta, ctx, tipo) {
       titulo: 'Análisis de tu día de hoy',
       html: `<p><b>Dato real (${esc(d.fecha)}):</b> ${n0(h.kcal)} kcal · ${h.prot || 0} g proteína · ${h.carbs || 0} g hidratos · ${h.grasa || 0} g grasa · ${h.fibra || 0} g fibra · ${h.vasos || 0} vasos (${comidasTxt(h.comidas)}).</p>
         <p><b>Estimación:</b> ${metas}.</p>
-        ${huecos.length ? `<p>Huecos claros con lo registrado:</p>${huecosHTML(huecos.slice(0, 4))}${opcionesHTML(opciones)}` : '<p>No veo un déficit claro con lo registrado; no voy a inventar carencias.</p>'}
+        ${huecos.length ? `<p>Huecos claros con lo registrado:</p>${huecosHTML(huecos.slice(0, 4))}${opcionesNutriHTML(opciones)}` : '<p>No veo un déficit claro con lo registrado; no voy a inventar carencias.</p>'}
         <p class="tenue">${numC(d.metas.aguaMl) ? `Agua: ${h.vasos || 0} vasos de ${Math.round(numC(d.metas.aguaMl) / VASO_ML_COACH)} (${(numC(d.metas.aguaMl) / 1000).toFixed(1)} L estimados).` : ''}</p>${AVISO_NUTRI}`,
     };
   }
@@ -795,9 +795,31 @@ function responderNutricion(pregunta, ctx, tipo) {
 
 /**
  * Respuesta del motor local a una pregunta en lenguaje natural.
+ * Es el único punto de entrada del chat local: en app.js, coachEnviar()
+ * llega aquí tanto en modo local como sin conexión o cuando la IA falla.
+ * Por eso la protección va aquí y no en cada llamada: si el motor lanza,
+ * el chat recibe una respuesta honesta y terminar() guarda igual la
+ * pregunta, la respuesta y el historial, sin dejar el chat colgado.
  * @returns {{titulo:string, html:string, fuente?:string}}
  */
 export function responder(pregunta, ctx) {
+  try {
+    const r = responderLocal(pregunta, ctx);
+    if (!r || typeof r.titulo !== 'string' || typeof r.html !== 'string' || !r.html.trim()) {
+      throw new Error('Respuesta local sin título o sin contenido');
+    }
+    return r;
+  } catch (e) {
+    console.error('Coach local: no se pudo preparar la respuesta', e);
+    return {
+      titulo: 'No he podido analizarlo',
+      html: `<p>Algo ha fallado al preparar mi respuesta con tus datos, así que prefiero no inventar una. No se ha cambiado ningún registro y tu pregunta queda guardada en el chat.</p>
+        <p>Vuelve a preguntármelo; si sigue pasando, revisa que tus registros estén completos y prueba con una pregunta más concreta.</p>`,
+    };
+  }
+}
+
+function responderLocal(pregunta, ctx) {
   const p = String(pregunta || '').toLowerCase();
   const tiene = (...ws) => ws.some(w => p.includes(w));
 

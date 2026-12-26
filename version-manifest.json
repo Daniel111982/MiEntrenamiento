@@ -1,9 +1,23 @@
 {
-  "appVersion": "2.51",
-  "swVersion": "dantal-v10.29",
+  "appVersion": "2.52",
+  "swVersion": "dantal-v10.30",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.52",
+      "swVersion": "dantal-v10.30",
+      "date": "2026-12-26",
+      "type": "fix",
+      "title": "Confianza y errores visibles",
+      "changes": [
+        "«Analiza mi día de hoy» ya no se rompe: el coach responde con tus datos reales y, si algo falla, lo dice sin inventar una respuesta ni perder tu pregunta.",
+        "Política de privacidad alineada con lo que la app envía de verdad: la foto de comida solo sale al analizarla con IA, el código de barras va a Open Food Facts y el resumen que recibe el coach IA queda declarado con sus destinatarios.",
+        "Sin declarar sexo, edad, altura y actividad ya no se calculan kcal con datos inventados: DanTal pide esos datos o muestra «sin dato».",
+        "Los códigos beta locales se retiran: ahora solo se generan y canjean en el servidor. Si ya tenías la beta activada en tu dispositivo, la conservas hasta su fecha de fin.",
+        "Estados vacíos honestos: donde no hay dato se muestra «—» en vez de ceros que parecían reales."
+      ]
+    },
     {
       "version": "2.51",
       "swVersion": "dantal-v10.29",

@@ -1,3 +1,7 @@
+// Flujo histórico: desde la 2.45 ninguna imagen RepDB se muestra en la
+// app y scripts/mapeo-revisar.json es el mapa de los 82 ejercicios de
+// entonces, no del catálogo actual de 228. No ejecutar sin regenerar y
+// revisar ese mapa.
 // Sube a Supabase las ilustraciones de RepDB emparejadas en
 // scripts/mapeo-revisar.json y actualiza public.catalogos (tipo='ejercicio')
 // con la media y los datos técnicos dentro del JSONB `datos`.

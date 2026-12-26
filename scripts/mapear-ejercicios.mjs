@@ -1,4 +1,4 @@
-// Mapea nuestros 82 ejercicios (js/ejercicios.js) con el dataset abierto de
+// Mapea los ejercicios del catálogo actual, 228 (js/ejercicios.js), con el dataset abierto de
 // RepDB (.tmp/repdb/exercises.json) comparando los nombres en español.
 //
 // Uso:  node scripts/mapear-ejercicios.mjs
