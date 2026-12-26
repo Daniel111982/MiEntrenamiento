@@ -347,7 +347,12 @@ async function callback(cfg, url, fetchFn) {
     });
   const estado = url.searchParams.get('state') || '';
   const codigo = url.searchParams.get('code') || '';
-  if (!estado) return volver(RETORNO_DEFECTO, 'error');
+  // Registro solo en servidor para diagnosticar el callback sin
+  // exponer code, tokens ni secreto (2026-12-26: Google aceptaba y
+  // la app volvía con «No se pudo conectar» sin motivo en logs).
+  const registrar = (etiqueta, detalle = '') =>
+    console.error(`[google-health callback] ${etiqueta}${detalle ? `: ${detalle}` : ''}`);
+  if (!estado) { registrar('sin-estado'); return volver(RETORNO_DEFECTO, 'error'); }
   // Consumir el estado: se borra al leerlo, valga o no (un solo uso).
   let fila = null;
   try {
@@ -360,15 +365,20 @@ async function callback(cfg, url, fetchFn) {
         `google_health_estados_oauth?estado_hash=eq.${fila.estado_hash}`,
         { metodo: 'DELETE' }, fetchFn);
     }
-  } catch { /* abajo se responde error */ }
+  } catch (e) { registrar('estado-bd', e?.message || 'error'); }
   if (!fila || Date.parse(fila.caduca_en) < Date.now()) {
+    registrar(fila ? 'estado-caducado' : 'estado-no-encontrado');
     return volver(retornoValido(fila?.retorno), 'error');
   }
   const retorno = retornoValido(fila.retorno);
-  if (!codigo || url.searchParams.get('error')) return volver(retorno, 'cancelado');
+  const errorGoogle = url.searchParams.get('error');
+  if (!codigo || errorGoogle) {
+    registrar('google-error', errorGoogle || 'sin-codigo');
+    return volver(retorno, 'cancelado');
+  }
   let verificador;
   try { verificador = await descifrar(cfg, fila.verificador_cifrado); }
-  catch { return volver(retorno, 'error'); }
+  catch (e) { registrar('verificador-descifrado', e?.name || 'error'); return volver(retorno, 'error'); }
   const intercambio = await tokenGoogle(cfg, {
     code: codigo,
     redirect_uri: uriRedireccion(cfg),
@@ -376,7 +386,16 @@ async function callback(cfg, url, fetchFn) {
     code_verifier: verificador,
   }, fetchFn);
   const refresh = intercambio.datos?.refresh_token;
-  if (!intercambio.ok || !refresh) return volver(retorno, 'error');
+  if (!intercambio.ok) {
+    registrar('token-http',
+      `${intercambio.estado} ${intercambio.datos?.error || ''} ${intercambio.datos?.error_description || ''}`.trim());
+    return volver(retorno, 'error');
+  }
+  if (!refresh) {
+    registrar('token-sin-refresh',
+      `claves: ${Object.keys(intercambio.datos || {}).join(',') || 'ninguna'}`);
+    return volver(retorno, 'error');
+  }
   try {
     await bd(cfg, 'google_health_conexiones?on_conflict=usuario_id', {
       metodo: 'POST',
@@ -391,7 +410,7 @@ async function callback(cfg, url, fetchFn) {
         actualizado_en: new Date().toISOString(),
       },
     }, fetchFn);
-  } catch { return volver(retorno, 'error'); }
+  } catch (e) { registrar('guardar-conexion', e?.message || 'error'); return volver(retorno, 'error'); }
   return volver(retorno, 'conectado');
 }
 
