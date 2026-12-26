@@ -39,6 +39,7 @@ import {
   OBJETIVOS_CARRERA, NIVELES_CARRERA, DURACIONES, DISTANCIAS,
   generarPlanCarrera, progresoCarrera, sesionesSemana, proximaCarrera, semanaCarrera,
   resumenPlan, resumenHechas, ritmosDe, facilDesdeMarca, marcasDesde, leerTiempo, fmtRitmo, fmtTiempo, fmtKm,
+  normalizarTextosCarrera,
 } from './carrera.js';
 import {
   leerCodigo, sumarDiasIso, estaCaducada, diasRestantes, etiquetaDuracion,
@@ -88,7 +89,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.60'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.61'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -497,7 +498,7 @@ function cargar(id = usuarios.activo) {
       const normal = normalizarRacionesReceta(datos);
       datos.planComidas = normal.planComidas;
       datos.comidas = normal.comidas;
-      return depurarReferenciasRecetas(normalizarSesiones(datos));
+      return normalizarTextosCarrera(depurarReferenciasRecetas(normalizarSesiones(datos)));
     }
   } catch { /* datos corruptos */ }
   return vacio();
@@ -10633,7 +10634,7 @@ function carrera() {
  <div class="fila"><div><p class="eyebrow">Semana ${sem} de ${plan.semanas}</p><h2>${p.nombre}</h2></div>
  <div class="anillo-mini" style="--p:${sem / plan.semanas}"><b>${sem}/${plan.semanas}</b></div></div>
  ${barraSemanasCarrera(plan, sem)}
- <p class="tenue">${p.descarga ? 'Semana de descarga: menos kilómetros para asimilar el trabajo.' : p.test ? 'Semana del test: toca comprobar tu progreso.' : 'Entrena a tus ritmos y descansa lo que necesites.'}</p>
+ <p class="tenue">${p.descarga ? 'Semana de descarga: menos kilómetros para asimilar el trabajo.' : p.test ? 'Semana de la prueba: toca comprobar tu progreso.' : 'Entrena a tus ritmos y descansa lo que necesites.'}</p>
  </div>
  <div class="semana-lista">${ses.map(filaSesionCarrera).join('')}</div>
  ${grupo('Tu running',
@@ -10670,7 +10671,7 @@ function carreraPlan() {
     sub: `Entrena · Running · ${objetivo.nombre || ''} · ${plan.semanas} semanas`,
     cuerpo: segmentosEntrena('semana') + Array.from({ length: plan.semanas }, (_, i) => {
       const w = i + 1, p = progresoCarrera(w, plan.semanas);
-      return `<h2 class="sec-tit">Semana ${w} · ${p.nombre}${p.descarga ? ' · descarga' : ''}${p.test ? '· test' : ''}</h2>
+      return `<h2 class="sec-tit">Semana ${w} · ${p.nombre}${p.descarga ? ' · descarga' : ''}${p.test ? ' · prueba' : ''}</h2>
  <div class="semana-lista">${sesionesSemana(plan, w).map(filaSesionCarrera).join('')}</div>`;
     }).join(''),
   });

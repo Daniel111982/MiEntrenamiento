@@ -402,7 +402,7 @@ const ALIAS_ALIMENTOS = {
   'usda-pinones': ['piñones'],
   'usda-pepino': ['pepino'],
   'usda-n-esparrago-cocido': ['espárragos', 'espárrago'],
-  'usda-n-anchoa-europea-cruda': ['boquerones', 'anchoas'],
+  'usda-n-anchoa-europea-cruda': ['boquerones', 'boquerón', 'anchoas'],
   'usda-n-mejillon-azul-cocido': ['mejillones'],
   'usda-n-bacalao-del-atlantico-cocido': ['bacalao'],
   'usda-n-leche-semidesnatada-2-con-vitaminas-a-y-d': ['leche semidesnatada'],
@@ -451,13 +451,77 @@ const ALIAS_ALIMENTOS = {
   'usda-n-alforfon': ['trigo sarraceno'],
   'usda-n-mijo-cocido': ['mijo'],
   'usda-n-amaranto-cocido': ['amaranto'],
+  // 2.61: básicos de registro diario que se dictan por su forma habitual
+  // (cocidos o de bote) o por el nombre corto de la compra.
+  garbanzos: ['garbanzos cocidos', 'garbanzos en bote', 'garbanzos de bote'],
+  lentejas: ['lentejas cocidas', 'lentejas en bote', 'lentejas de bote'],
+  alubias: ['alubias cocidas', 'alubias en bote', 'alubias de bote', 'judías blancas cocidas'],
+  tomate: ['tomate', 'tomates', 'tomate cherry', 'tomates cherry'],
+  'atun-aceite': ['atún en aceite de oliva', 'atún en aceite'],
+  'usda-n-salmon-chinook-ahumado': ['salmón ahumado'],
+  'usda-n-pasta-de-sesamo': ['castañas', 'castaña tostada'],
 };
 function aplicarAlias(a) {
   const alias = a && ALIAS_ALIMENTOS[a.id];
   if (alias && !a.alias) a.alias = alias;
   return a;
 }
-for (const a of ALIMENTOS) aplicarAlias(a);
+
+// Raciones habituales razonables (2.61): 559 alimentos del catálogo
+// traían «porcion: 100» genérica (aceites, especias, quesos, frutos
+// secos…), y esa ración es la que se propone al registrar y la que
+// convierte «un yogur» o «una manzana» al dictar. Solo se ajusta la
+// ración genérica de 100 g, con reglas por tipo de alimento alineadas
+// con las raciones de AESAN (fruta 120-200 g, verdura 150-200 g,
+// legumbre 50-60 g en seco o ~170-200 g cocida, frutos secos 20-30 g,
+// pescado 125-150 g). No cambia ningún valor por 100 g ni ningún id:
+// los registros ya guardados conservan sus gramos.
+function aplicarRacionRazonable(a) {
+  if (!a || Number(a.porcion) !== 100) return a;
+  const n = String(a.nombre || '').toLowerCase();
+  const tiene = (...ws) => ws.some(w => n.includes(w));
+  let racion = null;
+  if (tiene('aceite de', 'aceite vegetal')) racion = 10;
+  else if (tiene('crema de cacahuete', 'mantequilla de cacahuete', 'mantequilla de maní', 'mantequilla de almendra', 'tahini', 'pasta de sésamo')) racion = 20;
+  else if (tiene('mantequilla', 'margarina', 'manteca')) racion = 10;
+  else if (tiene('mayonesa')) racion = 15;
+  else if (tiene('semillas de', 'semilla de')) racion = 15;
+  else if (tiene('castaña')) racion = 50;
+  else if (tiene('nueces', 'almendras', 'avellanas', 'anacardos', 'pistachos', 'macadamias', 'piñones', 'cacahuetes', 'pecanas')) racion = 30;
+  else if (tiene('aceitunas', 'bellotas')) racion = 30;
+  else if (tiene('tomate seco')) racion = 30;
+  else if (tiene('en aceite', 'en conserva escurrido', 'en conserva escurrida')) racion = 80;
+  else if (tiene('coco rallado', 'coco desecado')) racion = 20;
+  else if (tiene('chocolate')) racion = 30;
+  else if (tiene('clara de huevo desecada', 'leche en polvo', 'proteína en polvo')) racion = 15;
+  else if (tiene('queso fresco', 'queso batido', 'queso cottage', 'ricotta', 'requesón')) racion = 100;
+  else if (tiene('queso crema')) racion = 30;
+  else if (tiene('queso')) racion = 40;
+  else if (tiene('nata', 'crema de leche', 'crema agria')) racion = 30;
+  else if (a.cat === 'legumbres') racion = tiene('cruda', 'crudo', 'seca', 'seco') ? 60 : 200;
+  else if (a.cat === 'frutas' && tiene('kiwi')) racion = 100;
+  else if (a.cat === 'frutas' && tiene('mandarina')) racion = 80;
+  else if (a.cat === 'frutas' && tiene('ciruela', 'albaricoque', 'higo')) racion = 50;
+  else if (a.cat === 'frutas') racion = tiene('sandía', 'melón') ? 200 : 150;
+  else if (a.cat === 'verduras') racion = tiene('lechuga', 'espinacas', 'acelga', 'kale', 'rúcula', 'canónigos') ? 50 : 150;
+  else if (a.cat === 'lacteos' && tiene('leche')) racion = 250;
+  else if (a.cat === 'lacteos' && tiene('yogur', 'kéfir')) racion = 125;
+  else if (a.cat === 'bebidas' && Number(a.kcal) >= 200) racion = 3;
+  else if (a.cat === 'bebidas' && tiene('vinagre', 'alcaparras', 'rábano picante')) racion = 15;
+  else if (a.cat === 'bebidas' && tiene('fresca', 'fresco')) racion = 5;
+  else if (a.cat === 'bebidas' && tiene('zumo', 'bebida', 'té', 'café', 'infusión', 'agua de coco')) racion = 250;
+  else if (a.cat === 'bebidas' && tiene('refresco', 'cola')) racion = 330;
+  else if (a.cat === 'carbohidratos' && tiene('crudo', 'cruda', 'seco', 'seca', 'harina', 'en grano', 'grano de', 'sémola', 'almidón', 'fideos', 'trigo', 'sorgo', 'triticale', 'alforfón', 'arrurruz', 'cebada')) racion = 60;
+  else if (a.cat === 'carbohidratos' && tiene('pan')) racion = 60;
+  else if (a.cat === 'carbohidratos' && tiene('cocido', 'cocida', 'patata', 'boniato', 'batata', 'yuca')) racion = 200;
+  else if (tiene('clara de huevo')) racion = 30;
+  else if (a.cat === 'proteinas' && tiene('huevo')) racion = 60;
+  else if (a.cat === 'proteinas' && tiene('jamón', 'bacon', 'salchicha', 'chorizo', 'salami', 'mortadela', 'panceta')) racion = 50;
+  else if (a.cat === 'proteinas') racion = 150;
+  if (racion) a.porcion = racion;
+  return a;
+}
+for (const a of ALIMENTOS) aplicarRacionRazonable(aplicarAlias(a));
 
 // Busca alimentos por nombre, marca, código o categoría.
 // Con 26.000 productos de supermercado, solo se incluyen cuando hay búsqueda:
@@ -528,7 +592,7 @@ const cargaCatalogos = crearCargaDiferida('alimentos y recetas', async () => {
   const ya = new Set(ALIMENTOS.map(a => a.id));
   for (const lista of [importados.ALIMENTOS_IMPORTADOS, naturales.ALIMENTOS_NATURALES]) {
     for (const a of lista || []) {
-      if (a && a.id && !ya.has(a.id)) { ALIMENTOS.push(aplicarAlias(a)); ya.add(a.id); }
+      if (a && a.id && !ya.has(a.id)) { ALIMENTOS.push(aplicarRacionRazonable(aplicarAlias(a))); ya.add(a.id); }
     }
   }
   const [recetas, bml] = await Promise.all([

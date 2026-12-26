@@ -1,9 +1,24 @@
 {
-  "appVersion": "2.60",
-  "swVersion": "dantal-v10.38",
+  "appVersion": "2.61",
+  "swVersion": "dantal-v10.39",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.61",
+      "swVersion": "dantal-v10.39",
+      "date": "2026-12-26",
+      "type": "feature",
+      "title": "Catálogo de alimentos: básicos de hoy y raciones con sentido",
+      "changes": [
+        "27 básicos que faltaban, elegidos con las recomendaciones de AESAN y SEEN y el consumo real en España (MAPA): queso fresco de Burgos, queso manchego, skyr natural, bebida de avena sin azúcar, dorada, té negro, lomo embuchado, nabo, garbanzos, lentejas y alubias blancas en seco (además de los cocidos o de bote que ya había), carne picada de ternera magra, huevo cocido, avena cocida, quinoa cruda, tomate frito, gazpacho, guacamole, pimientos del piquillo y rojo y verde, pepinillos, mejillones en escabeche, bonito del norte en aceite de oliva, pan de molde integral, ciruelas pasas y orejones. Valores de BEDCA, USDA u Open Food Facts, con la fuente en cada ficha.",
+        "El catálogo pasa de 699 a 726 alimentos. El queso batido, la clara de huevo, los garbanzos y lentejas cocidos y el aguacate ya estaban; ahora también se encuentran dictando «garbanzos en bote», «queso fresco», «claras», «salmón ahumado» o «tomate cherry».",
+        "Raciones habituales con sentido: antes 559 alimentos proponían 100 g por defecto (también el aceite, las especias o los quesos curados). Ahora el aceite propone 10 g, los frutos secos 30 g, las semillas 15 g, el queso curado 40 g, la fruta 150 g, la verdura 150 g, la legumbre 60 g en seco o 200 g cocida y el pescado o la carne 150 g, en línea con las raciones de AESAN. Tus registros guardados no cambian.",
+        "Correcciones de fichas que no cuadraban: cebolleta, chalota y cúrcuma tenían valores imposibles; el cordero picado declaraba hidratos negativos; dos alimentos llevaban el nombre de otro (la «pasta de sésamo» era castaña tostada y el «pecho de pato» era hamburguesa de pollo) y ahora se llaman como lo que son, sin cambiar su identificador.",
+        "Sin marcas ni ultraprocesados nuevos: lo frecuente pero ultraprocesado (fiambre de pavo, chorizo) no entra en el catálogo genérico; lo escaneado de tu compra sigue funcionando igual.",
+        "Running en español claro también en planes ya creados: si tu plan se generó antes y enseñaba «Fartlek», «Tempo», «Rodaje» o «Tirada larga», ahora se lee «Cambios de ritmo», «Ritmo fuerte controlado», «Carrera suave» y «Carrera larga» en la tarjeta de hoy, el plan, la sesión y el historial. Tu plan y tus registros no cambian, solo el nombre que se muestra."
+      ]
+    },
     {
       "version": "2.60",
       "swVersion": "dantal-v10.38",

@@ -6622,7 +6622,7 @@ export const ALIMENTOS_NATURALES = [
   {
     "id": "usda-n-clara-de-huevo-desecada",
     "nombre": "Clara de huevo desecada",
-    "cat": "lacteos",
+    "cat": "proteinas",
     "kcal": 357,
     "prot": 84.1,
     "carbs": 4.5,
@@ -26654,7 +26654,7 @@ export const ALIMENTOS_NATURALES = [
   {
     "id": "usda-n-agua-de-coco",
     "nombre": "Agua de coco",
-    "cat": "grasas",
+    "cat": "bebidas",
     "kcal": 19,
     "prot": 0.7,
     "carbs": 3.7,
@@ -27160,7 +27160,7 @@ export const ALIMENTOS_NATURALES = [
   },
   {
     "id": "usda-n-pasta-de-sesamo",
-    "nombre": "Pasta de sésamo",
+    "nombre": "Castaña europea tostada",
     "cat": "grasas",
     "kcal": 245,
     "prot": 3.2,
@@ -34577,7 +34577,7 @@ export const ALIMENTOS_NATURALES = [
   },
   {
     "id": "usda-n-pecho-de-pato-sin-hueso-cocido-al-horno",
-    "nombre": "Pecho de pato sin hueso cocido al horno",
+    "nombre": "Hamburguesa de pollo congelada (sin cocinar)",
     "cat": "proteinas",
     "kcal": 292,
     "prot": 14.3,

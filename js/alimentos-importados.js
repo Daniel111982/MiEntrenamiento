@@ -52,7 +52,7 @@ export const ALIMENTOS_IMPORTADOS = [
     "referencia": 789890,
     "verificado": true,
     "descripcionFuente": "Flour, wheat, all-purpose, enriched, bleached",
-    "nota": "sin macros declarados por la fuente: fibra"
+    "nota": "sin macros declarados por la fuente: fibra. Hidratos corregidos a 0 en la 2.61 (antes -0,3, imposible)."
   },
   {
     "id": "usda-harina-integral",
@@ -211,7 +211,7 @@ export const ALIMENTOS_IMPORTADOS = [
     "cat": "proteinas",
     "kcal": 237,
     "prot": 17.5,
-    "carbs": -0.3,
+    "carbs": 0,
     "grasa": 18.6,
     "fibra": 0,
     "porcion": 150,
@@ -261,11 +261,11 @@ export const ALIMENTOS_IMPORTADOS = [
     "id": "usda-cebolleta",
     "nombre": "Cebollino / cebolleta",
     "cat": "verduras",
-    "kcal": 3,
-    "prot": 0.7,
-    "carbs": 0,
-    "grasa": 0,
-    "fibra": 2.3,
+    "kcal": 32,
+    "prot": 1.83,
+    "carbs": 7.34,
+    "grasa": 0.19,
+    "fibra": 2.6,
     "porcion": 30,
     "fuente": "USDA FoodData Central Foundation (CC0)",
     "fuenteUrl": "https://fdc.nal.usda.gov/food-details/2727585/nutrients",
@@ -273,17 +273,17 @@ export const ALIMENTOS_IMPORTADOS = [
     "verificado": false,
     "estimado": true,
     "descripcionFuente": "Green onion, (scallion), bulb and greens, root removed, raw",
-    "nota": "energía declarada por USDA Foundation (2,7 kcal/100 g); carbos y grasa no declarados, tratados como 0"
+    "nota": "Corregido en la 2.61 con USDA SR Legacy (cebolleta cruda, FDC 170005): la ficha anterior declaraba 3 kcal y 0 hidratos, imposible con 2,3 g de fibra."
   },
   {
     "id": "usda-chalota",
     "nombre": "Chalota",
     "cat": "verduras",
-    "kcal": 6,
-    "prot": 1.4,
-    "carbs": 0,
-    "grasa": 0,
-    "fibra": 2.2,
+    "kcal": 72,
+    "prot": 2.5,
+    "carbs": 16.8,
+    "grasa": 0.1,
+    "fibra": 3.2,
     "porcion": 30,
     "fuente": "USDA FoodData Central Foundation (CC0)",
     "fuenteUrl": "https://fdc.nal.usda.gov/food-details/2727586/nutrients",
@@ -291,7 +291,7 @@ export const ALIMENTOS_IMPORTADOS = [
     "verificado": false,
     "estimado": true,
     "descripcionFuente": "Shallots, bulb, peeled, root removed, raw",
-    "nota": "energía declarada por USDA Foundation (5,5 kcal/100 g); carbos y grasa no declarados, tratados como 0"
+    "nota": "Corregido en la 2.61 con USDA SR Legacy (chalota cruda, FDC 170009): la ficha anterior declaraba 6 kcal y 0 hidratos, imposible con 2,2 g de fibra."
   },
   {
     "id": "usda-pepino",
@@ -673,17 +673,19 @@ export const ALIMENTOS_IMPORTADOS = [
     "id": "off-curcuma",
     "nombre": "Cúrcuma",
     "cat": "bebidas",
-    "kcal": 2,
-    "prot": 0.5,
-    "carbs": 0.5,
-    "grasa": 0,
-    "fibra": 0,
+    "kcal": 312,
+    "prot": 9.68,
+    "carbs": 67.14,
+    "grasa": 3.25,
+    "fibra": 22.7,
     "porcion": 3,
     "fuente": "Open Food Facts (ODbL/DbCL)",
     "fuenteUrl": "https://world.openfoodfacts.org/api/v2/product/8480000114389",
     "referencia": "8480000114389",
     "verificado": true,
-    "descripcionFuente": "Cúrcuma (Hacendado)"
+    "descripcionFuente": "Spices, turmeric, ground (USDA SR Legacy, FDC 172231)",
+    "alias": ["cúrcuma molida"],
+    "nota": "Corregido en la 2.61: la etiqueta anterior venía por ración y daba 2 kcal/100 g; valores de cúrcuma molida USDA SR Legacy. La ración habitual sigue siendo 3 g."
   },
   {
     "id": "off-oregano",
@@ -1607,5 +1609,557 @@ export const ALIMENTOS_IMPORTADOS = [
           "canela de ceylan"
       ],
       "nota": "La «Canela» genérica del catálogo no especifica la especie; esta es la de Ceilán."
+  },
+  {
+      "id": "queso-fresco-burgos",
+      "nombre": "Queso fresco de Burgos",
+      "cat": "lacteos",
+      "kcal": 197,
+      "prot": 12.4,
+      "carbs": 2.5,
+      "grasa": 15.4,
+      "fibra": 0,
+      "porcion": 100,
+      "fuente": "BEDCA (Base de Datos Española de Composición de Alimentos)",
+      "fuenteUrl": "https://www.bedca.net/",
+      "referencia": "BEDCA",
+      "verificado": true,
+      "descripcionFuente": "Queso fresco de Burgos",
+      "alias": [
+          "queso fresco",
+          "queso de Burgos"
+      ],
+      "nota": "Referencia genérica española de BEDCA; muchos productos actuales son más ligeros (en Open Food Facts España rondan 147-189 kcal/100 g): si el tuyo declara otra cosa, manda su etiqueta."
+  },
+  {
+      "id": "queso-manchego",
+      "nombre": "Queso manchego",
+      "cat": "lacteos",
+      "kcal": 388,
+      "prot": 28.8,
+      "carbs": 0.5,
+      "grasa": 30.4,
+      "fibra": 0,
+      "porcion": 40,
+      "fuente": "BEDCA (Base de Datos Española de Composición de Alimentos)",
+      "fuenteUrl": "https://www.bedca.net/",
+      "referencia": "BEDCA",
+      "verificado": true,
+      "descripcionFuente": "Queso manchego",
+      "alias": [
+          "manchego",
+          "queso manchego semicurado"
+      ],
+      "nota": "Valores BEDCA cercanos al semicurado; el curado es más denso (unas 467 kcal/100 g según el Consejo Regulador)."
+  },
+  {
+      "id": "lomo-embuchado",
+      "nombre": "Lomo embuchado",
+      "cat": "proteinas",
+      "kcal": 321,
+      "prot": 34,
+      "carbs": 0,
+      "grasa": 20.7,
+      "fibra": 0,
+      "porcion": 50,
+      "fuente": "BEDCA (Base de Datos Española de Composición de Alimentos)",
+      "fuenteUrl": "https://www.bedca.net/",
+      "referencia": "BEDCA",
+      "verificado": true,
+      "descripcionFuente": "Lomo embuchado",
+      "alias": [
+          "lomo embuchado"
+      ],
+      "nota": "Carne procesada: para consumo ocasional, no como proteína diaria."
+  },
+  {
+      "id": "dorada-plancha",
+      "nombre": "Dorada a la plancha",
+      "cat": "proteinas",
+      "kcal": 93,
+      "prot": 17,
+      "carbs": 0,
+      "grasa": 2.7,
+      "fibra": 0,
+      "porcion": 150,
+      "fuente": "BEDCA (Base de Datos Española de Composición de Alimentos)",
+      "fuenteUrl": "https://www.bedca.net/",
+      "referencia": "BEDCA",
+      "verificado": true,
+      "descripcionFuente": "Dorada a la plancha",
+      "alias": [
+          "dorada"
+      ],
+      "nota": "La ficha de dorada cruda de BEDCA es incoherente (78 kcal con 17 g de proteína y 7,22 g de grasa); se usa la de plancha, que sí cuadra."
+  },
+  {
+      "id": "nabo",
+      "nombre": "Nabo pelado crudo",
+      "cat": "verduras",
+      "kcal": 18,
+      "prot": 0.9,
+      "carbs": 5.2,
+      "grasa": 0.2,
+      "fibra": 2,
+      "porcion": 150,
+      "fuente": "BEDCA (Base de Datos Española de Composición de Alimentos)",
+      "fuenteUrl": "https://www.bedca.net/",
+      "referencia": "BEDCA",
+      "verificado": true,
+      "descripcionFuente": "Nabo pelado crudo",
+      "alias": [
+          "nabo",
+          "nabos"
+      ],
+      "nota": "Hidratos totales: BEDCA declara 3,2 g disponibles y 2 g de fibra; aquí van sumados como en el resto del catálogo."
+  },
+  {
+      "id": "tomate-frito",
+      "nombre": "Tomate frito",
+      "cat": "verduras",
+      "kcal": 84,
+      "prot": 1.5,
+      "carbs": 6.8,
+      "grasa": 6.4,
+      "fibra": 1.6,
+      "porcion": 50,
+      "fuente": "BEDCA (Base de Datos Española de Composición de Alimentos)",
+      "fuenteUrl": "https://www.bedca.net/",
+      "referencia": "BEDCA",
+      "verificado": true,
+      "descripcionFuente": "Tomate frito",
+      "alias": [
+          "tomate frito casero"
+      ],
+      "nota": "Hidratos totales: BEDCA declara 5,2 g disponibles y 1,6 g de fibra; aquí van sumados como en el resto del catálogo. El de bote varía según el aceite."
+  },
+  {
+      "id": "gazpacho",
+      "nombre": "Gazpacho",
+      "cat": "verduras",
+      "kcal": 34,
+      "prot": 0.6,
+      "carbs": 1.8,
+      "grasa": 2.8,
+      "fibra": 0.2,
+      "porcion": 250,
+      "fuente": "BEDCA (Base de Datos Española de Composición de Alimentos)",
+      "fuenteUrl": "https://www.bedca.net/",
+      "referencia": "BEDCA",
+      "verificado": true,
+      "descripcionFuente": "Gazpacho",
+      "alias": [
+          "gazpacho andaluz"
+      ],
+      "nota": "Hidratos totales: BEDCA declara 1,6 g disponibles y 0,2 g de fibra; aquí van sumados como en el resto del catálogo."
+  },
+  {
+      "id": "skyr-natural",
+      "nombre": "Skyr natural",
+      "cat": "lacteos",
+      "kcal": 56,
+      "prot": 9.4,
+      "carbs": 3.8,
+      "grasa": 0.2,
+      "fibra": 0,
+      "porcion": 150,
+      "fuente": "Open Food Facts (ODbL/DbCL)",
+      "fuenteUrl": "https://es.openfoodfacts.org/",
+      "referencia": "productos genéricos vendidos en España",
+      "verificado": true,
+      "descripcionFuente": "Skyr natural sin azúcar (mediana de 11 productos vendidos en España)",
+      "alias": [
+          "skyr"
+      ],
+      "nota": "Mediana de 11 skyr naturales sin azúcar de Open Food Facts España; entre marcas va de 50 a 63 kcal y de 8 a 11 g de proteína por 100 g."
+  },
+  {
+      "id": "bebida-avena-sin-azucar",
+      "nombre": "Bebida de avena sin azúcar",
+      "cat": "bebidas",
+      "kcal": 35,
+      "prot": 0.7,
+      "carbs": 5.2,
+      "grasa": 1.4,
+      "fibra": 0.5,
+      "porcion": 250,
+      "fuente": "Open Food Facts (ODbL/DbCL)",
+      "fuenteUrl": "https://world.openfoodfacts.org/api/v2/product/8402001014581",
+      "referencia": "8402001014581",
+      "verificado": true,
+      "descripcionFuente": "Bebida de avena sin azúcares añadidos (producto genérico vendido en España)",
+      "alias": [
+          "bebida de avena",
+          "leche de avena"
+      ],
+      "nota": "Varía mucho por marca (24-55 kcal/100 ml en Open Food Facts España). Hidratos totales: la etiqueta declara 4,7 g y 0,5 g de fibra; aquí van sumados."
+  },
+  {
+      "id": "mejillones-escabeche",
+      "nombre": "Mejillones en escabeche",
+      "cat": "proteinas",
+      "kcal": 193,
+      "prot": 18,
+      "carbs": 5,
+      "grasa": 7.5,
+      "porcion": 80,
+      "fuente": "Open Food Facts (ODbL/DbCL)",
+      "fuenteUrl": "https://world.openfoodfacts.org/api/v2/product/8410124007489",
+      "referencia": "8410124007489",
+      "verificado": true,
+      "descripcionFuente": "Mejillones en escabeche (conserva genérica vendida en España)",
+      "alias": [
+          "mejillones en escabeche"
+      ],
+      "nota": "Peso escurrido. Varía por marca y escurrido (147-288 kcal/100 g en Open Food Facts España). La fuente no declara fibra."
+  },
+  {
+      "id": "bonito-norte-aceite-oliva",
+      "nombre": "Bonito del norte en aceite de oliva",
+      "cat": "proteinas",
+      "kcal": 245,
+      "prot": 25,
+      "carbs": 0,
+      "grasa": 16,
+      "fibra": 0,
+      "porcion": 80,
+      "fuente": "Open Food Facts (ODbL/DbCL)",
+      "fuenteUrl": "https://world.openfoodfacts.org/api/v2/product/8430807000491",
+      "referencia": "8430807000491",
+      "verificado": true,
+      "descripcionFuente": "Bonito del norte en aceite de oliva (conserva genérica vendida en España)",
+      "alias": [
+          "bonito del norte",
+          "bonito en aceite"
+      ],
+      "nota": "Peso escurrido; si te comes el aceite, suma esas calorías aparte. Varía por marca."
+  },
+  {
+      "id": "guacamole",
+      "nombre": "Guacamole",
+      "cat": "grasas",
+      "kcal": 149,
+      "prot": 1.9,
+      "carbs": 7,
+      "grasa": 13.7,
+      "fibra": 5,
+      "porcion": 50,
+      "fuente": "Open Food Facts (ODbL/DbCL)",
+      "fuenteUrl": "https://es.openfoodfacts.org/",
+      "referencia": "productos genéricos vendidos en España",
+      "verificado": true,
+      "descripcionFuente": "Guacamole (producto genérico vendido en España)",
+      "alias": [
+          "guacamole"
+      ],
+      "nota": "Varía mucho por marca (149-222 kcal/100 g en Open Food Facts España); el casero depende de cuánto aguacate lleve. Hidratos totales: etiqueta 2 g y 5 g de fibra, sumados."
+  },
+  {
+      "id": "pimientos-piquillo",
+      "nombre": "Pimientos del piquillo",
+      "cat": "verduras",
+      "kcal": 35.8,
+      "prot": 1.1,
+      "carbs": 7.4,
+      "grasa": 0.4,
+      "fibra": 0.9,
+      "porcion": 100,
+      "fuente": "Open Food Facts (ODbL/DbCL)",
+      "fuenteUrl": "https://world.openfoodfacts.org/api/v2/product/8436046152953",
+      "referencia": "8436046152953",
+      "verificado": true,
+      "descripcionFuente": "Pimientos del piquillo en conserva (producto genérico vendido en España)",
+      "alias": [
+          "piquillos",
+          "pimiento del piquillo"
+      ],
+      "nota": "Hidratos totales: la etiqueta declara 6,5 g y 0,9 g de fibra; aquí van sumados."
+  },
+  {
+      "id": "pepinillos-vinagre",
+      "nombre": "Pepinillos en vinagre",
+      "cat": "verduras",
+      "kcal": 17,
+      "prot": 1.2,
+      "carbs": 2.9,
+      "grasa": 0.4,
+      "fibra": 1.1,
+      "porcion": 50,
+      "fuente": "Open Food Facts (ODbL/DbCL)",
+      "fuenteUrl": "https://world.openfoodfacts.org/api/v2/product/8410954000025",
+      "referencia": "8410954000025",
+      "verificado": true,
+      "descripcionFuente": "Pepinillos en vinagre (producto genérico vendido en España)",
+      "alias": [
+          "pepinillos"
+      ],
+      "nota": "Hidratos totales: la etiqueta declara 1,8 g y 1,1 g de fibra; aquí van sumados."
+  },
+  {
+      "id": "pan-molde-integral",
+      "nombre": "Pan de molde integral",
+      "cat": "carbohidratos",
+      "kcal": 250,
+      "prot": 11.3,
+      "carbs": 45,
+      "grasa": 4.67,
+      "fibra": 8.33,
+      "porcion": 60,
+      "fuente": "Open Food Facts (ODbL/DbCL)",
+      "fuenteUrl": "https://world.openfoodfacts.org/api/v2/product/8480000093691",
+      "referencia": "8480000093691",
+      "verificado": true,
+      "descripcionFuente": "Pan de molde integral (producto genérico vendido en España)",
+      "alias": [
+          "pan integral de molde"
+      ],
+      "nota": "Ración habitual: 2 rebanadas. Hidratos totales: la etiqueta declara 36,7 g y 8,33 g de fibra; aquí van sumados."
+  },
+  {
+      "id": "te-negro",
+      "nombre": "Té negro",
+      "cat": "bebidas",
+      "kcal": 1,
+      "prot": 0,
+      "carbs": 0.3,
+      "grasa": 0,
+      "fibra": 0,
+      "porcion": 250,
+      "fuente": "USDA FoodData Central (CC0)",
+      "fuenteUrl": "https://fdc.nal.usda.gov/food-details/173227/nutrients",
+      "referencia": "FDC 173227",
+      "verificado": true,
+      "descripcionFuente": "Beverages, tea, black, brewed, prepared with tap water (SR Legacy)",
+      "alias": [
+          "té negro"
+      ]
+  },
+  {
+      "id": "garbanzos-secos",
+      "nombre": "Garbanzos secos",
+      "cat": "legumbres",
+      "kcal": 378,
+      "prot": 20.5,
+      "carbs": 63,
+      "grasa": 6,
+      "fibra": 12.2,
+      "porcion": 60,
+      "fuente": "USDA FoodData Central (CC0)",
+      "fuenteUrl": "https://fdc.nal.usda.gov/food-details/173756/nutrients",
+      "referencia": "FDC 173756",
+      "verificado": true,
+      "descripcionFuente": "Chickpeas (garbanzo beans, bengal gram), mature seeds, raw (SR Legacy)",
+      "alias": [
+          "garbanzos secos",
+          "garbanzos crudos",
+          "garbanzos en seco"
+      ],
+      "nota": "Peso en seco, antes de remojar y cocer. Ya cocidos o de bote usa «Garbanzos cocidos»."
+  },
+  {
+      "id": "lentejas-secas",
+      "nombre": "Lentejas secas",
+      "cat": "legumbres",
+      "kcal": 352,
+      "prot": 24.63,
+      "carbs": 63.35,
+      "grasa": 1.06,
+      "fibra": 10.7,
+      "porcion": 60,
+      "fuente": "USDA FoodData Central (CC0)",
+      "fuenteUrl": "https://fdc.nal.usda.gov/food-details/172420/nutrients",
+      "referencia": "FDC 172420",
+      "verificado": true,
+      "descripcionFuente": "Lentils, raw (SR Legacy)",
+      "alias": [
+          "lentejas secas",
+          "lentejas crudas",
+          "lentejas pardinas"
+      ],
+      "nota": "Peso en seco, antes de cocer. Ya cocidas o de bote usa «Lentejas cocidas»."
+  },
+  {
+      "id": "alubias-blancas-secas",
+      "nombre": "Alubias blancas secas",
+      "cat": "legumbres",
+      "kcal": 333,
+      "prot": 23.36,
+      "carbs": 60.27,
+      "grasa": 0.85,
+      "fibra": 15.2,
+      "porcion": 60,
+      "fuente": "USDA FoodData Central (CC0)",
+      "fuenteUrl": "https://fdc.nal.usda.gov/food-details/175202/nutrients",
+      "referencia": "FDC 175202",
+      "verificado": true,
+      "descripcionFuente": "Beans, white, mature seeds, raw (SR Legacy)",
+      "alias": [
+          "alubias secas",
+          "alubias crudas",
+          "judías blancas secas"
+      ],
+      "nota": "Peso en seco, antes de remojar y cocer. Ya cocidas o de bote usa «Alubias cocidas»."
+  },
+  {
+      "id": "carne-picada-ternera-magra",
+      "nombre": "Carne picada de ternera magra",
+      "cat": "proteinas",
+      "kcal": 176,
+      "prot": 20,
+      "carbs": 0,
+      "grasa": 10,
+      "fibra": 0,
+      "porcion": 150,
+      "fuente": "USDA FoodData Central (CC0)",
+      "fuenteUrl": "https://fdc.nal.usda.gov/food-details/174030/nutrients",
+      "referencia": "FDC 174030",
+      "verificado": true,
+      "descripcionFuente": "Beef, ground, 90% lean meat / 10% fat, raw (SR Legacy)",
+      "alias": [
+          "carne picada de ternera",
+          "carne picada"
+      ],
+      "nota": "Peso en crudo, picada magra (90 % carne / 10 % grasa). La mixta con cerdo o más grasa sube bastante."
+  },
+  {
+      "id": "huevo-cocido",
+      "nombre": "Huevo cocido",
+      "cat": "proteinas",
+      "kcal": 155,
+      "prot": 12.58,
+      "carbs": 1.12,
+      "grasa": 10.61,
+      "fibra": 0,
+      "porcion": 60,
+      "fuente": "USDA FoodData Central (CC0)",
+      "fuenteUrl": "https://fdc.nal.usda.gov/food-details/173424/nutrients",
+      "referencia": "FDC 173424",
+      "verificado": true,
+      "descripcionFuente": "Egg, whole, cooked, hard-boiled (SR Legacy)",
+      "alias": [
+          "huevo duro",
+          "huevos cocidos"
+      ],
+      "nota": "Ración habitual: 1 huevo."
+  },
+  {
+      "id": "avena-cocida",
+      "nombre": "Avena cocida con agua",
+      "cat": "carbohidratos",
+      "kcal": 71,
+      "prot": 2.54,
+      "carbs": 12,
+      "grasa": 1.52,
+      "fibra": 1.7,
+      "porcion": 200,
+      "fuente": "USDA FoodData Central (CC0)",
+      "fuenteUrl": "https://fdc.nal.usda.gov/food-details/173905/nutrients",
+      "referencia": "FDC 173905",
+      "verificado": true,
+      "descripcionFuente": "Cereals, oats, regular and quick, unenriched, cooked with water, without salt (SR Legacy)",
+      "alias": [
+          "avena cocida",
+          "gachas de avena"
+      ],
+      "nota": "Ya cocida con agua, sin leche ni azúcar. Los copos secos son «Copos de avena» (mucho más densos por 100 g)."
+  },
+  {
+      "id": "quinoa-cruda",
+      "nombre": "Quinoa cruda",
+      "cat": "carbohidratos",
+      "kcal": 368,
+      "prot": 14.12,
+      "carbs": 64.16,
+      "grasa": 6.07,
+      "fibra": 7,
+      "porcion": 60,
+      "fuente": "USDA FoodData Central (CC0)",
+      "fuenteUrl": "https://fdc.nal.usda.gov/food-details/168874/nutrients",
+      "referencia": "FDC 168874",
+      "verificado": true,
+      "descripcionFuente": "Quinoa, uncooked (SR Legacy)",
+      "alias": [
+          "quinoa cruda",
+          "quinoa en seco"
+      ],
+      "nota": "Peso en seco, antes de cocer. Ya cocida usa la entrada de quinoa cocida del catálogo."
+  },
+  {
+      "id": "pimiento-rojo",
+      "nombre": "Pimiento rojo",
+      "cat": "verduras",
+      "kcal": 26,
+      "prot": 0.99,
+      "carbs": 6.03,
+      "grasa": 0.3,
+      "fibra": 2.1,
+      "porcion": 150,
+      "fuente": "USDA FoodData Central (CC0)",
+      "fuenteUrl": "https://fdc.nal.usda.gov/food-details/170108/nutrients",
+      "referencia": "FDC 170108",
+      "verificado": true,
+      "descripcionFuente": "Peppers, sweet, red, raw (SR Legacy)",
+      "alias": [
+          "pimiento rojo"
+      ]
+  },
+  {
+      "id": "pimiento-verde",
+      "nombre": "Pimiento verde",
+      "cat": "verduras",
+      "kcal": 20,
+      "prot": 0.86,
+      "carbs": 4.64,
+      "grasa": 0.17,
+      "fibra": 1.7,
+      "porcion": 150,
+      "fuente": "USDA FoodData Central (CC0)",
+      "fuenteUrl": "https://fdc.nal.usda.gov/food-details/170427/nutrients",
+      "referencia": "FDC 170427",
+      "verificado": true,
+      "descripcionFuente": "Peppers, sweet, green, raw (SR Legacy)",
+      "alias": [
+          "pimiento verde"
+      ]
+  },
+  {
+      "id": "ciruelas-pasas",
+      "nombre": "Ciruelas pasas",
+      "cat": "frutas",
+      "kcal": 240,
+      "prot": 2.18,
+      "carbs": 63.88,
+      "grasa": 0.38,
+      "fibra": 7.1,
+      "porcion": 30,
+      "fuente": "USDA FoodData Central (CC0)",
+      "fuenteUrl": "https://fdc.nal.usda.gov/food-details/168162/nutrients",
+      "referencia": "FDC 168162",
+      "verificado": true,
+      "descripcionFuente": "Plums, dried (prunes), uncooked (SR Legacy)",
+      "alias": [
+          "ciruelas pasas",
+          "pasas de ciruela"
+      ]
+  },
+  {
+      "id": "orejones-albaricoque",
+      "nombre": "Orejones de albaricoque",
+      "cat": "frutas",
+      "kcal": 241,
+      "prot": 3.39,
+      "carbs": 62.64,
+      "grasa": 0.51,
+      "fibra": 7.3,
+      "porcion": 30,
+      "fuente": "USDA FoodData Central (CC0)",
+      "fuenteUrl": "https://fdc.nal.usda.gov/food-details/173941/nutrients",
+      "referencia": "FDC 173941",
+      "verificado": true,
+      "descripcionFuente": "Apricots, dried, sulfured, uncooked (SR Legacy)",
+      "alias": [
+          "orejones",
+          "albaricoques secos"
+      ]
   }
 ];

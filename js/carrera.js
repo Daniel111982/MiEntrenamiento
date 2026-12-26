@@ -74,6 +74,54 @@ export const TIPOS_SESION = {
 // Semanas que puede durar un plan.
 export const DURACIONES = [8, 10, 12];
 
+// Lenguaje claro en planes ya guardados (2.61): la revisión de la 2.54
+// renombró las plantillas (Fartlek → Cambios de ritmo, Tempo → Ritmo
+// fuerte controlado, Rodaje → Carrera suave, Tirada larga → Carrera
+// larga), pero el nombre, la descripción y las etiquetas de bloque se
+// copian al generar el plan y quedan guardados en los datos del
+// usuario, así que un plan creado antes seguía enseñando «Fartlek».
+// Al cargar los datos se reescriben solo esos textos visibles del
+// plan, la carrera en curso y el historial; ids, tipos, fechas y
+// registros no se tocan.
+const RENOMBRES_CARRERA = [
+  [/\bRodaje suave\b/g, 'Carrera suave'],
+  [/\brodaje suave\b/g, 'carrera suave'],
+  [/\bRodaje largo\b/g, 'Carrera larga'],
+  [/\brodaje largo\b/g, 'carrera larga'],
+  [/\bTirada larga\b/g, 'Carrera larga'],
+  [/\btirada larga\b/g, 'carrera larga'],
+  [/\bFartlek\b/g, 'Cambios de ritmo'],
+  [/\bfartlek\b/g, 'cambios de ritmo'],
+  [/\bTempo\b/g, 'Ritmo fuerte controlado'],
+  [/\btempo\b/g, 'ritmo fuerte controlado'],
+  [/\bRodaje\b/g, 'Carrera suave'],
+  [/\brodaje\b/g, 'carrera suave'],
+  [/\bUn test\b/g, 'Una prueba'],
+  [/\bun test\b/g, 'una prueba'],
+  [/\bdel test\b/g, 'de la prueba'],
+  [/\bTest\b/g, 'Prueba'],
+];
+export function textoClaroCarrera(txt) {
+  if (typeof txt !== 'string' || !txt) return txt;
+  let out = txt;
+  for (const [re, nuevo] of RENOMBRES_CARRERA) out = out.replace(re, nuevo);
+  return out;
+}
+export function normalizarTextosCarrera(datos) {
+  const sesion = s => {
+    if (!s || typeof s !== 'object') return;
+    for (const campo of ['nombre', 'desc', 'foco']) if (typeof s[campo] === 'string') s[campo] = textoClaroCarrera(s[campo]);
+    for (const b of s.bloques || []) {
+      if (!b || typeof b !== 'object') continue;
+      for (const campo of ['etiqueta', 'texto']) if (typeof b[campo] === 'string') b[campo] = textoClaroCarrera(b[campo]);
+    }
+  };
+  for (const s of datos?.carrera?.plan?.sesiones || []) sesion(s);
+  for (const h of datos?.carrera?.hechas || []) sesion(h);
+  sesion(datos?.carreraEnCurso);
+  return datos;
+}
+
 // ---------------------------------------------------------------------
 // Formato y lectura de tiempos y ritmos
 // ---------------------------------------------------------------------
@@ -234,7 +282,7 @@ const bEnf = (ritmos, min) => ({
   texto: `${min} min de trote muy suave y estiramientos de gemelos, cuádriceps y parte trasera del muslo.`,
   min, ritmo: ritmos?.recuperacion || null,
 });
-const bRodaje = (texto, min, ritmo) => ({ etiqueta: 'Rodaje', texto, min, ritmo: ritmo || null });
+const bRodaje = (texto, min, ritmo) => ({ etiqueta: 'Carrera suave', texto, min, ritmo: ritmo || null });
 const bPrincipal = (texto, extra = {}) => ({ etiqueta: 'Parte principal', texto, ...extra });
 
 function sesCaminarCorrer(ctx) {
@@ -428,7 +476,7 @@ function sesTecnica(ctx) {
   const min = 40;
   return {
     tipo: 'tecnica', nombre: 'Técnica de carrera', foco: 'Técnica',
-    desc: 'Rodaje con ejercicios de técnica para correr más eficiente.',
+    desc: 'Carrera suave con ejercicios de técnica para correr más eficiente.',
     min, km: kmDe(min, ritmos?.suave),
     bloques: [
       bCal(ritmos, 10),
