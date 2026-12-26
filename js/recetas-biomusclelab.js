@@ -6,7 +6,7 @@
 // fichas, pero NO se publica en la biblioteca porque faltan cantidades o un
 // ingrediente no existe en el catálogo actual. No se inventan sustituciones.
 //
-// Los macros no se guardan aquí: los calcula siempre js/alimentos.js desde los
+// Los nutrientes principales no se guardan aquí: los calcula siempre js/alimentos.js desde los
 // ingredientes. Las cifras promocionales del documento se ignoran.
 
 const FECHA_CONSULTA = '2026-11-30';
@@ -81,7 +81,7 @@ function ficha({ id, ref, nombre, descripcion, icono, categoriaPrincipal,
     pasos,
     categoriaPrincipal,
     categoriasSecundarias,
-    momentosEntrenamiento: categorias.filter(c => c === 'preentrenos' || c === 'postentrenos'),
+    momentosEntrenamiento: categorias.filter(c => c === 'antes de entrenars' || c === 'después de entrenars'),
     momentoEntrenamiento,
     objetivos,
     comidas,
@@ -154,7 +154,7 @@ export const RECETAS_BML = [
       }),
       ing('aceite-oliva', 'Aceite de oliva virgen extra', 5),
     ],
-    notasAdaptacion: 'Cantidades completas. El espárrago del catálogo USDA declara «sal» como no disponible: el motor puede mostrar «información incompleta» por ese micronutriente, sin afectar a los macros calculados.',
+    notasAdaptacion: 'Cantidades completas. El espárrago del catálogo USDA declara «sal» como no disponible: el motor puede mostrar «información incompleta» por ese micronutriente, sin afectar a los nutrientes principales calculados.',
     fuente: CAPTURA_DIA5,
   }),
   ficha({
@@ -236,7 +236,7 @@ export const RECETAS_BML = [
       }),
       ing('aceite-oliva', 'Aceite de oliva virgen extra', 5),
     ],
-    notasAdaptacion: 'Cantidades completas. El espárrago del catálogo USDA declara «sal» como no disponible: el motor puede mostrar «información incompleta» por ese micronutriente, sin afectar a los macros calculados.',
+    notasAdaptacion: 'Cantidades completas. El espárrago del catálogo USDA declara «sal» como no disponible: el motor puede mostrar «información incompleta» por ese micronutriente, sin afectar a los nutrientes principales calculados.',
     fuente: CAPTURA_DIA4,
   }),
   ficha({
@@ -287,7 +287,7 @@ export const RECETAS_BML = [
       ing('yogur-griego', 'Yogur griego natural', 250),
       ing('miel', 'Miel', 20),
     ],
-    notasAdaptacion: 'No se etiqueta automáticamente como alto en proteína: los macros salen del motor con el yogur exacto del catálogo.',
+    notasAdaptacion: 'No se etiqueta automáticamente como alto en proteína: los nutrientes principales salen del motor con el yogur exacto del catálogo.',
     fuente: ART_PLAN,
   }),
 ];
@@ -303,11 +303,11 @@ export const RECETAS_BML_PENDIENTES = [
     descripcion: 'Batido de proteína de suero con leche desnatada, plátano, crema de cacahuete y cacao.',
     icono: '🥤',
     categoriaPrincipal: 'merienda',
-    categoriasSecundarias: ['preentreno', 'postentreno'],
+    categoriasSecundarias: ['antes de entrenar', 'después de entrenar'],
     objetivos: ['ganancia muscular', 'rendimiento'],
     momentoEntrenamiento: 'indiferente',
     comidas: ['snack'],
-    categorias: ['preentrenos', 'postentrenos'],
+    categorias: ['antes de entrenars', 'después de entrenars'],
     tiempoPrep: 5,
     pasos: ['Triturar todos los ingredientes hasta obtener una mezcla homogénea.'],
     ingredientes: [
@@ -349,11 +349,11 @@ export const RECETAS_BML_PENDIENTES = [
     descripcion: 'Batido de proteína de suero con leche desnatada, avena, cacao y almendras.',
     icono: '🥤',
     categoriaPrincipal: 'merienda',
-    categoriasSecundarias: ['preentreno', 'postentreno'],
+    categoriasSecundarias: ['antes de entrenar', 'después de entrenar'],
     objetivos: ['ganancia muscular', 'rendimiento'],
     momentoEntrenamiento: 'indiferente',
     comidas: ['snack'],
-    categorias: ['preentrenos', 'postentrenos'],
+    categorias: ['antes de entrenars', 'después de entrenars'],
     tiempoPrep: 5,
     ingredientes: [
       ing('whey', 'Proteína de suero (polvo)', 30, { nota: 'Sabor chocolate no catalogado; se conserva el polvo de suero genérico.' }),
@@ -434,17 +434,17 @@ export const RECETAS_BML_PENDIENTES = [
     fuente: ART_DESAYUNOS,
   }),
   ficha({
-    id: 'bml-batido-postentreno-platano-avena',
+    id: 'bml-batido-después de entrenar-platano-avena',
     ref: 'BML-012',
-    nombre: 'Batido postentreno de plátano y avena',
+    nombre: 'Batido después de entrenar de plátano y avena',
     descripcion: 'Batido de proteína de suero, plátano y avena para después del entrenamiento.',
     icono: '🥤',
-    categoriaPrincipal: 'postentreno',
+    categoriaPrincipal: 'después de entrenar',
     categoriasSecundarias: ['merienda'],
     objetivos: ['ganancia muscular', 'rendimiento'],
     momentoEntrenamiento: 'post',
     comidas: ['snack'],
-    categorias: ['postentrenos'],
+    categorias: ['después de entrenars'],
     tiempoPrep: 3,
     ingredientes: [
       ing('whey', 'Proteína de suero (polvo)', 30),
@@ -505,11 +505,11 @@ export const RECETAS_BML_PENDIENTES = [
     descripcion: 'Bol de yogur griego con proteína en polvo, avena y frutos rojos. La miel o el edulcorante son opcionales y no se incluyen.',
     icono: '🥣',
     categoriaPrincipal: 'desayuno',
-    categoriasSecundarias: ['merienda', 'postentreno'],
+    categoriasSecundarias: ['merienda', 'después de entrenar'],
     objetivos: ['ganancia muscular', 'mantenimiento'],
     momentoEntrenamiento: 'post',
     comidas: ['desayuno', 'snack'],
-    categorias: ['postentrenos'],
+    categorias: ['después de entrenars'],
     tiempoPrep: 5,
     ingredientes: [
       ingPendiente('Yogur griego natural desnatado', 200, 'g', 'El catálogo no tiene esa variante desnatada exacta.'),

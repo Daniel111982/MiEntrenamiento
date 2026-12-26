@@ -1,9 +1,26 @@
 {
-  "appVersion": "2.53",
-  "swVersion": "dantal-v10.31",
+  "appVersion": "2.54",
+  "swVersion": "dantal-v10.32",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.54",
+      "swVersion": "dantal-v10.32",
+      "date": "2026-12-26",
+      "type": "feature",
+      "title": "Tu coach sabe de la app, español claro y política de privacidad al día",
+      "changes": [
+        "El coach responde sobre la propia aplicación y sus funciones (importar salud, Tu gimnasio, tema, acceso de prueba, Cámara Mágica, planificador, privacidad…) con botón directo a la pantalla real, también sin cuenta ni conexión.",
+        "Entiende preguntas con o sin acentos y conjugaciones distintas, el ejercicio que nombras, tu peso corporal frente a la carga, qué músculos puedes entrenar hoy, por qué este peso y tu running.",
+        "La IA recibe el mapa real de DanTal, la pantalla en la que estás y tu sesión en curso, con instrucción de no inventar pantallas ni funciones.",
+        "Preguntar al coach sin salir de donde estás: hoja en sesión activa, ficha de ejercicio, diario, planificador y running, tarjeta siempre visible en Hoy y acceso directo en Perfil.",
+        "Español claro en toda la app: «cambios de ritmo» en vez de fartlek, repeticiones en vez de reps y siglas explicadas (peso máximo en una repetición, gasto total diario, índice de masa corporal); recetas y suplementos sin claves crudas ni inglés comercial sin explicar.",
+        "Política de privacidad 1.3 revisada contra lo que la app realmente hace: se nombran imágenes de recetas, miniaturas de vídeo, copias técnicas de sincronización, copia de seguridad cifrada de 30 días, edad mínima de 18 años y qué queda en tu dispositivo al borrar la cuenta.",
+        "Cuando la política cambie de forma importante, al abrir la app saldrá un mensaje con el resumen de lo que cambia y no podrás seguir hasta aceptarla; si no la aceptas, podrás descargar tu copia, cerrar sesión o borrar tu cuenta.",
+        "Retirar la sincronización o la asistencia con IA en Privacidad detiene esos envíos desde ese momento."
+      ]
+    },
     {
       "version": "2.53",
       "swVersion": "dantal-v10.31",
@@ -11,7 +28,7 @@
       "type": "fix",
       "title": "Aceptación de la política al crear cuenta",
       "changes": [
-        "Crear una cuenta (nube, beta o local) exige aceptar la política de privacidad: casilla sin premarcar, botón bloqueado hasta aceptarla y registro con versión y fecha.",
+        "Crear una cuenta (nube, acceso de prueba o local) exige aceptar la política de privacidad: casilla sin premarcar, botón bloqueado hasta aceptarla y registro con versión y fecha.",
         "La asistencia con IA sigue siendo opcional y se decide por separado en Perfil · Privacidad y RGPD."
       ]
     },
@@ -23,9 +40,9 @@
       "title": "Confianza y errores visibles",
       "changes": [
         "«Analiza mi día de hoy» ya no se rompe: el coach responde con tus datos reales y, si algo falla, lo dice sin inventar una respuesta ni perder tu pregunta.",
-        "Política de privacidad alineada con lo que la app envía de verdad: la foto de comida solo sale al analizarla con IA, el código de barras va a Open Food Facts y el resumen que recibe el coach IA queda declarado con sus destinatarios.",
+        "Política de privacidad alineada con lo que la app envía de verdad: la foto de comida solo sale al analizarla con IA, el código de barras va a Open Food Facts y el resumen que recibe el coach con IA queda declarado con sus destinatarios.",
         "Sin declarar sexo, edad, altura y actividad ya no se calculan kcal con datos inventados: DanTal pide esos datos o muestra «sin dato».",
-        "Los códigos beta locales se retiran: ahora solo se generan y canjean en el servidor. Si ya tenías la beta activada en tu dispositivo, la conservas hasta su fecha de fin.",
+        "Los códigos acceso de prueba locales se retiran: ahora solo se generan y canjean en el servidor. Si ya tenías la acceso de prueba activada en tu dispositivo, la conservas hasta su fecha de fin.",
         "Estados vacíos honestos: donde no hay dato se muestra «—» en vez de ceros que parecían reales."
       ]
     },
@@ -54,7 +71,7 @@
         "El generador varía ángulo de banco, agarre, implemento y lado unilateral/bilateral para no repetir casi el mismo ejercicio en la sesión ni en la semana.",
         "Las sustituciones se ordenan por cercanía real y explican el porqué: mismo patrón, músculos en común y agarre.",
         "Cambiar de equipamiento no toca tu programa actual ni tus récords: solo afecta a programas nuevos y sustituciones.",
-        "El coach IA también conoce tu equipamiento y tus extras, para no recomendarte material que no tienes."
+        "El coach con IA también conoce tu equipamiento y tus extras, para no recomendarte material que no tienes."
       ]
     },
     {
@@ -186,7 +203,7 @@
         "Nueva navegación Hoy · Entrena · estrella de registro rápido · Nutre · Evoluciona, con la identidad y los colores de DanTal.",
         "Entrena con Hoy, Semana y Ejercicios; la sesión se registra en tabla de series con la marca anterior.",
         "Nutre con Diario, Plan, Recetas y Más, y un único bloque de macronutrientes con selector Restante/Consumido.",
-        "Evoluciona como conclusiones de fuerza, cuerpo y constancia; Perfil reordenado con la administración separada.",
+        "Evoluciona como conclusiones de fuerza, cuerpo y constancia; Perfil reordenado con la administraciónistración separada.",
         "Selector de tema Claro, Oscuro o Sistema en Perfil, con contraste corregido en modo oscuro.",
         "Ninguna función desaparece: las 90 rutas existentes se conservan."
       ]
@@ -196,10 +213,10 @@
       "swVersion": "dantal-v10.16",
       "date": "2026-12-25",
       "type": "fix",
-      "title": "Precarga offline completa y refresco de sesión",
+      "title": "Precarga sin conexión completa y refresco de sesión",
       "changes": [
         "El módulo de recetas BioMuscleLab entra en la precarga del service worker: la app arranca sin conexión también en la primera instalación y tras actualizar.",
-        "Si el token de la cuenta caduca con la app abierta, la sesión se refresca automáticamente y la petición se reintenta, sin tener que cerrar y reabrir."
+        "Si el acceso de la cuenta caduca con la app abierta, la sesión se refresca automáticamente y la petición se reintenta, sin tener que cerrar y reabrir."
       ]
     },
     {
@@ -222,12 +239,12 @@
       "title": "Integración definitiva del catálogo de 220 recetas",
       "changes": [
         "Catálogo unificado de 220 recetas activas: 3 UniTools (gazpacho, tortilla, paella) + 7 BML activas + 210 nuevas",
-        "210 nuevas recetas distribuidas en 7 categorías × 30: desayuno, comida, snack, pre_entreno, post_entreno, cena, postres_saludables",
-        "Eliminadas 8 recetas base antiguas, 181 UniTools descartadas y 18 BML pendientes del catálogo activo (protegidas en backup)",
+        "210 nuevas recetas distribuidas en 7 categorías × 30: desayuno, comida, snack, antes de entrenar, después de entrenar, cena, postres saludables",
+        "Eliminadas 8 recetas base antiguas, 181 UniTools descartadas y 18 BML pendientes del catálogo activo (protegidas en copia de seguridad)",
         "Filtrado RECETAS_IMPORTADAS: 394 → 213 recetas (3 UniTools requeridas + 210 nuevas)",
         "RECETAS en alimentos.js: base vacía + 213 importadas normalizadas + 7 BML activas = 220 exactas",
         "Guards en categoriasEnEspanol y filtrado undefined para robustez",
-        "Backups verificados y copia externa completa con hashes SHA256"
+        "Copia de seguridads verificados y copia externa completa con comprobaciones de integridad"
       ]
     },
     {
@@ -237,9 +254,9 @@
       "type": "fix",
       "title": "Cámara Mágica: contrato de imagen corregido + Escáner: cámara visible en directo",
       "changes": [
-        "Cámara Mágica: corregido el contrato roto que causaba «Imagen inválida: se requiere data URL base64» (foto-comida enviaba una cadena y llm.js esperaba {dataUrl})",
-        "Cámara Mágica: analizarImagen acepta el contrato canónico {dataUrl} y, por compatibilidad, una cadena; validación única de MIME, base64 y tamaño",
-        "Cámara Mágica: compresión progresiva para garantizar que la imagen no supera el límite de 1 MB en base64 que valida coach-ia",
+        "Cámara Mágica: corregido el contrato roto que causaba «Imagen inválida: se requiere formato de imagen» (foto-comida enviaba una cadena y llm.js esperaba {dataUrl})",
+        "Cámara Mágica: analizarImagen acepta el contrato canónico {dataUrl} y, por compatibilidad, una cadena; validación única de MIME, formato de imagen y tamaño",
+        "Cámara Mágica: compresión progresiva para garantizar que la imagen no supera el límite de 1 MB en formato de imagen que valida coach-ia",
         "Cámara Mágica: los alimentos reconocidos se enlazan automáticamente con el catálogo local para calcular totales con el motor existente",
         "Edge Function coach-ia: modelos actualizados a identificadores vigentes con visión (gemini-3.5-flash-lite, gemini-3.5-flash, gemini-2.5-flash)",
         "Escáner: la cámara ya se muestra en pantalla con guía de encuadre, estado y botones de cancelar/escribir a mano",
@@ -254,8 +271,8 @@
       "type": "fix",
       "title": "Cámara Mágica: corrección análisis IA + Escáner: cámara fiable y lectura mejorada",
       "changes": [
-        "Cámara Mágica: conversión Blob → dataURL robusta con fallback (FileReader + object URL), validación estricta MIME/tamaño antes de enviar a IA",
-        "Cámara Mágica: logs seguros para diagnóstico (MIME, longitud base64, validación) sin imprimir datos privados",
+        "Cámara Mágica: conversión Blob → datadirección web robusta con fallback (FileReader + object dirección web), validación estricta MIME/tamaño antes de enviar a IA",
+        "Cámara Mágica: logs seguros para diagnóstico (MIME, longitud formato de imagen, validación) sin imprimir datos privados",
         "Cámara Mágica: respuesta de IA procesada correctamente, permite editar alimentos/gramas y guardar en Diario con motor nutricional",
         "Edge Function coach-ia: modelos actualizados a versiones válidas (gemini-1.5-flash, 1.5-flash-8b, 2.0-flash-lite-preview)",
         "Escáner: cámara trasera fiable con constraints optimizadas (1920x1080, 30fps, focus environment)",
@@ -271,19 +288,19 @@
       "type": "feature",
       "title": "Cámara Mágica: análisis nutricional por foto con IA real",
       "changes": [
-        "Nuevo acceso «📸 Cámara Mágica» en la barra superior de Nutrición (entre Suplementos y Coach IA)",
+        "Nuevo acceso «📸 Cámara Mágica» en la barra superior de Nutrición (entre Suplementos y Coach con IA)",
         "Integración completa con IA multimodal: envía foto a `coach-ia` Edge Function (Gemini) y recibe análisis estructurado",
         "Identifica alimentos visibles, separa componentes del plato, estima gramos, asigna confianza (alta/probable/baja)",
         "Advertencia sobre ingredientes no visibles (aceite, sal, salsas) en lugar de inventar datos",
-        "Cruce automático con catálogo local (`alimentos.js`) para obtener macros/micros declarados",
+        "Cruce automático con catálogo local (`alimentos.js`) para obtener nutrientes principales/micros declarados",
         "Edición manual antes de guardar: corrige alimentos, cantidades, añade ingredientes ocultos",
         "Guardado en Diario con `origen: 'analisis_fotografico'` y `analisisId` anti-duplicados",
         "Compatible con clave propia del usuario (Gemini) y servidor DanTal (coach-ia); fallback automático",
-        "Mantenidos botones «📸 Foto» en cada comida (Desayuno/Comida/Merienda/Cena) para preseleccionar comida",
+        "Mantenidos botones «📸 Foto» en cada comida (Desayuno/Comida/Snack/Cena) para preseleccionar comida",
         "Eliminado botón duplicado «Analizar comida por foto» del área principal del Diario",
-        "Edge Function `coach-ia` ampliada: modo visión (imagen → JSON estructurado) + modo texto (chat original)",
+        "Edge Function `coach-ia` ampliada: modo visión (imagen → archivo de copia estructurado) + modo texto (conversación original)",
         "Límites de uso diferenciados: 25 consultas texto/día, 10 análisis imagen/día",
-        "Seguridad: imagen solo en memoria, compresión cliente, data URL base64, sin almacenamiento permanente, claves solo en Supabase"
+        "Seguridad: imagen solo en memoria, compresión cliente, formato de imagen, sin almacenamiento permanente, claves solo en Supabase"
       ]
     },
     {
@@ -312,9 +329,9 @@
         "Aviso inteligente: distingue actualizaciones obligatorias (`mandatoryFrom`) de opcionales",
         "Botón «Más tarde» solo en opcionales (persiste 24h), no reaparece molesto",
         "Comprobación automática al arranque, al recuperar conexión, cada 6h y bajo demanda",
-        "Fetch `no-store` del manifiesto para evitar caché antigua; bypass en SW para `/version-manifest.json`",
+        "Fetch `no-store` del manifiesto para evitar caché antigua; bypass en interna para `/version-manifest.json`",
         "Actualización segura reutilizando flujo `skipWaiting` → `controllerchange` → reload sin bucles",
-        "Funcionamiento offline y datos locales intactos; errores de red no bloquean la app"
+        "Funcionamiento sin conexión y datos locales intactos; errores de red no bloquean la app"
       ]
     },
     {
@@ -322,11 +339,11 @@
       "swVersion": "dantal-v10.8",
       "date": "2026-12-11",
       "type": "fix",
-      "title": "Corregido autocompletado de «Talaso» en código beta (Chrome Android)",
+      "title": "Corregido autocompletado de «Talaso» en código acceso de prueba (Chrome Android)",
       "changes": [
-        "El campo «Código beta» ya no se rellena automáticamente con datos personales/credenciales guardadas en Chrome Android",
+        "El campo «Código acceso de prueba» ya no se rellena automáticamente con datos personales/credenciales guardadas en Chrome Android",
         "Campo nombre: `type=\"text\"` + `autocomplete=\"name\"` para autorrelleno correcto",
-        "Campo código beta: `autocomplete=\"one-time-code\"` evita asociación errónea del gestor de contraseñas",
+        "Campo código acceso de prueba: `autocomplete=\"one-time-code\"` evita asociación errónea del gestor de contraseñas",
         "Override en runtime `sincronizarRegistroNubeUI()` actualizado a `one-time-code`"
       ]
     },
@@ -335,11 +352,11 @@
       "swVersion": "dantal-v10.7",
       "date": "2026-12-11",
       "type": "fix",
-      "title": "Corregido aviso de código beta con campo vacío",
+      "title": "Corregido aviso de código acceso de prueba con campo vacío",
       "changes": [
-        "Normalización del código beta replicando servidor (`toUpperCase().replace(/[^A-Z0-9]+/g, '')`)",
-        "Campo beta vacío/espacios/invisibles no se envía al backend en registro abierto",
-        "Limpieza de avisos obsoletos al editar el campo beta, refrescar estado y antes de envío válido",
+        "Normalización del código acceso de prueba replicando servidor (`toUpperCase().replace(/[^A-Z0-9]+/g, '')`)",
+        "Campo acceso de prueba vacío/espacios/invisibles no se envía al backend en registro abierto",
+        "Limpieza de avisos obsoletos al editar el campo acceso de prueba, refrescar estado y antes de envío válido",
         "Caracteres invisibles (U+200B, etc.) ahora se eliminan correctamente"
       ]
     },
@@ -348,9 +365,9 @@
       "swVersion": "dantal-v10.6",
       "date": "2026-12-11",
       "type": "fix",
-      "title": "Actualización PWA: sincronización de versiones y caché",
+      "title": "Actualización aplicación: sincronización de versiones y caché",
       "changes": [
-        "Service Worker `dantal-v10.6`, `APP_VERSION 2.28`, referencias `?v=10.6`",
+        "versión interna `interna 10.6`, `versión 2.28`, referencias `?v=10.6`",
         "Precarga atómica de 57 rutas sin recursos WIP",
         "Ciclo completo de actualización verificado: detección → espera → activación → recarga limpia"
       ]
@@ -360,14 +377,14 @@
       "swVersion": "dantal-v10.5",
       "date": "2026-12-10",
       "type": "feature",
-      "title": "Control de registro y panel de administración (Fase 1B)",
+      "title": "Control de registro y panel de administraciónistración (Fase 1B)",
       "changes": [
-        "Panel de administración con estado real del registro (ABIERTO/CERRADO)",
+        "Panel de administraciónistración con estado real del registro (ABIERTO/CERRADO)",
         "Botones para abrir/cerrar registro normal con confirmación",
-        "Registro beta independiente: generación, canje y límites de tasa de códigos",
-        "Edge Functions `registro`, `beta-codigos`, `beta-canjear` y RPCs asociadas",
-        "SQL: `app_config`, `codigos_beta`, `limites_api`, grants y RLS",
-        "Validación `es_admin()` en backend; solo el propietario accede a admin"
+        "Registro acceso de prueba independiente: generación, canje y límites de tasa de códigos",
+        "Edge Functions `registro`, `acceso de prueba-codigos`, `acceso de prueba-canjear` y RPCs asociadas",
+        "SQL: `app_config`, `codigos_acceso de prueba`, `limites_api`, grants y RLS",
+        "Validación `es_administración()` en backend; solo el propietario accede a administración"
       ]
     },
     {
@@ -377,9 +394,9 @@
       "type": "fix",
       "title": "Corrección flujo de registro y primer acceso",
       "changes": [
-        "Gate de rutas: solo bloquea cuando `betaCaducada()` (no en cuentas normales sin beta)",
-        "Pantalla `beta/fin` ya no se muestra a cuentas sin beta vencida",
-        "Guarda de envío en `formBetaRenovar` (un código se canjea una vez)",
+        "Gate de rutas: solo bloquea cuando `acceso de pruebaCaducada()` (no en cuentas normales sin acceso de prueba)",
+        "Pantalla `acceso de prueba/fin` ya no se muestra a cuentas sin acceso de prueba vencida",
+        "Guarda de envío en `formAcceso de pruebaRenovar` (un código se canjea una vez)",
         "Mensajes claros para código inválido, caducado, usado o registro cerrado"
       ]
     }

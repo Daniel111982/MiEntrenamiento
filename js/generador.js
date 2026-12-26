@@ -4,26 +4,27 @@ import { EJERCICIOS, EQUIPOS, TECNICA_VOCAB, porId } from './ejercicios.js';
 const NIVELES = ['principiante', 'intermedio', 'avanzado'];
 
 export const OBJETIVOS = {
-  musculo: { nombre: 'Ganar músculo', icono: '💪', series: 3, reps: [8, 12], descanso: 90, desc: 'Hipertrofia: volumen moderado-alto.' },
-  recomp: { nombre: 'Recomposición corporal', icono: '⚖️', series: 3, reps: [6, 10], descanso: 90, desc: 'Ganar músculo y perder grasa a la vez: fuerza + final metabólico.', finalizador: true },
+  musculo: { nombre: 'Ganar músculo', icono: '💪', series: 3, reps: [8, 12], descanso: 90, desc: 'Cantidad de trabajo moderada-alta (series × repeticiones × kilos).' },
+  recomp: { nombre: 'Ganar músculo y perder grasa', icono: '⚖️', series: 3, reps: [6, 10], descanso: 90, desc: 'Fuerza más un final intenso y corto.', finalizador: true },
   fuerza: { nombre: 'Ganar fuerza', icono: '🏋️', series: 4, reps: [4, 6], descanso: 180, desc: 'Cargas altas y pocas repeticiones.' },
-  tonificar: { nombre: 'Tonificar', icono: '✨', series: 3, reps: [12, 15], descanso: 60, desc: 'Repeticiones altas y descansos cortos.' },
-  perder: { nombre: 'Perder grasa', icono: '🔥', series: 3, reps: [12, 15], descanso: 45, desc: 'Circuitos densos y final metabólico.', finalizador: true },
+  tonificar: { nombre: 'Verse más firme', icono: '✨', series: 3, reps: [12, 15], descanso: 60, desc: 'Muchas repeticiones y descansos cortos para ganar firmeza.' },
+  perder: { nombre: 'Perder grasa', icono: '🔥', series: 3, reps: [12, 15], descanso: 45, desc: 'Circuitos seguidos, con poco descanso, y un final intenso y corto.', finalizador: true },
 };
 
 export const METODOS = {
   normal: { nombre: 'Normal', desc: 'Series rectas con la misma carga.' },
   piramide: { nombre: 'Pirámide', desc: 'Cada serie sube la carga y baja las repeticiones.' },
-  dropset: { nombre: 'Drop set', desc: 'Tras la última serie, baja un 20-30 % la carga y sigue sin descanso hasta el fallo.' },
-  tabata: { nombre: 'Tabata', desc: '8 rondas de 20 s de trabajo y 10 s de descanso (4 minutos).' },
+  dropset: { nombre: 'Serie descendente', desc: 'Tras la última serie, baja un 20-30 % la carga y sigue sin descanso hasta no poder hacer otra repetición.' },
+  tabata: { nombre: 'Tabata (intervalos cortos)', desc: '8 rondas de 20 s de trabajo y 10 s de descanso (4 minutos en total).' },
 };
 
 // Ciclo de 12 semanas en tres fases de 4, con la última semana de cada fase de descarga.
 export const SEMANAS_CICLO = 12;
 export function fase(semana) {
   const s = ((semana - 1) % SEMANAS_CICLO) + 1;
-  const nombre = s <= 4 ? 'Acumulación' : s <= 8 ? 'Intensificación' : 'Realización';
-  return { semana: s, nombre, descarga: s % 4 === 0 };
+  const clave = s <= 4 ? 'Acumulación' : s <= 8 ? 'Intensificación' : 'Realización';
+  const nombre = s <= 4 ? 'Base: más repeticiones' : s <= 8 ? 'Más carga' : 'Rendimiento máximo';
+  return { semana: s, nombre, clave, descarga: s % 4 === 0 };
 }
 
 // Huecos de cada tipo de sesión, por orden de prioridad.
@@ -43,7 +44,7 @@ Object.assign(SESIONES, {
   pechoTri: { nombre: 'Pecho y tríceps', huecos: ['empuje_h', 'empuje_h', 'pecho_aisl', 'empuje_v', 'triceps', 'triceps'] },
   espaldaBi: { nombre: 'Espalda y bíceps', huecos: ['tiron_v', 'tiron_h', 'tiron_h', 'hombro_post', 'biceps', 'biceps'] },
   piernaCompleta: { nombre: 'Pierna completa', huecos: ['sentadilla', 'bisagra', 'zancada', 'cuadriceps_aisl', 'femoral', 'gemelo', 'core'] },
-  hombrosCore: { nombre: 'Hombros y core', huecos: ['empuje_v', 'hombro_lat', 'hombro_post', 'hombro_lat', 'core', 'core'] },
+  hombrosCore: { nombre: 'Hombros y abdomen', huecos: ['empuje_v', 'hombro_lat', 'hombro_post', 'hombro_lat', 'core', 'core'] },
   pecho: { nombre: 'Pecho', huecos: ['empuje_h', 'empuje_h', 'pecho_aisl', 'pecho_aisl', 'empuje_h', 'empuje_v', 'triceps'] },
   espalda: { nombre: 'Espalda', huecos: ['tiron_v', 'tiron_h', 'tiron_v', 'tiron_h', 'hombro_post'] },
   brazos: { nombre: 'Brazos', huecos: ['biceps', 'triceps', 'biceps', 'triceps', 'core'] },
@@ -54,9 +55,9 @@ Object.assign(SESIONES, {
 // Reparto según cuántas veces por semana se entrena cada músculo.
 export const FRECUENCIAS = {
   auto: { nombre: 'Automática', desc: 'Elijo el reparto más eficaz para tus días.' },
-  1: { nombre: '1 vez', desc: 'Un grupo muscular por día. Sesiones con mucho volumen por músculo.' },
+  1: { nombre: '1 vez', desc: 'Un grupo muscular por día. Sesiones con mucho trabajo por músculo.' },
   2: { nombre: '2 veces', desc: 'El equilibrio recomendado para ganar músculo y fuerza.' },
-  3: { nombre: '3 veces', desc: 'Cuerpo completo o torso/pierna. Menos volumen por sesión, más práctica.' },
+  3: { nombre: '3 veces', desc: 'Cuerpo completo o torso/pierna. Menos trabajo por sesión, más práctica.' },
 };
 const DIVISIONES_FREC = {
   1: {
@@ -103,12 +104,12 @@ const HUECO_ENFOQUE = {
 export const EQUIPAMIENTO = {
   comercial: {
     nombre: 'Comercial completo',
-    desc: 'Todo el material: barra, mancuernas, banco, máquinas, polea, Smith, barra Z y manerales.',
+    desc: 'Todo el material: barra, mancuernas, banco, máquinas, polea, multipower (Smith), barra Z y agarres de polea.',
     equipo: Object.keys(EQUIPOS), implementosExcluidos: [], maneralesExcluidos: [],
   },
   basico: {
     nombre: 'Básico',
-    desc: 'Barra, mancuernas, banco, máquinas guiadas, polea, barra de dominadas y bandas. Sin multipower (Smith), sin barra Z y sin kettlebell.',
+    desc: 'Barra, mancuernas, banco, máquinas guiadas, polea, barra de dominadas y bandas. Sin multipower (Smith), sin barra Z y sin pesa rusa (kettlebell).',
     equipo: ['barra', 'mancuernas', 'banco', 'maquinas', 'polea', 'dominadas', 'bandas'],
     implementosExcluidos: ['smith', 'barra-z'], maneralesExcluidos: [],
   },
@@ -127,7 +128,7 @@ export const EQUIPAMIENTO = {
 // Extras que el usuario puede declarar que sí tiene (perfil.equipamientoExtras):
 // añaden material o levantan una exclusión del preset (barra Z, Smith…).
 export const EQUIPAMIENTO_EXTRAS = {
-  'barra-z': 'Barra Z', smith: 'Multipower (Smith)', kettlebell: 'Kettlebell',
+  'barra-z': 'Barra Z', smith: 'Multipower (Smith)', kettlebell: 'Pesa rusa (kettlebell)',
   maquinas: 'Máquinas guiadas', polea: 'Polea', barra: 'Barra y discos',
   dominadas: 'Barra de dominadas', bandas: 'Bandas elásticas',
 };
@@ -250,8 +251,8 @@ export function prescribir(item, semana) {
   const ej = porId[item.id];
   let { series, repsMin, repsMax, descanso } = item;
   if (item.tipo !== 'tiempo' && ej?.compuesto && item.metodo !== 'tabata') {
-    if (f.nombre === 'Acumulación') { repsMin += 2; repsMax += 2; descanso = Math.max(45, descanso - 15); }
-    if (f.nombre === 'Realización') { repsMin = Math.max(3, repsMin - 2); repsMax = Math.max(4, repsMax - 2); descanso += 30; }
+    if (f.clave === 'Acumulación') { repsMin += 2; repsMax += 2; descanso = Math.max(45, descanso - 15); }
+    if (f.clave === 'Realización') { repsMin = Math.max(3, repsMin - 2); repsMax = Math.max(4, repsMax - 2); descanso += 30; }
   }
   if (f.descarga) series = Math.max(1, series - 1);
   return { ...item, series, repsMin, repsMax, descanso, fase: f };
@@ -307,7 +308,7 @@ function construirSesion(nombre, huecos, perfil, usoPatron, equipo, contextoSema
   }
   // Los ejercicios de los músculos prioritarios pasan al principio.
   ejercicios = [...ejercicios.filter(e => e.foco), ...ejercicios.filter(e => !e.foco)];
-  // Enfoque abdominal: bloque de core al final.
+  // Enfoque abdominal: bloque de abdomen y tronco al final.
   if (enfoque.includes('abdomen')) {
     for (let k = 0; k < 2; k++) {
       const lista = candidatos('core', perfil, equipo).filter(e => !usados.has(e.id));
@@ -454,7 +455,7 @@ export function alternativas(id, perfil) {
     .sort((a, b) => b.cercania - a.cercania || a.nombre.localeCompare(b.nombre, 'es'));
 }
 
-// 1RM estimado (fórmula de Epley).
+// peso máximo estimado (fórmula de Epley).
 export function unoRM(kg, reps) {
   if (!kg || !reps) return 0;
   if (reps === 1) return kg;

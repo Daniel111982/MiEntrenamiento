@@ -130,7 +130,7 @@ export function recuperacionDiaria(historial, dias = 14, hoy = hoyIso()) {
 }
 
 export function historialCSV(historial) {
-  const filas = [['fecha', 'sesion', 'ejercicio', 'serie', 'kg', 'reps', '1rm_estimado']];
+  const filas = [['fecha', 'sesion', 'ejercicio', 'serie', 'kg', 'repeticiones', 'peso_maximo_estimado']];
   for (const h of historial) for (const e of h.ejercicios) e.series.forEach((s, i) =>
     filas.push([h.fecha.slice(0, 10), h.nombre, porId[e.id]?.nombre || e.id, i + 1, s.kg || 0, s.reps || 0, unoRM(s.kg, s.reps) || '']));
   return filas.map(f => f.map(v => /[;"\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v).join(';')).join('\n');

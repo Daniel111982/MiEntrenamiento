@@ -26,6 +26,51 @@ const UNIDADES_MICRO = {
   vitA: 'µg', vitC: 'mg', vitD: 'µg', vitE: 'mg', vitB1: 'mg', vitB2: 'mg',
   vitB6: 'mg', vitB12: 'µg', folato: 'µg',
 };
+// Nombres en español claro para las claves internas: nunca se pinta la clave cruda.
+const ETIQUETA_NUTRIENTE = {
+  kcal: 'Energía (kcal, kilocalorías)', kJ: 'Energía (kJ, kilojulios)', prot: 'Proteínas',
+  carbs: 'Hidratos de carbono', azucares: 'Azúcares', grasa: 'Grasas', saturada: 'Grasas saturadas',
+  monoinsaturada: 'Grasas monoinsaturadas', poliinsaturada: 'Grasas poliinsaturadas',
+  fibra: 'Fibra', sal: 'Sal', sodio: 'Sodio', calcio: 'Calcio', hierro: 'Hierro',
+  potasio: 'Potasio', magnesio: 'Magnesio', fosforo: 'Fósforo', zinc: 'Zinc',
+  vitA: 'Vitamina A', vitC: 'Vitamina C', vitD: 'Vitamina D', vitE: 'Vitamina E',
+  vitB1: 'Vitamina B1', vitB2: 'Vitamina B2', vitB6: 'Vitamina B6', vitB12: 'Vitamina B12',
+  folato: 'Folato', macros100: 'Nutrientes por 100 g', micros100: 'Vitaminas y minerales por 100 g',
+  alergenos14: 'Alérgenos', dosisDeclarada: 'Dosis declarada', ingredientes: 'Ingredientes',
+  componentes: 'Componentes', fabricante: 'Fabricante', fuente: 'Fuente', url: 'Dirección web',
+  fechaConsulta: 'Fecha de consulta', cantidadProducto: 'Cantidad del producto',
+  nombre: 'Nombre', marca: 'Marca', ean: 'Código de barras', tipo: 'Tipo', formato: 'Formato',
+  presentacion: 'Presentación', tamanoRacion: 'Tamaño de ración', linea: 'Línea',
+  categoria: 'Categoría', skuOficial: 'Código interno de la tienda', sabor: 'Sabor',
+  pesoDeclarado: 'Peso declarado', unidadesDeclaradas: 'Unidades declaradas', precio: 'Precio',
+  disponibilidad: 'Disponibilidad', descripcion: 'Descripción',
+  macrosRacionDeclarada: 'Nutrientes por ración declarada',
+};
+const etiquetaNutriente = k => ETIQUETA_NUTRIENTE[k] || etiquetaComponente(k);
+// Nombre comercial tal cual, pero con las palabras de formato en español y
+// un descriptor claro cuando el nombre es inglés comercial (HSN).
+function nombreClaroSup(nombre) {
+  return String(nombre || '')
+    .replace(/\bveg caps\b/gi, 'cápsulas vegetales')
+    .replace(/\bmonodosis\b/gi, 'sobre de una toma')
+    .replace(/\bmix pack\b/gi, 'pack variado')
+    .replace(/BCAA&#039;s/g, 'BCAA');
+}
+function descriptorSup(s) {
+  const n = String(s.nombre || '').toLowerCase();
+  const d = [];
+  if (/whey/.test(n)) d.push('proteína de suero de leche');
+  else if (/protein/.test(n)) d.push('proteína');
+  if (/isolate/.test(n)) d.push('aislada');
+  if (/vegan/.test(n)) d.push('vegana');
+  if (/keto/.test(n)) d.push('para dieta cetogénica (muy baja en hidratos)');
+  if (/\bbcaa\b/.test(n)) d.push('aminoácidos ramificados');
+  if (/\beaa\b/.test(n)) d.push('aminoácidos esenciales');
+  if (/joint care/.test(n)) d.push('para las articulaciones');
+  if (/energy/.test(n)) d.push('con cafeína o estimulantes');
+  if (/\bbar\b/.test(n)) d.push('barrita');
+  return d.length ? `En claro: ${[...new Set(d)].join(', ')}.` : '';
+}
 const ETIQUETA_ESTADO = { confirmado: '✅ Confirmado', estimado: '≈ Estimado', desconocido: '? Desconocido' };
 const uiSup = {
   q: '', tipo: '', estadoDato: '', soloFav: false,
@@ -134,7 +179,7 @@ function pintar() {
   if (info) {
     const i = infoSuplementosIDB;
     Promise.resolve(i()).then(x => {
-      if (info.isConnected) info.textContent = `${uiSup.lista.length} ficha(s) en este dispositivo · ${x.disponible ? `IndexedDB ${x.base} v${x.dbVersion} · sincronización desactivada` : 'sin IndexedDB: solo ejemplos en memoria'}`;
+      if (info.isConnected) info.textContent = `${uiSup.lista.length} ficha(s) en este dispositivo · ${x.disponible ? `guardado en este dispositivo · sincronización desactivada` : 'sin guardado en el dispositivo: solo ejemplos'}`;
     }).catch(() => {});
   }
   if (!listaEl) return;
@@ -157,19 +202,19 @@ function tarjeta(s) {
   const nVariantes = nPropias || Number(s.numVariantes) || (s.variantesResumen || []).length || 0;
   const sub = [
     s.marca, s.lineaNombre || s.linea, s.tipoProducto || TIPOS_SUPLEMENTO.find(t => t.clave === s.tipo)?.nombre || s.tipo,
-    s.presentacion || s.formato, s.ean ? `EAN ${s.ean}` : '',
-    s.gtin && s.gtin !== s.ean ? `GTIN ${s.gtin}` : '',
-    s.skuOficial ? `SKU ${s.skuOficial}` : '',
+    s.presentacion || s.formato, s.ean ? `Código de barras ${s.ean}` : '',
+    s.gtin && s.gtin !== s.ean ? `Código de barras ${s.gtin}` : '',
+    s.skuOficial ? `Código interno ${s.skuOficial}` : '',
   ].filter(Boolean).join(' · ');
   const origen = esHSN
     ? `🏷️ Catálogo oficial HSN · ${esc(nVariantes)} variante(s)`
     : `${s.esEjemplo ? (s.origen === 'semilla-real-off' ? '📚 Ejemplo con datos reales verificables' : '📝 Ejemplo pendiente de ficha verificable') : '✍️ Registro del usuario'}${nVariantes ? ` · ${esc(nVariantes)} variante(s)` : ''}`;
   return `<article class="tarjeta sup-tarjeta ${esHSN ? 'sup-tarjeta-hsn' : ''}">
-    <div class="fila"><h3>💊 ${esc(s.nombre)}</h3><span class="badge sup-estado ${estado}">${esc(ETIQUETA_ESTADO[estado])}</span></div>
+    <div class="fila"><h3>💊 ${esc(nombreClaroSup(s.nombre))}</h3><span class="badge sup-estado ${estado}">${esc(ETIQUETA_ESTADO[estado])}</span></div>
     <p class="tenue">${esc(sub)}</p>
     <p class="sup-dato">${macros ? `${macros} dato(s) de composición declarados` : 'Sin composición declarada: datos pendientes'}${s.dosisDeclarada?.texto ? ` · ${esc(s.dosisDeclarada.texto)}` : ''}</p>
     <p class="tenue">${origen}</p>
-    ${(s.pendienteVerificacion || []).length ? `<p class="sup-pendiente">Pendiente: ${esc(s.pendienteVerificacion.join(', '))}</p>` : ''}
+    ${(s.pendienteVerificacion || []).length ? `<p class="sup-pendiente">Pendiente: ${esc(s.pendienteVerificacion.map(etiquetaNutriente).join(', '))}</p>` : ''}
     <div class="botones">
       <button class="btn sec" data-sup-a="supFicha" data-id="${esc(s.id)}">📋 Ficha</button>
       ${nVariantes > 0
@@ -216,18 +261,18 @@ export function etiquetaComponente(clave) {
 }
 function tablaMacros(s) {
   const keys = CAMPOS_MACROS.filter(k => k in (s.macros100 || {}));
-  if (!keys.length) return '<p class="tenue">Sin macros declarados. No se han inventado ceros.</p>';
+  if (!keys.length) return '<p class="tenue">Sin nutrientes declarados. No se han inventado ceros.</p>';
   const racion = s.tamanoRacion?.gramos;
   const porRacion = racion ? macrosDe(s.macros100, racion) : null;
   return `<table class="tabla-sup"><thead><tr><th>Nutriente</th><th>Por 100 g</th>${porRacion ? `<th>Por ración (${api.fmtDec(racion)} g)</th>` : ''}</tr></thead><tbody>
-    ${keys.map(k => `<tr><td>${api.esc(k)}</td><td>${api.fmtDec(s.macros100[k])}</td>${porRacion ? `<td>${k in porRacion ? api.fmtDec(porRacion[k]) : '—'}</td>` : ''}</tr>`).join('')}
+    ${keys.map(k => `<tr><td>${api.esc(etiquetaNutriente(k))}</td><td>${api.fmtDec(s.macros100[k])}</td>${porRacion ? `<td>${k in porRacion ? api.fmtDec(porRacion[k]) : '—'}</td>` : ''}</tr>`).join('')}
   </tbody></table>`;
 }
 function tablaMicros(s) {
   const keys = CLAVES_MICROS.filter(k => k in (s.micros100 || {}));
-  if (!keys.length) return '<p class="tenue">Sin micronutrientes declarados en la ficha.</p>';
-  return `<table class="tabla-sup"><thead><tr><th>Micronutriente</th><th>Por 100 g</th><th>Unidad</th></tr></thead><tbody>
-    ${keys.map(k => `<tr><td>${api.esc(k)}</td><td>${api.fmtDec(s.micros100[k])}</td><td>${UNIDADES_MICRO[k] || ''}</td></tr>`).join('')}
+  if (!keys.length) return '<p class="tenue">Sin vitaminas ni minerales declarados en la ficha.</p>';
+  return `<table class="tabla-sup"><thead><tr><th>Vitamina o mineral</th><th>Por 100 g</th><th>Unidad</th></tr></thead><tbody>
+    ${keys.map(k => `<tr><td>${api.esc(etiquetaNutriente(k))}</td><td>${api.fmtDec(s.micros100[k])}</td><td>${UNIDADES_MICRO[k] || ''}</td></tr>`).join('')}
   </tbody></table>`;
 }
 function bloqueAlergenos(s) {
@@ -255,14 +300,14 @@ function htmlVariantes(s) {
       v.formato || v.formatoDeclarado ? `Formato: ${esc(v.formato || v.formatoDeclarado)}` : '',
       v.pesoDeclarado ? `Peso: ${esc(v.pesoDeclarado)}` : '',
       v.unidadVenta ? `Venta: ${esc(v.unidadVenta)}` : '',
-      v.sku || v.skuOficial ? `SKU: ${esc(v.sku || v.skuOficial)}` : '',
-      v.ean ? `EAN: ${esc(v.ean)}` : '',
-      v.gtin && v.gtin !== v.ean ? `GTIN: ${esc(v.gtin)}` : '',
+      v.sku || v.skuOficial ? `Código interno de la tienda: ${esc(v.sku || v.skuOficial)}` : '',
+      v.ean ? `Código de barras: ${esc(v.ean)}` : '',
+      v.gtin && v.gtin !== v.ean ? `Código de barras: ${esc(v.gtin)}` : '',
       v.precio != null ? `${api.fmtDec(v.precio)} €` : '',
       v.disponibilidad ? esc(v.disponibilidad) : '',
     ].filter(Boolean).join(' · ');
     return `<div class="sup-variante">
-        <b>${esc(v.nombreComercial || v.nombre || s.nombre)}</b>
+        <b>${esc(nombreClaroSup(v.nombreComercial || v.nombre || s.nombre))}</b>
         <p class="tenue">${datos || 'Sin presentación declarada.'}</p>
         <div class="botones">
           ${id ? `<button class="btn sec" data-sup-a="supVerVariante" data-id="${id}">Ver ficha</button>
@@ -278,9 +323,9 @@ function htmlIdentificadores(s) {
   const esc = api.esc;
   const ids = identificadoresProducto(s);
   if (!ids.length) return '<p class="tenue">Sin códigos declarados: no se han inventado identificadores.</p>';
-  return `<table class="tabla-sup"><thead><tr><th>Identificador</th><th>Valor declarado</th><th>Comprobación</th><th>Origen</th></tr></thead><tbody>
+  return `<table class="tabla-sup"><thead><tr><th>Código</th><th>Valor declarado</th><th>Comprobación</th><th>Origen</th></tr></thead><tbody>
     ${ids.map(id => {
-    const estado = id.valido === null ? 'No aplica (SKU interno)'
+    const estado = id.valido === null ? 'No aplica (código interno de la tienda)'
       : id.valido ? `✅ ${esc(id.tipo)} · dígito de control correcto`
         : `⚠️ ${esc(id.motivo || 'Formato no válido')}`;
     return `<tr><td>${esc(id.clase)}</td><td>${esc(id.valor)}</td><td>${estado}</td><td>${esc(id.origen)}</td></tr>`;
@@ -291,22 +336,22 @@ function htmlIdentificadores(s) {
 function htmlFicha(s) {
   const esc = api.esc;
   const trazas = Object.entries(s.trazabilidadCampos || {});
-  const componentes = Object.entries(s.componentes || {});
+  const componentes = Object.entries(s.componentes || {}).filter(([k]) => !/^(cantidad_de_nutrientes|por_servicio|por_racion|equivalencia.*|\d+_g|de_.*)$/.test(k));
   const trazasComponentes = s.trazabilidadComponentes || {};
   const base = esVarianteProducto(s) ? uiSup.todas.find(x => x.id === s.productoBaseId) : null;
   return `<div class="sup-ficha">
-    <h2>💊 ${esc(s.nombre)}</h2>
+    <h2>💊 ${esc(nombreClaroSup(s.nombre))}</h2>${descriptorSup(s) ? `<p class="tenue">${esc(descriptorSup(s))}</p>` : ''}
     <p class="tenue">${s.origen === 'hsn-oficial' ? 'Catálogo oficial HSN' : (s.esEjemplo ? (s.origen === 'semilla-real-off' ? 'Ejemplo con datos reales verificables' : 'Ejemplo pendiente de ficha verificable') : 'Registro del usuario')} · ${esc(ETIQUETA_ESTADO[s.estado] || s.estado)}</p>
-    ${fila('Tipo de producto', s.tipoProducto)}${fila('Línea', s.lineaNombre || s.linea)}${fila('Categoría', s.categoria)}
+    ${fila('Tipo de producto', { agrupacion: 'Pack de varios productos', 'alimento convencional': 'Alimento normal', 'otro producto nutricional': 'Otro producto de nutrición', 'preparado alimenticio': 'Preparado alimenticio' }[s.tipoProducto] || s.tipoProducto)}${fila('Línea', s.lineaNombre || s.linea)}${fila('Categoría', s.categoria)}
     <h3>Producto base y variantes</h3>
     ${base ? `<p>Variante de <button class="enlace" data-sup-a="supFicha" data-id="${esc(base.id)}">${esc(base.nombre)}</button></p>` : '<p class="tenue">Esta ficha es un producto base.</p>'}
     ${fila('Nombre comercial', s.nombreComercial)}${fila('Descripción', s.descripcion)}
     ${htmlVariantes(s)}
     ${!s.esEjemplo && !base ? `<p><button class="btn sec" data-sup-a="supNuevaVariante" data-id="${esc(s.id)}">＋ Registrar variante de este producto</button></p>` : ''}
-    <h3>Identificadores y códigos</h3>
+    <h3>Códigos del producto</h3>
     ${htmlIdentificadores(s)}
     <h3>Identidad y presentación</h3>
-    ${fila('Marca', s.marca)}${fila('Tipo', s.tipo)}${fila('Formato', s.formato || s.pesoDeclarado)}${fila('Presentación', s.presentacion || s.unidadesDeclaradas)}
+    ${fila('Marca', s.marca)}${fila('Tipo', TIPOS_SUPLEMENTO.find(t => t.clave === s.tipo)?.nombre || s.tipo)}${fila('Formato', s.formato || s.pesoDeclarado)}${fila('Presentación', s.presentacion || s.unidadesDeclaradas)}
     ${fila('Sabor', s.sabor)}${fila('Unidad de venta', s.unidadVenta)}
     ${fila('Cantidad del producto', s.cantidadProducto)}${fila('Fabricante', s.fabricante)}
     ${fila('Precio verificado', s.precio != null ? `${api.fmtDec(s.precio)} ${s.moneda || ''}`.trim() : null)}
@@ -323,7 +368,7 @@ function htmlFicha(s) {
     ${s.conversionDeclarada ? `<p class="aviso">🔁 ${esc(s.conversionDeclarada.nota || 'Conversión registrada desde la ración declarada.')}</p>` : ''}
     ${Object.keys(s.macrosRacionDeclarada || {}).length
     ? `<details><summary>Tabla original por ración declarada</summary><table class="tabla-sup"><tbody>
-        ${Object.entries(s.macrosRacionDeclarada).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${api.fmtDec(v)}</td></tr>`).join('')}
+        ${Object.entries(s.macrosRacionDeclarada).map(([k, v]) => `<tr><td>${esc(etiquetaNutriente(k))}</td><td>${api.fmtDec(v)}</td></tr>`).join('')}
       </tbody></table></details>`
     : ''}
     ${tablaMicros(s)}
@@ -334,28 +379,25 @@ function htmlFicha(s) {
     ${componentes.length ? componentes.map(([k, c]) => {
       const alias = Array.isArray(s.componentesAlias?.[k]) ? s.componentesAlias[k] : [];
       const tc = trazasComponentes[k] || alias.map(a => trazasComponentes[a]).find(Boolean);
-      const aviso = tc ? ` · ${tc.estado === 'no_verificable' ? 'procedencia no verificable' : (tc.estado || 'sin traza')}` : '';
-      const titulo = [
-        etiquetaComponente(k) === k ? null : `Clave: ${k}`,
-        alias.length ? `Claves originales: ${alias.join(', ')}` : null,
-      ].filter(Boolean).join(' · ') || null;
+      const aviso = tc ? ` · ${tc.estado === 'no_verificable' ? 'origen no verificable' : (({ declarado_por_la_fuente: 'declarado por la fuente', sin_dato_verificable: 'sin dato verificable', no_verificable: 'origen no verificable' }[tc.estado] || tc.estado || 'sin origen registrado'))}` : '';
+      const titulo = null;
       return fila(etiquetaComponente(k),
         `${api.fmtDec(c.valor)} ${c.unidad || ''} por ${c.base === 'racion' ? 'ración' : '100 g'}${aviso}`,
         titulo);
     }).join('')
     : '<p class="tenue">Ni cafeína, creatina ni otros componentes declarados con valor cuantitativo.</p>'}
-    <h3>Procedencia y trazabilidad</h3>
+    <h3>De dónde sale cada dato</h3>
     ${fila('Fuente', s.fuente)}${fila('URL', s.url)}${fila('Fecha de consulta', s.fechaConsulta)}${fila('Actualizado en la fuente', s.actualizadoOFF)}
-    <details><summary>Trazabilidad por campo (${trazas.length})</summary>
+    <details><summary>Origen de cada dato (${trazas.length})</summary>
       <table class="tabla-sup"><thead><tr><th>Campo</th><th>Estado</th><th>Fuente</th><th>Fecha</th></tr></thead><tbody>
-      ${trazas.map(([k, t]) => `<tr><td>${esc(k)}</td><td>${esc(t?.estado || '—')}</td><td>${esc(t?.fuente || '—')}</td><td>${esc(t?.fechaConsulta || '—')}</td></tr>`).join('')}
+      ${trazas.map(([k, t]) => `<tr><td>${esc(etiquetaNutriente(k))}</td><td>${esc(t?.estado || '—')}</td><td>${esc(t?.fuente || '—')}</td><td>${esc(t?.fechaConsulta || '—')}</td></tr>`).join('')}
       </tbody></table>
     </details>
-    ${(s.pendienteVerificacion || []).length ? `<h3>Datos pendientes de verificar</h3><p class="sup-pendiente">${esc(s.pendienteVerificacion.join(', '))}. No se han rellenado con valores estimados.</p>` : ''}
+    ${(s.pendienteVerificacion || []).length ? `<h3>Datos pendientes de verificar</h3><p class="sup-pendiente">${esc(s.pendienteVerificacion.map(etiquetaNutriente).join(', '))}. No se han rellenado con valores estimados.</p>` : ''}
     <h3>Observaciones y advertencias</h3>
     <p>${s.observaciones ? esc(s.observaciones) : 'Sin observaciones.'}</p>
     ${(s.advertencias || []).map(a => `<p class="aviso">⚠️ ${esc(a)}</p>`).join('')}
-    ${(s.noDisponible || []).length ? `<p class="tenue">No disponible: ${esc(s.noDisponible.join(', '))}.</p>` : ''}
+    ${(s.noDisponible || []).length ? `<p class="tenue">No disponible: ${esc(s.noDisponible.map(etiquetaNutriente).join(', '))}.</p>` : ''}
   </div>`;
 }
 
@@ -385,7 +427,7 @@ function htmlFormSuplemento(s, modo = 'normal') {
   const titulo = modo === 'variante' ? `Registrar variante de ${esc(base.nombreBase || base.nombre || '')}`
     : edicion ? 'Editar ficha propia' : 'Registrar suplemento';
   return `<h2>${titulo}</h2>
-    <p class="tenue">Deja en blanco lo que no conozcas: DanTal no convierte un dato ausente en cero. Un EAN/GTIN se comprueba por su dígito de control; el SKU es un identificador interno.</p>
+    <p class="tenue">Deja en blanco lo que no conozcas: DanTal no convierte un dato ausente en cero. El código de barras se comprueba por su dígito de control; el código interno es solo de la tienda.</p>
     <form id="formSuplemento" data-id="${esc(edicion ? base.id : '')}"
       data-modo="${esc(modo)}" data-base-id="${esc(base.productoBaseId || '')}">
       <input type="hidden" name="productoBaseId" value="${esc(base.productoBaseId || '')}">
@@ -404,9 +446,9 @@ function htmlFormSuplemento(s, modo = 'normal') {
       ${campo('Peso o volumen declarado', `<input name="pesoDeclarado" type="number" step="any" min="0" value="${esc(base.pesoDeclarado ?? '')}">`)}
       ${campo('Unidades declaradas', `<input name="unidadesDeclaradas" value="${esc(base.unidadesDeclaradas || '')}" placeholder="60 cápsulas">`)}
       ${campo('Unidad de venta', `<input name="unidadVenta" value="${esc(base.unidadVenta || '')}" placeholder="bote, blíster, sobres…">`)}
-      ${campo('EAN', `<input name="ean" inputmode="numeric" value="${esc(base.ean || '')}" placeholder="13 dígitos con guiones opcionales">`)}
-      ${campo('GTIN', `<input name="gtin" inputmode="numeric" value="${esc(base.gtin || '')}" placeholder="8, 12, 13 o 14 dígitos">`)}
-      ${campo('SKU oficial', `<input name="skuOficial" value="${esc(base.skuOficial || '')}">`)}
+      ${campo('Código de barras (EAN)', `<input name="ean" inputmode="numeric" value="${esc(base.ean || '')}" placeholder="13 dígitos con guiones opcionales">`)}
+      ${campo('Código de barras (GTIN)', `<input name="gtin" inputmode="numeric" value="${esc(base.gtin || '')}" placeholder="8, 12, 13 o 14 dígitos">`)}
+      ${campo('Código interno de la tienda', `<input name="skuOficial" value="${esc(base.skuOficial || '')}">`)}
       ${campo('Fabricante', `<input name="fabricante" value="${esc(base.fabricante || '')}">`)}
       <h3>Dosis declarada frente a ración</h3>
       ${campo('Dosis declarada (valor)', `<input type="number" step="any" min="0" name="dosisValor" value="${esc(base.dosisDeclarada?.valor ?? '')}" placeholder="Solo si el fabricante la declara">`)}
@@ -417,10 +459,10 @@ function htmlFormSuplemento(s, modo = 'normal') {
       ${campo('Gramos por cápsula/comprimido', `<input type="number" step="any" min="0" name="gramosPorUnidad" value="${esc(base.gramosPorUnidad ?? '')}">`)}
       ${campo('Gramos por cucharada', `<input type="number" step="any" min="0" name="gramosPorCucharada" value="${esc(base.gramosPorCucharada ?? '')}">`)}
       ${campo('Densidad g/ml', `<input type="number" step="any" min="0" name="densidadGml" value="${esc(base.densidadGml ?? '')}">`)}
-      <h3>Macros por 100 g</h3>
-      <div class="sup-campos">${CAMPOS_MACROS.map(k => campo(k, `<input type="number" step="any" min="0" name="mac_${k}" value="${esc(mac[k] ?? '')}">`)).join('')}</div>
-      <details><summary>Micronutrientes por 100 g (${CLAVES_MICROS.length})</summary>
-        <div class="sup-campos">${CLAVES_MICROS.map(k => campo(`${k} (${UNIDADES_MICRO[k] || ''})`, `<input type="number" step="any" min="0" name="mic_${k}" value="${esc(mic[k] ?? '')}">`)).join('')}</div>
+      <h3>Nutrientes por 100 g</h3>
+      <div class="sup-campos">${CAMPOS_MACROS.map(k => campo(etiquetaNutriente(k), `<input type="number" step="any" min="0" name="mac_${k}" value="${esc(mac[k] ?? '')}">`)).join('')}</div>
+      <details><summary>Vitaminas y minerales por 100 g (${CLAVES_MICROS.length})</summary>
+        <div class="sup-campos">${CLAVES_MICROS.map(k => campo(`${etiquetaNutriente(k)} (${UNIDADES_MICRO[k] || ''})`, `<input type="number" step="any" min="0" name="mic_${k}" value="${esc(mic[k] ?? '')}">`)).join('')}</div>
       </details>
       <h3>Ingredientes y alérgenos (14 grupos)</h3>
       ${campo('Ingredientes', `<textarea name="ingredientes" rows="3">${esc(base.ingredientes || '')}</textarea>`)}

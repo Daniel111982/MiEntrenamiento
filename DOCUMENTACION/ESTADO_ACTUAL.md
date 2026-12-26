@@ -2,10 +2,16 @@
 
 ## Proyecto y entorno
 - **Proyecto:** DANTAL / MiEntrenamiento (PWA estática en HTML, CSS, JavaScript ES6 y Supabase).
-- **Versión de referencia:** `APP_VERSION` 2.53 · Caché Service Worker `dantal-v10.31` (preparada 2026-12-26, pendiente de autorización expresa para publicar; la publicada es la 2.52 / `dantal-v10.30`, commit `b0f2140`).
+- **Versión de referencia:** `APP_VERSION` 2.54 · Caché Service Worker `dantal-v10.32` (preparada 2026-12-26, pendiente de autorización expresa para publicar; la publicada es la 2.53 / `dantal-v10.31`, commit `40cc9dd`).
 - **Publicación:** `https://dantal-app.pages.dev/` y GitHub Pages.
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `commit`, `push` ni publicación sin autorización expresa).
 
+
+### Fase H: el coach sabe de la app y se alcanza fácil (2026-12-26, preparada 2.54, sin publicar)
+- **Decisión:** Daniel autorizó seguir con la fase H del plan de la auditoría completa. Sin commit, push ni publicación: publicar la 2.54 necesita autorización expresa nueva.
+- **Implementado:** (1) Base de conocimiento en `js/asistente.js`: casos 11 → 32 temas de app/funciones con respuesta breve, nombres visibles reales y enlaces a rutas existentes (67 enlaces verificados contra `RUTAS`, 0 inexistentes); los temas nuevos son `soloChat` y no auto-resuelven incidencias. (2) Router en el flujo único `responder()` de `js/coach.js`: tema de app → respuesta local inmediata con enlaces tocables (sin cuenta, clave ni conexión); normalización de acentos/conjugaciones, ejercicio nombrado desde el catálogo de 228, peso corporal ≠ carga, músculos de hoy, «por qué este peso», running/pasos/suplementos/agua con datos o respuesta honesta (sueño: DanTal no lo registra), fallback honesto con temas que sí sabe. (3) IA: `resumenParaIA()` incluye mapa compacto ruta→nombre→para qué generado desde la misma base, pantalla actual y sesión en curso, con regla anti-invención; Edge Function `coach-ia` intacta. (4) Acceso: hoja del coach en contexto (mismo historial y `coachEnviar()`) desde sesión activa y en pausa, ficha, diario, planificador y running sin perder scroll ni formulario; tarjeta en Hoy siempre visible; Perfil con «Preguntar al coach» y «Configuración del coach IA» renombrada; vuelta «‹ Volver a donde estabas» en la pantalla del coach; sin botón flotante.
+- **Probado:** batería en Node de 69 preguntas: antes 13/69 (app 1/36) → después 69/69 (app 36/36, entreno 20/20, nutrición 7/7, datos 4/4, fallback 2/2) + 38 casos extra; resumen IA 5.379 caracteres con ctx completo (< 6.000); `node --check`, JSON válido, lint 228/228, bloque `RUTAS` idéntico a HEAD (90), servidor local 200. No probado en móvil ni contra la IA en producción.
+- **Pendiente / siguiente tarea:** autorización expresa de Daniel para publicar la 2.54; probar en móvil la hoja en sesión (sin alejar la tabla de series), diario, ficha, planificador y running, y una pregunta de app con IA conectada. Después, fase I: pantallas limpias.
 
 ### Aceptación de la política al crear cuenta (2026-12-26, preparada 2.53, sin publicar)
 - **Decisión:** Daniel pidió revisar que al crear una cuenta se pida aceptar la política de privacidad y que sin aceptarla no se pueda seguir. Auditoría: ninguna vía lo pedía (registro nube/beta y cuenta local sin casilla; el consentimiento solo se registraba a mano en Perfil agrupando sincronización+IA).
@@ -377,7 +383,7 @@
   - **Integración en `foto-comida.js`:** paso «Analizar con IA» ahora funcional (requiere autorización expresa). Convierte blob→dataUrl, llama a `api.analizarImagen`, procesa respuesta, rellena borrador, sugiere comida detectada, añade notas de IA.
 - **Ubicación en la interfaz (verificada en navegador):**
   - **Barra superior de Nutrición:** nuevo enlace «📸 Cámara Mágica» entre «💊 Suplementos» y «🤖 Coach IA» (ruta `#nutricion/foto-comida`).
-  - **Botones por comida:** se mantienen «📸 Foto» en Desayuno/Comida/Merienda/Cena (preseleccionan `comida`).
+  - **Botones por comida:** se mantienen «📸 Foto» en Desayuno/Comida/Snack/Cena (preseleccionan `comida`).
   - **Eliminado:** botón duplicado «📸 Analizar comida por foto» del área principal del Diario.
 - **Flujo de usuario verificado:**
   1. Abrir Cámara Mágica desde barra superior → modal «Elegir».
@@ -598,3 +604,21 @@
 3. Verificar en el móvil real tras publicar: abrir la PWA online y confirmar el aviso «Actualizar ahora»; después, que el pie muestra 2.29 y que `Ajustes → Beta testers` incluye «Registro normal» (mantenerlo CERRADO).
 4. El WIP de recetas BioMuscleLab sigue pendiente y **no** forma parte de esta publicación; completarlo y publicarlo como cambio propio.
 5. Verificar en producción la corrección publicada (v2.29 / `dantal-v10.7`): abierto sin código (escenario del fallo), abierto con código, cerrado sin/con código y errores de código inválido/caducado/usado. Mantener el registro cerrado salvo prueba controlada.
+
+---
+
+## 2.54 local sin publicar: fase H + español claro (2026-12-26)
+
+- **Implementado (sin publicar; main remota sigue en 2.53):** fase H (coach que sabe de la app, 32 temas, hoja en contexto) y revisión de lenguaje claro pedida por Daniel tras ver «Fartlek» en Entrena.
+- **Renombrado a español claro (solo textos visibles; ids, rutas y claves de datos intactos):** Fartlek → Cambios de ritmo; Tempo → Ritmo fuerte controlado; Rodaje → Carrera suave; Tirada larga → Carrera larga; chat → conversación; reps → repeticiones (cabecera «Veces»); drop set → serie descendente; core → abdomen y tronco; beta/testers → acceso/personas de prueba; cloud/offline/premium → en la nube/sin conexión/de pago; Pre/Postentreno → Antes/Después de entrenar; ejercicios opacos (face pull, dead bug, hack squat, pull through, thruster, swing, goblet, pike, pistol, sissy, landmine, renegado) con nombre en español; kettlebell → pesa rusa (kettlebell); agarres prono/supino/neutro → palmas hacia abajo/hacia ti/enfrentadas; fases Acumulación/Intensificación/Realización → Base: más repeticiones/Más carga/Rendimiento máximo (clave interna conservada); categorías de recetas sin claves crudas (snack_merienda, pre_entreno…); recetas sin fit/bowl/smoothie/whey/light; suplementos sin claves crudas (prot, carbs, vitA…), sin componentes-basura y con descriptor en español junto al nombre comercial HSN (veg caps → cápsulas vegetales).
+- **Explicado donde el término es el nombre real:** Tabata (intervalos cortos), peso máximo en una repetición (1RM), gasto en reposo/total diario, índice de masa corporal (IMC), inteligencia artificial (IA), privacidad y protección de datos (RGPD), kcal como unidad, press/curl/hip thrust establecidos con su ficha.
+- **Running, coach y snack se quedan** (decisión de Daniel, 2026-12-26: anglicismos de uso común; «ya no se utiliza merienda»): la sección es Running, el asistente es tu coach / Coach con IA y la categoría y la comida son Snack/Snacks. El coach sigue entendiendo «carrera», «entrenador» y «merienda» como alias, y la palabra antigua y la nueva (fartlek, tempo, face pull, swing, kettlebell…).
+- **Probado:** `node --check` en todos los `js/*.js` y `sw.js` OK; JSON válido; lint de catálogo 228/228 sin avisos; batería mini del coach en Node (fartlek/tempo/running/coach/entrenador/face pull/swing responden al tema correcto); 220 recetas con categorías en español y 0 nombres con fit/bowl/smoothie/whey/light; bloque RUTAS 90 idéntico a HEAD; servidor local 200.
+- **Pendiente:** no probado en móvil ni navegador (sin Chromium en el entorno); publicar la 2.54 solo con autorización expresa de Daniel.
+
+### Añadido a la 2.54: política 1.3 y re-aceptación bloqueante (2026-12-26)
+
+- **Implementado (sin publicar):** política v1.3 corregida contra el código (theunitools.com, miniaturas/iframe al mostrar fichas, incidencias a IA solo con autorización, copias técnicas locales, copia cifrada de 30 días en GitHub, contadores/límites del servidor, acceso del administrador a perfiles, edad mínima 18 años (decisión de Daniel, 2026-12-26; declaración de mayoría de edad al crear cuenta en las dos vías y bloqueo si la edad declarada en la cuenta local es menor de 18; cuentas existentes con edad declarada menor de 18 sin bloquear ni borrar, caso a decidir), cláusula de cambios). Informe: `workspace/goals/redise-o-de-la-interfaz-de-dantal/files/revision-politica-privacidad.md`.
+- **Re-aceptación:** con cuenta abierta y aceptación anterior o sin registro, pantalla bloqueante en `render()` con resumen de cambios, lectura completa, interruptores separados de sincronización/IA y salidas (descargar copia, cerrar sesión, borrar cuenta). Sin aceptación vigente de sincronización no se sube ni baja nada; sin autorización de IA el coach responde en local y las incidencias no salen a la IA. Retirar finalidades en Privacidad detiene los envíos.
+- **Lenguaje:** Running, coach y Snack/Snacks se quedan por decisión de Daniel (anglicismos de uso común); el coach sigue entendiendo carrera/entrenador/merienda como alias. Resto de la revisión de lenguaje intacto.
+- **Pendiente:** no probado en móvil; Edge Function `registro` sigue sin persistir la aceptación en servidor; responsable identificable, región/contratos de proveedores y revisión legal quedan aparcados para más tarde por decisión de Daniel; la edad quedó fijada en 18 años. Publicar solo con autorización expresa nueva.

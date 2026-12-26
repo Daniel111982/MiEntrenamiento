@@ -1,7 +1,7 @@
 // =====================================================================
 // Datos de salud (peso, medidas y actividad diaria)
 // =====================================================================
-// Lee un archivo CSV o JSON exportado de Google Fit, Health Connect, una
+// Lee un archivo CSV (hoja de cálculo) o JSON (archivos de datos de otra aplicación) exportado de Google Fit, Health Connect, una
 // báscula o cualquier app de salud, y devuelve los datos listos para
 // fusionarlos con los de DanTal. Todo ocurre en el dispositivo: el archivo
 // no sale de aquí.
@@ -241,7 +241,7 @@ function leerObjetosMedidas(arr) {
 }
 
 // --------------------------- Punto de entrada ------------------------
-// Lee un texto (CSV o JSON) y devuelve { ok, filas, campos, actividad,
+// Lee un texto (CSV o JSON (archivos de datos de otra aplicación)) y devuelve { ok, filas, campos, actividad,
 // camposAct, invalidas } o { ok:false, error } con un mensaje para el usuario.
 export function interpretarSalud(texto, nombre = '') {
   if (!String(texto || '').trim()) return { ok: false, error: 'El archivo está vacío.' };

@@ -76,7 +76,7 @@ const listaEstudios = () => TEMAS_ESTUDIOS.map(g => `
 // ---------------------------------------------------------------------
 // Datos derivados de la sesión concreta.
 // ---------------------------------------------------------------------
-const tipoEj = e => e.metodo === 'tabata' ? 'Tabata' : porId[e.id]?.compuesto ? 'Compuesto' : porId[e.id]?.patron === 'core' ? 'Core' : 'Aislamiento';
+const tipoEj = e => e.metodo === 'tabata' ? 'Tabata (intervalos)' : porId[e.id]?.compuesto ? 'Compuesto' : porId[e.id]?.patron === 'core' ? 'Core' : 'Aislamiento';
 
 // Nº de series: en el programa es un número; en una sesión en curso es la lista de series.
 const nSeries = e => Array.isArray(e.series) ? e.series.length : (e.series || 0);
@@ -86,21 +86,21 @@ function objetivoLocal(e) {
   if (e.tipo === 'tiempo') return `${e.repsMin || nSeries(e)} s`;
   if (e.repsMin == null && e.repsMax == null) return `${nSeries(e) || '?'} series`;
   const r = e.repsMin === e.repsMax ? `${e.repsMin}` : `${e.repsMin}–${e.repsMax}`;
-  return `${r} reps${e.metodo === 'dropset' ? ' + drop' : ''}`;
+  return `${r} reps${e.metodo === 'dropset' ? '  + serie descendente' : ''}`;
 }
 
 const textosFase = {
-  Acumulación: 'toca más volumen: repeticiones algo más altas y descansos un poco más cortos. Es la fase para construir una base sólida.',
-  Intensificación: 'sube la carga y baja un poco las repeticiones. Es la fase donde más fuerza se gana.',
-  Realización: 'menos repeticiones, más descanso y la carga más alta. Aquí exprimes el rendimiento al máximo.',
+  'Base: más repeticiones': 'toca más trabajo total: repeticiones algo más altas y descansos un poco más cortos. Es la fase para construir una base sólida.',
+  'Más carga': 'sube la carga y baja un poco las repeticiones. Es la fase donde más fuerza se gana.',
+  'Rendimiento máximo': 'menos repeticiones, más descanso y la carga más alta. Aquí exprimes el rendimiento al máximo.',
 };
 
 function notaFase(f) {
   if (!f) return '';
   const extra = f.descarga
-    ? ' Esta semana es de <b>descarga</b>: el programa quita a propósito una serie a cada ejercicio para disipar la fatiga y volver más fuerte.'
+    ? ' Esta semana es <b>suave a propósito</b>: el programa quita una serie a cada ejercicio para quitarte la fatiga acumulada y volver más fuerte.'
     : '';
-  return `<div class="ciencia-nota"><b>Estás en la fase de ${esc(f.nombre)} (semana ${f.semana}).</b> ${textosFase[f.nombre] || ''}${extra}</div>`;
+  return `<div class="ciencia-nota"><b>Estás en la fase «${esc(f.nombre)}» (semana ${f.semana}).</b> ${textosFase[f.nombre] || ''}${extra}</div>`;
 }
 
 // ---------------------------------------------------------------------
@@ -147,7 +147,7 @@ export function htmlCiencia(sesion, perfil = {}, semana = null) {
     <p>Por qué «${esc(sesion.nombre)}» está montada así: el orden, los descansos, el calentamiento y cómo ajustar el esfuerzo y la recuperación, con la investigación que lo respalda.</p>
     <div class="badges">
       <span class="badge">${objetivo.icono} ${esc(objetivo.nombre)}</span>
-      ${f ? `<span class="badge">Semana ${f.semana} · ${esc(f.nombre)}${f.descarga ? ' (descarga)' : ''}</span>` : ''}
+      ${f ? `<span class="badge">Semana ${f.semana} · ${esc(f.nombre)}${f.descarga ? ' (semana suave)' : ''}</span>` : ''}
       <span class="badge">${totalSeries} series</span>
       <span class="badge">⏱ ~${duracion} min</span>
       <span class="badge">${ejs.length} ejercicios</span>
@@ -169,7 +169,7 @@ export function htmlCiencia(sesion, perfil = {}, semana = null) {
       <li><b>Bloque principal</b><small>Ejercicios compuestos (mueven varios músculos a la vez) con la carga más exigente.</small></li>
       <li><b>Accesorios</b><small>Ejercicios de aislamiento para terminar de trabajar cada músculo.</small></li>
       ${hayCore ? '<li><b>Core</b><small>Abdomen y estabilidad al final, cuando ya no necesitas la máxima concentración.</small></li>' : ''}
-      ${hayFinal ? '<li><b>Finalizador metabólico</b><small>Bloque tipo Tabata para subir el gasto calórico y fatigar la zona por completo.</small></li>' : ''}
+      ${hayFinal ? '<li><b>Final intenso metabólico</b><small>Bloque tipo Tabata para subir el gasto calórico y fatigar la zona por completo.</small></li>' : ''}
       <li><b>Vuelta a la calma</b><small>Estiramientos suaves y respiración para bajar pulsaciones.</small></li>
     </ol>
     <h3>El orden real de hoy</h3>
@@ -183,7 +183,7 @@ export function htmlCiencia(sesion, perfil = {}, semana = null) {
     <div class="ciencia-mini">
       <div><b>1º Compuestos</b><span>Máxima carga y coordinación</span></div>
       <div><b>2º Aislamiento</b><span>Completar el músculo con menos fatiga</span></div>
-      <div><b>3º Core y finalizador</b><span>Cerrar la sesión sin comprometer lo importante</span></div>
+      <div><b>3º Abdomen y tronco y final intenso</b><span>Cerrar la sesión sin comprometer lo importante</span></div>
     </div>
     <h3>La pirámide ascendente</h3>
     <p>«Pirámide ascendente» significa <b>empezar ligero y subir</b>: haces una o dos series de aproximación con poco peso y, en las series de trabajo, cada una pesa un poco más y tiene menos repeticiones. Así calientas el movimiento, acumulas volumen con buena técnica y llegas a las series pesadas sin arriesgar.</p>
@@ -225,7 +225,7 @@ export function htmlCiencia(sesion, perfil = {}, semana = null) {
     <ul class="ciencia-puntos">
       <li><b>Compuestos: RIR 2–3.</b> Deja margen para no romper la técnica ni acumular fatiga de más.</li>
       <li><b>Aislamiento: RIR 1–2.</b> En la última serie puedes acercarte más al fallo; es seguro y estimula bien el músculo.</li>
-      <li><b>Finalizador / Tabata: al máximo</b> dentro del tiempo, sin perder la forma.</li>
+      <li><b>Final intenso / Tabata (intervalos cortos): al máximo</b> dentro del tiempo, sin perder la forma.</li>
     </ul>
     <p>La investigación es clara: entrenar cerca del fallo estimula el músculo de forma parecida a ir al fallo, pero ir al fallo añade mucha más fatiga que luego hay que recuperar. Por eso el programa reserva el fallo para el final y para los ejercicios más seguros.</p>
     <p class="tenue">En la app, cada serie propone un objetivo de repeticiones. Si llegas con buena técnica, pulsa «Serie hecha»; si te sobra mucho, sube un poco el peso la próxima vez.</p>

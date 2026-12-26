@@ -185,7 +185,7 @@ export function crearPropuesta({ analisis, actual, ajuste, propuestaAuto, grasaP
     if (v != null && origenDe(actual, c) === 'aceptado') overrides[c] = { valor: v, origen: 'aceptado' };
   });
   // La caloría propuesta se congela solo dentro de ESTA propuesta para que los
-  // macros dependientes se recalculen con ella. Al aceptar se guarda como
+  // nutrientes principales dependientes se recalculen con ella. Al aceptar se guarda como
   // 'aceptado', nunca como 'manual'.
   overrides.kcal = { valor: numero(auto.kcal), origen: 'manual' };
   const aplicadas = aplicarObjetivosNutricion({ auto, overrides, grasaPct });
@@ -313,7 +313,7 @@ export function proximosRecordatorios(config = {}, contexto = {}) {
   }).filter(Boolean);
 }
 
-// Texto resumido para el coach: solo datos reales ya calculados, sin prompts
+// Texto resumido para tu entrenador: solo datos reales ya calculados, sin prompts
 // nuevos ni cambio de contrato. La app lo pasa al contexto existente.
 export function contextoParaCoach({ analisis, propuestas = [], metas = null } = {}) {
   const lista = Array.isArray(propuestas) ? propuestas : [];

@@ -586,7 +586,7 @@ export function calcularToma(sup, cantidad, unidad) {
     }
     advertencias.push(a);
   }
-  if (!composicionDeclarada) advertencias.push('Composición desconocida: la ficha no declara macros ni micronutrientes. La toma se guarda, pero no se suma como cero.');
+  if (!composicionDeclarada) advertencias.push('Composición desconocida: la ficha no declara nutrientes principales ni vitaminas y minerales. La toma se guarda, pero no se suma como cero.');
   if (conversion.estado !== 'confirmado') advertencias.push(`Cantidad no convertible: ${conversion.motivo}. Se guarda la cantidad declarada, sin nutrientes calculados.`);
   return {
     gramos, conversion, composicionDeclarada,

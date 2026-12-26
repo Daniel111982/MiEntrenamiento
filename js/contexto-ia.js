@@ -1,8 +1,8 @@
 // =====================================================================
-// Contexto integral del Coach IA (FASE 7) · SOLO LECTURA
+// Contexto integral del Entrenador con IA (FASE 7) · SOLO LECTURA
 // ---------------------------------------------------------------------
 // Reutiliza los motores ya existentes (informe nutricional, normalización de
-// suplementos, resúmenes de carrera y estadísticas). No calcula macros por su
+// suplementos, resúmenes de carrera y estadísticas). No calcula nutrientes principales por su
 // cuenta, no escribe en el estado, no abre red y no crea otro chatbot ni otro
 // prompt: entrega un objeto agregado que `resumenParaIA()` serializa dentro
 // del único flujo `coachEnviar() → chatear() → coach-ia`.
@@ -176,14 +176,14 @@ export function contextoIntegralCoach(estado = {}, opciones = {}) {
     faltantes.push('sin registros de alimentación ni suplementos en los 30 días revisados');
   }
   if (!opciones.metas) faltantes.push('faltan peso, altura o edad para calcular metas estimadas');
-  if (!micros.length) faltantes.push('sin micronutrientes declarados en etiquetas del periodo');
+  if (!micros.length) faltantes.push('sin vitaminas y minerales declarados en etiquetas del periodo');
   if (!numero(suplementosInf.registros)) faltantes.push('sin tomas de suplementos registradas en el periodo');
   if (numero(inf30.sinDato) || numero(inf30.parciales)) {
     faltantes.push(`${numero(inf30.sinDato)} aportes sin dato (no se cuentan como 0) y ${numero(inf30.parciales)} parciales`);
   }
   if (!historial30.length) faltantes.push('sin sesiones de entrenamiento registradas en el periodo');
   if (!entrenamiento.objetivo) faltantes.push('objetivo de entrenamiento sin definir');
-  if (!hechas30.length) faltantes.push('sin sesiones de carrera registradas en el periodo');
+  if (!hechas30.length) faltantes.push('sin sesiones de running registradas en el periodo');
 
   return {
     periodo: {
@@ -262,13 +262,13 @@ export function resumenIntegralParaIA(i, { max = 2500 } = {}) {
   lineas.push(`ENTRENAMIENTO · CALCULADO: objetivo ${t.objetivo || 'DESCONOCIDO'}; plan ${t.plan || 'sin plan'}${t.planSesiones ? ` (${t.planSesiones} sesiones)` : ''}; ${t.diasPlan || 0} días/semana previstos. Volumen semanal real: ${(t.semanas || []).map(x => `${fechaCorta(x.fecha)} ${x.sesiones} sesiones/${x.kg} kg`).join(', ') || 'sin datos'}.`);
   const kmHechos = numero(c.resumen?.km);
   const minHechos = numero(c.resumen?.min);
-  lineas.push(`CARRERA · DATO REAL: ${c.resumen?.veces || 0} ${c.resumen?.veces === 1 ? 'sesión' : 'sesiones'}, ${kmHechos ? `${kmHechos} km` : 'distancia DESCONOCIDA'}, ${minHechos ? `${minHechos} min` : 'tiempo DESCONOCIDO'}, ritmo ${ritmo(c.resumen?.ritmo)}. Recientes: ${(c.recientes || []).length ? c.recientes.map(h => `${fechaCorta(h.fecha)} ${h.km} km/${ritmo(h.ritmoSeg)}`).join('; ') : 'sin sesiones'}.`);
+  lineas.push(`RUNNING · DATO REAL: ${c.resumen?.veces || 0} ${c.resumen?.veces === 1 ? 'sesión' : 'sesiones'}, ${kmHechos ? `${kmHechos} km` : 'distancia DESCONOCIDA'}, ${minHechos ? `${minHechos} min` : 'tiempo DESCONOCIDO'}, ritmo ${ritmo(c.resumen?.ritmo)}. Recientes: ${(c.recientes || []).length ? c.recientes.map(h => `${fechaCorta(h.fecha)} ${h.km} km/${ritmo(h.ritmoSeg)}`).join('; ') : 'sin sesiones'}.`);
   const partesPlan = c.plan ? [
     `${c.plan.sesiones} ${c.plan.sesiones === 1 ? 'sesión' : 'sesiones'} previstas`,
     c.plan.km ? `${c.plan.km} km previstos` : null,
     c.plan.horas ? `${c.plan.horas} h previstas` : null,
   ].filter(Boolean).join(', ') : null;
-  lineas.push(`CARRERA · CALCULADO: plan ${c.objetivo || 'sin objetivo'}${partesPlan ? ` · ${partesPlan}` : ' · sin plan'}.`);
+  lineas.push(`RUNNING · CALCULADO: plan ${c.objetivo || 'sin objetivo'}${partesPlan ? ` · ${partesPlan}` : ' · sin plan'}.`);
   lineas.push(`DESCONOCIDO: ${(i.faltantes || []).length ? i.faltantes.join('; ') : 'ninguno detectado en los datos revisados'}. RECOMENDACIÓN: pide lo que falta antes de concluir; separa registro, cálculo, observación y recomendación.`);
 
   const salida = [];

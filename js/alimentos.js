@@ -2,7 +2,7 @@
 // Valores por 100 g de alimento (kcal, proteína, carbohidratos, grasa y fibra en gramos).
 // «porcion» es una ración habitual orientativa en gramos.
 
-// Los micronutrientes declarados por Open Food Facts se definen en el escáner.
+// Los vitaminas y minerales declarados por Open Food Facts se definen en el escáner.
 // Se importa la constante (no la lógica) para tener una sola lista de claves.
 import { CLAVES_MICROS } from './escaner.js';
 import { ALIMENTOS_IMPORTADOS } from './alimentos-importados.js';
@@ -16,7 +16,7 @@ import { clasificarReceta } from './dieta.js';
 export const COMIDAS = {
   desayuno: { nombre: 'Desayuno', icono: '🌅', hora: '07:30' },
   comida: { nombre: 'Comida', icono: '🍽️', hora: '13:30' },
-  snack: { nombre: 'Merienda', icono: '🍎', hora: '17:30' },
+  snack: { nombre: 'Snack', icono: '🍎', hora: '17:30' },
   cena: { nombre: 'Cena', icono: '🌙', hora: '20:30' },
 };
 
@@ -49,8 +49,8 @@ export const ALIMENTOS = [
   { id: 'tempeh', nombre: 'Tempeh', cat: 'proteinas', kcal: 192, prot: 20, carbs: 8, grasa: 11, fibra: 6, porcion: 120 },
   { id: 'seitan', nombre: 'Seitán', cat: 'proteinas', kcal: 141, prot: 25, carbs: 14, grasa: 2, fibra: 1, porcion: 120 },
   { id: 'whey', nombre: 'Proteína de suero (polvo)', cat: 'proteinas', kcal: 400, prot: 80, carbs: 8, grasa: 6, fibra: 0, porcion: 30 },
-  { id: 'queso-batido', nombre: 'Queso batido 0 %', cat: 'proteinas', kcal: 47, prot: 8, carbs: 3.5, grasa: 0.2, fibra: 0, porcion: 150 },
-  { id: 'requeson', nombre: 'Requesón / cottage', cat: 'proteinas', kcal: 98, prot: 11, carbs: 3.4, grasa: 4.3, fibra: 0, porcion: 150 },
+  { id: 'queso-batido', nombre: 'Queso batido 0 % grasa', cat: 'proteinas', kcal: 47, prot: 8, carbs: 3.5, grasa: 0.2, fibra: 0, porcion: 150 },
+  { id: 'requeson', nombre: 'Requesón', cat: 'proteinas', kcal: 98, prot: 11, carbs: 3.4, grasa: 4.3, fibra: 0, porcion: 150 },
   { id: 'jamon-serrano', nombre: 'Jamón serrano', cat: 'proteinas', kcal: 241, prot: 31, carbs: 0.3, grasa: 13, fibra: 0, porcion: 60 },
 
   // ---- Cereales y tubérculos ----
@@ -122,7 +122,7 @@ export const ALIMENTOS = [
 export const ALIMENTOS_BASE = ALIMENTOS.map(a => ({ ...a }));
 
 // Alimentos verificados (USDA FoodData Central CC0 / Open Food Facts ODbL).
-// Sus macros se calculan con las mismas funciones que los alimentos base.
+// Sus nutrientes principales se calculan con las mismas funciones que los alimentos base.
 const IDS_BASE = new Set(ALIMENTOS_BASE.map(a => a.id));
 ALIMENTOS.push(...ALIMENTOS_IMPORTADOS.filter(a => a && a.id && !IDS_BASE.has(a.id)));
 
@@ -346,10 +346,10 @@ const numeroSeguro = v => {
 };
 
 // La fuente puede declarar explícitamente que no aporta nutrientes:
-// `noDisponible` en el catálogo natural o una nota «sin macros declarados»
+// `noDisponible` en el catálogo natural o una nota «sin nutrientes declarados»
 // en el importado. Eso es dato DESCONOCIDO: ni un cero ni una estimación.
 // Se detecta aquí, una sola vez, para que ninguna receta lo dé por calculado.
-const RE_SIN_MACROS = /sin macros declarados/i;
+const RE_SIN_MACROS = /sin nutrientes declarados/i;
 export function alimentoConDatosDesconocidos(alimento) {
   if (!alimento) return false;
   if (RE_SIN_MACROS.test(String(alimento.nota || ''))) return true;
@@ -371,7 +371,7 @@ export function estadoDatosReceta(receta, resolver = alimentoPorId) {
   return 'calculado';
 }
 
-// Macros de una cantidad concreta de un alimento (o de una lista de ingredientes).
+// Nutrientes principales de una cantidad concreta de un alimento (o de una lista de ingredientes).
 export function macrosDe(alimento, gramos = 100) {
   if (!alimento) return { ...BASE_MACROS };
   const k = numeroSeguro(gramos) / 100;
@@ -465,13 +465,27 @@ const CATS_INGREDIENTES = {
     'usda-apio', 'usda-remolacha', 'usda-kale', 'usda-rabanos', 'usda-cebolleta',
     'usda-chalota', 'usda-salsa-tomate', 'usda-pure-tomate'],
 };
+const CATEGORIA_ES = {
+  desayuno: 'desayunos', comida: 'comidas', cena: 'cenas', snack: 'snacks',
+  snack_merienda: 'snacks', meriendas: 'snacks', snacks: 'snacks',
+  pre_entreno: 'antes de entrenar', post_entreno: 'después de entrenar',
+  preentreno: 'antes de entrenar', postentreno: 'después de entrenar',
+  postres_saludables: 'postres saludables', vegetarian: 'vegetarianas', vegan: 'veganas',
+  soup: 'platos de cuchara', stew: 'platos de cuchara', salad: 'ensaladas',
+  main: 'platos principales', 'gluten-free': 'sin gluten', meal_prep: 'preparables por adelantado',
+  pescatarian: 'pescados', es: 'españolas', ES: 'españolas', sauce: 'salsas', side: 'acompañamientos',
+};
 export function categoriasEnEspanol(r) {
   if (!r) return [];
-  const out = new Set(r.categorias || []);
+  // Solo etiquetas en español claro: las claves crudas del catálogo
+  // (snack_merienda, vegetarian…) se traducen o se descartan, nunca se pintan.
+  const out = new Set((r.categorias || []).map(c => CATEGORIA_ES[String(c).toLowerCase()] || c)
+    .filter(c => typeof c === 'string' && !c.includes('_') && !/^[a-z-]+$/.test(c) || /[áéíóúñ ]/.test(c)
+      || ['desayunos','comidas','cenas','snacks','ensaladas','vegetarianas','veganas','pescados','salsas','acompañamientos','carnes','huevos','legumbres','arroces','pastas','verduras','rápidas'].includes(c)));
   const comidas = r.comidas || [];
   if (comidas.includes('desayuno')) out.add('desayunos');
   if (comidas.includes('comida')) out.add('comidas');
-  if (comidas.includes('snack')) out.add('meriendas');
+  if (comidas.includes('snack')) out.add('snacks');
   if (comidas.includes('cena')) out.add('cenas');
   const tags = (r.categorias || []).map(c => String(c).toLowerCase());
   if (tags.includes('salad')) out.add('ensaladas');
@@ -488,14 +502,14 @@ export function categoriasEnEspanol(r) {
   try {
     const porRacion = resumenRecetaPorRacion(r).total;
     // Categorías de uso real, derivadas de los datos ya presentes: no inventan
-    // nutrientes ni cambian ingredientes. Requieren macros por RACIÓN.
-    // Preentreno: energía disponible (carbohidratos) con grasa moderada.
+    // nutrientes ni cambian ingredientes. Requieren nutrientes principales por RACIÓN.
+    // Antes de entrenar: energía disponible (carbohidratos) con grasa moderada.
     if (porRacion.carbs >= 40 && porRacion.grasa < 20
       && (comidas.includes('snack') || comidas.includes('desayuno') || (tiempo > 0 && tiempo <= 30))) {
-      out.add('preentrenos');
+      out.add('antes de entrenar');
     }
-    // Postentreno: recuperación proteica con grasa moderada.
-    if (porRacion.prot >= 35 && porRacion.grasa < 25) out.add('postentrenos');
+    // Después de entrenar: recuperación proteica con grasa moderada.
+    if (porRacion.prot >= 35 && porRacion.grasa < 25) out.add('después de entrenar');
     if (porRacion.prot >= 25) out.add('altas en proteínas');
   } catch { /* receta sin ingredientes utilizables */ }
   return [...out];
@@ -506,8 +520,47 @@ export function categoriasEnEspanol(r) {
 for (let i = RECETAS.length - 1; i >= 0; i--) {
   if (!RECETAS[i]) RECETAS.splice(i, 1);
 }
+// Español claro en los textos de receta que ve el usuario (nombre,
+// descripción, ingredientes y pasos). No toca ids, cantidades ni valores:
+// «fit», «bowl» o «whey» del catálogo importado se dicen en español.
+export function textoClaroReceta(t) {
+  if (typeof t !== 'string') return t;
+  return t
+    .replace(/\bpre[- ]?workout\b/gi, 'antes de entrenar')
+    .replace(/\bpost[- ]?workout\b/gi, 'después de entrenar')
+    .replace(/\bpre[- ]?entreno\b/gi, 'antes de entrenar')
+    .replace(/\bpost[- ]?entreno\b/gi, 'después de entrenar')
+    .replace(/\bsmoothie bowl\b/gi, 'bol de batido')
+    .replace(/\bsmoothie\b/gi, 'batido').replace(/\bSmoothie\b/g, 'Batido')
+    .replace(/\bbowl\b/gi, 'bol').replace(/\bBowl\b/g, 'Bol')
+    .replace(/\bporridge\b/gi, 'avena cocida').replace(/\bPorridge\b/g, 'Avena cocida')
+    .replace(/\bomelette\b/gi, 'tortilla francesa').replace(/\bOmelette\b/g, 'Tortilla francesa')
+    .replace(/\bsandwich\b/gi, 'sándwich').replace(/\bSandwich\b/g, 'Sándwich')
+    .replace(/queso cottage/gi, 'requesón').replace(/\bcottage\b/gi, 'requesón')
+    .replace(/\bwhey\b/gi, 'proteína de suero de leche')
+    .replace(/\blight\b/gi, 'bajo en grasa')
+    .replace(/\bwaffles\b/gi, 'gofres').replace(/\bWaffles\b/g, 'Gofres')
+    .replace(/\bcheesecake\b/gi, 'tarta de queso').replace(/\bCheesecake\b/g, 'Tarta de queso')
+    .replace(/\bpudding\b/gi, 'pudin').replace(/\bPudding\b/g, 'Pudin')
+    .replace(/\bbrownie\b/gi, 'bizcocho de chocolate').replace(/\bBrownie\b/g, 'Bizcocho de chocolate')
+    .replace(/\bmuffins?\b/gi, 'magdalenas').replace(/\bMuffins?\b/g, 'Magdalenas')
+    .replace(/\bchips\b/gi, 'crujientes')
+    .replace(/\bproteina\b/gi, 'proteína').replace(/proteína isolada/gi, 'proteína aislada')
+    .replace(/\bproteic[oa]s?\b/gi, 'con mucha proteína')
+    .replace(/\s*\((Overnight Oats|Mug Cake|Corn Flakes|Zoodles|Key Lime Pie|Zucchini Chocolate Cake|Carrot Cake Muffins|Baked Cheesecake|Bircher muesli)\)/gi, '')
+    .replace(/\bfit\b/gi, 'ligero').replace(/\bFit\b/g, 'Ligero')
+    .replace(/\bfrijoles\b/gi, 'alubias')
+    .replace(/recetas_210_revisadas\.json/gi, 'Biblioteca DanTal');
+}
 RECETAS.forEach((r, i) => {
-  RECETAS[i] = { ...r, categorias: categoriasEnEspanol(r), dieta: clasificarReceta(r, alimentoPorId) };
+  RECETAS[i] = {
+    ...r,
+    nombre: textoClaroReceta(r.nombre),
+    descripcion: textoClaroReceta(r.descripcion),
+    ingredientes: (r.ingredientes || []).map(ing => ({ ...ing, nombre: textoClaroReceta(ing.nombre) })),
+    pasos: (r.pasos || []).map(textoClaroReceta),
+    categorias: categoriasEnEspanol(r), dieta: clasificarReceta(r, alimentoPorId),
+  };
 });
 
 // Totales y desglose de una receta.
@@ -543,9 +596,9 @@ export function resumenRecetaPorRacion(receta, raciones = 1) {
 // Cálculo nutricional compartido (diario, informes y coach)
 // ---------------------------------------------------------------------
 // Una sola implementación para interpretar una entrada del diario:
-// alimentos con macros por 100 g, recetas (con ingredientes reales o de
+// alimentos con nutrientes principales por 100 g, recetas (con ingredientes reales o de
 // la biblioteca) y productos del escáner. Devuelve TODOS los nutrientes
-// disponibles (macros + micronutrientes declarados) con precisión interna;
+// disponibles (nutrientes principales + vitaminas y minerales declarados) con precisión interna;
 // el redondeo corresponde únicamente a la presentación.
 // =====================================================================
 export const hayMicros = m => Boolean(m && Object.keys(m).length);
@@ -586,7 +639,7 @@ export function microsEntrada(entrada) {
   return microsDeAlimento(alimentoPorId(entrada.id), numeroSeguro(entrada.gramos));
 }
 
-// Única función de cálculo: interpreta una entrada y devuelve macros y micros.
+// Única función de cálculo: interpreta una entrada y devuelve nutrientes principales y micros.
 export function entradaNutrientes(entrada) {
   if (!entrada) return { macros: macrosDe(null, 0), micros: {} };
 

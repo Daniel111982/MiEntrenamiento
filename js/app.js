@@ -59,7 +59,7 @@ import { generarMenu, listaCompra, textoListaCompra, planAlimentacion, candidata
 import { soportaCodigos, escanearCodigo, historialEscaner, limpiarHistorialEscaner, productoManual, guardarProductoLocal, CLAVES_MICROS } from './escaner.js';
 import { donutMacros, miniMacros, barrasComidas, sparklineKcal, tarjetaEntrada, barraMicro, barrasSemana, barrasComparacion, barrasVolumen, lineaRecuperacion, evolucionFuerza, evolucionMedidas } from './graficos.js';
 import { reorganizarSemana, ajustarSesion, huecosLibres } from './planificador.js';
-import { POLITICA, politicaHTML, consentimiento, registrarConsentimiento } from './rgpd.js';
+import { POLITICA, politicaHTML, consentimiento, registrarConsentimiento, necesitaReaceptacion, finalidadAutorizada } from './rgpd.js';
 import {
   buscarSuplementos, calcularToma, detectarDuplicados, entradaSuplemento, esSuplemento,
   esVarianteProducto, identificadoresProducto, recalcularToma, UNIDADES_CONVERSION,
@@ -86,7 +86,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.53'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.54'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -152,7 +152,7 @@ const vacio = () => ({
   menuPreferencias: { favoritas: [], excluidas: [] }, // recetas que el usuario quiere ver o evitar
   logrosVistos: [],       // ids de logros ya celebrados
   rgpd: null,             // registro de consentimiento
-  coachChat: [],          // historial persistente del coach
+  coachChat: [],          // historial persistente de tu entrenador
   planComidas: planVacio(), // planificador: { fecha: { comidas: { desayuno|comida|snack|cena: [entradas] } } }
   recetasPropias: [],      // recetas creadas o editadas por este usuario
   recetasFavoritas: [],    // ids de recetas marcadas como favoritas
@@ -370,9 +370,9 @@ const ETIQUETAS_DATOS = {
   actividad: 'actividad', saludUrl: 'salud', saludSync: 'salud', nutricion: 'nutrición',
   ajustes: 'ajustes', comidas: 'diario de comidas', agua: 'hidratación',
   ejerciciosPropios: 'ejercicios propios', avisos: 'avisos', carrera: 'carrera',
-  carreraEnCurso: 'carrera en curso', beta: 'beta', metaCorporal: 'meta corporal',
+  carreraEnCurso: 'carrera en curso', beta: 'acceso de prueba', metaCorporal: 'meta corporal',
   menu: 'menú', menuPreferencias: 'preferencias de menú', logrosVistos: 'logros',
-  rgpd: 'consentimiento', coachChat: 'chat del coach', planComidas: 'planificador',
+  rgpd: 'consentimiento', coachChat: 'conversación con tu coach', planComidas: 'planificador',
   recetasPropias: 'recetas propias', recetasFavoritas: 'recetas favoritas',
   compraMarcados: 'lista de la compra',
 };
@@ -550,8 +550,8 @@ const hayDueno = () => usuarios.lista.some(esDueno);
 const soyDueno = () => esDueno(usuarioActual());
 const dueno = () => usuarios.lista.find(esDueno) || null;
 
-// --- Beta testers ---------------------------------------------------
-// El dueño reparte códigos de invitación; cada cuenta beta tiene su propia
+// --- Personas de prueba ---------------------------------------------------
+// El dueño reparte códigos de invitación; cada cuenta de prueba tiene su propia
 // fecha de fin. El dueño nunca se bloquea. La información beta vive en el
 // registro del usuario (u.beta) y los códigos generados en estado.beta.
 const esBeta = u => Boolean(u?.beta);
@@ -569,11 +569,11 @@ const betaDeUsuario = u => u?.beta || null;
 function textoBeta(u) {
   const b = betaDeUsuario(u);
   if (!b) return '';
-  if (!b.expira) return 'Beta · sin límite';
+  if (!b.expira) return 'Acceso de prueba · sin límite';
   const d = diasRestantes(b.expira, hoy());
-  if (d < 0) return `Beta caducada el ${fmtDia(b.expira)}`;
-  if (d === 0) return 'Beta · termina hoy';
-  return `Beta · ${d} ${d === 1 ? 'día' : 'días'} restantes`;
+  if (d < 0) return `Acceso de prueba caducado el ${fmtDia(b.expira)}`;
+  if (d === 0) return 'Acceso de prueba · termina hoy';
+  return `Acceso de prueba · ${d} ${d === 1 ? 'día' : 'días'} restantes`;
 }
 const chipBeta = u => esBeta(u)
   ? `<span class="chip-mini ${betaDeUsuario(u)?.expira && diasRestantes(betaDeUsuario(u).expira, hoy()) < 0 ? 'alt' : 'oro'}">beta</span>`
@@ -582,7 +582,7 @@ const chipBeta = u => esBeta(u)
 // Con cuántos días de antelación se avisa de que la beta está a punto de acabar.
 const DIAS_AVISO_BETA = 7;
 
-// Aviso en la pantalla de inicio cuando a la cuenta beta le queda poco tiempo.
+// Aviso en la pantalla de inicio cuando a la cuenta de prueba le queda poco tiempo.
 function avisoBeta() {
   const u = usuarioActual();
   if (!esBeta(u) || soyDueno()) return '';
@@ -592,13 +592,13 @@ function avisoBeta() {
   if (d < 0 || d > DIAS_AVISO_BETA) return '';
   const cuando = d === 0 ? 'Hoy es tu último día' : d === 1 ? 'Te queda 1 día' : `Te quedan ${d} días`;
   return `<div class="alerta beta-aviso">
-    <b>🎟️ Tu acceso beta termina pronto</b>
+    <b>🎟️ Tu acceso de prueba termina pronto</b>
     <p>${cuando} de acceso (hasta el ${fmtDia(b.expira)}). Cuando acabe, la cuenta se bloqueará y podrás reactivarla con un código nuevo. Tus datos no se borran.</p>
     <div class="botones"><button class="btn sec" data-a="exportar">⬇️ Descargar mi copia</button></div>
   </div>`;
 }
 
-// Borrador del chat: se guarda SOLO en esta pestaña (sessionStorage), nunca
+// Borrador del chat: se guarda SOLO en esta pestaña , nunca
 // se sube a la nube. Así un fallo de red no pierde lo que se estaba escribiendo.
 const CLAVE_BORRADOR_COACH = 'mientrenamiento:coach-borrador';
 const claveBorradorCoach = () => `${CLAVE_BORRADOR_COACH}:${usuarios.activo || 'anon'}`;
@@ -632,7 +632,7 @@ const UI_INICIAL = {
   recetaCategoriaActual: '',
   recetaRaciones: {}, // raciones elegidas por receta en la ficha
   recetaBorrador: null,
-  coachIgnorados: [], coachIAOk: null,
+  coachIgnorados: [], coachIAOk: null, coachHoja: null, coachOrigen: null,
   informeOffset: 0, informeNutriOffset: 0, informeNutriPeriodo: 'semanal',
   informeNutriDesde: '', informeNutriHasta: '',
   escanerResultado: null, escanerComida: 'comida', escanerNuevo: false, escanerManual: null,
@@ -674,7 +674,7 @@ async function cambiarUsuario(id, { entrar: entrarYa = false } = {}) {
   recuperacionProc.ok = false; recuperacionProc.codigo = null; recuperacionProc.usuario = null;
   sincronizarPropios();
   Object.assign(ui, UI_INICIAL);
-  // El historial del coach viaja con el usuario, no con la pestaña: se restaura
+  // El historial de tu entrenador viaja con el usuario, no con la pestaña: se restaura
   // después de reiniciar la interfaz para que el reinicio no lo borre.
   restaurarChatCoach();
   cerrarModal();
@@ -897,6 +897,37 @@ const ruta = () => decodeURIComponent(location.hash.slice(1)).replace(/^\/+|\/+$
 function ir(v) { if (ruta() === v) render(); else location.hash = v; }
 window.addEventListener('hashchange', render);
 
+// Re-aceptación bloqueante: con cuenta abierta y aceptación de una versión
+// anterior (o sin registro), no se usa la app hasta aceptar la vigente.
+// Salidas sin callejón: leerla, descargar copia, cerrar sesión o borrar.
+const debeReaceptar = () => desbloqueado && !esCuentaNueva() && necesitaReaceptacion(estado);
+function pantallaReaceptar() {
+  const c = consentimiento(estado);
+  const sync = c ? c.finalidades.includes('sincronizacion') : Boolean(usuarioActual()?.nube);
+  const ia = Boolean(c?.finalidades?.includes('analitica_ia'));
+  return `<div class="login reaceptar">
+    ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
+    <h1>Política de privacidad actualizada</h1>
+    <p class="tenue">${c?.version ? `Aceptaste la versión ${esc(c.version)} y ahora está vigente la ${esc(POLITICA.version)}.` : `Para seguir usando DanTal tienes que aceptar la política de privacidad vigente (versión ${esc(POLITICA.version)}).`}</p>
+    <div class="tarjeta" style="text-align:left">
+      <h2>Qué cambia</h2>
+      <ul>${POLITICA.cambios.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <label class="interruptor"><span><b>Sincronización en la nube</b><br><small class="tenue">Tus datos de salud en tu cuenta. Si la apagas, no se sube nada nuevo.</small></span>
+        <input type="checkbox" id="reaceptaSync" ${sync ? 'checked' : ''}></label>
+      <label class="interruptor"><span><b>Asistencia con IA</b><br><small class="tenue">Coach con IA e incidencias, solo cuando los usas. La foto de comida pide autorización cada vez.</small></span>
+        <input type="checkbox" id="reaceptaIA" ${ia ? 'checked' : ''}></label>
+      <button class="btn" data-a="reaceptarPolitica">Acepto la política y sigo</button>
+      <button class="btn sec" data-a="verPolitica">Leer la política completa</button>
+    </div>
+    <p class="tenue">Si no la aceptas, no podrás seguir usando la app, pero sí salir con tus datos:</p>
+    <div class="botones">
+      <button class="btn sec" data-a="exportar">⬇️ Descargar mi copia</button>
+      ${modoNube() ? '<button class="btn sec" data-a="cerrarSesion">Cerrar sesión</button>' : ''}
+      <button class="btn rojo" data-a="borrarCuenta">Borrar mi cuenta y mis datos</button>
+    </div>
+  </div>`;
+}
+
 function render() {
   if (arrancandoNube) {
     document.body.dataset.vista = 'login';
@@ -909,6 +940,13 @@ function render() {
     return;
   }
   capturarRecuperacionNubeDesdeUrl();
+  if (debeReaceptar()) {
+    document.body.dataset.vista = 'login';
+    $('#vista').innerHTML = pantallaReaceptar();
+    $('.nav').hidden = true;
+    render.ultima = 'privacidad/reaceptar';
+    return;
+  }
   let r = ruta();
   if (estaBloqueado()) {
     // Con cuentas reales, estando fuera solo tienen sentido el acceso, registro y recuperación de clave.
@@ -935,6 +973,12 @@ function render() {
   if (r === 'carrera/entreno' && !estado.carreraEnCurso) r = 'carrera';
   let entrada = RUTAS.find(([re]) => re.test(r));
   if (!entrada) { r = 'hoy'; entrada = RUTAS[0]; }
+  // Fase H: al llegar a la pantalla de tu entrenador desde otra (estrella, Hoy,
+  // Perfil…) se recuerda de dónde venías para ofrecer la vuelta clara.
+  // Re-renderizar el propio coach no pisa ese origen.
+  if (r === 'coach' && render.ultima && render.ultima !== 'coach') {
+    ui.coachOrigen = render.ultima === '' ? 'hoy' : render.ultima;
+  }
   const [re, pagina, tab] = entrada;
   const html = pagina(...r.match(re).slice(1));
   if (html == null) { ir('hoy'); return; } // p. ej. una sesión o ejercicio que ya no existe
@@ -1081,13 +1125,13 @@ function nutreMas() {
   const opciones = [
     ['nutricion/suplementos', ICONO_PASTILLA, 'Suplementos', 'Catálogo y tomas del día'],
     ['nutricion/hidratacion', ICONO_GOTA, 'Agua', 'Hidratación del día'],
-    ['nutricion/objetivos', ICONO_OBJETIVO, 'Objetivos', 'Gasto, macros, fibra y agua'],
+    ['nutricion/objetivos', ICONO_OBJETIVO, 'Objetivos', 'Gasto, proteína, hidratos, grasa, fibra y agua'],
     ['nutricion/adaptacion', ICONO_GRAFICO, 'Adaptación', 'Ajustes graduales con tus datos'],
     ['nutricion/informe', ICONO_LISTA, 'Informe', 'Tu periodo en cifras'],
     ['nutricion/escaner', ICONO_ESCANER, 'Escáner', 'Código de barras con confirmación'],
     ['nutricion/foto-comida', ICONO_CAMARA, 'Cámara Mágica', 'Registra desde una foto'],
-    ['nutricion/ia', ICONO_ESTRELLA, 'Coach IA', 'Dudas de nutrición con tus registros'],
-    ['seguimiento/calculadora/nutricion', ICONO_CALCULADORA, 'Calculadoras', 'Energía y macros a mano'],
+    ['nutricion/ia', ICONO_ESTRELLA, 'Coach de nutrición', 'Dudas de nutrición con tus registros'],
+    ['seguimiento/calculadora/nutricion', ICONO_CALCULADORA, 'Calculadoras', 'Energía y nutrientes a mano'],
   ];
   modal(`<h2 class="registro-tit">Nutre · Más</h2>
     <div class="celdas registro-rapido">${opciones.map(([v, icono, titulo, sub]) => `
@@ -1205,7 +1249,7 @@ function microsDia(fecha = diaNutri()) {
 function tarjetaMicros(micros) {
   const datos = MICROS_REF.filter(m => m.k in (micros || {}));
   return `<div class="tarjeta tarjeta-micros">
-    <h2>🧪 Micronutrientes declarados</h2>
+    <h2>🧪 Vitaminas y minerales declarados</h2>
     ${datos.length
       ? datos.map(m => `<div class="micro-fila">
           <div class="fila"><span>${m.nombre}</span><b>${fmtDec(micros[m.k])} ${m.uni} <small>de ~${m.ref} ${m.uni}</small></b></div>
@@ -1525,7 +1569,7 @@ const comidasDia = (fecha = diaNutri()) => (estado.comidas || {})[fecha] || {};
 const vasosDia = (fecha = diaNutri()) => Number((estado.agua || {})[fecha]) || 0;
 
 // macrosEntrada() se importa de alimentos.js: una sola implementación para
-// el diario, el informe semanal y el coach.
+// el diario, el informe semanal y tu entrenador.
 const macrosComida = entradas => sumarMacros((entradas || []).filter(conDatoNutricional).map(macrosEntrada));
 function macrosDia(fecha = diaNutri()) {
   const dia = comidasDia(fecha);
@@ -1699,7 +1743,7 @@ const ICONO_NUTRE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const ICONO_EVOLUCIONA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19 9 12l4 3 7-9"/><path d="M15 6h5v5"/></svg>';
 
 // Hoy (rediseño fase 1): una acción principal, los tres verbos con su estado
-// real y una recomendación del coach. Los avisos de beta, contenidos,
+// real y una recomendación de tu entrenador. Los avisos de beta, contenidos,
 // avisos e incidencias ya no ocupan Hoy: viven en Ajustes, tras el avatar,
 // con insignia si hay algo sin leer. Solo se muestra en Hoy lo que exige
 // acción inmediata: beta que termina hoy o mañana y sesiones perdidas.
@@ -1718,7 +1762,8 @@ function inicio() {
       <div class="hero"><p class="eyebrow">Entrena · Sesión en curso</p><h2>${esc(estado.enCurso.nombre)}</h2>
       <p>${hechas} series hechas</p>
       <button class="btn" data-a="ir" data-v="sesion">Continuar entrenamiento</button></div>
-      ${filasVerbosHoy()}`;
+      ${filasVerbosHoy()}
+      ${recomendacionCoachHoy()}`;
   }
 
   const citaHoy = agenda().find(c => c.fecha === hoy());
@@ -1787,15 +1832,15 @@ function filasVerbosHoy() {
   </section>`;
 }
 
-// Una sola recomendación breve del coach, con el motor local existente
-// (sugerenciasSemana sobre coachContexto): sin coste ni llamadas nuevas.
+// Tarjeta de tu entrenador en Hoy, siempre visible (fase H): con la recomendación
+// semanal dla respuesta sin conexión existente si la hay, y si no, como acceso directo
+// a preguntar. Un toque al chat, sin coste ni llamadas nuevas.
 function recomendacionCoachHoy() {
   const ctx = coachContexto();
   const sug = sugerenciasSemana(ctx).find(x => !ui.coachIgnorados.includes(x.id));
-  if (!sug) return '';
   return `<a class="coach-hoy" href="#coach">
     <span class="coach-hoy-estrella" aria-hidden="true">✦</span>
-    <span><b>Tu coach</b><small>${esc(sug.texto)}</small></span>
+    <span><b>${sug ? 'Tu coach' : 'Preguntar a tu coach'}</b><small>${esc(sug ? sug.texto : 'Entrenamiento, nutrición o cómo funciona DanTal')}</small></span>
     <span class="chev" aria-hidden="true">›</span>
   </a>`;
 }
@@ -1810,7 +1855,7 @@ function registroRapido() {
     ['seguimiento/medidas', 'Peso y medidas', 'Registra tu peso de hoy'],
     entreno,
     ['nutricion/hidratacion', 'Agua', 'Registra lo que has bebido'],
-    ['coach', 'Preguntar al coach', 'Dudas de entrenamiento y nutrición'],
+    ['coach', 'Preguntar a tu coach', 'Dudas de entrenamiento y nutrición'],
   ];
   modal(`<h2 class="registro-tit"><span aria-hidden="true">✦</span> Registrar</h2>
     <div class="celdas registro-rapido">${opciones.map(([v, titulo, sub]) => `
@@ -1829,17 +1874,17 @@ function barraRecuperacion(m, r) {
 // Páginas: Programa
 // =====================================================================
 const TEXTO_FASE = {
-  Acumulación: 'Más repeticiones y volumen para construir una buena base.',
-  Intensificación: 'Repeticiones medias y más carga para progresar.',
-  Realización: 'Menos repeticiones y más descanso para rendir al máximo.',
+  'Base: más repeticiones': 'Más repeticiones y más trabajo total para construir una buena base.',
+  'Más carga': 'Repeticiones medias y más carga para progresar.',
+  'Rendimiento máximo': 'Menos repeticiones y más descanso para rendir al máximo.',
 };
 
 function barraCiclo(sem) {
   return `<div class="ciclo">${Array.from({ length: SEMANAS_CICLO }, (_, i) => {
     const fi = fase(i + 1);
-    return `<span class="${i + 1 === sem ? 'act' : ''} ${i + 1 < sem ? 'pasada' : ''} ${fi.descarga ? 'desc' : ''} f-${fi.nombre[0]}" title="Semana ${i + 1}: ${fi.nombre}${fi.descarga ? ' (descarga)' : ''}"></span>`;
+    return `<span class="${i + 1 === sem ? 'act' : ''} ${i + 1 < sem ? 'pasada' : ''} ${fi.descarga ? 'desc' : ''} f-${fi.clave[0]}" title="Semana ${i + 1}: ${fi.nombre}${fi.descarga ? ' (semana suave)' : ''}"></span>`;
   }).join('')}</div>
-  <p class="tenue centro leyenda-fases"><b class="f-A-t">● Acumulación</b> <b class="f-I-t">● Intensificación</b> <b class="f-R-t">● Realización</b></p>`;
+  <p class="tenue centro leyenda-fases"><b class="f-A-t">● Base: más repeticiones</b> <b class="f-I-t">● Más carga</b> <b class="f-R-t">● Rendimiento máximo</b></p>`;
 }
 
 // Entrena · Hoy (rediseño fase 2): la sesión que toca, el running de hoy
@@ -1850,18 +1895,18 @@ function bloqueRunningHoy() {
       <p class="eyebrow">Entrena · Running en curso</p>
       <h2>${esc(c.nombre)}</h2>
       <p class="tenue">${c.bloques.filter(b => b.hecho).length} de ${c.bloques.length} bloques hechos</p>
-      <button class="btn" data-a="ir" data-v="carrera/entreno">Continuar running</button>
+      <button class="btn" data-a="ir" data-v="carrera/entreno">Continuar la carrera</button>
     </div>`;
   const plan = carPlan();
   if (!plan) return grupo('Running',
-    celda('carrera', ICONO_RUNNING, 'Running', 'Crea un plan de carrera a tu medida', 'azul'));
+    celda('carrera', ICONO_RUNNING, 'Running', 'Crea un plan de running a tu medida', 'azul'));
   const prox = proximaCarrera(plan);
   if (prox && prox.fecha === hoy()) return `<div class="tarjeta">
       <p class="eyebrow">Entrena · Running de hoy</p>
       <h2>${esc(prox.nombre)}</h2>
       <p class="tenue">${esc(prox.desc)} · ${prox.min} min${prox.km ? ` · ${fmtKm(prox.km)}` : ''}</p>
       <div class="botones">
-        <button class="btn" data-a="carEmpezar" data-id="${prox.id}">Empezar running</button>
+        <button class="btn" data-a="carEmpezar" data-id="${prox.id}">Empezar la carrera</button>
         <a class="btn sec" href="#carrera/sesion/${prox.id}">Ver sesión</a>
       </div>
     </div>`;
@@ -2130,21 +2175,54 @@ function sesionCiencia() {
 }
 
 // =====================================================================
-// Coach DanTal: explicaciones, adaptación en tiempo real y chat
+// Tu entrenador: explicaciones, adaptación en tiempo real y chat
 // ---------------------------------------------------------------------
 // El motor (js/coach.js) funciona siempre, sin conexión. Si el usuario
-// conecta un modelo de lenguaje real (js/llm.js), el chat lo usa; si falla,
-// se responde con el motor local para que nunca te quedes sin respuesta.
+// conecta un IA externa real (js/llm.js), el chat lo usa; si falla,
+// se responde con la respuesta sin conexión para que nunca te quedes sin respuesta.
 // =====================================================================
 
-// Contexto del coach a partir del estado actual (y de la sesión en curso, si la hay).
+// Resumen de la sesión en curso para el contexto de tu entrenador (fase H):
+// datos reales del estado, sin inventar nada si no hay sesión.
+function sesionEnCursoCoach() {
+  const s = estado.enCurso;
+  if (s) {
+    const pos = actual();
+    return {
+      tipo: 'entrenamiento',
+      nombre: s.nombre,
+      ejercicioActual: pos ? nombreEj(s.ejercicios[pos.i].id) : null,
+      seriesHechas: s.ejercicios.reduce((t, e) => t + e.series.filter(r => r.hecho).length, 0),
+      seriesTotal: s.ejercicios.reduce((t, e) => t + e.series.length, 0),
+      pausada: Boolean(s.pausado),
+    };
+  }
+  const c = estado.carreraEnCurso;
+  if (c) {
+    return {
+      tipo: 'running',
+      nombre: c.nombre,
+      bloquesHechos: c.bloques.filter(b => b.hecho).length,
+      bloquesTotal: c.bloques.length,
+      pausada: Boolean(c.pausado),
+    };
+  }
+  return null;
+}
+
+// Contexto de tu entrenador a partir del estado actual (y de la sesión en curso, si la hay).
 function coachContexto(extras = {}) {
   const ctx = construirContextoCoach(estado, metasNutricion() || {}, {
     semana: extras.semana || estado.enCurso?.fase?.semana || semanaDe(),
-    // Las recetas propias también están disponibles para el coach.
+    // Las recetas propias también están disponibles para tu entrenador.
     recetas: todasRecetas(),
     ...extras,
   });
+  // Fase H: tu entrenador sabe desde qué pantalla le preguntan y si hay una
+  // sesión en curso (de fuerza o de running). construirContextoCoach no
+  // copia estos campos, así que se añaden aquí, sobre el mismo contexto.
+  ctx.pantalla = extras.pantalla || ruta() || 'hoy';
+  ctx.sesionEnCurso = extras.sesionEnCurso !== undefined ? extras.sesionEnCurso : sesionEnCursoCoach();
   // El detalle nutricional viaja con el mismo contexto del motor de siempre:
   // ni segundo chatbot ni prompt paralelo. Separa dato real de estimación.
   ctx.nutricionDetalle = extras.nutricionDetalle || contextoNutricionalCoach();
@@ -2156,7 +2234,7 @@ function coachContexto(extras = {}) {
   });
   if (resumenAdaptacion) ctx.adaptacion = resumenAdaptacion;
   // FASE 7: contexto integral calculado SOLO cuando alguien lo pide (enviar
-  // una pregunta o abrir la vista del coach). panelCoach() no lo toca, para
+  // una pregunta o abrir la vista de tu entrenador). panelCoach() no lo toca, para
   // no añadir trabajo en cada repetición de una sesión en curso.
   let integral = extras.integral || null;
   Object.defineProperty(ctx, 'integral', {
@@ -2175,7 +2253,7 @@ function coachContexto(extras = {}) {
 // 'clave' (modelo propio) > 'servidor' (IA incluida con tu cuenta) > 'local'.
 function motorCoach() {
   const cfg = leerConfig();
-  if (cfg.proveedor && cfg.clave) return { tipo: 'clave', nombre: PROVEEDORES[cfg.proveedor]?.nombre || 'IA real' };
+  if (cfg.proveedor && cfg.clave) return { tipo: 'clave', nombre: PROVEEDORES[cfg.proveedor]?.nombre || 'IA conectada' };
   if (haySesionNube()) return { tipo: 'servidor' };
   return { tipo: 'local' };
 }
@@ -2202,7 +2280,7 @@ function markdownSeguro(texto) {
 
 const soloTexto = html => String(html || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
-// Una sugerencia del coach, con su acción para confirmar o descartar.
+// Una sugerencia de tu entrenador, con su acción para confirmar o descartar.
 function tarjetaSugerencia(sug, { i = null } = {}) {
   const conAccion = sug.accion && sug.accion.tipo && sug.accion.tipo !== 'nada';
   return `<div class="coach-sug" data-sug="${esc(sug.id)}">
@@ -2241,11 +2319,18 @@ function panelCoach(pos) {
   }
   lista.push(...sugerenciasSesion(s, estado.perfil, ctx, { minutos }));
   const visibles = lista.filter(x => !ui.coachIgnorados.includes(x.id));
-  if (!visibles.length && !expl) return '';
+  // Fase H: el panel lleva siempre el acceso a preguntar en contexto, en
+  // flujo (sin flotar sobre la tabla de series ni sobre el descanso).
+  const item = pos ? s.ejercicios[pos.i] : null;
+  const conPeso = item && item.tipo !== 'tiempo' && porId[item.id]?.equipo?.length;
+  const sugerencia = item
+    ? (conPeso ? `¿Por qué este peso en ${nombreEj(item.id)}?` : `¿Por qué este objetivo en ${nombreEj(item.id)}?`)
+    : '¿Cómo ha ido mi sesión?';
   return `<div class="coach-panel">
-    <p class="coach-panel-t"><span aria-hidden="true">🧠</span> Coach DanTal</p>
+    <p class="coach-panel-t"><span aria-hidden="true">🧠</span> Tu coach</p>
     ${expl}
     ${visibles.map(x => tarjetaSugerencia(x, { i: x.i ?? null })).join('')}
+    ${accesoCoachHTML(sugerencia, item ? `Sobre ${nombreEj(item.id)}, sin salir de la sesión` : 'Sin salir de la sesión')}
   </div>`;
 }
 
@@ -2318,27 +2403,106 @@ function coachIgnorar(id) {
   render();
 }
 
+// =====================================================================
+// Fase H: acceso a tu entrenador en contexto (hoja sobre la pantalla actual)
+// ---------------------------------------------------------------------
+// La hoja reutiliza el diálogo modal existente y el MISMO chat de siempre
+// (ui.coachChat / estado.coachChat y coachEnviar): no hay otro historial.
+// Al abrirla no se toca la pantalla de debajo —ni su scroll, ni su
+// formulario, ni la sesión— y al cerrarla se vuelve exactamente ahí,
+// con el foco en el botón que la abrió (lo hace modal()).
+// =====================================================================
+
+// Botón discreto e integrado para preguntar sin salir de la pantalla.
+// `sugerencia` es la pregunta contextual que la hoja ofrece como chip.
+function accesoCoachHTML(sugerencia = '', sub = '') {
+  return `<button type="button" class="coach-acceso" data-a="coachHoja" data-q="${esc(sugerencia)}" aria-haspopup="dialog">
+    <span class="coach-acceso-ic" aria-hidden="true">✦</span>
+    <span class="celda-t"><b>Preguntar a tu coach</b>${sub || sugerencia ? `<small>${esc(sub || sugerencia)}</small>` : ''}</span>
+    <span class="chev" aria-hidden="true">›</span>
+  </button>`;
+}
+
+function coachHojaHTML() {
+  const chips = chipsCoachDisponibles(ui.coachHoja?.chips || []).slice(0, 3);
+  return `<h2 class="registro-tit"><span aria-hidden="true">✦</span> Tu coach</h2>
+    <p class="tenue coach-hoja-nota">La misma conversación de siempre, sin salir de esta pantalla. Al cerrar vuelves a donde estabas.</p>
+    <div class="coach-chat coach-hoja-chat" id="coachChat" role="log" aria-live="polite" aria-label="Conversación con tu coach">
+      ${ui.coachChat.length ? ui.coachChat.map(burbujaChat).join('') : '<div class="chat-b coach"><p>¡Hola! Pregúntame por tu entrenamiento, tu comida o cómo funciona DanTal.</p></div>'}
+      ${ui.coachPensando ? '<div class="chat-b coach pensando" aria-label="Tu coach está pensando"><span></span><span></span><span></span></div>' : ''}
+    </div>
+    ${chips.length ? `<div class="chips coach-chips coach-hoja-chips">${chips.map(q => `<button type="button" class="chip" data-a="coachPreg" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
+    <form id="formCoachHoja" class="coach-entrada">
+      <input type="text" name="q" value="${esc(ui.coachBorrador || '')}" placeholder="Escribe tu pregunta…" autocomplete="off" enterkeyhint="send" aria-label="Escribe tu pregunta">
+      <button class="btn" type="submit" aria-label="Enviar">➤</button>
+    </form>`;
+}
+
+function abrirCoachHoja(sugerencia = '') {
+  const ctx = coachContexto();
+  const chips = [...new Set([sugerencia, ...preguntasSugeridas(ctx)].filter(Boolean))].slice(0, 3);
+  ui.coachHoja = { chips };
+  modal(coachHojaHTML());
+  const chat = $('#coachChat');
+  if (chat) chat.scrollTop = chat.scrollHeight;
+  // Sin abrir el teclado de golpe: el foco va al cierre y los chips quedan
+  // a la vista; tocar el campo abre el teclado cuando Daniel quiera.
+  $('#modal .cerrar-x')?.focus();
+}
+
+// Repinta SOLO la hoja (la pantalla de debajo ni se re-renderiza): así el
+// scroll, el formulario y la tabla de series quedan intactos al responder.
+function pintarCoachHoja() {
+  const d = $('#modal');
+  const cont = d?.querySelector('.modal-cont');
+  if (!ui.coachHoja || !d?.open || !cont) { render(); return; }
+  const focoEnCampo = document.activeElement?.closest?.('#formCoachHoja');
+  cont.innerHTML = `<button class="cerrar-x" data-a="cerrar" aria-label="Cerrar">✕</button>${coachHojaHTML()}`;
+  const chat = $('#coachChat');
+  if (chat) chat.scrollTop = chat.scrollHeight;
+  if (focoEnCampo) {
+    const campo = $('#formCoachHoja input[name=q]');
+    campo?.focus();
+    campo?.setSelectionRange(campo.value.length, campo.value.length);
+  } else {
+    $('#modal .cerrar-x')?.focus();
+  }
+}
+
+// Enlaces a rutas reales que puede traer la respuesta local (fase H):
+// solo rutas hash internas con forma válida; nada externo ni inventado.
+function enlacesCoachValidos(enlaces) {
+  if (!Array.isArray(enlaces)) return [];
+  return enlaces
+    .filter(e => e && typeof e.ruta === 'string' && /^[\w-]+(\/[\w-]+)*$/.test(e.ruta) && String(e.texto || '').trim())
+    .slice(0, 4)
+    .map(e => ({ ruta: e.ruta, texto: String(e.texto).trim() }));
+}
+
 function burbujaChat(m) {
   if (m.rol === 'usuario') return `<div class="chat-b usuario"><p>${esc(m.texto)}</p></div>`;
   let cuerpo;
   if (m.error) cuerpo = `<p class="chat-error">⚠️ ${esc(m.texto)}</p>`;
   else if (m.html) cuerpo = m.html;
   else cuerpo = markdownSeguro(m.texto);
-  const etiqueta = m.local ? 'Motor local · funciona sin conexión'
+  const enlaces = enlacesCoachValidos(m.enlaces);
+  const enlacesHTML = enlaces.length ? `<span class="chat-enlaces">${enlaces.map(e =>
+    `<button type="button" class="chat-enlace" data-a="coachEnlace" data-v="${esc(e.ruta)}">${esc(e.texto)}<span aria-hidden="true">›</span></button>`).join('')}</span>` : '';
+  const etiqueta = m.local ? 'Respuesta sin conexión · funciona sin conexión'
     : m.fuente === 'servidor' ? 'IA de DanTal · servidor'
-      : m.fuente === 'clave' ? 'IA real · modelo conectado' : '';
-  return `<div class="chat-b coach">${cuerpo}${etiqueta ? `<span class="chat-fuente">${etiqueta}</span>` : ''}</div>`;
+      : m.fuente === 'clave' ? 'IA conectada · modelo conectado' : '';
+  return `<div class="chat-b coach">${cuerpo}${enlacesHTML}${etiqueta ? `<span class="chat-fuente">${etiqueta}</span>` : ''}</div>`;
 }
 
 function mensajeBienvenidaCoach(ctx) {
   return `<div class="chat-b coach">
-    <p>¡Hola! Soy tu coach. Te explico <b>cuánto</b> y <b>por qué</b> de tu programa, y lo adapto a cómo vas. Nada cambia sin tu permiso.</p>
+    <p>¡Hola! Soy tu coach de DanTal. Te explico <b>cuánto</b> y <b>por qué</b> de tu programa, y lo adapto a cómo vas. Nada cambia sin tu permiso.</p>
     <p class="tenue">${ctx.sesiones ? `Llevas ${ctx.sesiones} sesiones y una racha de ${ctx.racha} semanas.` : 'Cuando registres tus primeras sesiones tendré más que decirte.'}</p>
   </div>`;
 }
 
-// Envía una pregunta al coach: usa el modelo real si está conectado y, si falla,
-// responde siempre el motor local.
+// Envía una pregunta a tu entrenador: usa el IA externa si está conectado y, si falla,
+// responde siempre la respuesta sin conexión.
 async function coachEnviar(texto) {
   const q = String(texto || '').trim();
   if (!q || ui.coachPensando) return;
@@ -2348,34 +2512,60 @@ async function coachEnviar(texto) {
   guardarBorradorCoach(q);
   ui.coachChat.push({ rol: 'usuario', texto: q });
   const ctx = coachContexto();
-  const local = () => {
+  // La respuesta local se calcula una sola vez: sirve para decidir el
+  // camino y como red de seguridad si la IA no puede responder.
+  let respuestaLocal = null;
+  try {
     const r = responder(q, ctx);
-    return { rol: 'coach', texto: `${r.titulo}. ${soloTexto(r.html)}`, html: `<b class="chat-titulo">${esc(r.titulo)}</b>${r.html}`, local: true };
-  };
+    const enlaces = enlacesCoachValidos(r.enlaces);
+    respuestaLocal = {
+      rol: 'coach',
+      texto: `${r.titulo}. ${soloTexto(r.html)}`,
+      html: `<b class="chat-titulo">${esc(r.titulo)}</b>${r.html}`,
+      local: true,
+      ...(enlaces.length ? { enlaces } : {}),
+      ...(r.local ? { app: true } : {}),
+    };
+  } catch { respuestaLocal = null; }
+  // Con la hoja en contexto abierta se repinta solo la hoja; en la pantalla
+  // de tu entrenador (o la nutricional) se re-renderiza como siempre.
+  const pintar = () => { if (ui.coachHoja && $('#modal')?.open) pintarCoachHoja(); else render(); };
   const terminar = añadir => {
-    ui.coachChat.push(...añadir);
+    ui.coachChat.push(...añadir.filter(Boolean));
     estado.coachChat = ui.coachChat.slice(-60);
     guardar();
     ui.coachPensando = false;
-    render();
+    pintar();
   };
-  if (motorCoach().tipo === 'local') {
+  const errorLocal = { rol: 'coach', error: true, texto: 'No he podido generar la respuesta local. Tu texto se conserva: inténtalo de nuevo.' };
+  // Fase H: si la respuesta sin conexión ya sabe la respuesta y trae enlaces a rutas
+  // reales (tema de la app), se responde al momento, sin esperar a la IA:
+  // funciona sin cuenta, sin clave y sin conexión.
+  if (respuestaLocal?.enlaces?.length) {
     guardarBorradorCoach('');
-    terminar([local()]);
+    terminar([respuestaLocal]);
+    return;
+  }
+  if (motorCoach().tipo === 'local' || !finalidadAutorizada(estado, 'analitica_ia')) {
+    if (motorCoach().tipo !== 'local' && respuestaLocal) {
+      respuestaLocal = { ...respuestaLocal, texto: `${respuestaLocal.texto} (Respuesta sin IA: no has autorizado la asistencia con IA; puedes activarla en Perfil · Privacidad y protección de datos.)` };
+    }
+    if (respuestaLocal) guardarBorradorCoach('');
+    terminar([respuestaLocal || errorLocal]);
     return;
   }
   // Sin red no se finge una respuesta del servicio: se dice claro y se
-  // entrega solo la respuesta del motor local, que sí funciona offline.
+  // entrega solo la respuesta dla respuesta sin conexión, que sí funciona offline.
   if (navigator.onLine === false) {
     terminar([
-      { rol: 'coach', error: true, texto: 'Sin conexión: la IA necesita Internet para generar una respuesta nueva. Tu texto se conserva y puedes reintentarlo al recuperar la red. Te respondo con el motor local.' },
-      local(),
+      { rol: 'coach', error: true, texto: 'Sin conexión: la IA necesita Internet para generar una respuesta nueva. Tu texto se conserva y puedes reintentarlo al recuperar la red. Te respondo con la respuesta sin conexión.' },
+      respuestaLocal || errorLocal,
     ]);
     return;
   }
   const mensajes = ui.coachChat.filter(m => m.texto).map(m => ({ rol: m.rol, texto: m.texto }));
   ui.coachPensando = true;
-  render();
+  pintar();
   const res = await chatear({ mensajes, contexto: resumenParaIA(ctx) });
   if (res.ok) {
     guardarBorradorCoach('');
@@ -2385,8 +2575,8 @@ async function coachEnviar(texto) {
   // Fallo del servicio (429 de límite, clave inválida, 502…): se muestra el
   // error tal cual y se etiqueta la respuesta local como local.
   terminar([
-    { rol: 'coach', error: true, texto: `${res.error} No se ha generado una respuesta IA. Tu texto se conserva; te respondo con el motor local.` },
-    local(),
+    { rol: 'coach', error: true, texto: `${res.error} No se ha generado una respuesta IA. Tu texto se conserva; te respondo con la respuesta sin conexión.` },
+    respuestaLocal || errorLocal,
   ]);
 }
 
@@ -2411,7 +2601,7 @@ function periodoCoachHTML(integral) {
   const c = integral?.carrera || {};
   return `<div class="coach-datos-periodo" role="status">
     <b>Periodo de datos:</b> ${esc(p.etiqueta || 'sin datos')} · ${n.diasRegistrados || 0} días con comidas · ${t.sesiones || 0} ${t.sesiones === 1 ? 'sesión' : 'sesiones'} · ${c.resumen?.veces || 0} ${c.resumen?.veces === 1 ? 'carrera' : 'carreras'}.
-    <span class="tenue">El coach recibe resúmenes agregados, no todo el historial.</span>
+    <span class="tenue">Tu coach recibe resúmenes agregados, no todo el historial.</span>
   </div>`;
 }
 
@@ -2432,20 +2622,21 @@ function coach() {
   const motor = motorCoach();
   const semana = sugerenciasSemana(ctx).filter(x => !ui.coachIgnorados.includes(x.id));
   const chips = chipsCoachDisponibles([...preguntasSugeridas(ctx), ...PREGUNTAS_INTEGRALES]).slice(0, 8);
-  const sub = motor.tipo === 'clave' ? `IA real conectada · ${esc(motor.nombre)}`
+  const sub = motor.tipo === 'clave' ? `IA conectada · ${esc(motor.nombre)}`
     : motor.tipo === 'servidor' ? 'IA de DanTal incluida · servidor seguro'
-      : 'Tu entrenador, siempre disponible';
+      : 'Tu coach, siempre disponible';
   const cta = motor.tipo !== 'local' ? ''
     : !haySesionNube()
       ? `<a class="tarjeta enlace-tarjeta coach-cta" href="#login">
         <span class="celda-t"><b>Entra en tu cuenta para usar la IA incluida ✨</b><small>Sin claves ni configuración: responde desde el servidor de DanTal.</small></span><span class="chev">›</span></a>`
       : `<a class="tarjeta enlace-tarjeta coach-cta" href="#ajustes/coach">
-        <span class="celda-t"><b>¿Quieres conversar con un modelo real?</b><small>Conecta tu clave de OpenAI, Gemini o Claude. Es opcional.</small></span><span class="chev">›</span></a>`;
+        <span class="celda-t"><b>¿Quieres conversar con un IA externa?</b><small>Conecta tu clave de OpenAI, Gemini o Claude. Es opcional.</small></span><span class="chev">›</span></a>`;
   return pagina({
-    titulo: 'Coach DanTal',
+    titulo: 'Tu coach',
     sub,
-    extra: `<button class="icono" data-a="ir" data-v="ajustes/coach" title="Configurar el coach" aria-label="Configurar el coach">⚙️</button>`,
+    extra: `<button class="icono" data-a="ir" data-v="ajustes/coach" title="Configuración de tu coach con IA" aria-label="Configuración de tu coach con IA">⚙️</button>`,
     cuerpo: `
+      ${ui.coachOrigen ? `<a class="coach-volver" href="#${esc(ui.coachOrigen)}"><span aria-hidden="true">‹</span> Volver a donde estabas</a>` : ''}
       ${avisoCoachOffline(motor)}
       ${periodoCoachHTML(integral)}
       ${faltantesCoachHTML(integral)}
@@ -2472,28 +2663,33 @@ function ajCoach() {
   const ok = ui.coachIAOk;
   const motor = motorCoach();
   return pagina({
-    titulo: 'Coach IA', padre: 'ajustes', sub: 'Chat con IA incluida en tu cuenta',
+    titulo: 'Configuración de tu coach con IA', padre: 'ajustes', sub: 'Clave y cómo responde tu coach · la conversación es otra pantalla',
     cuerpo: `
+      <a class="coach-hoy" href="#coach">
+        <span class="coach-hoy-estrella" aria-hidden="true">✦</span>
+        <span><b>Preguntar a tu coach</b><small>Ir a la conversación con tu coach</small></span>
+        <span class="chev" aria-hidden="true">›</span>
+      </a>
       <div class="tarjeta">
         <h2>🧠 Cómo funciona</h2>
-        <p>El coach de DanTal <b>ya funciona sin configurar nada</b>: te explica el cuánto y el porqué y adapta tus cargas con reglas basadas en tus datos.</p>
-        <p>Para <b>conversar en lenguaje natural</b>, el chat prueba los motores en este orden:</p>
+        <p>Tu coach de DanTal <b>ya funciona sin configurar nada</b>: te explica el cuánto y el porqué y adapta tus cargas con reglas basadas en tus datos.</p>
+        <p>Para <b>conversar en lenguaje natural</b>, tu coach prueba estas vías en este orden:</p>
         <ol class="ciencia-puntos">
           <li><b>Tu propia clave</b> de OpenAI, Gemini, Claude… Si la configuras, esa manda.</li>
           <li><b>IA de DanTal</b> en el servidor: incluida al entrar con tu cuenta, sin claves y con un límite diario para cuidar el plan gratuito.</li>
-          <li><b>Motor local</b>: responde siempre, incluso sin conexión y sin cuenta.</li>
+          <li><b>Respuesta sin conexión</b>: responde siempre, incluso sin conexión y sin cuenta.</li>
         </ol>
-        <p class="tenue">Si no hay cuenta o el servidor falla, el chat lo dice y responde con el motor local. En cualquier caso, nada cambia en tu programa sin tu permiso.</p>
+        <p class="tenue">Si no hay cuenta o el servidor falla, el chat lo dice y responde con la respuesta sin conexión. En cualquier caso, nada cambia en tu programa sin tu permiso.</p>
       </div>
       <form id="formCoachIA" class="tarjeta">
-        <h2>🔑 Tu clave de API</h2>
+        <h2>🔑 Tu clave de acceso de tu proveedor de IA (API)</h2>
         <label class="campo">Proveedor
           <select name="proveedor">
-            <option value="">— Sin clave (usa la IA de DanTal o el motor local) —</option>
+            <option value="">— Sin clave (usa la IA de DanTal o la respuesta sin conexión) —</option>
             ${Object.entries(PROVEEDORES).map(([k, p]) => `<option value="${k}" ${cfg.proveedor === k ? 'selected' : ''}>${p.icono} ${esc(p.nombre)}</option>`).join('')}
           </select>
         </label>
-        <label class="campo">Clave de la API
+        <label class="campo">Clave de acceso (API)
           <span class="clave-fila">
             <input type="password" name="clave" value="${esc(cfg.clave)}" placeholder="${prov ? esc(prov.claveEjemplo) : 'Pega aquí tu clave'}" autocomplete="off" spellcheck="false">
             <button type="button" class="icono" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la clave">${ICO_OJO}</button>
@@ -2512,12 +2708,12 @@ function ajCoach() {
         ${ok ? `<p class="aviso-ia ${ok.ok ? 'ok' : 'mal'}">${ok.ok ? '✅ Funciona: el modelo ha respondido.' : `⚠️ ${esc(ok.error)}`}</p>` : ''}
       </form>
       <p class="tenue">Tu clave se guarda <b>solo en este navegador</b>. No forma parte de tus datos, no se exporta y no se comparte. Si la usas, tus preguntas van directamente al proveedor que elijas y puede tener coste. Sin clave, la IA de DanTal usa una clave única guardada como secreto en el servidor: nunca aparece en la app ni en tu dispositivo.</p>
-      <p class="tenue">Estado actual: <b>${motor.tipo === 'clave' ? `IA real (${esc(motor.nombre)})` : motor.tipo === 'servidor' ? 'IA de DanTal · servidor' : 'motor local'}</b>.</p>
+      <p class="tenue">Estado actual: <b>${motor.tipo === 'clave' ? `IA conectada (${esc(motor.nombre)})` : motor.tipo === 'servidor' ? 'IA de DanTal · servidor' : 'respuesta sin conexión'}</b>.</p>
     `,
   });
 }
 
-// Rediseño fase 1: el coach se abre desde la estrella central y desde la
+// Rediseño fase 1: tu entrenador se abre desde la estrella central y desde la
 // recomendación de Hoy; el botón flotante duplicaba ese acceso y tapaba
 // contenido, así que ya no se crea (se retira si venía de una versión previa).
 function coachFab() {
@@ -2581,11 +2777,12 @@ function sesion() {
     </header>
     <div class="progreso-ses"><i style="width:${total ? hechas / total * 100 : 0}%"></i></div>
     <p class="tenue centro">${hechas} de ${total} series${s.fase ? ` · Semana ${s.fase.semana} · ${s.fase.nombre}${s.fase.descarga ? ' (descarga)' : ''}` : ''}</p>
-    ${s.pausado ? '<div class="alerta centro"><b>Sesión en pausa</b><br><button class="btn" data-a="pausa">Reanudar</button></div>' : ''}
+    ${s.pausado ? `<div class="alerta centro"><b>Sesión en pausa</b><br><button class="btn" data-a="pausa">Reanudar</button></div>
+      ${accesoCoachHTML('¿Cómo ha ido mi sesión hasta ahora?', 'Sin salir de la sesión en pausa')}` : ''}
     ${!s.pausado ? panelCoach(pos) : ''}
     ${pos && !s.pausado && s.ejercicios[pos.i].series[pos.k].tabata ? guiado(pos) : ''}
     ${!pos ? `<div class="hero"><h2>Todas las series hechas</h2><button class="btn" data-a="terminar">Terminar sesión</button></div>` : ''}
-    <div class="fila"><h2>Ejercicios</h2><span class="tenue">Anterior · kilos · reps</span></div>
+    <div class="fila"><h2>Ejercicios</h2><span class="tenue">Anterior · kilos · repeticiones</span></div>
     ${s.ejercicios.map((e, i) => {
       const ej = porId[e.id];
       const abierto = videoAbierto(ej);
@@ -2595,7 +2792,7 @@ function sesion() {
           ${iconoEjercicio(ej)}
           <div><button class="enlace fuerte" data-a="detalle" data-id="${e.id}">${esc(nombreEj(e.id))}</button>
             ${e.metodo !== 'normal' ? `<span class="chip-mini alt">${METODOS[e.metodo].nombre}</span>` : ''}<br>
-            <span class="tenue">${e.series.filter(r => r.hecho).length}/${e.series.length} series · ${e.metodo === 'tabata' ? 'Tabata' : objetivoTxt(e)}</span>
+            <span class="tenue">${e.series.filter(r => r.hecho).length}/${e.series.length} series · ${e.metodo === 'tabata' ? 'Tabata (intervalos)' : objetivoTxt(e)}</span>
             ${tecnicaLinea(ej) ? `<br><span class="tenue tecnica-linea">${esc(tecnicaLinea(ej))}</span>` : ''}</div>
           <div class="acciones">
             ${pos && pos.i !== i && e.series.some(r => !r.hecho) ? `<button class="icono" title="Hacer este ejercicio ahora" data-a="irEj" data-i="${i}">▶</button>` : ''}
@@ -2618,7 +2815,7 @@ function sesion() {
 // Tabla de series (rediseño fase 2): Serie · Anterior · Kilos · Reps ·
 // Hecho. «Anterior» sale del último registro del ejercicio; si no hay, se
 // muestra «—», nunca un cero inventado. Los handlers son los de siempre:
-// data-a="dato" edita kilos/reps y data-a="hecho" marca la serie.
+// data-a="dato" edita kilos y repeticiones y data-a="hecho" marca la serie.
 function tablaSeries(e, i) {
   const tiempo = e.tipo === 'tiempo';
   const ult = ultimoRegistro(e.id);
@@ -2630,10 +2827,10 @@ function tablaSeries(e, i) {
     return prev.kg ? `${prev.kg} × ${prev.reps}` : `${prev.reps}`;
   };
   return `<table class="series">
-    <thead><tr><th scope="col">Serie</th><th scope="col">Anterior</th>${tiempo ? '' : '<th scope="col">Kilos</th>'}<th scope="col">${tiempo ? 'Segundos' : 'Reps'}</th><th scope="col">Hecho</th></tr></thead>
+    <thead><tr><th scope="col">Serie</th><th scope="col">Anterior</th>${tiempo ? '' : '<th scope="col">Kilos</th>'}<th scope="col">${tiempo ? 'Segundos' : 'Veces'}</th><th scope="col">Hecho</th></tr></thead>
     <tbody>${e.series.map((r, k) => `
       <tr class="${r.hecho ? 'hecho' : ''}">
-        <td>${r.drop ? 'Drop' : r.tabata ? 'Tabata' : k + 1}</td>
+        <td>${r.drop ? 'Bajada' : r.tabata ? 'Tabata (intervalos)' : k + 1}</td>
         <td class="anterior">${anterior(r, k)}</td>
         ${tiempo ? '' : `<td><input type="number" inputmode="decimal" step="0.5" min="0" value="${r.kg ?? ''}" placeholder="${r.kgSug || 0}" data-a="dato" data-i="${i}" data-k="${k}" data-c="kg" aria-label="Kilos, serie ${k + 1}"></td>`}
         <td><input type="number" inputmode="numeric" min="0" value="${r.reps ?? ''}" placeholder="${r.objetivo}" data-a="dato" data-i="${i}" data-k="${k}" data-c="reps" aria-label="${tiempo ? 'Segundos' : 'Repeticiones'}, serie ${k + 1}"></td>
@@ -2653,10 +2850,10 @@ function guiado({ i, k }) {
   const nSeries = e.series.filter(x => !x.drop).length;
   if (r.tabata) {
     return `<div class="guiado">
-      <p class="eyebrow">Tabata · ${esc(ej.nombre)}</p>
+      <p class="eyebrow">Tabata (intervalos cortos) · ${esc(ej.nombre)}</p>
       <h2>8 rondas · 20 s trabajo / 10 s descanso</h2>
       <p class="tenue">${esc(ej.desc)}</p>
-      <button class="btn grande" data-a="tabata" data-i="${i}" data-k="${k}">▶ Empezar Tabata</button>
+      <button class="btn grande" data-a="tabata" data-i="${i}" data-k="${k}">▶ Empezar los intervalos</button>
     </div>`;
   }
   // Los campos vienen ya rellenos con lo sugerido: si lo haces tal cual, basta con pulsar «Serie hecha».
@@ -2667,11 +2864,11 @@ function guiado({ i, k }) {
   const sig = siguienteTexto(i, k);
   return `<div class="guiado">
     <div class="fila">
-      <p class="eyebrow">${r.drop ? 'Drop set · sin descanso' : `Serie ${k + 1} de ${nSeries}`}${e.foco ? ' · prioritario' : ''}</p>
+      <p class="eyebrow">${r.drop ? 'Serie descendente · sin descanso' : `Serie ${k + 1} de ${nSeries}`}${e.foco ? ' · prioritario' : ''}</p>
       <button class="icono peq" data-a="detalle" data-id="${e.id}" title="Cómo se hace">?</button>
     </div>
     <h2>${esc(ej.nombre)}</h2>
-    <p class="tenue">Objetivo: <b>${tiempo ? `${r.objetivo} s` : r.objetivo === 'fallo' ? 'al fallo' : `${r.objetivo} reps`}</b>${!tiempo && !ej.equipo.length ? ' · peso corporal' : ''}${ult ? ` · la última vez: <b>${ult.kg ? `${ult.kg} kg × ${ult.reps}` : `${ult.reps}`}</b>` : ''}</p>
+    <p class="tenue">Objetivo: <b>${tiempo ? `${r.objetivo} s` : r.objetivo === 'fallo' ? 'al fallo (hasta no poder hacer otra)' : `${r.objetivo} repeticiones`}</b>${!tiempo && !ej.equipo.length ? ' · peso corporal' : ''}${ult ? ` · la última vez: <b>${ult.kg ? `${ult.kg} kg × ${ult.reps}` : `${ult.reps}`}</b>` : ''}</p>
     ${sug && k === 0 ? `<p class="sugerencia">🤖 ${esc(sug.texto)}</p>` : ''}
     <div class="entradas">
       ${tiempo || !ej.equipo.length ? '' : stepper('kg', kgVal, paso, i, k, 'decimal')}
@@ -2702,7 +2899,7 @@ function siguienteTexto(i, k) {
   const resto = e.series.slice(k + 1).findIndex(r => !r.hecho);
   if (resto !== -1) {
     const r = e.series[k + 1 + resto];
-    return r.drop ? 'drop set' : `serie ${k + 2 + resto} de ${nombreEj(e.id)}`;
+    return r.drop ? 'serie descendente' : `serie ${k + 2 + resto} de ${nombreEj(e.id)}`;
   }
   for (let j = i + 1; j < ejs.length; j++) if (ejs[j].series.some(r => !r.hecho)) return nombreEj(ejs[j].id);
   for (let j = 0; j < i; j++) if (ejs[j].series.some(r => !r.hecho)) return nombreEj(ejs[j].id);
@@ -2724,7 +2921,7 @@ function seguimiento() {
     const prs = recordsDeSesion(hist, i);
     if (prs.length) {
       const p = prs[0];
-      record = { nombre: nombreEj(p.id), antes: p.antes, ahora: p.ahora, unidad: p.kg ? 'kg' : 'reps', fechaTxt: fmtCorta(hist[i].fecha) };
+      record = { nombre: nombreEj(p.id), antes: p.antes, ahora: p.ahora, unidad: p.kg ? 'kg' : 'repeticiones', fechaTxt: fmtCorta(hist[i].fecha) };
     }
   }
   const fuerza = conclusionFuerza({ sesiones: hist.length, record });
@@ -2770,7 +2967,7 @@ function seguimiento() {
 
 function graficaFuerzaHTML(id) {
   const puntos = datosEjercicio(id);
-  const unidad = puntos.some(p => p.m.kg) ? 'kg (1RM est.)' : porId[id]?.tipo === 'tiempo' ? 's' : 'reps';
+  const unidad = puntos.some(p => p.m.kg) ? 'kg (máx. est.)' : porId[id]?.tipo === 'tiempo' ? 's' : 'repeticiones';
   return evolucionFuerza(puntos, { unidad, nombre: nombreEj(id) });
 }
 
@@ -3031,10 +3228,10 @@ function segMedidas() {
         <div class="fila"><div><h2>📊 Evolución corporal</h2><p class="tenue">Tendencias, medias semanales y comparación de periodos.</p></div><span class="chev">›</span></div>
       </a>
       <a class="tarjeta enlace-tarjeta" href="#seguimiento/nutricion">
-        <div class="fila"><div><h2>🍎 Calorías y proteína</h2><p class="tenue">Calcula tu gasto diario y los macros con tu peso actual.</p></div><span class="chev">›</span></div>
+        <div class="fila"><div><h2>🍎 Calorías y proteína</h2><p class="tenue">Calcula tu gasto diario y la proteína, los hidratos y la grasa con tu peso actual.</p></div><span class="chev">›</span></div>
       </a>
       <a class="tarjeta enlace-tarjeta" href="#ajustes/salud">
-        <div class="fila"><div><h2>📥 Importar datos de salud</h2><p class="tenue">Trae tu peso y medidas desde otra app (CSV o JSON).</p></div><span class="chev">›</span></div>
+        <div class="fila"><div><h2>📥 Importar datos de salud</h2><p class="tenue">Trae tu peso y medidas desde otra app (CSV o JSON (archivos de datos de otra aplicación)).</p></div><span class="chev">›</span></div>
       </a>
       <p class="tenue">Consejo: mide siempre en las mismas condiciones (por la mañana, en ayunas y con la misma cinta) para que la tendencia sea fiable.</p>
     `,
@@ -3333,7 +3530,7 @@ function dibujarGraficaEvolucion() {
   if (cont) cont.innerHTML = graficaMedidasHTML();
 }
 
-// Nutrición: gasto energético y reparto de macronutrientes.
+// Nutrición: gasto energético y reparto de proteína, hidratos y grasa.
 const ACTIVIDADES = {
   sedentario: { nombre: 'Sedentario', factor: 1.2, desc: 'Poco o nada de ejercicio' },
   ligero: { nombre: 'Ligero', factor: 1.375, desc: '1-3 días de entrenamiento por semana' },
@@ -3391,7 +3588,7 @@ function guardarNutricion() {
   guardar();
 }
 
-// Guarda en el array de medidas de siempre. La validación y las medias viven
+// Guarda en el lista de medidas de siempre. La validación y las medias viven
 // en js/evolucion.js; aquí solo se pide confirmación y se fusiona por fecha
 // conservando los campos que el formulario no ha tocado.
 async function guardarMedida(f, { soloPeso = false } = {}) {
@@ -3498,7 +3695,7 @@ function formNutricionHTML() {
 
 function segNutricion() {
   return pagina({
-    titulo: 'Calorías y proteína', padre: 'seguimiento', sub: 'Evoluciona · Cuerpo · Gasto diario, macros, fibra, agua e IMC',
+    titulo: 'Calorías y proteína', padre: 'seguimiento', sub: 'Evoluciona · Cuerpo · Gasto diario, nutrientes, fibra, agua e índice de masa corporal',
     cuerpo: `${cabeceraEvoluciona('cuerpo', 'seguimiento/nutricion')}
       ${formNutricionHTML()}
       <div id="nutriResultados"></div>
@@ -3522,7 +3719,7 @@ function actualizarNutricion() {
   }
   const { bmr, tdee, kcal, protMin, protMax, protG, grasaG, carbsG, fibraG, imc, act, obj } = m;
   const aguaL = Math.round(m.aguaMl / 100) / 10;
-  const imcCat = imc < 18.5 ? 'Bajo peso' : imc < 25 ? 'Normopeso' : imc < 30 ? 'Sobrepeso' : 'Obesidad';
+  const imcCat = imc < 18.5 ? 'Bajo peso' : imc < 25 ? 'Peso dentro del rango habitual' : imc < 30 ? 'Sobrepeso' : 'Obesidad';
   const signo = obj.factor > 0 ? '+' : obj.factor < 0 ? '−' : '';
   const diferencia = Math.abs(kcal - tdee);
   const exceso = protG * 4 + grasaG * 9 > kcal;
@@ -3535,12 +3732,12 @@ function actualizarNutricion() {
     </div>
     <div class="tarjeta">
       <h2>🔥 Cómo sale el número</h2>
-      <div class="nutri-linea"><span>Tasa metabólica basal (TMB)</span><b>${fmtNum(bmr)} kcal</b></div>
+      <div class="nutri-linea"><span>Gasto en reposo (lo que gastas sin moverte)</span><b>${fmtNum(bmr)} kcal</b></div>
       <div class="nutri-linea"><span>Gasto total · ${act.nombre}</span><b>${fmtNum(tdee)} kcal</b></div>
       <div class="nutri-linea"><span>${obj.nombre}${obj.factor ? ` (${signo}${Math.abs(Math.round(obj.factor * 100))} %)` : ''}</span><b>${fmtNum(m.kcalBase)} kcal</b></div>
       ${m.ajuste ? `<div class="nutri-linea"><span>Ajuste adaptativo</span><b>${m.ajuste > 0 ? '+' : '−'}${fmtNum(Math.abs(m.ajuste))} kcal</b></div>` : ''}
       <div class="nutri-linea destacada"><span>Objetivo que usa DanTal</span><b>${fmtNum(kcal)} kcal</b></div>
-      <p class="tenue">${obj.desc}${obj.factor ? `<br>${obj.factor < 0 ? 'Déficit' : 'Superávit'} de ${fmtNum(diferencia)} kcal al día sobre tu gasto.` : ''}</p>
+      <p class="tenue">${obj.desc}${obj.factor ? `<br>${obj.factor < 0 ? 'Comer menos de lo que gastas' : 'Comer más de lo que gastas'} de ${fmtNum(diferencia)} kcal al día sobre tu gasto.` : ''}</p>
     </div>
     <div class="tarjeta" id="nutriAdapt">
       <h2>🔁 Calorías adaptativas</h2>
@@ -3570,9 +3767,9 @@ function actualizarNutricion() {
       ${explicacionCambiosHTML(m.objetivos?.cambios)}
     </div>
     <div class="tarjeta">
-      <h2>⚖️ IMC</h2>
+      <h2>⚖️ Índice de masa corporal (IMC)</h2>
       <p><b>${imc.toFixed(1)}</b> · ${imcCat}</p>
-      <p class="tenue">El IMC es solo una referencia: no distingue masa muscular de grasa. Para valorar tu composición, usa también el peso, la cintura y las fotos.</p>
+      <p class="tenue">Es la relación entre tu peso y tu altura, y solo sirve como referencia: no distingue masa muscular de grasa. Para valorar tu composición, usa también el peso, la cintura y las fotos.</p>
     </div>
   `;
 }
@@ -3669,11 +3866,11 @@ function propuestaPendienteHTML() {
   const v = p.aplicadas.valores;
   return `<div class="tarjeta" id="propuestaInicial">
     <h2>🧾 Propuesta inicial para revisar</h2>
-    <p class="tenue">TMB <b>${fmtNum(p.propuesta.tmb)}</b> kcal · gasto total (TDEE) <b>${fmtNum(p.propuesta.tdee)}</b> kcal · mantenimiento <b>${fmtNum(p.propuesta.mantenimiento)}</b> kcal. El objetivo se ajusta según ${esc(OBJETIVOS_NUTRI[estado.nutricion?.objetivo]?.nombre.toLowerCase() || 'tu objetivo')}.</p>
+    <p class="tenue">Gasto en reposo <b>${fmtNum(p.propuesta.tmb)}</b> kcal · gasto total diario <b>${fmtNum(p.propuesta.tdee)}</b> kcal · mantenimiento <b>${fmtNum(p.propuesta.mantenimiento)}</b> kcal. El objetivo se ajusta según ${esc(OBJETIVOS_NUTRI[estado.nutricion?.objetivo]?.nombre.toLowerCase() || 'tu objetivo')}.</p>
     ${metaTilesHTML(v, p.aplicadas.origen)}
     ${explicacionCambiosHTML(p.aplicadas.cambios)}
     ${formulaHTML(p.formulas, {
-      tmb: 'TMB', tdee: 'TDEE', tef: 'TEF', neat: 'NEAT', ejercicio: 'Ejercicio',
+      tmb: 'Gasto en reposo', tdee: 'Gasto total diario', tef: 'Energía al digerir', neat: 'Movimiento diario sin entrenar', ejercicio: 'Ejercicio',
       grasa: 'Grasa', carbs: 'Hidratos', fibra: 'Fibra', agua: 'Agua',
     })}
     ${avisosHTML([...p.avisos, ...p.aplicadas.avisos])}
@@ -3811,11 +4008,11 @@ function mostrarPropuestaInicial() {
   }
   modal(`<h2>¿Aceptas estos objetivos?</h2>
     <p class="tenue">Son una estimación con tus datos actuales. Puedes revisarlos y cambiarlos antes de guardarlos.</p>
-    <p class="tenue">TMB <b>${fmtNum(p.propuesta.tmb)}</b> kcal · gasto total (TDEE) <b>${fmtNum(p.propuesta.tdee)}</b> kcal · mantenimiento <b>${fmtNum(p.propuesta.mantenimiento)}</b> kcal. El objetivo se ajusta según ${esc(OBJETIVOS_NUTRI[estado.nutricion?.objetivo]?.nombre.toLowerCase() || 'tu objetivo')}.</p>
+    <p class="tenue">Gasto en reposo <b>${fmtNum(p.propuesta.tmb)}</b> kcal · gasto total diario <b>${fmtNum(p.propuesta.tdee)}</b> kcal · mantenimiento <b>${fmtNum(p.propuesta.mantenimiento)}</b> kcal. El objetivo se ajusta según ${esc(OBJETIVOS_NUTRI[estado.nutricion?.objetivo]?.nombre.toLowerCase() || 'tu objetivo')}.</p>
     ${metaTilesHTML(p.aplicadas.valores, p.aplicadas.origen)}
     ${explicacionCambiosHTML(p.aplicadas.cambios)}
     ${formulaHTML(p.formulas, {
-      tmb: 'TMB', tdee: 'TDEE', tef: 'TEF', neat: 'NEAT', ejercicio: 'Ejercicio',
+      tmb: 'Gasto en reposo', tdee: 'Gasto total diario', tef: 'Energía al digerir', neat: 'Movimiento diario sin entrenar', ejercicio: 'Ejercicio',
       grasa: 'Grasa', carbs: 'Hidratos', fibra: 'Fibra', agua: 'Agua',
     })}
     ${avisosHTML([...p.avisos, ...p.aplicadas.avisos])}
@@ -3842,7 +4039,7 @@ function resumenDia(fecha = diaNutri()) {
   };
 }
 
-// Detalle nutricional compacto que acompaña al contexto del coach (mismo flujo
+// Detalle nutricional compacto que acompaña al contexto de tu entrenador (mismo flujo
 // coachEnviar → chatear → coach-ia / responder). Solo hay dos bloques:
 //   real       = lo que el usuario ha anotado de verdad (nunca se rellena con 0
 //                un día sin registros);
@@ -3933,7 +4130,7 @@ function contextoNutricionalCoach() {
 
   const pref = estado.menuPreferencias || {};
   const nombreReceta = id => recetaPorId(id)?.nombre || RECETAS.find(r => r.id === id)?.nombre || String(id);
-  // Los favoritos marcados en la biblioteca también son preferencias del coach.
+  // Los favoritos marcados en la biblioteca también son preferencias de tu entrenador.
   const favoritas = [...new Set([...(pref.favoritas || []), ...(estado.recetasFavoritas || [])])].map(String);
   const excluidas = (pref.excluidas || []).map(String);
   const preferencias = {
@@ -3968,7 +4165,7 @@ function contextoNutricionalCoach() {
     },
   };
 
-  // Catálogo real que el coach puede usar en sus propuestas: recetas con macros
+  // Catálogo real que tu entrenador puede usar en sus propuestas: recetas con nutrientes principales
   // calculados desde ingredientes y alimentos verificados (valores por 100 g).
   const favoritasSet = new Set(favoritas);
   const excluidasSet = new Set(excluidas);
@@ -4059,7 +4256,7 @@ function navegadorDiasNutri() {
   </div>`;
 }
 
-// Rediseño fase 3: bloque único de macros del Diario. Sustituye las tres
+// Rediseño fase 3: bloque único de nutrientes principales del Diario. Sustituye las tres
 // repeticiones anteriores (tarjetas, barras y anillo/donut/barras): kcal
 // restantes como cifra principal, selector Restante/Consumido y cuatro
 // barras etiquetadas con consumido/objetivo, porcentaje y restante. El
@@ -4132,7 +4329,7 @@ function miniSemanaNutri(fecha, metas, consumoFecha, conDatoSel = true) {
 }
 function bloqueMacrosHTML(consumo, metas, fecha, aguaMl = 0, aguaMeta = 0, conDato = true) {
   const vista = ui.nutriVistaMacros === 'consumido' ? 'consumido' : 'restante';
-  const selector = `<div class="selector-vista" role="group" aria-label="Lectura de macros">
+  const selector = `<div class="selector-vista" role="group" aria-label="Lectura de nutrientes">
       <button type="button" data-a="nutriMacrosVista" data-v="restante" aria-pressed="${vista === 'restante'}" class="${vista === 'restante' ? 'on' : ''}">Restante</button>
       <button type="button" data-a="nutriMacrosVista" data-v="consumido" aria-pressed="${vista === 'consumido'}" class="${vista === 'consumido' ? 'on' : ''}">Consumido</button>
     </div>`;
@@ -4150,7 +4347,7 @@ function bloqueMacrosHTML(consumo, metas, fecha, aguaMl = 0, aguaMeta = 0, conDa
     principal = `<div class="kcal-principal"><b>${fmtNum(cifra)}</b><span>${etiqueta}</span></div>
       <p class="tenue kcal-secundario">Objetivo ${fmtNum(metas.kcal)} kcal · consumidas ${fmtNum(consumo.kcal)} · ${l.pct} % del día</p>`;
   }
-  return `<section class="tarjeta bloque-macros" aria-label="Resumen de macros del día">
+  return `<section class="tarjeta bloque-macros" aria-label="Resumen de proteína, hidratos y grasa del día">
     <div class="fila bloque-macros-cab"><h2>${fecha === hoy() ? 'Hoy' : fmtCorta(fecha)}</h2>${selector}</div>
     ${principal}
     <div class="barras-macros">
@@ -4179,19 +4376,19 @@ function accesosRegistroNutre() {
   </div>`;
 }
 // Detalle fuera del flujo principal: reparto de energía, calorías por
-// comida y micronutrientes, desplegable tras las comidas.
+// comida y vitaminas y minerales, desplegable tras las comidas.
 function detalleDiaNutreHTML(consumo, comidas, fecha) {
   const porComida = Object.entries(COMIDAS).map(([k, c]) => ({
     nombre: c.nombre, kcal: macrosComida(comidas[k] || []).kcal,
   }));
   return `<details class="tarjeta nutre-detalle">
-    <summary>Detalle del día: reparto, comidas y micronutrientes</summary>
+    <summary>Detalle del día: reparto, comidas y vitaminas y minerales</summary>
     <h3>Reparto de energía</h3>
     ${donutMacros(consumo)}
     <h3>Calorías por comida</h3>
     ${barrasComidas(porComida)}
     ${tarjetaMicros(microsDia(fecha))}
-    <p class="tenue">Los gráficos se dibujan con lo que has anotado. Si un producto no declara fibra o micronutrientes, DanTal no los calcula. <a class="enlace" href="#nutricion/informe">Ver informe</a></p>
+    <p class="tenue">Los gráficos se dibujan con lo que has anotado. Si un producto no declara fibra o vitaminas y minerales, DanTal no los calcula. <a class="enlace" href="#nutricion/informe">Ver informe</a></p>
   </details>`;
 }
 
@@ -4210,6 +4407,7 @@ function nutricion() {
       ${segmentosNutre('diario')}
       ${navegadorDiasNutri()}
       ${bloqueMacrosHTML(consumo, metas, f, aguaMl, aguaMeta, conDato)}
+      ${accesoCoachHTML('¿Qué me falta hoy y qué puedo cenar?', 'Sobre tu diario de hoy, sin salir de Nutre')}
       ${accesosRegistroNutre()}
       ${duplicidad.avisos.map(a => `<p class="aviso">⚠️ ${esc(a.texto)}</p>`).join('')}
       ${avisoDato ? `<p class="aviso">⚠️ ${avisoDato}</p>` : entradasHoy.some(esSuplemento) ? '<p class="tenue">Las tomas de suplementos se identifican como «Suplemento». Las que no declaran composición no añaden cifras al resumen: se mantienen como dato desconocido.</p>' : ''}
@@ -4217,7 +4415,7 @@ function nutricion() {
         <button class="icono peq cerrar-ultima" data-a="cerrarUltimaEntrada" title="Cerrar">✕</button>
         ${tarjetaEntrada(ui.ultimaEntrada.macros, ui.ultimaEntrada.nombre, ui.ultimaEntrada.micros)}
       </div>` : ''}
-      <div class="fila"><h2>Comidas</h2><span><a class="enlace" href="#nutricion/informe">Informe</a> · <a class="enlace" href="#nutricion/ia">Coach IA</a></span></div>
+      <div class="fila"><h2>Comidas</h2><span><a class="enlace" href="#nutricion/informe">Informe</a> · <a class="enlace" href="#nutricion/ia">Coach de nutrición</a></span></div>
       ${Object.entries(COMIDAS).map(([k, c]) => bloqueComida(k, c, comidas[k] || [])).join('')}
       ${detalleDiaNutreHTML(consumo, comidas, f)}
     `,
@@ -4495,7 +4693,7 @@ function nutricionInforme() {
         ${per.tipo === 'semanal' && inf.dias.length === 7
     ? barrasSemana(inf.dias, metas?.kcal)
     : sparklineKcal(inf.evolucion.map(d => d.kcal), metas?.kcal, etiquetas)}
-        <details><summary>Ver evolución de macros, suplementos y componentes</summary>
+        <details><summary>Ver evolución de nutrientes, suplementos y componentes</summary>
           <div class="tabla-scroll"><table class="tabla-sup">
             <thead><tr><th>Fecha</th><th>kcal</th><th>Prot.</th><th>Hidratos</th><th>Grasa</th><th>kcal sup.</th><th>Tomas</th><th>Componentes</th></tr></thead>
             <tbody>${(inf.evolucion || []).map(d => `<tr>
@@ -4506,7 +4704,7 @@ function nutricionInforme() {
         </details>
       </div>
       <div class="tarjeta">
-        <h2>🥗 Reparto medio de macros</h2>
+        <h2>🥗 Reparto medio de proteína, hidratos y grasa</h2>
         ${inf.diasRegistrados ? donutMacros(inf.medias) : '<p class="tenue">Sin días con datos en este periodo: no hay reparto que mostrar.</p>'}
         ${metas ? barrasMacros(inf.medias, metas) : '<p class="tenue">Configura tus objetivos para comparar con tus metas.</p>'}
       </div>
@@ -4519,7 +4717,7 @@ function nutricionInforme() {
       : 'Todavía no hay registros en el periodo anterior. Cuando los anotes, podrás comparar.'}</p>`}
       </div>
       <div class="tarjeta tarjeta-micros">
-        <h2>🧪 Micronutrientes declarados</h2>
+        <h2>🧪 Vitaminas y minerales declarados</h2>
         <h3>De alimentos</h3>
         ${microDatos.length
     ? microDatos.map(m => {
@@ -4529,14 +4727,14 @@ function nutricionInforme() {
         ${barraMicro(x.media, m.ref, m.color)}
       </div>`;
     }).join('')
-    : '<p class="tenue">No hay micronutrientes declarados en los alimentos de este periodo. DanTal no los inventa ni los estima.</p>'}
+    : '<p class="tenue">No hay vitaminas y minerales declarados en los alimentos de este periodo. DanTal no los inventa ni los estima.</p>'}
         <h3>De suplementos (aparte)</h3>
         ${microSup.length
     ? microSup.map(m => {
       const x = supInf.micros[m.k];
       return `<div class="micro-fila"><div class="fila"><span>${m.nombre}</span><b>${fmtDec(x.media)} ${m.uni} <small>de media · ${x.dias} ${x.dias === 1 ? 'día' : 'días'}</small></b></div></div>`;
     }).join('')
-    : '<p class="tenue">Ningún suplemento consumido declara estos micronutrientes.</p>'}
+    : '<p class="tenue">Ningún suplemento consumido declara estos vitaminas y minerales.</p>'}
         <p class="tenue">Medias calculadas solo sobre los días que declararon el dato, incluido un 0 declarado. Los bloques no se suman entre sí porque la etiqueta puede expresar unidades distintas.</p>
       </div>
       <div class="tarjeta sup-informe">
@@ -4858,7 +5056,7 @@ const estadoRecetaTexto = estado => ({
     aviso: '⛔ Información incompleta: falta algún alimento de referencia o la fuente no declaró nutrientes de algún ingrediente. Los valores pueden quedar por debajo de los reales; lo desconocido nunca se cuenta como cero.',
   },
 }[estado] || { titulo: '', aviso: '' });
-const CATS_FICHA = ['desayunos', 'comidas', 'meriendas', 'preentrenos', 'postentrenos', 'cenas', 'ensaladas', 'platos de cuchara', 'carnes', 'pescados', 'vegetarianas'];
+const CATS_FICHA = ['desayunos', 'comidas', 'snacks', 'antes de entrenars', 'después de entrenars', 'cenas', 'ensaladas', 'platos de cuchara', 'carnes', 'pescados', 'vegetarianas'];
 function categoriasFicha(r) {
   const todas = (r?.categorias || []).filter(c => !/^[A-Z]{2}$/.test(String(c)));
   const destacadas = todas.filter(c => CATS_FICHA.includes(String(c).toLowerCase()));
@@ -4874,7 +5072,7 @@ const pctObjetivo = (valor, objetivo) => objetivo > 0 ? Math.round(valor / objet
 
 function nutricionPlanificador() {
   const metas = metasNutricion() || {};
-  // metasNutricion usa sufijos G; los macros de alimentos.js no. Normalizo
+  // metasNutricion usa sufijos G; los nutrientes principales de alimentos.js no. Normalizo
   // aquí para comparar siempre contra los objetivos reales del usuario.
   const objetivos = {
     kcal: metas.kcal ?? null, prot: metas.protG ?? null, carbs: metas.carbsG ?? null,
@@ -4896,6 +5094,7 @@ function nutricionPlanificador() {
     sub: 'Organiza tu semana. El diario solo cambia cuando tú lo confirmes.',
     cuerpo: `
       ${segmentosNutre('plan')}${accesosPlanNutre('nutricion/planificador')}
+      ${accesoCoachHTML('¿Cómo completo mi plan de comidas de esta semana?', 'Sobre tu planificador, sin salir de Nutre')}
       <div class="tarjeta">
         <div class="fila plan-cab"><h2>🗓️ Tu semana</h2><span class="chips">
           <button class="chip" data-a="planSemana" data-d="-7">‹ Semana</button>
@@ -5112,7 +5311,9 @@ function planPedirCoach() {
     : 'Todavía no tengo objetivo calculado porque faltan datos de mi perfil: no inventes unas kcal para mí.';
   const q = `Propón opciones reales para completar mi plan del ${fecha}. ${objetivoTxt} Ya tengo planificadas ${fmtNum(m.kcal)} kcal y ${Math.round(m.prot)} g de proteína. Usa solo mis recetas y alimentos disponibles y mis preferencias. Quiero revisar las propuestas antes de añadirlas al plan.`;
   ui.planPregunta = q;
-  ir('nutricion/ia');
+  // Fase H: las propuestas llegan en la hoja en contexto, sin sacar a
+  // Daniel del planificador (antes navegaba a tu entrenador nutricional).
+  abrirCoachHoja();
   coachEnviar(q);
 }
 
@@ -5120,9 +5321,9 @@ function planPedirCoach() {
 const RECETA_CATEGORIAS = [
   { id: 'desayunos', nombre: 'DESAYUNOS', titulo: 'Desayunos', icono: '🌅', comidas: ['desayuno'], cats: ['desayunos'] },
   { id: 'comidas', nombre: 'COMIDAS', titulo: 'Comidas', icono: '🍽️', comidas: ['comida'], cats: ['comidas'] },
-  { id: 'meriendas', nombre: 'SNACKS / MERIENDAS', titulo: 'Snacks / meriendas', icono: '🍎', comidas: ['snack'], cats: ['meriendas', 'snacks'] },
-  { id: 'preentrenos', nombre: 'PREENTRENO', titulo: 'Preentreno', icono: '⚡', cats: ['preentrenos'] },
-  { id: 'postentrenos', nombre: 'POSTENTRENO', titulo: 'Postentreno', icono: '💪', cats: ['postentrenos'] },
+  { id: 'meriendas', nombre: 'SNACKS', titulo: 'Snacks', icono: '🍎', comidas: ['snack'], cats: ['meriendas', 'snacks'] },
+  { id: 'antes de entrenars', nombre: 'PREENTRENO', titulo: 'Antes de entrenar', icono: '⚡', cats: ['antes de entrenars'] },
+  { id: 'después de entrenars', nombre: 'POSTENTRENO', titulo: 'Después de entrenar', icono: '💪', cats: ['después de entrenars'] },
   { id: 'cenas', nombre: 'CENAS', titulo: 'Cenas', icono: '🌙', comidas: ['cena'], cats: ['cenas'] },
 ];
 const LIMITE_RECETAS = 400;
@@ -5294,7 +5495,7 @@ function recetaPanelFiltrosHTML() {
     </aside>`;
 }
 
-const AVISO_RECETAS = '<p class="tenue aviso-recetas">Macros <b>por ración</b>. Las etiquetas distinguen lo <b>calculado</b>, lo <b>estimado</b> y la <b>información incompleta</b>: lo desconocido nunca se cuenta como cero. Los filtros dietéticos solo incluyen recetas <b>verificadas</b>; una clasificación <b>desconocida</b> nunca se muestra como apta. Recetas importadas de UniTools (CC BY-SA 4.0) y propuestas de BioMuscleLab documentadas, adaptadas con alimentos verificados de USDA FoodData Central (CC0) y Open Food Facts (ODbL). Las propuestas BML con cantidades o ingredientes pendientes no se publican como recetas completas.</p>';
+const AVISO_RECETAS = '<p class="tenue aviso-recetas">Nutrientes principales <b>por ración</b>. Las etiquetas distinguen lo <b>calculado</b>, lo <b>estimado</b> y la <b>información incompleta</b>: lo desconocido nunca se cuenta como cero. Los filtros dietéticos solo incluyen recetas <b>verificadas</b>; una clasificación <b>desconocida</b> nunca se muestra como apta. Recetas importadas de UniTools (CC BY-SA 4.0) y propuestas de BioMuscleLab documentadas, adaptadas con alimentos verificados de USDA FoodData Central (CC0) y Open Food Facts (ODbL). Las propuestas BML con cantidades o ingredientes pendientes no se publican como recetas completas.</p>';
 
 function recetasInicioHTML() {
   const todas = todasRecetas();
@@ -5410,7 +5611,7 @@ function nutricionReceta(id) {
         ${r.imagen ? `<img class="receta-foto" src="${esc(r.imagen)}" alt="" loading="lazy" decoding="async">` : ''}
         <div class="fila"><h2>${r.icono || '🍽️'} ${esc(r.nombre)}</h2><span class="receta-estado ${estado}" title="${esc(aviso.titulo)}">${estado}</span></div>
         ${r.descripcion ? `<p>${esc(r.descripcion)}</p>` : ''}
-        ${(r.objetivos || []).length ? `<p class="tenue">Objetivos orientativos: ${esc(r.objetivos.join(', '))}${r.momentoEntrenamiento && r.momentoEntrenamiento !== 'indiferente' ? ` · Momento: ${esc(r.momentoEntrenamiento === 'pre' ? 'preentreno' : 'postentreno')}` : ''}</p>` : ''}
+        ${(r.objetivos || []).length ? `<p class="tenue">Objetivos orientativos: ${esc(r.objetivos.join(', '))}${r.momentoEntrenamiento && r.momentoEntrenamiento !== 'indiferente' ? ` · Momento: ${esc(r.momentoEntrenamiento === 'pre' ? 'antes de entrenar' : 'después de entrenar')}` : ''}</p>` : ''}
         <div class="chips receta-cats">${categoriasFicha(r).map(c => `<span class="chip on">${esc(c)}</span>`).join('')}</div>
         <div class="receta-dietas ficha" id="recetaDietasFicha" aria-label="Clasificación dietética">
           ${FILTROS_DIETA.map(f => {
@@ -5533,8 +5734,8 @@ function nutricionAgua() {
   });
 }
 
-// Preguntas rápidas del coach nutricional. Se ocultan las ya formuladas en
-// esta conversación, igual que en el coach general.
+// Preguntas rápidas de tu entrenador nutricional. Se ocultan las ya formuladas en
+// esta conversación, igual que en tu entrenador general.
 const PREGUNTAS_NUTRI_COACH = [
   'Analiza mi día de hoy',
   'Analiza mi última semana',
@@ -5553,9 +5754,9 @@ function nutricionIA() {
   const hoyReal = detalle.real.hoy;
   const motor = motorCoach();
   const chips = chipsCoachDisponibles([...PREGUNTAS_NUTRI_COACH, ...PREGUNTAS_INTEGRALES]).slice(0, 7);
-  const sub = motor.tipo === 'clave' ? `IA real conectada · ${esc(motor.nombre)}`
+  const sub = motor.tipo === 'clave' ? `IA conectada · ${esc(motor.nombre)}`
     : motor.tipo === 'servidor' ? 'IA de DanTal incluida · servidor seguro'
-      : 'Respuestas con el motor local, también sin conexión';
+      : 'Respuestas con la respuesta sin conexión, también sin conexión';
   const dato = (valor, etiqueta) => `<span><b>${valor}</b><br>${etiqueta}</span>`;
   const datos = hoyReal.registrado
     ? `${dato(`${fmtNum(hoyReal.kcal)}`, `de ${metas ? fmtNum(metas.kcal) : '—'} kcal`)}
@@ -5565,7 +5766,7 @@ function nutricionIA() {
        ${dato(`${hoyReal.fibra} g`, `de ${metas ? metas.fibraG : '—'} g fibra`)}`
     : `${dato('—', 'sin comidas registradas hoy')}${metas ? dato(`${fmtNum(metas.kcal)} kcal`, `meta estimada · ${metas.protG} g proteína`) : dato('—', 'sin objetivo calculado')}`;
   return pagina({
-    titulo: 'Coach IA nutricional', padre: 'nutricion', sub: `Nutre · Más · ${sub}`,
+    titulo: 'Coach con IA nutricional', padre: 'nutricion', sub: `Nutre · Más · ${sub}`,
     cuerpo: `
       ${segmentosNutre('mas')}
       <div class="coach-nutri-cabecera">
@@ -5585,12 +5786,12 @@ function nutricionIA() {
           </div>
         </div>`).join('')}
       </div>` : ''}
-      <div class="coach-chat coach-nutri-chat" id="coachChat" role="log" aria-live="polite" aria-label="Conversación con el coach nutricional">
+      <div class="coach-chat coach-nutri-chat" id="coachChat" role="log" aria-live="polite" aria-label="Conversación con tu coach nutricional">
         ${ui.coachChat.length ? ui.coachChat.map(burbujaChat).join('') : `<div class="chat-b coach">
           <p>¡Hola! Soy tu coach nutricional. Pregúntame por tu día, tu semana, qué te falta o qué podrías cenar.</p>
           <p class="tenue">Solo uso lo que has anotado: ${hoyReal.registrado ? `hoy tienes ${hoyReal.comidas} ${hoyReal.comidas === 1 ? 'comida anotada' : 'comidas anotadas'}.` : 'hoy todavía no hay comidas registradas.'}</p>
         </div>`}
-        ${ui.coachPensando ? '<div id="coachPensando" class="chat-b coach pensando" aria-label="El coach está pensando"><span></span><span></span><span></span></div>' : ''}
+        ${ui.coachPensando ? '<div id="coachPensando" class="chat-b coach pensando" aria-label="Tu coach está pensando"><span></span><span></span><span></span></div>' : ''}
       </div>
       <form id="formCoach" class="coach-entrada">
         <input type="text" name="q" value="${esc(ui.coachBorrador || '')}" placeholder="Pregúntame por tu alimentación…" autocomplete="off" enterkeyhint="send" aria-label="Escribe tu pregunta nutricional">
@@ -5612,7 +5813,7 @@ function nutricionIA() {
 
 function nutricionObjetivos() {
   return pagina({
-    titulo: 'Objetivos', padre: 'nutricion', sub: 'Nutre · Más · Gasto diario, macros, fibra, agua e IMC',
+    titulo: 'Objetivos', padre: 'nutricion', sub: 'Nutre · Más · Gasto diario, nutrientes, fibra, agua e índice de masa corporal',
     cuerpo: `
       ${segmentosNutre('mas')}
       ${propuestaPendienteHTML()}
@@ -5771,7 +5972,7 @@ function segProgreso() {
       const ult = p[p.length - 1], pri = p[0];
       const dif = ult && pri ? Math.round((ult.v - pri.v) * 10) / 10 : 0;
       return celdaReal(`ejercicio/${id}`, porId[id], esc(nombreEj(id)),
-        `${p.length} ${p.length === 1 ? 'sesión' : 'sesiones'}${ult?.m.kg ? ` · 1RM est. ${ult.v} kg` : ult ? ` · ${ult.v} reps` : ''}`,
+        `${p.length} ${p.length === 1 ? 'sesión' : 'sesiones'}${ult?.m.kg ? ` · 1RM est. ${ult.v} kg` : ult ? ` · ${ult.v} repeticiones` : ''}`,
         dif > 0 ? `<span class="sube">▲ ${dif}</span>` : dif < 0 ? `<span class="baja">▼ ${-dif}</span>` : '');
     }).join('')}</div>`
       : vacioMsg('📈', 'Sin datos todavía', 'Completa tu primera sesión para empezar a ver tu progreso.', '<a class="btn" href="#hoy">Ir a Hoy</a>')),
@@ -5788,8 +5989,8 @@ function segRecords() {
   return pagina({
     titulo: 'Récords', padre: 'seguimiento', sub: 'Evoluciona · Fuerza · Tu mejor marca en cada ejercicio',
     cuerpo: cabeceraEvoluciona('fuerza', 'seguimiento/records') + (lista.length ? `<div class="celdas">${lista.map(r => celda(`ejercicio/${r.id}`, '🏆', esc(nombreEj(r.id)),
-      `${r.m.kg ? `${r.m.kg} kg × ${r.m.reps}` : `${r.m.reps} reps`} · ${fmtCorta(r.fecha)}`, 'amarillo', r.m.kg ? `${r.v} kg` : `${r.v}`)).join('')}</div>
-      <p class="tenue">Con carga, el récord es el 1RM estimado de tu mejor serie. Sin carga, las repeticiones.</p>`
+      `${r.m.kg ? `${r.m.kg} kg × ${r.m.reps}` : `${r.m.reps} repeticiones`} · ${fmtCorta(r.fecha)}`, 'amarillo', r.m.kg ? `${r.v} kg` : `${r.v}`)).join('')}</div>
+      <p class="tenue">Con carga, el récord es el peso máximo estimado de tu mejor serie. Sin carga, las repeticiones.</p>`
       : vacioMsg('🏆', 'Aún no hay récords', 'Tus mejores marcas aparecerán aquí según entrenes.')),
   });
 }
@@ -5836,7 +6037,7 @@ function calcEnergiaHTML() {
         <label class="campo">Minutos de ejercicio / semana<input id="calcEjMin" type="number" data-a="calcE" inputmode="numeric" min="0" max="1440" step="10" placeholder="Desconocido"></label>
         <label class="campo">MET de la sesión<input id="calcEjMET" type="number" data-a="calcE" inputmode="decimal" min="1" max="12" step="0.5" value="6"></label>
       </div>
-      <p class="tenue">MET 6 ≈ fuerza moderada. Sin minutos de ejercicio, la NEAT y el entrenamiento se muestran juntos: no se inventa una separación.</p>
+      <p class="tenue">Intensidad 6 (escala MET) ≈ fuerza moderada. Sin minutos de ejercicio, el movimiento diario y el entrenamiento se muestran juntos: no se inventa una separación.</p>
     </div>
     <div id="calcEnergiaRes"></div>
     <div class="botones"><a class="btn sec" href="#nutricion/objetivos">🎯 Ver objetivos guardados</a></div>
@@ -5847,7 +6048,7 @@ function calcNutricionHTML() {
   const m = metasNutricion();
   return `<div id="calcNutricion">
     <div class="tarjeta">
-      <h2>🍽️ Reparto de macronutrientes</h2>
+      <h2>🍽️ Reparto de proteína, hidratos y grasa</h2>
       <p class="tenue">Los valores salen de tus objetivos guardados. Cambia cualquier campo y se recalcula todo lo demás.</p>
       <div class="nutri-grid">
         <label class="campo">Calorías objetivo<input id="calcNkcal" type="number" data-a="calcN" inputmode="numeric" min="800" max="6000" step="50" value="${m ? m.kcal : ''}" placeholder="—"></label>
@@ -5864,14 +6065,14 @@ function calcNutricionHTML() {
 function calcFuerzaHTML() {
   return `<div id="calcFuerza">
     <div class="tarjeta">
-      <h2>🏋️ Estimación de 1RM</h2>
+      <h2>🏋️ Peso máximo en una repetición (1RM)</h2>
       <div class="nutri-grid">
         <label class="campo">Carga levantada (kg)<input id="calcFkg" type="number" data-a="calcF" inputmode="decimal" min="1" max="1000" step="0.5" placeholder="—"></label>
         <label class="campo">Repeticiones<input id="calcFreps" type="number" data-a="calcF" inputmode="numeric" min="1" max="40" placeholder="—"></label>
         <label class="campo">Fórmula<select id="calcFformula" data-a="calcF"><option value="epley">Epley</option><option value="brzycki">Brzycki</option></select></label>
-        <label class="campo">1RM medido (opcional)<input id="calcFreal" type="number" data-a="calcF" inputmode="decimal" min="1" max="1000" step="0.5" placeholder="—"></label>
+        <label class="campo">Peso máximo medido en una repetición (opcional)<input id="calcFreal" type="number" data-a="calcF" inputmode="decimal" min="1" max="1000" step="0.5" placeholder="—"></label>
       </div>
-      <p class="tenue">Si indicas un 1RM medido, manda la medición real y las fórmulas quedan como comparación. Con más de 10 repeticiones la estimación pierde fiabilidad; por encima de 15 no se muestra.</p>
+      <p class="tenue">Si indicas tu peso máximo medido en una repetición, manda la medición real y las fórmulas quedan como comparación. Con más de 10 repeticiones la estimación pierde fiabilidad; por encima de 15 no se muestra.</p>
     </div>
     <div id="calcFuerzaRes"></div>
     <div class="tarjeta">
@@ -5932,28 +6133,28 @@ function actualizarCalcEnergia() {
   });
   if (!r.ok) { cont.innerHTML = `<div class="tarjeta">${avisosHTML(r.avisos)}</div>`; return; }
   const signo = r.ajuste > 0 ? '+' : r.ajuste < 0 ? '−' : '';
-  const tipoAjuste = r.ajuste < 0 ? 'Déficit' : r.ajuste > 0 ? 'Superávit' : 'Sin ajuste';
+  const tipoAjuste = r.ajuste < 0 ? 'Comer menos de lo que gastas' : r.ajuste > 0 ? 'Comer más de lo que gastas' : 'Sin ajuste';
   cont.innerHTML = `
     <div class="tiles cuatro">
       ${tile('🔥', fmtNum(r.tmb), 'TMB · kcal/día', 'violeta')}
-      ${tile('⚡', fmtNum(r.tdee), 'TDEE · kcal/día', 'naranja')}
+      ${tile('⚡', fmtNum(r.tdee), 'Gasto total · kcal/día', 'naranja')}
       ${tile('🍽️', fmtNum(r.kcal), 'objetivo · kcal/día', 'verde')}
       ${tile('📉', `${signo}${fmtNum(Math.abs(r.ajuste))}`, 'vs. gasto · kcal', 'azul')}
     </div>
     <div class="tarjeta">
       <h2>🧮 Desglose del gasto diario</h2>
       <div class="nutri-linea"><span>TMB · en reposo</span><b>${fmtNum(r.tmb)} kcal</b></div>
-      <div class="nutri-linea"><span>Actividad física (NEAT + ejercicio)</span><b>${fmtNum(r.actividad)} kcal</b></div>
+      <div class="nutri-linea"><span>Actividad física (movimiento diario + ejercicio)</span><b>${fmtNum(r.actividad)} kcal</b></div>
       ${r.ejercicioCalculado ? `<div class="nutri-linea"><span>　↳ ejercicio declarado</span><b>${fmtNum(r.ejercicio)} kcal</b></div>
-      <div class="nutri-linea"><span>　↳ NEAT</span><b>${fmtNum(r.neat)} kcal</b></div>` : ''}
+      <div class="nutri-linea"><span>　↳ Movimiento diario sin entrenar</span><b>${fmtNum(r.neat)} kcal</b></div>` : ''}
       <div class="nutri-linea"><span>TEF · efecto térmico de los alimentos</span><b>${fmtNum(r.tef)} kcal</b></div>
-      <div class="nutri-linea destacada"><span>TDEE · gasto total</span><b>${fmtNum(r.tdee)} kcal</b></div>
-      <div class="nutri-linea"><span>Mantenimiento (= TDEE)</span><b>${fmtNum(r.mantenimiento)} kcal</b></div>
+      <div class="nutri-linea destacada"><span>Gasto total diario</span><b>${fmtNum(r.tdee)} kcal</b></div>
+      <div class="nutri-linea"><span>Mantenimiento (gasto total diario)</span><b>${fmtNum(r.mantenimiento)} kcal</b></div>
       <div class="nutri-linea"><span>Objetivo que usa DanTal (${esc(m.modo)})</span><b>${fmtNum(r.kcal)} kcal</b></div>
       <div class="nutri-linea"><span>${tipoAjuste} sobre el gasto</span><b>${signo}${fmtNum(Math.abs(r.ajuste))} kcal · ${Math.round(Math.abs(r.ajuste) / r.tdee * 100)} %</b></div>
       ${avisosHTML(r.avisos)}
     </div>
-    ${formulaHTML(r.formulas, { tmb: 'TMB', tdee: 'TDEE', tef: 'TEF', neat: 'NEAT', ejercicio: 'Ejercicio' })}`;
+    ${formulaHTML(r.formulas, { tmb: 'Gasto en reposo', tdee: 'Gasto total diario', tef: 'Energía al digerir', neat: 'Movimiento diario sin entrenar', ejercicio: 'Ejercicio' })}`;
 }
 
 function actualizarCalcNutricion() {
@@ -5980,7 +6181,7 @@ function actualizarCalcNutricion() {
       <div class="nutri-linea"><span>Hidratación orientativa</span><b>${r.aguaMl != null ? `${(r.aguaMl / 1000).toFixed(2)} L` : '—'}</b></div>
       <div class="nutri-linea"><span>Proteína por kg</span><b>${r.protPorKg != null ? `${r.protPorKg} g/kg` : '—'}</b></div>
       <p class="tenue">${r.coherente
-      ? 'Las calorías de los macronutrientes cuadran con el objetivo; los gramos se muestran redondeados.'
+      ? 'Las calorías de los proteína, hidratos y grasa cuadran con el objetivo; los gramos se muestran redondeados.'
       : 'El reparto no cuadra: baja la proteína o el porcentaje de grasa.'}</p>
       ${avisosHTML(r.avisos)}
     </div>
@@ -5996,13 +6197,13 @@ function actualizarCalcFuerza() {
     formula, rmReal: $('#calcFreal')?.value,
   });
   if (!r.ok) {
-    cont.innerHTML = `<div class="tarjeta"><p class="tenue">Introduce carga y repeticiones para estimar el 1RM.</p>${avisosHTML(r.avisos)}</div>`;
+    cont.innerHTML = `<div class="tarjeta"><p class="tenue">Introduce carga y repeticiones para estimar tu peso máximo en una repetición (1RM).</p>${avisosHTML(r.avisos)}</div>`;
     $('#calcInvRes').innerHTML = '';
     $('#rmTabla')?.remove();
     return;
   }
   const cargas = cargasPorPorcentaje(r.principal);
-  const etiqueta = r.esEstimacion ? `1RM estimado · ${formula === 'brzycki' ? 'Brzycki' : 'Epley'}` : '1RM medido · referencia real';
+  const etiqueta = r.esEstimacion ? `peso máximo estimado · ${formula === 'brzycki' ? 'Brzycki' : 'Epley'}` : 'Peso máximo medido · referencia real';
   cont.innerHTML = `
     <div class="tiles cuatro">
       ${tile('🏋️', `${fmtDec(r.principal)} kg`, etiqueta, 'naranja')}
@@ -6011,8 +6212,8 @@ function actualizarCalcFuerza() {
       ${tile('🎯', r.fiabilidad, 'fiabilidad de la serie', 'verde')}
     </div>
     <div class="tarjeta">
-      <h2>📊 Cargas por porcentaje del 1RM</h2>
-      <table class="tabla-pct"><tr><th>%</th><th>Carga</th><th>Reps aprox.</th></tr>${cargas.filas.map(f => {
+      <h2>📊 Cargas según tu peso máximo (1RM)</h2>
+      <table class="tabla-pct"><tr><th>%</th><th>Carga</th><th>Repeticiones aprox.</th></tr>${cargas.filas.map(f => {
     const inv = repsEstimadas(r.principal, f.kg, formula);
     return `<tr><td>${f.pct} %</td><td><b>${fmtDec(f.kg)} kg</b></td><td>${inv.ok ? inv.reps : '—'}</td></tr>`;
   }).join('')}</table>
@@ -6032,7 +6233,7 @@ function actualizarCalcFuerza() {
   }));
   const vol = volumenEntrenamiento(filas);
   $('#calcVolRes').innerHTML = vol.ok
-    ? `<div class="nutri-linea"><span>Volumen total (series × reps × kg)</span><b>${fmtNum(vol.volumen)} kg</b></div>
+    ? `<div class="nutri-linea"><span>Volumen total (series × repeticiones × kg)</span><b>${fmtNum(vol.volumen)} kg</b></div>
        <div class="nutri-linea"><span>Series contabilizadas</span><b>${vol.series}</b></div>${avisosHTML(vol.avisos)}`
     : `<p class="tenue">${vol.avisos.map(esc).join(' ')}</p>`;
 }
@@ -6051,13 +6252,13 @@ function historialDetalle(i) {
         ${tile('📦', fmtNum(volumenSesion(h)), 'kg movidos', 'verde')}
         ${tile(h.valoracion ? VALORACION[h.valoracion].split(' ')[0] : '—', h.valoracion ? VALORACION[h.valoracion].split(' ')[1] : '—', 'sensación', 'naranja')}
       </div>
-      ${prs.length ? `<div class="tarjeta records"><h2>🏆 Nuevos récords</h2>${prs.map(p => `<p><b>${esc(nombreEj(p.id))}</b>: ${p.antes} → ${p.ahora}${p.kg ? ' kg' : ' reps'}</p>`).join('')}</div>` : ''}
+      ${prs.length ? `<div class="tarjeta records"><h2>🏆 Nuevos récords</h2>${prs.map(p => `<p><b>${esc(nombreEj(p.id))}</b>: ${p.antes} → ${p.ahora}${p.kg ? ' kg' : ' repeticiones'}</p>`).join('')}</div>` : ''}
       ${h.ejercicios.map(e => {
         const m = mejorSerie(e.series);
         return `<div class="tarjeta">
           <div class="fila"><a class="enlace fuerte" href="#ejercicio/${e.id}">${esc(nombreEj(e.id))}</a>${prs.some(p => p.id === e.id) ? '<span class="chip-mini oro">récord</span>' : ''}</div>
-          <div class="series-chips">${e.series.map((s, k) => `<span class="${s.drop ? 'drop' : ''}"><small>${s.drop ? 'drop' : k + 1}</small>${s.kg ? `${s.kg} kg × ${s.reps}` : `${s.reps}`}</span>`).join('')}</div>
-          ${m?.rm ? `<p class="tenue">1RM estimado: <b>${m.rm} kg</b></p>` : ''}
+          <div class="series-chips">${e.series.map((s, k) => `<span class="${s.drop ? 'bajada' : ''}"><small>${s.drop ? 'bajada' : k + 1}</small>${s.kg ? `${s.kg} kg × ${s.reps}` : `${s.reps}`}</span>`).join('')}</div>
+          ${m?.rm ? `<p class="tenue">peso máximo estimado: <b>${m.rm} kg</b></p>` : ''}
         </div>`;
       }).join('')}
       <div class="botones"><button class="btn sec" data-a="pdfHist" data-i="${i}">📄 Resumen PDF</button>
@@ -6093,7 +6294,7 @@ function dibujarGrafica() {
   const id = ui.ejSel;
   const puntos = datosEjercicio(id);
   if (!puntos.length) { cont.innerHTML = '<p class="tenue">Sin datos.</p>'; return; }
-  const unidad = puntos.some(p => p.m.kg) ? 'kg (1RM est.)' : porId[id]?.tipo === 'tiempo' ? 's' : 'reps';
+  const unidad = puntos.some(p => p.m.kg) ? 'kg (máx. est.)' : porId[id]?.tipo === 'tiempo' ? 's' : 'repeticiones';
   cont.innerHTML = evolucionFuerza(puntos, { unidad, nombre: nombreEj(id) });
 }
 
@@ -6214,6 +6415,7 @@ function ejercicioDetalle(id) {
           <span class="badge">🧰 ${equipoTxt(e)}</span>${e.compuesto ? '<span class="badge">Multiarticular</span>' : '<span class="badge">Aislamiento</span>'}${e.propio ? '<span class="badge">🧩 Propio</span>' : ''}</div>
         ${tecnicaChips(e).length ? `<div class="badges centro-flex tecnica-chips" aria-label="Técnica: ${esc(tecnicaChips(e).join(', '))}">${tecnicaChips(e).map(c => `<span class="badge tecnica-chip">${esc(c)}</span>`).join('')}</div>` : ''}
       </div>
+      ${accesoCoachHTML(`¿Cómo se hace ${e.nombre} y cuánto peso pongo?`, `Sobre ${e.nombre}, sin perder la ficha`)}
       ${technogymHTML(e)}
       ${tecnicaHTML(e)}
       ${videoHTML(e)}
@@ -6255,7 +6457,7 @@ function formEjercicio(e = null, nuevo = true) {
     <fieldset><legend>Máquina (opcional)</legend>
       <p class="tenue">Si lo haces en una máquina concreta, guarda sus datos para verlos en la ficha con su ilustración.</p>
       <div class="nutri-grid">
-        <label class="campo">Máquina<input type="search" name="maquinaCustom" value="${esc(p.maquinaCustom || '')}" placeholder="Leg Press" maxlength="40"></label>
+        <label class="campo">Máquina<input type="search" name="maquinaCustom" value="${esc(p.maquinaCustom || '')}" placeholder="Prensa de piernas" maxlength="40"></label>
         <label class="campo">Línea<input type="search" name="lineaCustom" value="${esc(p.lineaCustom || '')}" placeholder="Selection 900" maxlength="40"></label>
       </div>
       <label class="campo">Músculo principal (texto)<input type="search" name="musculoCustom" value="${esc(p.musculoCustom || '')}" placeholder="Cuádriceps y glúteos" maxlength="60"></label>
@@ -6331,13 +6533,13 @@ function ajustes() {
         celda('ajustes/admin/ejercicios', ICONO_ENTRENA, 'Ejercicios globales', 'Catálogo que ven todas las cuentas', 'azul', (ui.catalogos.ejercicio || []).length || '') +
         celda('ajustes/admin/alimentos', ICONO_NUTRE, 'Alimentos globales', 'Catálogo de nutrición de la app', 'verde', (ui.catalogos.alimento || []).length || '') +
         celda('ajustes/admin/rutinas', ICONO_CALENDARIO, 'Rutinas globales', 'Sesiones que cualquier usuario puede copiar', 'violeta', (ui.catalogos.rutina || []).length || '') +
-        celda('ajustes/admin/usuarios', ICONO_PERSONA, 'Usuarios cloud', 'Edita cuentas y accesos desde el servidor', 'naranja', (perfilesNube || []).length || '') +
-        celda('ajustes/beta', ICONO_OBJETIVO, 'Beta testers', 'Reparte y gestiona los accesos de prueba', 'violeta', '') +
+        celda('ajustes/admin/usuarios', ICONO_PERSONA, 'Usuarios en la nube', 'Edita cuentas y accesos desde el servidor', 'naranja', (perfilesNube || []).length || '') +
+        celda('ajustes/beta', ICONO_OBJETIVO, 'Personas de prueba', 'Reparte y gestiona los accesos de prueba', 'violeta', '') +
         celda('ajustes/contenidos', ICONO_ESTRELLA, 'Contenidos de la app', 'Publica avisos para todas las cuentas', 'verde', ui.contenidos.length || ''), 'grupo-admin') : '')
     : (soyDueno() || (!hayDueno() && !esBeta(usuarioActual())) ? grupo('Administración',
         soyDueno()
           ? celda('ajustes/incidencias', ICONO_LISTA, 'Ideas e incidencias', 'Lo que envían los usuarios de este dispositivo', 'rojo', contarNuevas() ? `${contarNuevas()} sin leer` : '') +
-            celda('ajustes/beta', ICONO_OBJETIVO, 'Beta testers', 'Reparte códigos de invitación con duración', 'violeta', usuarios.lista.filter(esBeta).length || '')
+            celda('ajustes/beta', ICONO_OBJETIVO, 'Personas de prueba', 'Reparte códigos de invitación con duración', 'violeta', usuarios.lista.filter(esBeta).length || '')
           : celda('ajustes/incidencias', ICONO_ESCUDO, 'Activar el modo dueño', 'Marca esta cuenta como administradora de la app', 'rojo'), 'grupo-admin') : '');
   return pagina({
     titulo: 'Perfil', sub: 'Tu objetivo, tus conexiones y tus datos',
@@ -6352,7 +6554,8 @@ function ajustes() {
         (modoNube() ? '' : celda('usuarios', ICONO_PERSONA, 'Usuarios de este dispositivo', `Activo: ${esc(usuarioActual().nombre)}`, 'azul', usuarios.lista.length)))}
       ${grupo('Conexiones',
         celda('ajustes/salud', ICONO_CORAZON, 'Datos de salud', 'Importar peso, medidas y actividad, o sincronizar una hoja', 'rojo') +
-        celda('ajustes/coach', ICONO_ESTRELLA, 'Coach IA', motorCoach().tipo === 'clave' ? 'IA real conectada' : motorCoach().tipo === 'servidor' ? 'IA de DanTal · incluida' : 'Motor local siempre activo', 'violeta', motorCoach().tipo === 'local' ? '' : 'IA'))}
+        celda('coach', ICONO_ESTRELLA, 'Preguntar a tu coach', 'Pregúntale lo que quieras: entrenamiento, nutrición y la app', 'violeta') +
+        celda('ajustes/coach', ICONO_AYUDA, 'Configuración de tu coach con IA', (motorCoach().tipo === 'clave' ? 'IA conectada' : motorCoach().tipo === 'servidor' ? 'IA de DanTal · incluida' : 'Respuesta sin conexión siempre activa') + ' · clave y vía de respuesta, no es la conversación', 'violeta', motorCoach().tipo === 'local' ? '' : 'IA'))}
       ${grupo('Apariencia',
         `<div class="celda tema-celda"><span class="ic azul">${ICONO_TEMA}</span><span class="celda-t"><b>Tema</b><small>Claro, oscuro o el de tu móvil</small></span>
           <span class="selector-tema" role="group" aria-label="Tema de la aplicación">${[['claro', 'Claro'], ['oscuro', 'Oscuro'], ['sistema', 'Sistema']].map(([v, t]) =>
@@ -6369,7 +6572,7 @@ function ajustes() {
       ${grupo('Datos y privacidad',
         celda('ajustes/datos', ICONO_DATOS, 'Tus datos', 'Copia de seguridad, CSV y borrado', 'azul',
           (modoNube() && usuarioNube()?.id && conflictoNubeDe(usuarioNube().id)) ? '⚠️ conflicto' : '') +
-        celda('ajustes/privacidad', ICONO_ESCUDO, 'Privacidad y RGPD', 'Política, consentimiento y borrado de cuenta', 'verde', consentimiento(estado)?.aceptado ? 'Aceptada' : 'Pendiente') +
+        celda('ajustes/privacidad', ICONO_ESCUDO, 'Privacidad y protección de datos (RGPD)', 'Política, consentimiento y borrado de cuenta', 'verde', consentimiento(estado)?.aceptado ? 'Aceptada' : 'Pendiente') +
         (modoNube() ? '' : celda('ajustes/seguridad', ICONO_ESCUDO, 'Seguridad', estado.seguridad?.activa ? 'Bloqueo activo con contraseña' : 'Protege la app con una contraseña', 'violeta')))}
       ${grupo('Ayuda',
         celda('ajustes/avisos', ICONO_CAMPANA, 'Avisos', 'Respuestas a tus ideas y problemas', 'rojo', avisosSinLeer() ? `${avisosSinLeer()} sin leer` : '') +
@@ -6440,7 +6643,7 @@ function ajDatos() {
         <button class="celda" data-a="syncNube"><span class="ic azul">☁️</span><span class="celda-t"><b>Sincronizar ahora</b><small>Sube y baja tus datos de tu cuenta cuando quieras</small></span></button>
         <p class="tenue">Tus entrenamientos se guardan en este dispositivo y se copian a tu cuenta para tenerlos en cualquier móvil. Si otro dispositivo cambió lo mismo, te avisará antes de sobrescribir nada. Las fotos de progreso se quedan en este dispositivo.</p>`) : ''}
       ${grupo('Copia de seguridad', `
-        <button class="celda" data-a="exportar"><span class="ic azul">⬇️</span><span class="celda-t"><b>Exportar copia</b><small>Archivo JSON con todo: perfil, programa e historial</small></span></button>
+        <button class="celda" data-a="exportar"><span class="ic azul">⬇️</span><span class="celda-t"><b>Exportar copia</b><small>Archivo de copia de DanTal con todo: perfil, programa e historial</small></span></button>
         <label class="celda"><span class="ic verde">⬆️</span><span class="celda-t"><b>Importar copia</b><small>Recupera los datos desde un archivo exportado</small></span><input type="file" accept="application/json" data-a="importar" hidden></label>
         <button class="celda" data-a="csv"><span class="ic violeta">📊</span><span class="celda-t"><b>Exportar historial (CSV)</b><small>Para abrirlo en Excel o Google Sheets</small></span></button>`)}
       ${grupo('Datos de salud', celda('ajustes/salud', '❤️', 'Datos de salud', 'Importar peso, medidas y actividad, o sincronizar una hoja', 'rojo'))}
@@ -6478,19 +6681,19 @@ function sincronizarRegistroNubeUI() {
       : cargando
         ? `<p class="tenue">Comprobando disponibilidad de registro…</p>`
         : cerrado
-          ? `<p class="tenue">El registro normal está cerrado. Puedes crear cuenta solo con un <b>código beta válido</b>.</p>`
+          ? `<p class="tenue">El registro normal está cerrado. Puedes crear cuenta solo con un <b>código de invitación válido</b>.</p>`
           : `<p class="tenue">El registro normal está abierto.</p>`;
   }
 
   const intro = document.getElementById('registroIntro');
   if (intro) intro.textContent = cerrado
-    ? 'Crea tu cuenta beta con el código que te ha facilitado el propietario.'
-    : 'Crea tu cuenta para entrar. Si tienes un código beta, también puedes usarlo aquí.';
+    ? 'Crea tu cuenta de prueba con el código que te ha facilitado el propietario.'
+    : 'Crea tu cuenta para entrar. Si tienes un código de invitación, también puedes usarlo aquí.';
 
   const betaLabel = document.getElementById('labelCodigoBetaRegistro');
   const betaInput = form.querySelector('[name="codigoBeta"]');
   if (betaLabel) {
-    betaLabel.textContent = cerrado ? 'Código beta' : `Código beta ${abierto ? '(opcional)' : ''}`;
+    betaLabel.textContent = cerrado ? 'Código de invitación' : `Código de invitación ${abierto ? '(opcional)' : ''}`;
   }
   if (betaInput) {
     // Móvil: mantener editable durante carga/error para no cerrar teclado ni perder foco.
@@ -6508,8 +6711,8 @@ function sincronizarRegistroNubeUI() {
 
   const submit = document.getElementById('btnRegistroNube');
   if (submit && !enviandoRegistroNube) {
-    submit.disabled = bloqueoEnvio || !form.querySelector('[name="aceptaPolitica"]')?.checked;
-    submit.textContent = cerrado ? 'Crear cuenta beta' : 'Crear cuenta';
+    submit.disabled = bloqueoEnvio || !form.querySelector('[name="aceptaPolitica"]')?.checked || !form.querySelector('[name="declaraMayorEdad"]')?.checked;
+    submit.textContent = cerrado ? 'Crear cuenta de prueba' : 'Crear cuenta';
   }
   return true;
 }
@@ -6557,12 +6760,12 @@ async function cargarPerfilesNube(forzar = false) {
 
 // Texto del estado beta de una cuenta del servidor.
 function estadoBetaNube(p) {
-  if (!p.beta) return 'Sin acceso beta';
-  if (!p.beta_expira) return 'Beta activa · sin límite';
+  if (!p.beta) return 'Sin acceso de prueba';
+  if (!p.beta_expira) return 'Acceso de prueba activo · sin límite';
   const d = diasRestantes(p.beta_expira, hoy());
-  if (d < 0) return `Beta caducada el ${fmtDia(p.beta_expira)}`;
-  if (d === 0) return 'Beta · termina hoy';
-  return `Beta activa · hasta el ${fmtDia(p.beta_expira)}`;
+  if (d < 0) return `Acceso de prueba caducado el ${fmtDia(p.beta_expira)}`;
+  if (d === 0) return 'Acceso de prueba · termina hoy';
+  return `Acceso de prueba activo · hasta el ${fmtDia(p.beta_expira)}`;
 }
 
 function filaCuentaNube(p) {
@@ -6586,11 +6789,11 @@ function ajBetaNube() {
   const cargando = perfilesNubeEstado === 'cargando';
   const codigoUnaVez = ui.codigoBetaUnaVez;
   return pagina({
-    titulo: 'Beta testers', padre: 'ajustes', sub: 'Reparte códigos y gestiona los accesos desde el servidor',
+    titulo: 'Personas de prueba', padre: 'ajustes', sub: 'Reparte códigos y gestiona los accesos desde el servidor',
     cuerpo: `
       <div class="tarjeta">
         <h2>🎟️ Crear un código</h2>
-        <p class="tenue">El código se genera en el servidor. Es aleatorio, de un solo uso y con caducidad. <b>Se muestra solo una vez</b>: cópialo y envíalo al tester.</p>
+        <p class="tenue">El código se genera en el servidor. Es aleatorio, de un solo uso y con caducidad. <b>Se muestra solo una vez</b>: cópialo y envíalo al persona de prueba.</p>
         <div class="chips">
           ${DIAS_BETA_OPCIONES.map(([d, t]) => `<button class="chip" data-a="betaGenerar" data-d="${d}">${t}</button>`).join('')}
         </div>
@@ -6610,7 +6813,7 @@ function ajBetaNube() {
       <div class="tarjeta">
         <h2>🚪 Registro normal</h2>
         <p class="tenue">Controla si cualquier persona puede crear una cuenta normal. El backend es la autoridad; la interfaz solo refleja el estado real.</p>
-        <p><b>Estado:</b> ${estadoRegistro.cargando ? 'Comprobando…' : (!estadoRegistro.ok ? `Error: ${esc(estadoRegistro.error || 'No se pudo comprobar el estado')}` : estadoRegistro.abierto ? 'Abierto' : 'Cerrado (solo beta)')}</p>
+        <p><b>Estado:</b> ${estadoRegistro.cargando ? 'Comprobando…' : (!estadoRegistro.ok ? `Error: ${esc(estadoRegistro.error || 'No se pudo comprobar el estado')}` : estadoRegistro.abierto ? 'Abierto' : 'Cerrado (solo con invitación)')}</p>
         <div class="botones">
           <button class="btn sec" data-a="registroEstadoRecargar">🔄 Recargar estado</button>
           ${estadoRegistro.ok ? (estadoRegistro.abierto
@@ -6625,7 +6828,7 @@ function ajBetaNube() {
         <div class="botones"><button class="btn sec" data-a="betaRecargar">🔄 ${cargando ? 'Cargando…' : 'Recargar'}</button></div>
       </div>
       ${cuentas.length ? grupo('Todas las cuentas', cuentas.map(filaCuentaNube).join('')) : ''}
-      <p class="tenue">Toca una cuenta para darle, ampliarle o quitarle el acceso beta. Los cambios se guardan en el servidor y llegan al tester al abrir la app.</p>
+      <p class="tenue">Toca una cuenta para darle, ampliarle o quitarle el acceso de prueba. Los cambios se guardan en el servidor y llegan al persona de prueba al abrir la app.</p>
     `,
   });
 }
@@ -6645,11 +6848,11 @@ function modalBetaCuenta(id) {
       </div>
       <label class="campo">Días personalizados
         <span class="fila"><input type="number" name="betaNubeDias" min="1" max="3650" placeholder="Por ejemplo: 45" class="hora"><button class="btn sec" data-a="betaNubeDarCustom" data-id="${esc(p.id)}">Dar</button></span></label>
-      ${p.beta ? `<div class="botones"><button class="btn rojo" data-a="betaNubeQuitar" data-id="${esc(p.id)}">Quitar acceso beta</button></div>` : ''}`}
+      ${p.beta ? `<div class="botones"><button class="btn rojo" data-a="betaNubeQuitar" data-id="${esc(p.id)}">Quitar acceso de prueba</button></div>` : ''}`}
   `);
 }
 
-// Da o amplía el acceso beta de una cuenta (en el servidor).
+// Da o amplía el acceso de prueba de una cuenta (en el servidor).
 async function fijarBetaNube(id, dias) {
   const p = (perfilesNube || []).find(x => x.id === id) || {};
   const base = p.beta_expira && !estaCaducada(p.beta_expira, hoy()) ? p.beta_expira : hoy();
@@ -6662,17 +6865,17 @@ async function fijarBetaNube(id, dias) {
       beta_etiqueta: dias > 0 ? etiquetaDuracion(dias) : 'Sin límite',
     });
     cerrarModal();
-    toast(dias > 0 ? `Acceso beta hasta el ${fmtDia(expira)} 🎟️` : 'Acceso beta sin límite 🎟️');
+    toast(dias > 0 ? `Acceso de prueba hasta el ${fmtDia(expira)} 🎟️` : 'Acceso de prueba sin límite 🎟️');
     await cargarPerfilesNube(true);
   } catch (e) { toast(traducirErrorNube(e.message)); }
 }
 
-// Quita el acceso beta de una cuenta (en el servidor).
+// Quita el acceso de prueba de una cuenta (en el servidor).
 async function quitarBetaNube(id) {
   try {
     await actualizarPerfilNube(id, { beta: false, beta_inicio: null, beta_expira: null, beta_etiqueta: null });
     cerrarModal();
-    toast('Acceso beta retirado');
+    toast('Acceso de prueba retirado');
     await cargarPerfilesNube(true);
   } catch (e) { toast(traducirErrorNube(e.message)); }
 }
@@ -6744,7 +6947,7 @@ function ajAdmin(seccion = 'ejercicios') {
   if (!modoNube()) {
     return pagina({
       titulo: 'Administración', padre: 'ajustes',
-      cuerpo: vacioMsg('☁️', 'Necesitas una cuenta cloud', 'El panel de administración guarda los cambios en el servidor. Entra con la cuenta del dueño para usarlo.'),
+      cuerpo: vacioMsg('☁️', 'Necesitas una cuenta en la nube', 'El panel de administración guarda los cambios en el servidor. Entra con la cuenta del dueño para usarlo.'),
     });
   }
   const tab = ADMIN_TABS.some(t => t[0] === seccion) ? seccion : 'ejercicios';
@@ -6831,7 +7034,7 @@ function adminAlimentos() {
   const a = ed?.datos || {};
   const lista = ui.catalogos.alimento || [];
   const num = (v, d) => esc(v ?? d);
-  return adminCabecera('🥗 Alimentos globales', 'Macros por cada 100 g. Se suman al diario, al menú semanal y al informe de nutrición de todas las cuentas.')
+  return adminCabecera('🥗 Alimentos globales', 'Proteína, hidratos y grasa por cada 100 g. Se suman al diario, al menú semanal y al informe de nutrición de todas las cuentas.')
     + `<form id="formAdminAlimento" class="tarjeta">
         <input type="hidden" name="codigo" value="${esc(ed?.id || '')}">
         <label class="campo">Identificador<input type="text" name="idTexto" pattern="[a-z0-9\\-]+" maxlength="40" value="${esc(ed?.id || '')}" ${ed ? 'readonly' : ''} required placeholder="ej. yogur-soja"></label>
@@ -6886,7 +7089,7 @@ function adminRutinas() {
   return adminCabecera('📋 Rutinas globales', 'Prepara sesiones para que cualquier usuario pueda copiarlas en «Mis sesiones». No sustituyen a su programa: las elige cada uno.')
     + `<form id="formAdminRutina" class="tarjeta">
         <input type="hidden" name="codigo" value="${esc(ed?.id || '')}">
-        <label class="campo">Identificador<input type="text" name="idTexto" pattern="[a-z0-9\\-]+" maxlength="40" value="${esc(ed?.id || '')}" ${ed ? 'readonly' : ''} required placeholder="ej. fullbody-inicial"></label>
+        <label class="campo">Identificador<input type="text" name="idTexto" pattern="[a-z0-9\\-]+" maxlength="40" value="${esc(ed?.id || '')}" ${ed ? 'readonly' : ''} required placeholder="ej. cuerpo-completo-inicial"></label>
         <label class="campo">Nombre<input type="text" name="nombre" maxlength="50" value="${esc(r.nombre || '')}" required></label>
         <label class="campo">Descripción<textarea name="desc" rows="2" maxlength="200" placeholder="Para quién es y qué trabaja">${esc(r.desc || '')}</textarea></label>
         <fieldset><legend>Ejercicios de la sesión</legend>
@@ -6925,7 +7128,7 @@ function filaAdminUsuario(p) {
 
 function adminUsuarios() {
   const cuentas = perfilesNube || [];
-  return adminCabecera('👥 Usuarios cloud', 'Edita nombre, avatar, permisos, plan y acceso beta de cualquier cuenta. Borrar una cuenta elimina también sus datos y su acceso.', false, false)
+  return adminCabecera('👥 Usuarios en la nube', 'Edita nombre, avatar, permisos, plan y acceso de prueba de cualquier cuenta. Borrar una cuenta elimina también sus datos y su acceso.', false, false)
     + `<div class="tarjeta">
         <h2>Cuentas (${cuentas.length})</h2>
         <p class="tenue">${perfilesNubeEstado === 'cargando' ? 'Cargando…' : perfilesNubeError ? esc(perfilesNubeError) : 'Los cambios se guardan en el servidor y llegan al usuario al abrir la app.'}</p>
@@ -6973,18 +7176,18 @@ function rutinaCopiar(id) {
 function ajBeta() {
   if (!soyDueno()) {
     return pagina({
-      titulo: 'Beta testers', padre: 'ajustes',
-      cuerpo: vacioMsg('🔒', 'Sección privada', 'Solo la cuenta marcada como administradora puede repartir códigos beta.'),
+      titulo: 'Personas de prueba', padre: 'ajustes',
+      cuerpo: vacioMsg('🔒', 'Sección privada', 'Solo la cuenta marcada como administradora puede repartir códigos de invitación.'),
     });
   }
   if (modoNube()) return ajBetaNube();
   const codigos = estado.beta?.codigos || [];
   const betas = usuarios.lista.filter(esBeta);
   return pagina({
-    titulo: 'Beta testers', padre: 'ajustes', sub: 'Códigos de invitación validados en el servidor',
+    titulo: 'Personas de prueba', padre: 'ajustes', sub: 'Códigos de invitación validados en el servidor',
     cuerpo: `
       <div class="tarjeta">
-        <h2>🎟️ Códigos beta en la nube</h2>
+        <h2>🎟️ Códigos de invitación en la nube</h2>
         <p class="tenue">Los códigos locales ya no se generan ni se canjean en el dispositivo. Entra con tu cuenta en la nube para crear códigos que valida el servidor. Quien ya tenía la beta local activada la conserva hasta su fecha de fin.</p>
       </div>
       ${codigos.length ? grupo('Códigos creados', codigos.map(c => `
@@ -6994,15 +7197,15 @@ function ajBeta() {
           <button class="icono peq" data-a="betaCopiar" data-codigo="${esc(c.codigo)}" title="Copiar" aria-label="Copiar código">📋</button>
           <button class="icono peq" data-a="betaBorrar" data-codigo="${esc(c.codigo)}" title="Borrar" aria-label="Borrar código">🗑️</button>
         </div>`).join('')) : ''}
-      ${grupo(modoNube() ? 'Cuentas beta' : 'Cuentas beta en este dispositivo', betas.length ? betas.map(u => `
+      ${grupo(modoNube() ? 'Cuentas de prueba' : 'Cuentas de prueba en este dispositivo', betas.length ? betas.map(u => `
         <a class="celda" href="#usuario/${u.id}">
           ${avatarHTML(u)}
           <span class="celda-t"><b>${esc(u.nombre)}</b><small>${esc(textoBeta(u))}</small></span>
           <span class="chev">›</span>
-        </a>`).join('') : `<p class="tenue centro">${modoNube() ? 'Aquí aparecerán las cuentas beta que hayan entrado en este dispositivo.' : 'Todavía no hay cuentas beta aquí. Cada tester canjea su código en su propio móvil y crea allí su cuenta.'}</p>`)}
+        </a>`).join('') : `<p class="tenue centro">${modoNube() ? 'Aquí aparecerán las cuentas de prueba que hayan entrado en este dispositivo.' : 'Todavía no hay cuentas de prueba aquí. Cada persona de prueba canjea su código en su propio móvil y crea allí su cuenta.'}</p>`)}
       <p class="tenue">${modoNube()
-        ? 'El acceso beta se guarda en la cuenta de cada tester, en el servidor. Al terminar su tiempo, la cuenta se bloquea sola y sus datos se conservan.'
-        : 'Las cuentas beta viven en el dispositivo de cada persona: aquí solo verás las que se hayan canjeado en este. Al terminar su tiempo, la cuenta se bloquea sola y sus datos se conservan.'}</p>
+        ? 'El acceso de prueba se guarda en la cuenta de cada persona de prueba, en el servidor. Al terminar su tiempo, la cuenta se bloquea sola y sus datos se conservan.'
+        : 'Las cuentas de prueba viven en el dispositivo de cada persona: aquí solo verás las que se hayan canjeado en este. Al terminar su tiempo, la cuenta se bloquea sola y sus datos se conservan.'}</p>
     `,
   });
 }
@@ -7028,7 +7231,7 @@ function ajAcerca() {
       <div class="tarjeta"><h2>🍎 Nutrición</h2>
         <p>Registra lo que comes y bebes en el diario. DanTal calcula tus objetivos con la fórmula de Mifflin-St Jeor y te avisa de lo que te falta, separando siempre los datos reales de las estimaciones.</p></div>
       <div class="tarjeta"><h2>🔒 Seguridad</h2>
-        <p>Puedes proteger la app con una contraseña que se guarda cifrada (SHA-256 con salt) en este dispositivo. Si la olvidas, tienes tres formas de recuperar el acceso: la pregunta de seguridad, un código por correo o el código maestro.</p></div>
+        <p>Puedes proteger la app con una contraseña que se guarda cifrada (cifrada) en este dispositivo. Si la olvidas, tienes tres formas de recuperar el acceso: la pregunta de seguridad, un código por correo o el código maestro.</p></div>
       <div class="tarjeta"><h2>🎨 Iconos</h2>
         <p>Los iconos de los avatares y de la interfaz son del set <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a> (licencia ISC).</p></div>
       <div class="tarjeta"><h2>🖼️ Ilustraciones de ejercicios</h2>
@@ -7040,7 +7243,7 @@ function ajAcerca() {
         <h2>📦 Versión y actualizaciones</h2>
         <div class="fila" style="gap:12px; flex-wrap:wrap; align-items:center;">
           <div><b>App instalada:</b> ${APP_VERSION}</div>
-          <div><b>Service Worker:</b> ${swVer}</div>
+          <div><b>Versión interna:</b> ${swVer}</div>
           ${hayAct ? `
             <div style="color:var(--acento);"><b>Disponible:</b> ${verDisp} (SW ${swDisp || '?'})${obligatoria ? ' ⚠ Obligatoria' : ''}</div>
             <button class="btn" data-a="actualizarApp">Actualizar ahora</button>
@@ -7072,7 +7275,7 @@ function ajVersiones() {
         <h2>📋 Versión instalada</h2>
         <div class="fila" style="gap:12px; flex-wrap:wrap; align-items:center;">
           <div><b>App:</b> ${instalada}</div>
-          <div><b>Service Worker:</b> ${VERSIONES.swInstalada || 'desconocida'}</div>
+          <div><b>Versión interna:</b> ${VERSIONES.swInstalada || 'desconocida'}</div>
           <div><b>Última comprobación:</b> ${VERSIONES.ultimaComprobacion ? formatearFechaHora(VERSIONES.ultimaComprobacion) : 'nunca'}</div>
         </div>
         ${hayActualizacionDisponible() ? `
@@ -7106,7 +7309,7 @@ function ajVersiones() {
             </ul>
           </div>
         `).join('')}
-        ${cambios.length === 0 ? '' : '<p class="tenue">Las versiones anteriores a 2.26 se documentan en el historial de commits del repositorio.</p>'}
+        ${cambios.length === 0 ? '' : '<p class="tenue">Las versiones anteriores a 2.26 se documentan en el historial de cambios guardados.</p>'}
       </div>
 
       <p class="tenue centro">${MARCA.nombre} · versión ${APP_VERSION}</p>
@@ -7125,14 +7328,14 @@ function ajSalud() {
         <h2>📥 Trae tus datos desde otra app</h2>
         <p>Exporta de <b>Google Fit</b>, <b>Health Connect</b>, tu reloj o cualquier app de salud un archivo <b>CSV</b> o <b>JSON</b>, y DanTal leerá el <b>peso</b>, la <b>grasa</b>, los <b>perímetros</b> y la <b>actividad diaria</b> (pasos, distancia y calorías) que encuentre.</p>
         <p class="tenue">Los días que ya tenías se completan sin borrar nada; los días nuevos se añaden. La actividad de un día se actualiza con el valor más reciente.</p>
-        <label class="btn" for="archivoSalud">📄 Elegir archivo CSV o JSON</label>
+        <label class="btn" for="archivoSalud">📄 Elegir archivo CSV (hoja de cálculo) o JSON (archivos de datos de otra aplicación)</label>
         <input id="archivoSalud" type="file" accept=".csv,text/csv,.json,application/json" data-a="importarSalud" hidden>
       </div>
       <div class="tarjeta">
         <h2>🔁 Sincronizar automáticamente</h2>
-        <p>Si prefieres no importar a mano, pega aquí la dirección de una <b>hoja de Google publicada como CSV</b> (o de cualquier archivo CSV/JSON en internet). DanTal la leerá sola y traerá los datos nuevos.</p>
+        <p>Si prefieres no importar a mano, pega aquí la dirección de una <b>hoja de Google publicada como CSV</b> (o de cualquier archivo CSV (hoja de cálculo)/JSON en internet). DanTal la leerá sola y traerá los datos nuevos.</p>
         <form id="formSaludFuente">
-          <label class="campo">Dirección (URL)<input type="url" name="url" value="${esc(estado.saludUrl || '')}" placeholder="https://docs.google.com/spreadsheets/d/e/…/pub?output=csv" inputmode="url" autocomplete="off"></label>
+          <label class="campo">Dirección web<input type="url" name="url" value="${esc(estado.saludUrl || '')}" placeholder="https://docs.google.com/spreadsheets/d/e/…/pub?output=csv" inputmode="url" autocomplete="off"></label>
           <div class="botones">
             <button class="btn" type="submit">Guardar dirección</button>
             ${estado.saludUrl ? '<button class="btn sec" type="button" data-a="syncSalud">🔄 Sincronizar ahora</button>' : ''}
@@ -7313,7 +7516,7 @@ function ajIncidencias() {
       </div>
       ${grupo('Acciones', `
         ${cuenta.nuevas ? `<button class="celda" data-a="incTodasLeidas"><span class="ic verde">👀</span><span class="celda-t"><b>Marcar todo como leído</b><small>${cuenta.nuevas} sin leer</small></span></button>` : ''}
-        <button class="celda" data-a="incExportar"><span class="ic azul">⬇️</span><span class="celda-t"><b>Exportar todo</b><small>Archivo JSON con las ideas y los problemas</small></span></button>
+        <button class="celda" data-a="incExportar"><span class="ic azul">⬇️</span><span class="celda-t"><b>Exportar todo</b><small>Archivo de copia de DanTal con las ideas y los problemas</small></span></button>
         ${cuenta.archivadas ? `<button class="celda peligro-c" data-a="incBorrarArchivadas"><span class="ic rojo">🗑️</span><span class="celda-t"><b>Borrar las archivadas</b><small>${cuenta.archivadas} archivadas</small></span></button>` : ''}`)}
     `,
   });
@@ -7389,10 +7592,11 @@ function ajAvisos() {
 // =====================================================================
 // Asistente: decide si un mensaje se resuelve solo o se escala
 // =====================================================================
-// Si el coach tiene IA conectada, le pregunto en qué caso encaja el mensaje.
+// Si tu entrenador tiene IA conectada, le pregunto en qué caso encaja el mensaje.
 // Es opcional: sin IA (o si falla) mandan las reglas locales.
 async function clasificarConIA(item) {
-  if (motorCoach().tipo === 'local') return null;
+  // Las incidencias solo salen a la IA con la finalidad autorizada.
+  if (motorCoach().tipo === 'local' || !finalidadAutorizada(estado, 'analitica_ia')) return null;
   try {
     const res = await chatear({ mensajes: [{ rol: 'usuario', texto: promptClasificar(item) }] });
     if (!res.ok) return null;
@@ -7592,13 +7796,13 @@ function traducirErrorNube(msg) {
   if (navigator.onLine === false) return 'Sin conexión. Tus datos locales siguen guardados en este dispositivo; vuelve a intentarlo cuando haya red.';
   const m = String(msg || '').toLowerCase();
   // Errores del registro controlado (Edge Function `registro` / `beta-canjear`).
-  if (m.includes('código beta') || m.includes('codigo beta')) {
-    if (m.includes('caducado')) return 'El código beta ha caducado. Pide uno nuevo al propietario.';
-    if (m.includes('utilizado')) return 'Ese código beta ya se ha utilizado. Pide uno nuevo al propietario.';
-    return 'El código beta no es válido. Revísalo o pide uno nuevo al propietario.';
+  if (m.includes('código de invitación') || m.includes('codigo beta')) {
+    if (m.includes('caducado')) return 'El código de invitación ha caducado. Pide uno nuevo al propietario.';
+    if (m.includes('utilizado')) return 'Ese código de invitación ya se ha utilizado. Pide uno nuevo al propietario.';
+    return 'El código de invitación no es válido. Revísalo o pide uno nuevo al propietario.';
   }
   if (m.includes('registro normal no está disponible') || m.includes('registro normal no esta disponible')) {
-    return 'El registro normal está cerrado. Para crear la cuenta necesitas un código beta válido.';
+    return 'El registro normal está cerrado. Para crear la cuenta necesitas un código de invitación válido.';
   }
   if (m.includes('invalid login')) return 'Correo o contraseña incorrectos.';
   if (m.includes('email not confirmed')) return 'Todavía no has confirmado tu correo. Revisa tu bandeja de entrada.';
@@ -7611,7 +7815,7 @@ function traducirErrorNube(msg) {
   return msg ? `No he podido completar la operación: ${msg}` : 'No he podido completar la operación. Inténtalo de nuevo.';
 }
 
-// Normaliza un código beta igual que la Edge Function `registro`: mayúsculas
+// Normaliza un código de invitación igual que la Edge Function `registro`: mayúsculas
 // y solo A-Z0-9. Así un campo con espacios o caracteres invisibles (zero-width)
 // se trata como vacío y nunca se envía como si fuera un código introducido.
 function normalizarCodigoBeta(valor) {
@@ -7727,7 +7931,7 @@ function claveDeArray(base, local, remoto) {
 }
 
 // ¿`base` es prefijo de `lista` elemento a elemento? Sirve para listas que solo
-// crecen (p. ej. el chat del coach) cuando no hay clave estable.
+// crecen (p. ej. el chat de tu entrenador) cuando no hay clave estable.
 const esPrefijo = (base, lista) => Array.isArray(lista) && lista.length >= base.length
   && base.every((v, i) => mismoJSON(v, lista[i]));
 
@@ -7933,6 +8137,9 @@ function planificarSincronizacion(uid, local, lectura, base) {
 
 function programarGuardadoNube() {
   if (!modoNube() || nubeSilencio || !haySesionNube() || !usuarioActual()?.nube) return;
+  // Sin aceptación vigente de la sincronización no se sube nada: ni al
+  // abrir la app ni por reintentos. Al re-aceptar se sincroniza entonces.
+  if (!finalidadAutorizada(estado, 'sincronizacion')) return;
   const uid = usuarioNube()?.id;
   if (!cuentaNubeActiva(uid)) return;
   const conflicto = conflictoNubeDe(uid);
@@ -7985,6 +8192,7 @@ async function enviarContenidoNube(uid, contenido) {
 // 'igual' | 'conflicto'.
 async function subirDatosNube() {
   if (!modoNube() || !haySesionNube() || !usuarioActual()?.nube) return 'sin-sesion';
+  if (!finalidadAutorizada(estado, 'sincronizacion')) return 'sin-consentimiento';
   const uid = usuarioNube()?.id;
   if (!uid) return 'sin-sesion';
   // Solo se sincroniza la cuenta que está activa en el dispositivo y con su
@@ -8195,6 +8403,7 @@ async function restaurarSesionNube() {
     }
     if (perfil) {
       adoptarPerfilNube(uid, perfil, usuarioNube());
+      aplicarAceptacionRegistro();
       desbloqueado = true;
       await sincronizarDatosNube();
       restaurarChatCoach();
@@ -8270,6 +8479,8 @@ async function cargarCatalogos() {
 // La asistencia con IA es una finalidad opcional separada: no va en esta casilla.
 function aceptaPoliticaHTML(nube) {
   return `<div class="acepta-politica">
+      <label><input type="checkbox" name="declaraMayorEdad" value="si" required>
+      <span>Declaro que tengo <b>18 años o más</b>. DanTal es solo para personas adultas.</span></label>
       <label><input type="checkbox" name="aceptaPolitica" value="si" required>
       <span>He leído y acepto la <b>política de privacidad</b> (versión ${esc(POLITICA.version)})${nube
         ? ', incluida la <b>sincronización en la nube</b> de mis datos de salud. Sin aceptarla no se puede crear la cuenta.'
@@ -8373,19 +8584,19 @@ function registroNube() {
     : cargando
       ? `<p class="tenue">Comprobando disponibilidad de registro…</p>`
       : cerrado
-        ? `<p class="tenue">El registro normal está cerrado. Puedes crear cuenta solo con un <b>código beta válido</b>.</p>`
+        ? `<p class="tenue">El registro normal está cerrado. Puedes crear cuenta solo con un <b>código de invitación válido</b>.</p>`
         : `<p class="tenue">El registro normal está abierto.</p>`;
   const bloqueoEnvio = !conocido || errorConsulta || cargando;
   return `<div class="login">
     ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
     <h1>Crear cuenta</h1>
-    <p class="tenue" id="registroIntro">${cerrado ? 'Crea tu cuenta beta con el código que te ha facilitado el propietario.' : 'Crea tu cuenta para entrar. Si tienes un código beta, también puedes usarlo aquí.'}</p>
+    <p class="tenue" id="registroIntro">${cerrado ? 'Crea tu cuenta de prueba con el código que te ha facilitado el propietario.' : 'Crea tu cuenta para entrar. Si tienes un código de invitación, también puedes usarlo aquí.'}</p>
     <div id="registroEstadoAviso">${avisoEstado}</div>
     <form id="formNubeRegistro" class="tarjeta" novalidate>
       <label class="campo">Tu nombre<input type="text" name="nombre" maxlength="24" required autofocus autocomplete="name" placeholder="Por ejemplo: Ana"></label>
       <label class="campo">Correo
         <input type="email" name="correo" autocomplete="email" required spellcheck="false" autocapitalize="off" placeholder="tucorreo@ejemplo.com"></label>
-      <label class="campo" id="campoCodigoBetaRegistro"><span id="labelCodigoBetaRegistro">${cerrado ? 'Código beta' : `Código beta ${abierto ? '(opcional)' : ''}`}</span>
+      <label class="campo" id="campoCodigoBetaRegistro"><span id="labelCodigoBetaRegistro">${cerrado ? 'Código de invitación' : `Código de invitación ${abierto ? '(opcional)' : ''}`}</span>
         <input type="text" name="codigoBeta" autocomplete="one-time-code" spellcheck="false" autocapitalize="characters" ${cerrado ? 'required' : ''} placeholder="DNTB-XXXX-XXXX-XXXX"></label>
       <label class="campo">Contraseña
         <span class="clave-fila"><input type="password" name="clave" minlength="8" autocomplete="new-password" required placeholder="Al menos 8 caracteres">
@@ -8395,7 +8606,7 @@ function registroNube() {
           <button type="button" class="icono peq" data-a="verClave" data-f="clave2" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
       ${aceptaPoliticaHTML(true)}
       <p class="tenue error" id="avisoRegistro"></p>
-      <button class="btn" type="submit" id="btnRegistroNube" disabled>${cerrado ? 'Crear cuenta beta' : 'Crear cuenta'}</button>
+      <button class="btn" type="submit" id="btnRegistroNube" disabled>${cerrado ? 'Crear cuenta de prueba' : 'Crear cuenta'}</button>
     </form>
     <a class="btn sec" href="#login">Volver al acceso</a>
   </div>`;
@@ -8455,14 +8666,14 @@ function login() {
     <h1>${MARCA.nombre}</h1>
     <p class="tenue">${lista.length > 1 ? 'Escribe tu usuario y tu contraseña para entrar.' : (tieneClave ? 'Entra con tu contraseña.' : 'Crea tu contraseña de acceso.')}</p>
     ${formulario}
-    <a class="btn sec" href="#beta">🎟️ Tengo un código beta</a>
+    <a class="btn sec" href="#beta">🎟️ Tengo un código de invitación</a>
     <a class="btn sec" href="#usuarios/nuevo">＋ Crear cuenta nueva</a>
     <p class="tenue centro">Tus datos se guardan solo en este dispositivo.</p>
   </div>`;
 }
 
 // =====================================================================
-// Beta testers: canjear un código de invitación y pantalla de fin de beta
+// Personas de prueba: canjear un código de invitación y pantalla de fin de beta
 // =====================================================================
 function betaCodigo() {
   // Fase G: ningún código se canjea en el cliente; el registro beta
@@ -8470,7 +8681,7 @@ function betaCodigo() {
   return registroNube();
   return `<div class="login">
     ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
-    <h1>Acceso beta</h1>
+    <h1>Acceso de prueba</h1>
     <p class="tenue">Pega el código de invitación que te han dado. Si es válido, crearás tu cuenta y podrás probar ${esc(MARCA.nombre)} durante el tiempo de la invitación.</p>
     <form id="formBeta" class="tarjeta" novalidate>
       <label class="campo">Código de invitación
@@ -8490,13 +8701,13 @@ function betaCodigo() {
   </div>`;
 }
 
-// Pantalla que ve una cuenta beta cuando su tiempo ha terminado (o cuando
+// Pantalla que ve una cuenta de prueba cuando su tiempo ha terminado (o cuando
 // todavía no ha canjeado ningún código).
 function betaFin() {
   const u = usuarioActual();
   const b = betaDeUsuario(u) || {};
   const sinCodigo = !b.expira && !b.inicio; // cuenta nueva: aún no ha canjeado nada
-  const titulo = sinCodigo ? 'Necesitas un código' : 'Tu beta ha terminado';
+  const titulo = sinCodigo ? 'Necesitas un código' : 'Tu acceso de prueba ha terminado';
   const texto = sinCodigo
     ? `Tu cuenta <b>${esc(u.nombre)}</b> ya está creada. Para empezar, canjea el código de invitación que te hayan dado.`
     : `El acceso de prueba de <b>${esc(u.nombre)}</b>${b.expira ? ` terminó el ${fmtDia(b.expira)}` : ''}. Tus datos siguen guardados en este dispositivo, no se ha borrado nada.`;
@@ -8812,7 +9023,7 @@ function formUsuario(u, nuevo) {
 function formBetaUsuarioHTML(u) {
   const b = betaDeUsuario(u);
   const dias = b?.expira ? Math.max(1, diasRestantes(b.expira, hoy())) : 30;
-  return `<fieldset><legend>Beta tester</legend>
+  return `<fieldset><legend>Persona de prueba</legend>
     <label class="interruptor"><span><b>Cuenta de prueba (beta)</b><br><small class="tenue">Se bloqueará sola cuando termine el tiempo</small></span>
       <input type="checkbox" name="esBeta" value="si" data-a="betaToggle" ${b ? 'checked' : ''}></label>
     <div id="betaCampos" ${b ? '' : 'hidden'}>
@@ -8835,7 +9046,7 @@ function formMedidasHTML() {
         <option value="">Elige…</option>
         <option value="hombre">Hombre</option><option value="mujer">Mujer</option>
       </select></label>
-      <label class="campo">Edad<input type="number" name="edad" inputmode="numeric" min="14" max="100" placeholder="—" required></label>
+      <label class="campo">Edad (solo mayores de 18)<input type="number" name="edad" inputmode="numeric" min="18" max="100" placeholder="—" required></label>
       <label class="campo">Altura (cm)<input type="number" name="altura" inputmode="numeric" min="120" max="230" placeholder="—" required></label>
       <label class="campo">Peso (kg)<input type="number" name="peso" inputmode="decimal" step="0.1" min="30" max="400" placeholder="—" required></label>
     </div>
@@ -8861,7 +9072,7 @@ function usuarioEditar(id) {
     titulo: esc(u.nombre), padre: 'usuarios', sub: `Creado el ${fmtCorta(u.creado)} · ${r.sesiones} sesiones`,
     cuerpo: `${formUsuario(u, false)}
       ${grupo('Datos', `
-        <button class="celda" data-a="exportarUsuario" data-id="${u.id}"><span class="ic azul">⬇️</span><span class="celda-t"><b>Exportar sus datos</b><small>Archivo JSON solo de ${esc(u.nombre)}</small></span></button>
+        <button class="celda" data-a="exportarUsuario" data-id="${u.id}"><span class="ic azul">⬇️</span><span class="celda-t"><b>Exportar sus datos</b><small>Archivo de copia de DanTal solo de ${esc(u.nombre)}</small></span></button>
         <button class="celda peligro-c" data-a="borrarUsuario" data-id="${u.id}" ${usuarios.lista.length === 1 ? 'disabled' : ''}><span class="ic rojo">🗑️</span>
           <span class="celda-t"><b>Borrar usuario</b><small>${usuarios.lista.length === 1 ? 'No se puede borrar el único usuario' : 'Se borran su programa y su historial'}</small></span></button>`)}`,
   });
@@ -9026,6 +9237,7 @@ function modal(html, { cerrar = true } = {}) {
 $('#modal').addEventListener('close', () => {
   if (focoPrevioModal?.isConnected) focoPrevioModal.focus();
   focoPrevioModal = null;
+  ui.coachHoja = null; // la hoja de tu entrenador en contexto se cierra con el diálogo
 });
 const cerrarModal = () => $('#modal').open && $('#modal').close();
 
@@ -9096,7 +9308,7 @@ const VERSIONES = {
   swDisponible: null,
   fechaDisponible: null,
   obligatoria: false,
-  changelog: null,            // array del manifest
+  changelog: null,            // lista del manifest
   ultimaComprobacion: 0,
   _diferidaHasta: 0,          // timestamp hasta el que no volver a avisar (opcional)
   _manifiestoCache: null,
@@ -9289,7 +9501,7 @@ function iniciarConexion() {
     if (/coach|nutricion\/ia/.test(render.ultima || '')) render();
     // Si había cambios sin confirmar, se reintenta la subida ahora que hay red.
     reintentarNubePendiente();
-    toast('Conexión recuperada. Lo anotado offline se ha conservado.');
+    toast('Conexión recuperada. Lo anotado sin conexión se ha conservado.');
     // Al recuperar conexión, comprobar actualizaciones
     comprobarActualizaciones(true).catch(() => {});
   });
@@ -9711,7 +9923,7 @@ function guardarSesion(valoracion) {
       <div><b>${h.ejercicios.reduce((t, e) => t + e.series.length, 0)}</b><span>series</span></div>
       <div><b>${volumenSesion(h).toLocaleString('es-ES')}</b><span>kg movidos</span></div>
     </div>
-    ${prs.length ? `<h3>Nuevos récords</h3>${prs.map(p => `<p>🏆 <b>${esc(nombreEj(p.id))}</b>: ${p.antes} → ${p.ahora}${p.kg ? ' kg (1RM est.)' : ' reps'}</p>`).join('')}` : ''}
+    ${prs.length ? `<h3>Nuevos récords</h3>${prs.map(p => `<p>🏆 <b>${esc(nombreEj(p.id))}</b>: ${p.antes} → ${p.ahora}${p.kg ? ' kg (peso máximo estimado)' : ' repeticiones'}</p>`).join('')}` : ''}
     <button class="btn sec" data-a="pdfHist" data-i="${idx}">📄 Resumen PDF</button>
   `);
   if (prs.length) confeti();
@@ -9759,8 +9971,8 @@ function pdfHist(i) {
   imprimir(h.nombre, `${fmtCorta(h.fecha)} · ${Math.round(h.duracion / 60)} min · ${volumenSesion(h)} kg movidos`,
     h.ejercicios.map(e => ({
       nombre: nombreEj(e.id), musculos: porId[e.id]?.musculos.map(m => MUSCULOS[m]).join(', ') || '',
-      series: e.series.map(s => `${s.drop ? 'drop ' : ''}${s.kg ? `${s.kg} kg × ${s.reps}` : `${s.reps}`}`).join('<br>'),
-      descanso: '', notas: (() => { const m = mejorSerie(e.series); return m?.rm ? `1RM estimado: ${m.rm} kg` : ''; })(),
+      series: e.series.map(s => `${s.drop ? 'bajada ' : ''}${s.kg ? `${s.kg} kg × ${s.reps}` : `${s.reps}`}`).join('<br>'),
+      descanso: '', notas: (() => { const m = mejorSerie(e.series); return m?.rm ? `peso máximo estimado: ${m.rm} kg` : ''; })(),
     })));
 }
 
@@ -9921,6 +10133,7 @@ function carrera() {
         ${tile(ICONO_RUNNING, rh.veces, 'carreras', 'azul')}
         ${tile(ICONO_OBJETIVO, rh.veces ? `${fmtDec(rh.km)} km` : '—', 'recorridos', 'azul')}
       </div>
+      ${accesoCoachHTML('¿Cómo va mi plan de running y qué toca esta semana?', 'Sobre tu running, sin salir de Entrena')}
       <div class="tarjeta">
         <div class="fila"><div><p class="eyebrow">Semana ${sem} de ${plan.semanas}</p><h2>${p.nombre}</h2></div>
           <div class="anillo-mini" style="--p:${sem / plan.semanas}"><b>${sem}/${plan.semanas}</b></div></div>
@@ -9941,10 +10154,11 @@ function carreraVacia() {
   const hechas = carHechas();
   return pagina({
     titulo: 'Entrena',
-    sub: 'Running · Tu plan de carrera a pie',
+    sub: 'Running · Tu plan de running',
     cuerpo: `
       ${segmentosEntrena('semana')}
       ${vacioMsg('✦', 'Empieza a correr', 'Crea un plan adaptado a tu objetivo: empezar desde cero, ganar resistencia o velocidad, preparar un 5K, un 10K o una media maratón.', '<a class="btn" href="#carrera/nueva">Crear mi plan de running</a>')}
+      ${accesoCoachHTML('¿Cómo empiezo a correr sin lesionarme?', 'Sobre correr, sin salir de Entrena')}
       ${grupo('Herramientas',
         celda('carrera/calculadora', ICONO_RELOJ, 'Calculadora de ritmos y marcas', 'Calcula tus tiempos y tus ritmos de entrenamiento', 'violeta') +
         celda('carrera/historial', ICONO_LISTA, 'Historial de carreras', hechas.length ? `${hechas.length} registradas` : 'Aún no has registrado ninguna', 'azul'))}
@@ -9984,6 +10198,7 @@ function carreraSesion(id) {
           ${hecha ? '' : `<button class="btn sec" data-a="carHechaYa" data-id="${s.id}">✓ Ya la he hecho</button>`}
         </div>
       </div>
+      ${accesoCoachHTML(`¿A qué ritmo debo hacer «${s.nombre}»?`, 'Sobre esta sesión de carrera')}
       <div class="tarjeta">${bloquesHTML(s.bloques)}</div>
     `,
   });
@@ -10004,6 +10219,7 @@ function carreraEntreno() {
     <div class="progreso-ses"><i style="width:${total ? (hechos / total) * 100 : 0}%"></i></div>
     <p class="tenue centro">${hechos} de ${total} bloques</p>
     ${c.pausado ? '<div class="alerta centro"><b>Entrenamiento en pausa</b><br><button class="btn" data-a="carPausa">Reanudar</button></div>' : ''}
+    ${accesoCoachHTML('¿A qué ritmo debo hacer este bloque de carrera?', 'Sin salir del entrenamiento')}
     ${pos === -1 ? `<div class="hero ok"><h2>¡Entrenamiento completado! 🎉</h2><p>Guarda tu carrera para el historial.</p><button class="btn" data-a="carTerminar">Guardar y terminar</button></div>`
       : `<div class="guiado">
           <p class="eyebrow">${esc(c.bloques[pos].etiqueta || '')} · bloque ${pos + 1} de ${total}</p>
@@ -10046,8 +10262,8 @@ function carreraHistorial() {
 }
 
 const RITMOS_TXT = [
-  ['recuperacion', 'Recuperación'], ['suave', 'Rodaje suave'], ['largo', 'Tirada larga'], ['progresivo', 'Progresivo'],
-  ['fartlek', 'Fartlek'], ['tempo', 'Tempo'], ['umbral', 'Umbral'], ['series_largas', 'Series largas'],
+  ['recuperacion', 'Recuperación'], ['suave', 'Carrera suave'], ['largo', 'Carrera larga'], ['progresivo', 'Progresivo'],
+  ['fartlek', 'Cambios de ritmo'], ['tempo', 'Ritmo fuerte controlado'], ['umbral', 'Series a ritmo fuerte controlado'], ['series_largas', 'Series largas'],
   ['series_cortas', 'Series cortas'], ['cuestas', 'Cuestas'],
 ];
 
@@ -10551,7 +10767,7 @@ function nutricionEscaner() {
     ? `<span class="chip">Variante</span> <span class="tenue">Producto base: ${esc(sup.nombreBase || '')}</span>`
     : '<span class="chip">Producto base</span>'}</p>
         </div></div>
-        <p class="tenue">Composición disponible: ${Object.keys(sup.macros100 || {}).length} macros · ${Object.keys(sup.micros100 || {}).length} micronutrientes · ${Object.keys(sup.componentes || {}).length} componentes declarados${sup.dosisDeclarada?.texto ? ` · dosis ${esc(sup.dosisDeclarada.texto)}` : ''}.</p>
+        <p class="tenue">Composición disponible: ${Object.keys(sup.macros100 || {}).length} nutrientes principales · ${Object.keys(sup.micros100 || {}).length} vitaminas y minerales · ${Object.keys(sup.componentes || {}).length} componentes declarados${sup.dosisDeclarada?.texto ? ` · dosis ${esc(sup.dosisDeclarada.texto)}` : ''}.</p>
         <p class="tenue">${identificadoresProducto(sup).map(i => `<span class="chip">${esc(i.clase)} ${esc(i.valor)}${i.valido === true ? ' ✓' : i.valido === false ? ' ⚠' : ''}</span>`).join(' ') || 'Sin códigos declarados'}</p>
         <p><button class="enlace" data-a="verFichaSuplementoEscaneo">Ver ficha completa del producto y su variante</button></p>
         <form id="formTomaEscaneo" data-id="${esc(sup.id)}">
@@ -10589,7 +10805,7 @@ function nutricionEscaner() {
           ${tile('🌾', fmtDec(r.fibra), 'g fibra', 'verde')}
         </div>
         ${hayMicros(r.micros100) ? `<details class="micros-detalle">
-          <summary class="tenue">Micronutrientes declarados (${Object.keys(r.micros100).length})</summary>
+          <summary class="tenue">Vitaminas y minerales declarados (${Object.keys(r.micros100).length})</summary>
           <div class="micro-lista">${MICROS_REF.filter(m => m.k in r.micros100)
             .map(m => `<span>${m.nombre}: <b>${fmtDec(r.micros100[m.k])} ${m.uni}</b></span>`).join('')}</div>
           <p class="tenue">Solo aparecen los que figuran en la ficha. DanTal no inventa los que faltan.</p>
@@ -10621,7 +10837,7 @@ function nutricionEscaner() {
             <label class="campo">Ración habitual (g)<input type="number" name="porcion" min="1" step="1" value="${v('porcion', '100')}"></label>
           </div>
           <details class="micros-detalle">
-            <summary class="tenue">Micronutrientes (opcional, solo si están en la etiqueta)</summary>
+            <summary class="tenue">Vitaminas y minerales (opcional, solo si están en la etiqueta)</summary>
             <div class="nutri-grid">
               ${CLAVES_MICROS.map(k => {
                 const def = MICROS_REF.find(m => m.k === k);
@@ -10661,7 +10877,7 @@ function nutricionFotoComida() {
 function ajPrivacidad() {
   const c = consentimiento(estado);
   return pagina({
-    titulo: 'Privacidad y RGPD', padre: 'ajustes',
+    titulo: 'Privacidad y protección de datos (RGPD)', padre: 'ajustes',
     sub: `Política v${POLITICA.version}`,
     cuerpo: `
       <div class="tarjeta">
@@ -10671,7 +10887,7 @@ function ajPrivacidad() {
         <p class="tenue">Lo esencial funciona siempre. La sincronización y la asistencia con IA son finalidades opcionales y se deciden por separado:</p>
         <label class="interruptor"><span><b>Sincronización en la nube</b><br><small class="tenue">Tus datos de salud en tu cuenta de Supabase</small></span>
           <input type="checkbox" id="rgpdSync" ${c?.finalidades?.includes('sincronizacion') ? 'checked' : ''}></label>
-        <label class="interruptor"><span><b>Asistencia con IA</b><br><small class="tenue">Coach IA y foto de comida, solo cuando los usas</small></span>
+        <label class="interruptor"><span><b>Asistencia con IA</b><br><small class="tenue">Coach con IA y foto de comida, solo cuando los usas</small></span>
           <input type="checkbox" id="rgpdIA" ${c?.finalidades?.includes('analitica_ia') ? 'checked' : ''}></label>
         <div class="botones">
           <button class="btn" data-a="consentirGuardar">Guardar mi elección</button>
@@ -10706,6 +10922,16 @@ document.addEventListener('click', async ev => {
   const i = Number(d.i), k = Number(d.k);
   switch (d.a) {
     case 'ir': cerrarModal(); ir(d.v); break;
+    case 'reaceptarPolitica': {
+      const finalidades = [];
+      if (document.getElementById('reaceptaSync')?.checked) finalidades.push('sincronizacion');
+      if (document.getElementById('reaceptaIA')?.checked) finalidades.push('analitica_ia');
+      estado.rgpd = registrarConsentimiento(true, { finalidades });
+      guardar(); render();
+      toast('Gracias. Política aceptada.');
+      if (finalidades.includes('sincronizacion')) sincronizarDatosNube().then(() => render());
+      break;
+    }
     case 'verPolitica': modal(`<div class="politica">${politicaHTML()}</div><div class="botones"><button class="btn" data-a="cerrar">Cerrar</button></div>`); break;
     case 'registroRapido': registroRapido(); break;
     case 'nutreMas': nutreMas(); break;
@@ -11324,7 +11550,7 @@ document.addEventListener('click', async ev => {
       const finalidades = [];
       if (document.getElementById('rgpdSync')?.checked) finalidades.push('sincronizacion');
       if (document.getElementById('rgpdIA')?.checked) finalidades.push('analitica_ia');
-      estado.rgpd = registrarConsentimiento(finalidades.length > 0, { finalidades });
+      estado.rgpd = registrarConsentimiento(true, { finalidades });
       guardar(); render();
       toast(finalidades.length ? 'Gracias. Consentimiento registrado.' : 'Solo se usarán los datos esenciales.');
       break;
@@ -11544,7 +11770,7 @@ document.addEventListener('click', async ev => {
       descargar(JSON.stringify(cargar(d.id), null, 2), 'application/json', `${u.nombre.replace(/[^\wáéíóúñ-]+/gi, '_')}.json`);
       toast(`Datos de ${u.nombre} descargados`); break;
     }
-    // ---- Beta testers ----
+    // ---- Personas de prueba ----
     case 'betaGenerar': case 'betaGenerarCustom': {
       const dias = d.a === 'betaGenerarCustom' ? Math.floor(Number($('[data-a=betaDiasCustom]')?.value) || 0) : Number(d.d);
       if (d.a === 'betaGenerarCustom' && dias < 1) { toast('Escribe cuántos días quieres'); break; }
@@ -11668,7 +11894,7 @@ document.addEventListener('click', async ev => {
       break;
     }
     case 'incSerDueno':
-      if (esBeta(usuarioActual())) { toast('Una cuenta beta no puede ser administradora'); break; }
+      if (esBeta(usuarioActual())) { toast('Una cuenta de prueba no puede ser administradora'); break; }
       usuarios.lista.forEach(u => delete u.admin);
       usuarioActual().admin = true;
       guardarUsuarios(); render();
@@ -11698,7 +11924,9 @@ document.addEventListener('click', async ev => {
     case 'videoQuitar': conDeshacer('Vídeo quitado', () => { delete estado.videos[d.id]; }); break;
     case 'fotoQuitar': conDeshacer('Foto quitada', () => { delete estado.fotos[d.id]; }); break;
     case 'descDeshacer': { const f = temporizador.deshacer; pararDescanso(); f?.(); break; }
-    // ---- Coach DanTal ----
+    // ---- Tu entrenador ----
+    case 'coachHoja': abrirCoachHoja(d.q || ''); break;
+    case 'coachEnlace': cerrarModal(); ir(d.v); break;
     case 'coachAccion': coachAplicar(d); break;
     case 'coachIgnorar': coachIgnorar(d.sug); break;
     case 'coachPreg': coachEnviar(d.q); break;
@@ -11715,7 +11943,7 @@ document.addEventListener('click', async ev => {
       break;
     }
     case 'coachIABorrar':
-      confirmar('El coach seguirá funcionando con el motor local, sin modelo de lenguaje.', { titulo: '¿Quitar la clave de IA?', ok: 'Quitar', peligro: true })
+      confirmar('Tu coach seguirá funcionando con la respuesta sin conexión, sin IA externa.', { titulo: '¿Quitar la clave de IA?', ok: 'Quitar', peligro: true })
         .then(ok => { if (ok) { borrarConfig(); ui.coachIAOk = null; render(); toast('Clave eliminada'); } });
       break;
     // ---- Running ----
@@ -11798,7 +12026,7 @@ async function importar(file) {
 
 document.addEventListener('input', ev => {
   const t = ev.target, d = t.dataset;
-  if (t.name === 'q' && t.closest?.('#formCoach')) {
+  if (t.name === 'q' && t.closest?.('#formCoach, #formCoachHoja')) {
     guardarBorradorCoach(t.value);
   } else if (d.a === 'recetaBuscar') {
     ui.recetaBusca = t.value;
@@ -11979,11 +12207,12 @@ document.addEventListener('change', async ev => {
 
 // Marcar la compra se guarda al cambiar el checkbox (el clic superficial no basta).
 document.addEventListener('change', ev => {
-  if (ev.target.name === 'aceptaPolitica') {
+  if (ev.target.name === 'aceptaPolitica' || ev.target.name === 'declaraMayorEdad') {
     if (ev.target.form?.id === 'formNubeRegistro') sincronizarRegistroNubeUI();
     if (ev.target.form?.id === 'formUsuario') {
       const btn = document.getElementById('btnCrearUsuario');
-      if (btn) btn.disabled = !ev.target.checked;
+      const form = ev.target.form;
+      if (btn) btn.disabled = !form.querySelector('[name="aceptaPolitica"]')?.checked || !form.querySelector('[name="declaraMayorEdad"]')?.checked;
     }
     return;
   }
@@ -12325,7 +12554,7 @@ document.addEventListener('submit', async ev => {
     const nombre = String(f.get('nombre') || '').trim();
     const correo = String(f.get('correo') || '').trim();
     // Mismo criterio que el servidor: un campo con espacios o caracteres
-    // invisibles cuenta como vacío y no se envía como código beta.
+    // invisibles cuenta como vacío y no se envía como código de invitación.
     const codigoBeta = normalizarCodigoBeta(f.get('codigoBeta'));
     const clave = String(f.get('clave') || ''), clave2 = String(f.get('clave2') || '');
     if (!nombre) { aviso('Escribe tu nombre.'); return; }
@@ -12338,12 +12567,13 @@ document.addEventListener('submit', async ev => {
         return;
       }
       if (!estadoRegistro.abierto && !codigoBeta) {
-        aviso('El registro normal está cerrado. Necesitas un código beta válido.');
+        aviso('El registro normal está cerrado. Necesitas un código de invitación válido.');
         return;
       }
     }
     if (clave.length < 8) { aviso('Usa al menos 8 caracteres en la contraseña.'); return; }
     if (clave !== clave2) { aviso('Las dos contraseñas no coinciden.'); return; }
+    if (f.get('declaraMayorEdad') !== 'si') { aviso('DanTal es solo para mayores de 18 años.'); return; }
     if (f.get('aceptaPolitica') !== 'si') { aviso('Para crear la cuenta tienes que aceptar la política de privacidad.'); return; }
     aviso(''); // limpia cualquier error beta anterior antes de un envío válido
     enviandoRegistroNube = true;
@@ -12367,7 +12597,7 @@ document.addEventListener('submit', async ev => {
       // El backend no devuelve sesión: iniciamos sesión con las credenciales.
       const sesion = await entrarNube(correo, clave);
       await entrarConNube(sesion);
-      toast(d?.modo === 'beta' ? '¡Cuenta beta creada! 🎉' : '¡Cuenta creada! 🎉');
+      toast(d?.modo === 'beta' ? '¡Cuenta de prueba creada! 🎉' : '¡Cuenta creada! 🎉');
     } catch (e) { aviso(traducirErrorNube(e.message)); }
     finally {
       enviandoRegistroNube = false;
@@ -12486,8 +12716,8 @@ document.addEventListener('submit', async ev => {
     });
     entrarComo(nuevoId);
     toast(lectura.dias
-      ? `¡Bienvenido! Tienes ${etiquetaDuracion(lectura.dias)} de acceso beta 🎟️`
-      : '¡Bienvenido! Acceso beta sin límite 🎟️', { ms: 7000 });
+      ? `¡Bienvenido! Tienes ${etiquetaDuracion(lectura.dias)} de acceso de prueba 🎟️`
+      : '¡Bienvenido! Acceso de prueba sin límite 🎟️', { ms: 7000 });
     return;
   }
   if (ev.target.id === 'formBetaRenovar') {
@@ -12508,7 +12738,7 @@ document.addEventListener('submit', async ev => {
         adoptarPerfilNube(usuarios.activo, perfil, usuarioNube());
         ir(estado.plan ? 'hoy' : 'bienvenida');
         const dias = Number(r?.dias ?? r?.beta?.dias ?? 0);
-        toast(dias ? `¡Beta activada! Tienes ${etiquetaDuracion(dias)} de acceso 🎟️` : '¡Beta activada! 🎟️', { ms: 7000 });
+        toast(dias ? `¡Acceso de prueba activoda! Tienes ${etiquetaDuracion(dias)} de acceso 🎟️` : '¡Acceso de prueba activoda! 🎟️', { ms: 7000 });
       } catch (e) { aviso(traducirErrorNube(e.message)); }
       finally {
         enviandoBetaRenovar = false;
@@ -12528,7 +12758,7 @@ document.addEventListener('submit', async ev => {
     };
     guardarUsuarios();
     ir(estado.plan ? 'hoy' : 'bienvenida');
-    toast(lectura.dias ? `¡Beta reactivada! Tienes ${etiquetaDuracion(lectura.dias)} más 🎟️` : '¡Beta reactivada sin límite! 🎟️', { ms: 7000 });
+    toast(lectura.dias ? `¡Acceso de prueba reactivado! Tienes ${etiquetaDuracion(lectura.dias)} más 🎟️` : '¡Acceso de prueba reactivado sin límite! 🎟️', { ms: 7000 });
     return;
   }
   if (ev.target.id === 'formRecIdent') {
@@ -12743,9 +12973,11 @@ document.addEventListener('submit', async ev => {
     if (clave !== clave2) { toast('Las dos contraseñas no coinciden'); return; }
     if (!correo) { toast('Escribe tu correo: lo usaré para recuperar tu contraseña'); return; }
     if (usuarios.lista.some(u => normalizarCorreo(datosUsuario(u.id)?.seguridad?.correo) === normalizarCorreo(correo))) { toast('Ya hay una cuenta con ese correo'); return; }
+    if (f.get('declaraMayorEdad') !== 'si') { toast('DanTal es solo para mayores de 18 años'); return; }
     if (f.get('aceptaPolitica') !== 'si') { toast('Para crear la cuenta tienes que aceptar la política de privacidad'); return; }
     const nutricion = nutricionDeForm(f);
     if (!nutricion.sexo || !nutricion.peso || !nutricion.altura || !nutricion.edad) { toast('Completa tu sexo, tu peso, tu altura y tu edad'); return; }
+    if (nutricion.edad < 18) { toast('DanTal es solo para mayores de 18 años'); return; }
     const seguridad = await construirSeguridad({ clave, correo });
     const nuevoId = crearUsuario({
       nombre, avatar, color, nutricion, seguridad,
@@ -12806,10 +13038,10 @@ document.addEventListener('submit', async ev => {
     toast(estado.saludUrl ? 'Dirección guardada. Traeré los datos solo, cada vez que abras la app.' : 'Sincronización automática desactivada');
     return;
   }
-  if (ev.target.id === 'formCoach') {
+  if (ev.target.id === 'formCoach' || ev.target.id === 'formCoachHoja') {
     const q = String(f.get('q') || '');
     // No se hace reset() aquí: coachEnviar() conserva el texto si la IA falla
-    // y solo lo borra cuando hay una respuesta real (o del motor local).
+    // y solo lo borra cuando hay una respuesta real (o dla respuesta sin conexión).
     await coachEnviar(q);
     return;
   }
@@ -12931,7 +13163,7 @@ function ocultarMiniDescanso() {
 function abrirDescansoGrande() {
   const d = $('#descanso');
   ocultarMiniDescanso();
-  // Cierra el teclado si estaba abierto editando kilos/reps: la hoja
+  // Cierra el teclado si estaba abierto editando kilos y repeticiones: la hoja
   // debe verse entera en la zona visible, sin desplazar la página.
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   if (!d.open) d.showModal();

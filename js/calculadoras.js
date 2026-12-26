@@ -122,7 +122,7 @@ export function repartoMacros(d = {}) {
     avisos.push('La proteína supera 3 g/kg de peso; revisa si ese objetivo es necesario.');
   }
   if (!peso.ok) {
-    avisos.push('Sin peso en el perfil no se calculan la hidratación ni la proteína por kg; el resto de macros sí es válido.');
+    avisos.push('Sin peso en el perfil no se calculan la hidratación ni la proteína por kg; el resto de nutrientes principales sí es válido.');
   }
 
   return {

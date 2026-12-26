@@ -20,7 +20,7 @@ import { VIDEOS_TECNICA } from './videos.js';
 // ---------------------------------------------------------------------
 const EQUIVALENCIAS_TECHNOGYM = {
   // ---- Pierna ----
-  'prensa': { linea: 'Selection 900', maquina: 'Leg Press', musculo: 'Cuádriceps y glúteos', ajuste: 'Respaldo atrás, pies a la anchura de los hombros en el centro de la plataforma. Rodillas a 90° sin despegar la lumbar.' },
+  'prensa': { linea: 'Selection 900', maquina: 'Prensa de piernas', musculo: 'Cuádriceps y glúteos', ajuste: 'Respaldo atrás, pies a la anchura de los hombros en el centro de la plataforma. Rodillas a 90° sin despegar la lumbar.' },
   'extension-cuadriceps': { linea: 'Selection 900', maquina: 'Leg Extension', musculo: 'Cuádriceps', ajuste: 'Eje de la rodilla alineado con el pivote de la máquina. Rodillo justo encima del empeine.' },
   'gemelos-maquina': { linea: 'Selection 900', maquina: 'Calf Raise', musculo: 'Gemelos', ajuste: 'Puntas sobre la plataforma, recorrido completo: estira abajo y pausa arriba.' },
   'hip-thrust-maquina': { linea: 'Pure Strength', maquina: 'Hip Thrust', musculo: 'Glúteos', ajuste: 'Espalda alta en el respaldo, almohadilla sobre la cadera. Extiende sin arquear la lumbar.' },
@@ -57,7 +57,7 @@ const EQUIVALENCIAS_TECHNOGYM = {
   // ---- Fase C (2.47): equivalencias que corresponden a la variante ----
   'curl-femoral-sentado': { linea: 'Selection 900', maquina: 'Leg Curl', musculo: 'Femorales', ajuste: 'Sentado con los muslos sujetos. Rodillo tras los tobillos; flexiona llevando los talones abajo y atrás.' },
   'extension-cuadriceps-una-pierna': { linea: 'Selection 900', maquina: 'Leg Extension', musculo: 'Cuádriceps', ajuste: 'Una pierna cada vez, eje de la rodilla alineado con el pivote y rodillo sobre el empeine.' },
-  'gemelos-prensa': { linea: 'Selection 900', maquina: 'Leg Press', musculo: 'Gemelos', ajuste: 'Puntas en el borde bajo de la plataforma y rodillas casi extendidas. Empuja con las puntas.' },
+  'gemelos-prensa': { linea: 'Selection 900', maquina: 'Prensa de piernas', musculo: 'Gemelos', ajuste: 'Puntas en el borde bajo de la plataforma y rodillas casi extendidas. Empuja con las puntas.' },
   'aperturas-posteriores-maquina': { linea: 'Selection 900', maquina: 'Pectoral (inverso)', musculo: 'Hombro posterior y espalda', ajuste: 'Pecho en el respaldo y asas al frente. Abre hacia atrás juntando las escápulas.' },
   'cruce-poleas-alto': { linea: 'Kinesis One', maquina: 'Cable Crossover', musculo: 'Pecho', ajuste: 'Poleas altas, un paso al frente. Cruza las manos abajo al frente apretando el pecho.' },
   'jalon-neutro-estrecho': { linea: 'Selection 900', maquina: 'Lat Machine', musculo: 'Espalda y bíceps', ajuste: 'Agarre triángulo neutro. Tira al pecho con los codos pegados al cuerpo.' },

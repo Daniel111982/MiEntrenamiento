@@ -1,6 +1,6 @@
 // Informe nutricional y de suplementación de DanTal.
 // Solo lee datos y devuelve números: sin DOM, sin localStorage y sin red.
-// La suma de macros y de micronutrientes la hacen las funciones que recibe
+// La suma de nutrientes principales y de vitaminas y minerales la hacen las funciones que recibe
 // por parametro, para no duplicar la logica del diario.
 //
 // Los suplementos se contabilizan en un bloque APARTE. El bloque clásico
@@ -268,7 +268,7 @@ function bloqueCombinado(alimentos, suplementos) {
       [k, utiles.length ? redondea(utiles.reduce((t, d) => t + numero(d.total[k]), 0) / utiles.length) : 0])),
     totales: Object.fromEntries(CLAVES_COMBINABLES.map(k =>
       [k, redondea(utiles.reduce((t, d) => t + numero(d.total[k]), 0))])),
-    nota: 'Suma solo datos declarados: kcal y gramos se suman entre sí; cafeína, creatina, aminoácidos y otros componentes se muestran aparte, nunca dentro de macros o micronutrientes.',
+    nota: 'Suma solo datos declarados: kcal y gramos se suman entre sí; cafeína, creatina, aminoácidos y otros componentes se muestran aparte, nunca dentro de nutrientes principales o vitaminas y minerales.',
   };
 }
 
@@ -653,11 +653,11 @@ function observacionesDe(ctx) {
   out.push(conDato.length
     ? {
       icono: '🧪',
-      texto: `${conDato.length} micronutrientes declarados en tus registros. Solo aparecen los que la etiqueta indicaba; DanTal no los estima.`,
+      texto: `${conDato.length} vitaminas y minerales declarados en tus registros. Solo aparecen los que la etiqueta indicaba; DanTal no los estima.`,
     }
     : {
       icono: '🧪',
-      texto: 'Ningún producto registrado declara estos micronutrientes. DanTal prefiere dejar el dato vacío antes que inventarlo.',
+      texto: 'Ningún producto registrado declara estos vitaminas y minerales. DanTal prefiere dejar el dato vacío antes que inventarlo.',
     });
   if (suplementos.diasRegistrados || suplementos.registros) {
     out.push({
@@ -772,8 +772,8 @@ export function textoInformeNutricional(inf, metas = {}) {
   const micros = ali.micros || {};
   const declarados = CLAVES_MICROS.filter(k => numero(micros[k]?.dias) > 0);
   lineas.push('', declarados.length
-    ? `Micronutrientes de alimentos declarados (solo días con dato): ${declarados.map(k => `${k} ${f1(micros[k].media)} (${micros[k].dias} d)`).join(' · ')}`
-    : 'Micronutrientes de alimentos: sin datos declarados; DanTal no los estima.');
+    ? `Vitaminas y minerales de alimentos declarados (solo días con dato): ${declarados.map(k => `${k} ${f1(micros[k].media)} (${micros[k].dias} d)`).join(' · ')}`
+    : 'Vitaminas y minerales de alimentos: sin datos declarados; DanTal no los estima.');
 
   lineas.push('', `Suplementos: ${numero(sup.registros)} toma(s) en ${numero(sup.diasRegistrados)} día(s) · ${f0(sup.medias?.kcal)} kcal/día · ${f1(sup.medias?.prot)} g proteína/día`);
   const productos = Array.isArray(i.productos) ? i.productos : [];
@@ -787,7 +787,7 @@ export function textoInformeNutricional(inf, metas = {}) {
   if (numero(i.componentes?.conflictos)) {
     lineas.push('Los alias con valores distintos se muestran en una sola fila canónica; no se han sumado dos veces.');
   }
-  lineas.push('Los datos de suplementos NO se han mezclado con los objetivos ni con los micronutrientes de alimentos.');
+  lineas.push('Los datos de suplementos NO se han mezclado con los objetivos ni con los vitaminas y minerales de alimentos.');
 
   if (numero(comb.diasConDatos)) {
     lineas.push(`Total combinado (solo datos declarados): ${f0(comb.medias?.kcal)} kcal/día · ${f1(comb.medias?.prot)} g proteína/día`);

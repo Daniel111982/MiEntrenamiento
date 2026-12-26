@@ -2,7 +2,7 @@
 import { volumenSesion, racha, mejorSerie } from './stats.js';
 import { unoRM, lunes, sumarDias, hoyIso } from './generador.js';
 
-const array = v => (Array.isArray(v) ? v : []);
+const lista = v => (Array.isArray(v) ? v : []);
 const numero = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const redondea = (n, d = 1) => { const f = 10 ** d; return Math.round(numero(n) * f) / f; };
 const ultimo = lista => (lista && lista.length ? lista[lista.length - 1] : null);
@@ -33,10 +33,10 @@ const minutosDe = v => { const d = numero(v); return d > 1440 ? Math.round(d / 6
 
 // Las series marcadas como no hechas no cuentan como trabajo realizado.
 function seriesHechas(ejercicios) {
-  return array(ejercicios).map(e => ({
+  return lista(ejercicios).map(e => ({
     id: e?.id || '',
     nombre: e?.nombre || e?.id || 'Ejercicio',
-    series: array(e?.series).filter(s => s && s.hecho !== false),
+    series: lista(e?.series).filter(s => s && s.hecho !== false),
   }));
 }
 
@@ -71,7 +71,7 @@ function resumenSesiones(lista) {
 }
 
 function pesosEn(medidas, desde, hasta) {
-  const lista = array(medidas)
+  const lista = lista(medidas)
     .filter(m => m && enRango(m.fecha, desde, hasta) && numero(m.peso) > 0)
     .sort((a, b) => diaDe(a.fecha).localeCompare(diaDe(b.fecha)));
   return {
@@ -82,7 +82,7 @@ function pesosEn(medidas, desde, hasta) {
 }
 
 function agendaEn(agenda, desde, hasta) {
-  const items = array(agenda).filter(a => a && enRango(a.fecha, desde, hasta));
+  const items = lista(agenda).filter(a => a && enRango(a.fecha, desde, hasta));
   return {
     planificadas: items.length,
     pendientes: items.filter(a => a.estado === 'pendiente').length,
@@ -101,7 +101,7 @@ function adherencia(ag, sesiones) {
 function estancamientos(actual, anterior) {
   const out = [];
   for (const [id, regsActuales] of actual.cargas) {
-    const regs = [...array(anterior.cargas.get(id)), ...regsActuales]
+    const regs = [...lista(anterior.cargas.get(id)), ...regsActuales]
       .sort((a, b) => a.fecha.localeCompare(b.fecha));
     if (regs.length < 3) continue;
     const primero = regs[0].val, ultimoReg = ultimo(regs).val;
@@ -139,20 +139,20 @@ export function informeSemanal(estado, { fecha = new Date(), semanas = 1 } = {})
   const desdePrev = sumarDias(desde, -dias);
   const hastaPrev = sumarDias(desde, -1);
 
-  const historial = array(e.historial).filter(h => h && diaDe(h.fecha));
+  const historial = lista(e.historial).filter(h => h && diaDe(h.fecha));
   const ordena = (a, b) => diaDe(a.fecha).localeCompare(diaDe(b.fecha));
   const actuales = historial.filter(h => enRango(h.fecha, desde, hasta)).sort(ordena);
   const anteriores = historial.filter(h => enRango(h.fecha, desdePrev, hastaPrev)).sort(ordena);
   const actual = resumenSesiones(actuales);
   const anterior = resumenSesiones(anteriores);
 
-  const agenda = array(e.plan?.agenda);
+  const agenda = lista(e.plan?.agenda);
   const ag = agendaEn(agenda, desde, hasta);
   const agPrev = agendaEn(agenda, desdePrev, hastaPrev);
   const adhesion = adherencia(ag, actual.sesiones);
   const adhesionPrev = adherencia(agPrev, anterior.sesiones);
 
-  const medidas = array(e.medidas);
+  const medidas = lista(e.medidas);
   const peso = pesosEn(medidas, desde, hasta);
   const pesoPrevio = pesosEn(medidas, desdePrev, hastaPrev);
   const cambioPeso = peso.final && pesoPrevio.final ? redondea(peso.final - pesoPrevio.final) : null;
@@ -216,7 +216,7 @@ export function informeSemanal(estado, { fecha = new Date(), semanas = 1 } = {})
   }
   subidas.sort((a, b) => (b.ahora - b.antes) / b.antes - (a.ahora - a.antes) / a.antes);
   for (const s of subidas.slice(0, 2)) {
-    const rm = s.rm ? ` (1RM estimado ${f0(s.rm)} kg)` : '';
+    const rm = s.rm ? ` (peso máximo estimado ${f0(s.rm)} kg)` : '';
     avances.push({ icono: '🏆', texto: `Mejor serie en ${s.nombre}: ${f1(s.antes)} → ${f1(s.ahora)}${rm}.` });
   }
 
@@ -275,7 +275,7 @@ export function informeSemanal(estado, { fecha = new Date(), semanas = 1 } = {})
   }
 
   if (actual.duros.length >= 2) {
-    const nombres = [...new Set(actual.duros.flatMap(d => array(d.nombres)))].slice(0, 2);
+    const nombres = [...new Set(actual.duros.flatMap(d => lista(d.nombres)))].slice(0, 2);
     const foco = nombres.length ? ` de ${nombres.join(' y ')}` : '';
     recomendaciones.push({ icono: '🌙', texto: `Deja 48 h de descanso a los músculos${foco} y baja una serie esta semana si aún notas el entrenamiento duro.` });
     recomendaciones.push({ icono: '😴', texto: 'Revisa el descanso: duerme 7-9 h y, si sigues con esa sensación, baja la carga alrededor de un 10 %.' });
@@ -333,7 +333,7 @@ export function textoInforme(informe) {
   lineas.push(`Agua: ${f1(n.vasosPromedio)} vasos/día · Comidas: ${f0(n.diasConComidas)} días · Avisos pendientes: ${f0(n.recordatorios)}`);
 
   const bloque = (titulo, items) => {
-    const lista = array(items);
+    const lista = lista(items);
     if (!lista.length) return;
     lineas.push('', titulo);
     for (const item of lista) lineas.push(`${item?.icono || '•'} ${item?.texto || ''}`.trim());

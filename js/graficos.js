@@ -20,7 +20,7 @@ export function anilloKcal(kcal, meta = 0, { tam = 124, grosor = 11 } = {}) {
   const color = objetivo && valor > objetivo ? 'var(--peligro)' : 'var(--naranja)';
   const arco = objetivo
     ? `<circle cx="${medio}" cy="${medio}" r="${r.toFixed(1)}" fill="none" stroke="${color}" stroke-width="${grosor}" stroke-linecap="round"
-         stroke-dasharray="${c.toFixed(1)} ${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - pct)).toFixed(1)}"
+         stroke-dashlista="${c.toFixed(1)} ${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - pct)).toFixed(1)}"
          transform="rotate(-90 ${medio} ${medio})"/>`
     : '';
   const pie = objetivo ? `${Math.round(pct * 100)} % de ${fmt(objetivo)}` : 'sin objetivo';
@@ -35,7 +35,7 @@ export function anilloKcal(kcal, meta = 0, { tam = 124, grosor = 11 } = {}) {
   </div>`;
 }
 
-// Donut de reparto de macronutrientes (proteína, hidratos y grasa).
+// Donut de reparto de proteína, hidratos y grasa (proteína, hidratos y grasa).
 export function donutMacros(macros = {}, { tam = 124, grosor = 16 } = {}) {
   const partes = [
     { nombre: 'Proteína', g: num(macros.prot), color: 'var(--acento)' },
@@ -53,7 +53,7 @@ export function donutMacros(macros = {}, { tam = 124, grosor = 16 } = {}) {
       const longitud = c * energias[i] / total;
       const visible = Math.max(0, longitud - 1.5);
       const arco = `<circle cx="${medio}" cy="${medio}" r="${r.toFixed(1)}" fill="none" stroke="${p.color}" stroke-width="${grosor}"
-          stroke-dasharray="${visible.toFixed(1)} ${(c - visible).toFixed(1)}" stroke-dashoffset="${(-consumido).toFixed(1)}"
+          stroke-dashlista="${visible.toFixed(1)} ${(c - visible).toFixed(1)}" stroke-dashoffset="${(-consumido).toFixed(1)}"
           transform="rotate(-90 ${medio} ${medio})"><title>${p.nombre}: ${fmt1(p.g)} g</title></circle>`;
       consumido += longitud;
       return arco;
@@ -61,7 +61,7 @@ export function donutMacros(macros = {}, { tam = 124, grosor = 16 } = {}) {
     : `<circle cx="${medio}" cy="${medio}" r="${r.toFixed(1)}" fill="none" stroke="var(--borde)" stroke-width="${grosor}"/>`;
   const leyenda = partes.map((p, i) => `<span><i style="background:${p.color}"></i>${p.nombre} <b>${fmt1(p.g)} g</b><small>${fmt(energias[i])} kcal</small></span>`).join('');
   return `<div class="g-donut">
-    <svg viewBox="0 0 ${tam} ${tam}" width="${tam}" height="${tam}" role="img" aria-label="Reparto de macronutrientes">
+    <svg viewBox="0 0 ${tam} ${tam}" width="${tam}" height="${tam}" role="img" aria-label="Reparto de proteína, hidratos y grasa">
       <circle cx="${medio}" cy="${medio}" r="${r.toFixed(1)}" fill="none" stroke="var(--borde)" stroke-width="${grosor}"/>
       ${segmentos}
       <text x="${medio}" y="${medio + 5}" text-anchor="middle" class="g-centro">${total ? fmt(total) : '—'}</text>
@@ -134,7 +134,7 @@ export function tarjetaEntrada(macros = {}, nombre = '', micros = {}) {
     ['🌾', 'Fibra', fmt1(macros.fibra), 'g'],
   ];
   const extras = Object.keys(micros).length
-    ? `<p class="tenue g-entrada-extra">Micronutrientes declarados: ${Object.entries(micros)
+    ? `<p class="tenue g-entrada-extra">Vitaminas y minerales declarados: ${Object.entries(micros)
       .map(([k, v]) => `${esc(k)} ${fmt1(v)}`).join(' · ')}</p>`
     : '';
   return `<div class="g-entrada">
@@ -289,7 +289,7 @@ export function lineaRecuperacion(dias = []) {
   </div>`;
 }
 
-// Evolución de la mejor serie de un ejercicio (1RM estimado con carga).
+// Evolución de la mejor serie de un ejercicio (peso máximo estimado con carga).
 export function evolucionFuerza(puntos = [], { unidad = 'kg', nombre = '' } = {}) {
   const lista = puntos.filter(Boolean);
   if (!lista.length) return '<p class="tenue">Sin datos registrados para este ejercicio.</p>';

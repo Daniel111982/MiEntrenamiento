@@ -8,7 +8,7 @@ import {
 const ORDEN_COMIDAS = ['desayuno', 'comida', 'snack', 'cena'];
 const PORCENTAJES = { desayuno: 0.25, comida: 0.35, cena: 0.30, snack: 0.10 };
 
-// Reparto diario de macronutrientes en kcal (4 kcal/g proteína e hidratos, 9 kcal/g grasa).
+// Reparto diario de proteína, hidratos y grasa en kcal (4 kcal/g proteína e hidratos, 9 kcal/g grasa).
 const MACROS_OBJETIVO = {
   mantener: { prot: 0.25, carbs: 0.45, grasa: 0.30 },
   perder_grasa: { prot: 0.35, carbs: 0.30, grasa: 0.35 }, // menos carbos, más proteína
@@ -33,7 +33,7 @@ function categoriaDe(id, categoria = '') {
   return 'otros';
 }
 
-// Macros de 4 campos (sin fibra) con números limpios.
+// Nutrientes principales de 4 campos (sin fibra) con números limpios.
 function limpiarMacros(m) {
   return {
     kcal: Math.round(m.kcal),

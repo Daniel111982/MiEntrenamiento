@@ -1,5 +1,5 @@
 // =====================================================================
-// Beta testers · solo lectura local (fase G).
+// Personas de prueba · solo lectura local (fase G).
 //
 // Antes este módulo firmaba códigos DTB en el cliente con una clave
 // interna. Como la clave viajaba en el código de la app, cualquiera
@@ -26,14 +26,14 @@ const RE_CODIGO_LOCAL = /^DTB-([0-9A-Z]{3})-([0-9A-Z]{8})-([0-9A-Z]{4})$/;
 
 const acotarDias = n => Math.max(0, Math.min(MAX_DIAS, Math.floor(Number(n) || 0)));
 
-const ERROR_RETIRADO = 'Los códigos beta locales (DTB-…) ya no activan el acceso: ahora los códigos se validan en el servidor. Pide un código nuevo y canjéalo con tu cuenta en la nube. Si ya tenías la beta activada en este dispositivo, se conserva hasta su fecha de fin.';
-const ERROR_NO_LOCAL = 'Ese código no se puede canjear en este dispositivo: los códigos beta se validan en el servidor. Entra con tu cuenta en la nube y canjéalo allí, o pide un código nuevo.';
+const ERROR_RETIRADO = 'Los códigos de invitación locales (DTB-…) ya no activan el acceso: ahora los códigos se validan en el servidor. Pide un código nuevo y canjéalo con tu cuenta en la nube. Si ya tenías la beta activada en este dispositivo, se conserva hasta su fecha de fin.';
+const ERROR_NO_LOCAL = 'Ese código no se puede canjear en este dispositivo: los códigos de invitación se validan en el servidor. Entra con tu cuenta en la nube y canjéalo allí, o pide un código nuevo.';
 
 // Retirado: ya no se firman códigos en el cliente. Se mantiene la
 // exportación para no romper a quien la importa (app.js), pero rechaza
 // siempre en lugar de entregar un código forjable.
 export async function generarCodigo() {
-  throw new Error('Los códigos beta ya no se generan en el dispositivo: genéralos desde tu cuenta en la nube, donde el servidor los valida.');
+  throw new Error('Los códigos de invitación ya no se generan en el dispositivo: genéralos desde tu cuenta en la nube, donde el servidor los valida.');
 }
 
 // Retirado como canje: ningún código activa la beta en el cliente, ni

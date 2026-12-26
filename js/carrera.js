@@ -19,7 +19,7 @@ export const OBJETIVOS_CARRERA = {
   resistencia: {
     nombre: 'Ganar resistencia', icono: '🫁', color: 'azul', semanas: 10,
     desc: 'Aguantar más tiempo y más kilómetros.',
-    ayuda: 'Base aeróbica: rodajes cómodos y tiradas largas para que el esfuerzo te cueste cada vez menos.',
+    ayuda: 'Carreras cómodas y carreras largas para que el esfuerzo te cueste cada vez menos.',
   },
   velocidad: {
     nombre: 'Ganar velocidad', icono: '⚡', color: 'naranja', semanas: 8,
@@ -27,19 +27,19 @@ export const OBJETIVOS_CARRERA = {
     ayuda: 'Series cortas, cuestas y cambios de ritmo para ganar potencia y zancada.',
   },
   cinco: {
-    nombre: 'Mejorar en 5K', icono: '🏃', color: 'violeta', semanas: 8,
+    nombre: 'Mejorar en 5 km', icono: '🏃', color: 'violeta', semanas: 8,
     desc: 'Bajar tu marca de 5 kilómetros.',
-    ayuda: 'Mezcla de series, tempo y rodajes para rendir al máximo en 5 km.',
+    ayuda: 'Mezcla de series, ritmo fuerte controlado y carreras suaves para rendir al máximo en 5 km.',
   },
   diez: {
-    nombre: 'Mejorar en 10K', icono: '🏃‍♂️', color: 'violeta', semanas: 10,
+    nombre: 'Mejorar en 10 km', icono: '🏃‍♂️', color: 'violeta', semanas: 10,
     desc: 'Bajar tu marca de 10 kilómetros.',
-    ayuda: 'Más volumen y trabajo de umbral: la distancia donde el ritmo sostenido manda.',
+    ayuda: 'Más kilómetros y trabajo a ritmo fuerte controlado: la distancia donde el ritmo sostenido manda.',
   },
   media: {
     nombre: 'Media maratón', icono: '🏅', color: 'rojo', semanas: 12,
     desc: 'Preparar los 21,097 km.',
-    ayuda: 'Tiradas largas progresivas y trabajo de umbral para llegar fuerte a los 21 km.',
+    ayuda: 'Carreras largas cada vez más largas y trabajo a ritmo fuerte controlado para llegar fuerte a los 21 km.',
   },
   perder: {
     nombre: 'Perder grasa corriendo', icono: '🔥', color: 'naranja', semanas: 8,
@@ -57,18 +57,18 @@ export const NIVELES_CARRERA = {
 // Tipos de sesión (icono y foco para pintarlos).
 export const TIPOS_SESION = {
   caminar_correr: { nombre: 'Caminar y correr', icono: '🚶', foco: 'Iniciación' },
-  suave: { nombre: 'Rodaje suave', icono: '🌿', foco: 'Aeróbico' },
+  suave: { nombre: 'Carrera suave', icono: '🌿', foco: 'Resistencia' },
   recuperacion: { nombre: 'Recuperación', icono: '🍃', foco: 'Recuperación' },
-  largo: { nombre: 'Tirada larga', icono: '🛣️', foco: 'Resistencia' },
-  fartlek: { nombre: 'Fartlek', icono: '🎲', foco: 'Cambios de ritmo' },
-  tempo: { nombre: 'Tempo', icono: '🌡️', foco: 'Umbral' },
-  umbral: { nombre: 'Series de umbral', icono: '📈', foco: 'Umbral' },
+  largo: { nombre: 'Carrera larga', icono: '🛣️', foco: 'Resistencia' },
+  fartlek: { nombre: 'Cambios de ritmo', icono: '🎲', foco: 'Velocidad con cambios' },
+  tempo: { nombre: 'Ritmo fuerte controlado', icono: '🌡️', foco: 'Ritmo sostenido' },
+  umbral: { nombre: 'Series a ritmo fuerte controlado', icono: '📈', foco: 'Ritmo sostenido' },
   series_cortas: { nombre: 'Series cortas', icono: '⚡', foco: 'Velocidad' },
-  series_largas: { nombre: 'Series largas', icono: '🔁', foco: 'Potencia aeróbica' },
+  series_largas: { nombre: 'Series largas', icono: '🔁', foco: 'Resistencia y velocidad' },
   cuestas: { nombre: 'Cuestas', icono: '⛰️', foco: 'Fuerza y velocidad' },
-  progresivo: { nombre: 'Progresivo', icono: '↗️', foco: 'Aeróbico' },
+  progresivo: { nombre: 'Carrera progresiva', icono: '↗️', foco: 'Resistencia' },
   tecnica: { nombre: 'Técnica', icono: '🎯', foco: 'Técnica' },
-  test: { nombre: 'Test', icono: '⏱️', foco: 'Control' },
+  test: { nombre: 'Prueba', icono: '⏱️', foco: 'Comprobar tu progreso' },
 };
 
 // Semanas que puede durar un plan.
@@ -147,7 +147,7 @@ export function progresoCarrera(w, total) {
   const descarga = !test && w % 4 === 0;
   const frac = total > 1 ? (w - 1) / (total - 1) : 1;
   const factor = descarga ? 0.82 : test ? 0.7 : 1 + 0.4 * frac;
-  const nombre = test ? 'Semana del test' : descarga ? 'Descarga' : 'Carga';
+  const nombre = test ? 'Semana de prueba' : descarga ? 'Semana suave' : 'Semana de carga';
   return { semana: w, nombre, descarga, test, factor, frac };
 }
 
@@ -231,7 +231,7 @@ const bCal = (ritmos, min, extra = '') => ({
 });
 const bEnf = (ritmos, min) => ({
   etiqueta: 'Enfriamiento',
-  texto: `${min} min de trote muy suave y estiramientos de gemelos, cuádriceps e isquios.`,
+  texto: `${min} min de trote muy suave y estiramientos de gemelos, cuádriceps y parte trasera del muslo.`,
   min, ritmo: ritmos?.recuperacion || null,
 });
 const bRodaje = (texto, min, ritmo) => ({ etiqueta: 'Rodaje', texto, min, ritmo: ritmo || null });
@@ -266,7 +266,7 @@ function sesSuave(ctx) {
   const base = nivel === 'principiante' ? 30 : nivel === 'avanzado' ? 50 : 40;
   const min = r5(base * factor);
   return {
-    tipo: 'suave', nombre: 'Rodaje suave', foco: 'Aeróbico',
+    tipo: 'suave', nombre: 'Carrera suave', foco: 'Resistencia',
     desc: `Trote cómodo de ${min} min. Debes poder hablar sin ahogarte.`,
     min, km: kmDe(min, ritmos?.suave),
     bloques: [bRodaje(`Corre ${min} min a ritmo cómodo y constante. Si te cuesta respirar solo por la nariz, baja el ritmo.`, min, ritmos?.suave)],
@@ -277,10 +277,10 @@ function sesRecuperacion(ctx) {
   const { ritmos } = ctx;
   const min = 25;
   return {
-    tipo: 'recuperacion', nombre: 'Rodaje de recuperación', foco: 'Recuperación',
+    tipo: 'recuperacion', nombre: 'Carrera de recuperación', foco: 'Recuperación',
     desc: `${min} min muy suaves para soltar las piernas.`,
     min, km: kmDe(min, ritmos?.recuperacion),
-    bloques: [bRodaje(`${min} min a ritmo muy suave, más lento que un rodaje normal. El objetivo es recuperar, no entrenar.`, min, ritmos?.recuperacion)],
+    bloques: [bRodaje(`${min} min a ritmo muy suave, más lento que una carrera normal. El objetivo es recuperar, no entrenar.`, min, ritmos?.recuperacion)],
   };
 }
 
@@ -289,10 +289,10 @@ function sesLargo(ctx) {
   const base = objetivo === 'media' ? 75 : nivel === 'principiante' ? 45 : nivel === 'avanzado' ? 80 : 60;
   const min = r5(base * factor);
   return {
-    tipo: 'largo', nombre: 'Tirada larga', foco: 'Resistencia',
+    tipo: 'largo', nombre: 'Carrera larga', foco: 'Resistencia',
     desc: `${min} min a ritmo cómodo para construir tu base.`,
     min, km: kmDe(min, ritmos?.largo),
-    bloques: [bRodaje(`Corre ${min} min a ritmo suave y constante, más lento que en un 10K. Bebe cada 20-25 min si hace calor y cuida la zancada cuando llegue el cansancio.`, min, ritmos?.largo)],
+    bloques: [bRodaje(`Corre ${min} min a ritmo suave y constante, más lento que en una carrera de 10 km. Bebe cada 20-25 min si hace calor y cuida la zancada cuando llegue el cansancio.`, min, ritmos?.largo)],
   };
 }
 
@@ -302,7 +302,7 @@ function sesFartlek(ctx) {
   const cal = 12, enf = 8;
   const min = cal + n * 3 + enf;
   return {
-    tipo: 'fartlek', nombre: 'Fartlek', foco: 'Cambios de ritmo',
+    tipo: 'fartlek', nombre: 'Cambios de ritmo', foco: 'Velocidad con cambios',
     desc: `${n}×(1 min rápido + 2 min suave) entre calentamiento y enfriamiento.`,
     min, km: kmDe(min, ritmos?.suave),
     bloques: [
@@ -319,12 +319,12 @@ function sesTempo(ctx) {
   const cal = 12, enf = 8;
   const min = cal + bloque + enf;
   return {
-    tipo: 'tempo', nombre: 'Tempo', foco: 'Umbral',
-    desc: `${bloque} min seguidos a ritmo "cómodamente duro" (umbral).`,
+    tipo: 'tempo', nombre: 'Ritmo fuerte controlado', foco: 'Ritmo sostenido',
+    desc: `${bloque} min seguidos a ritmo «cómodamente duro»: fuerte, pero sin esprintar.`,
     min, km: kmDe(min, ritmos?.suave),
     bloques: [
       bCal(ritmos, cal),
-      bPrincipal(`${bloque} min seguidos a ritmo de umbral: fuerte pero controlado, sin llegar a esprintar.${ritmos ? ` Busca unos ${fmtRitmo(ritmos.tempo)}.` : ' Deberías poder decir frases cortas, no mantener una conversación.'}`, { min: bloque, ritmo: ritmos?.tempo || null }),
+      bPrincipal(`${bloque} min seguidos a ritmo fuerte controlado: duro pero sostenible, sin llegar a esprintar.${ritmos ? ` Busca unos ${fmtRitmo(ritmos.tempo)}.` : ' Deberías poder decir frases cortas, no mantener una conversación.'}`, { min: bloque, ritmo: ritmos?.tempo || null }),
       bEnf(ritmos, enf),
     ],
   };
@@ -338,12 +338,12 @@ function sesUmbral(ctx) {
   const cal = 12, enf = 8;
   const min = Math.round(cal + reps * (dur + rec / 60) + enf);
   return {
-    tipo: 'umbral', nombre: 'Series de umbral', foco: 'Umbral',
-    desc: `${reps}×${dur} min a ritmo de umbral con 1:30 de recuperación.`,
+    tipo: 'umbral', nombre: 'Series a ritmo fuerte controlado', foco: 'Ritmo sostenido',
+    desc: `${reps}×${dur} min a ritmo fuerte controlado con 1:30 de recuperación.`,
     min, km: kmDe(min, ritmos?.suave),
     bloques: [
       bCal(ritmos, cal),
-      bPrincipal(`${reps} series de ${dur} min a ritmo de umbral, con 1:30 de trote suave entre ellas.${ritmos ? ` Ritmo objetivo: ${fmtRitmo(ritmos.umbral)}.` : ''}`, { reps, min: dur, ritmo: ritmos?.umbral || null, rec: '1:30 suave' }),
+      bPrincipal(`${reps} series de ${dur} min a ritmo fuerte controlado, con 1:30 de trote suave entre ellas.${ritmos ? ` Ritmo objetivo: ${fmtRitmo(ritmos.umbral)}.` : ''}`, { reps, min: dur, ritmo: ritmos?.umbral || null, rec: '1:30 suave' }),
       bEnf(ritmos, enf),
     ],
   };
@@ -363,8 +363,8 @@ function sesSeriesCortas(ctx) {
     desc: `${reps}×${dist} m rápidos con ${fmtTiempo(rec)} de recuperación.`,
     min, km: km || null,
     bloques: [
-      bCal(ritmos, cal, 'Incluye 4 rectas de 20 s para activar las piernas.'),
-      bPrincipal(`${reps} repeticiones de ${dist} m a ritmo rápido (el de un 3-5K), con ${fmtTiempo(rec)} de trote suave o caminata entre series.${ritmos ? ` Ritmo objetivo: ${fmtRitmo(ritmos.series_cortas)}.` : ''}`, { reps, dist, ritmo: ritmos?.series_cortas || null, rec: fmtTiempo(rec) }),
+      bCal(ritmos, cal, 'Incluye 4 aceleraciones cortas de 20 s para activar las piernas.'),
+      bPrincipal(`${reps} repeticiones de ${dist} m a ritmo rápido (el de una carrera de 3 a 5 km), con ${fmtTiempo(rec)} de trote suave o caminata entre series.${ritmos ? ` Ritmo objetivo: ${fmtRitmo(ritmos.series_cortas)}.` : ''}`, { reps, dist, ritmo: ritmos?.series_cortas || null, rec: fmtTiempo(rec) }),
       bEnf(ritmos, enf),
     ],
   };
@@ -380,12 +380,12 @@ function sesSeriesLargas(ctx) {
   const min = Math.round(cal + minDeKm(workKm, ritmos?.series_largas || 300) + (reps * rec) / 60 + enf);
   const km = ritmos ? +(workKm + kmDe((reps * rec) / 60, ritmos.recuperacion) + kmDe(cal + enf, ritmos.suave)).toFixed(1) : null;
   return {
-    tipo: 'series_largas', nombre: 'Series largas', foco: 'Potencia aeróbica',
+    tipo: 'series_largas', nombre: 'Series largas', foco: 'Resistencia y velocidad',
     desc: `${reps}×${dist} m a ritmo vivo con 2 min de recuperación.`,
     min, km,
     bloques: [
       bCal(ritmos, cal),
-      bPrincipal(`${reps} repeticiones de ${dist} m a ritmo de 5-10K, con 2 min de trote suave entre ellas.${ritmos ? ` Ritmo objetivo: ${fmtRitmo(ritmos.series_largas)}.` : ''}`, { reps, dist, ritmo: ritmos?.series_largas || null, rec: '2:00 suave' }),
+      bPrincipal(`${reps} repeticiones de ${dist} m a ritmo de carrera de 5 a 10 km, con 2 min de trote suave entre ellas.${ritmos ? ` Ritmo objetivo: ${fmtRitmo(ritmos.series_largas)}.` : ''}`, { reps, dist, ritmo: ritmos?.series_largas || null, rec: '2:00 suave' }),
       bEnf(ritmos, enf),
     ],
   };
@@ -414,7 +414,7 @@ function sesProgresivo(ctx) {
   const min = r5((nivel === 'principiante' ? 35 : 45) * factor);
   const fuerte = Math.max(8, Math.round(min * 0.3));
   return {
-    tipo: 'progresivo', nombre: 'Progresivo', foco: 'Aeróbico',
+    tipo: 'progresivo', nombre: 'Carrera progresiva', foco: 'Resistencia',
     desc: `${min} min empezando suave y acabando a buen ritmo.`,
     min, km: kmDe(min, ritmos?.suave),
     bloques: [
@@ -427,12 +427,12 @@ function sesTecnica(ctx) {
   const { ritmos } = ctx;
   const min = 40;
   return {
-    tipo: 'tecnica', nombre: 'Técnica y educativos', foco: 'Técnica',
+    tipo: 'tecnica', nombre: 'Técnica de carrera', foco: 'Técnica',
     desc: 'Rodaje con ejercicios de técnica para correr más eficiente.',
     min, km: kmDe(min, ritmos?.suave),
     bloques: [
       bCal(ritmos, 10),
-      bPrincipal('Intercala cada 3-4 min un ejercicio de 30 s: skipping, talones al glúteo, zancada amplia y rodillas altas. Fíjate en correr con el tronco erguido y los hombros relajados.', { min: 20 }),
+      bPrincipal('Intercala cada 3-4 min un ejercicio de 30 s: rodillas altas alternas, talones al glúteo, zancada amplia y pasos cortos y rápidos. Fíjate en correr con el tronco erguido y los hombros relajados.', { min: 20 }),
       bEnf(ritmos, 10),
     ],
   };
@@ -446,14 +446,14 @@ function sesTest(ctx) {
   const min = Math.round(cal + seg / 60 + enf);
   const esMedia = dist > 15;
   return {
-    tipo: 'test', nombre: esMedia ? 'Test: media maratón' : `Test de ${String(dist).replace('.', ',')} km`,
-    foco: 'Control',
+    tipo: 'test', nombre: esMedia ? 'Prueba: media maratón' : `Prueba de ${String(dist).replace('.', ',')} km`,
+    foco: 'Comprobar tu progreso',
     desc: esMedia
       ? 'Recorre los 21,097 km a ritmo de competición. Es tu objetivo.'
       : `Corre ${String(dist).replace('.', ',')} km a tope para ver tu progreso y ajustar tus ritmos.`,
     min, km: dist,
     bloques: [
-      bCal(ritmos, cal, 'Incluye 4-6 rectas de 20 s para activar.'),
+      bCal(ritmos, cal, 'Incluye 4-6 aceleraciones cortas de 20 s para activar.'),
       bPrincipal(esMedia ? 'Corre la media maratón a ritmo constante, dosificando desde el principio y apretando los últimos 3 km.' : `Recorre ${String(dist).replace('.', ',')} km a ritmo de competición, dando lo máximo que puedas mantener. Apunta tu tiempo.`, { km: dist, ritmo: ritmos?.series_cortas || null }),
       bEnf(ritmos, enf),
     ],

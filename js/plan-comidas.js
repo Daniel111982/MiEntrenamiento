@@ -246,7 +246,7 @@ export function pasarComidaAlDiario(plan, comidas, fecha, comida) {
 
 export function compararConObjetivos(macros, metas) {
   const out = {};
-  // Las metas usan sufijos G (protG, carbsG…) y los macros no; acepto ambos.
+  // Las metas usan sufijos G (protG, carbsG…) y los nutrientes principales no; acepto ambos.
   const equivalencias = { protG: 'prot', carbsG: 'carbs', grasaG: 'grasa', fibraG: 'fibra' };
   for (const [clave, meta] of Object.entries(metas || {})) {
     const valor = numero(macros?.[clave] ?? macros?.[equivalencias[clave]]);
@@ -257,7 +257,7 @@ export function compararConObjetivos(macros, metas) {
 }
 
 // Propuestas locales del Coach para el planificador. Usan recetas existentes y
-// sus macros calculados por resumenReceta(); nunca inventan valores.
+// sus nutrientes principales calculados por resumenReceta(); nunca inventan valores.
 export function proponerComidasPlan({ recetas = [], metas = {}, consumo = {}, comida = 'cena', fecha = hoyIso(), limite = 3 } = {}) {
   const candidatas = (Array.isArray(recetas) ? recetas : []).filter(r =>
     (r.comidas || []).includes(comida) && r.estado !== 'incompleto');

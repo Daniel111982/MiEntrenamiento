@@ -29,7 +29,7 @@ const TIPS = [
   ['[data-a=nuevoCiclo]', 'Crea un ciclo nuevo de 12 semanas con tu perfil actual'],
 
   // Programa y sesiones
-  ['[data-a=metodo]', 'Método de intensificación: normal, pirámide, drop set o Tabata'],
+  ['[data-a=metodo]', 'Método de intensificación: normal, pirámide, serie descendente o Tabata'],
   ['[data-a=cambiar]', 'Cambiar por otro ejercicio que trabaje lo mismo con tu material'],
   ['[data-a=adelantar]', 'Hacer esta sesión ahora; cuenta como la próxima de ese tipo'],
   ['[data-a=pdfPlan], [data-a=pdfMia], [data-a=pdfHist], [data-a=pdfCurso]', 'Abre un resumen para imprimir o guardar como PDF'],
@@ -110,7 +110,7 @@ const ZONAS = [
   ['#descanso', 'Descanso', 'Cuenta atrás hasta la siguiente serie. Pitará en los últimos 3 segundos y al terminar. Puedes sumar o quitar 15 s, saltarlo o deshacer la serie.'],
   ['.frec-grid', 'Frecuencia por músculo', 'Cuántos días por semana es protagonista cada músculo. Para ganar músculo se recomienda trabajar cada uno unas 2 veces por semana.'],
   ['.tarjeta:has(.barra-m.vol)', 'Equilibrio muscular', 'Series efectivas por músculo en los últimos 7 días. La franja verde (10-20) es el rango orientativo para ganar músculo. Los músculos secundarios cuentan media serie.'],
-  ['.tarjeta:has(#grafica)', 'Gráfica de progreso', 'Con carga: 1RM estimado de tu mejor serie en cada sesión. Sin carga: repeticiones. El punto amarillo es tu récord.'],
+  ['.tarjeta:has(#grafica)', 'Gráfica de progreso', 'Con carga: peso máximo estimado de tu mejor serie en cada sesión. Sin carga: repeticiones. El punto amarillo es tu récord.'],
   ['.tarjeta:has(.mes)', 'Calendario de actividad', 'Verde: días entrenados (toca para ver la sesión). Borde azul: sesiones planificadas.'],
   ['.tarjeta:has(.rm-res)', 'Calculadora de 1RM', 'Estima el peso máximo que podrías levantar una vez. La tabla te da la carga para cada porcentaje, útil si un programa te pide trabajar al 80 %, por ejemplo.'],
   ['.tecnica', 'Dibujo del movimiento', 'La figura grande muestra el movimiento completo en bucle. Debajo, la posición inicial (1) y la final (2).'],

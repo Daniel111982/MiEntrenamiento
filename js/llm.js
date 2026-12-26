@@ -1,5 +1,5 @@
 // =====================================================================
-// Coach IA opcional · conexión con un modelo de lenguaje real
+// Entrenador con IA opcional · conexión con un IA externa real
 // ---------------------------------------------------------------------
 // DanTal es una app estática (no hay servidor propio), así que la clave
 // nunca puede venir dentro del código: la pegas tú en Ajustes y se guarda
@@ -7,7 +7,7 @@
 // No forma parte de tus datos de usuario, no se exporta y no se sincroniza.
 //
 // Sin clave, el chat usa la IA del servidor de DanTal (si hay cuenta) y,
-// si no, el motor local (js/coach.js). Así siempre hay respuesta.
+// si no, la respuesta sin conexión (js/coach.js). Así siempre hay respuesta.
 // =====================================================================
 import { consultarCoachIA, haySesionNube } from './nube.js';
 
@@ -102,7 +102,7 @@ export function proveedorDe(cfg = leerConfig()) { return PROVEEDORES[cfg.proveed
 // ---------------------------------------------------------------------
 export function instrucciones(contexto = '') {
   return [
-    'Eres DanTal, el entrenador personal y de nutrición de esta app de entrenamiento.',
+    'Eres DanTal, el coach personal y de nutrición de esta app de entrenamiento.',
     'Hablas siempre en español de España, cercano, claro y directo, tuteando al usuario.',
     'Tu trabajo es explicar CUÁNTO (series, repeticiones, kilos, descanso, calorías) y POR QUÉ (el motivo fisiológico o de método), y proponer ajustes concretos.',
     'Reglas:',
@@ -197,7 +197,7 @@ async function pedir(cfg, mensajes, { system, timeoutMs = 45000 } = {}) {
 }
 
 /**
- * Conversa con el modelo real.
+ * Conversa con el IA externa.
  * @param {object} o
  * @param {Array<{rol:string,texto:string}>} o.mensajes  Historial (sin el sistema).
  * @param {string} o.contexto  Resumen de datos del usuario (resumenParaIA).
@@ -231,7 +231,7 @@ export async function chatear({ mensajes, contexto = '', cfg = leerConfig() } = 
     }
   }
 
-  return { ok: false, error: errorServidor || 'El coach IA no está disponible ahora.' };
+  return { ok: false, error: errorServidor || 'El coach con IA no está disponible ahora.' };
 }
 
 /** Comprueba que la clave y el modelo funcionan (mensaje mínimo). */
@@ -269,8 +269,8 @@ export async function analizarImagen(entrada = {}) {
 
   const mimeMatch = dataUrl.match(/^data:([^;]+);base64,([\s\S]+)$/);
   if (!mimeMatch) {
-    console.warn('[llm.js] imagen rechazada: no es una data URL base64 válida');
-    return { ok: false, error: 'Imagen inválida: se requiere data URL base64.' };
+    console.warn('[llm.js] imagen rechazada: no es una base64 válida');
+    return { ok: false, error: 'Imagen no válida: elige otra foto.' };
   }
   const mimeType = mimeMatch[1];
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(mimeType)) {
@@ -280,7 +280,7 @@ export async function analizarImagen(entrada = {}) {
   const base64 = mimeMatch[2];
   if (!base64 || base64.length > 1000000) {
     console.warn('[llm.js] imagen rechazada: longitud base64 =', base64 ? base64.length : 0);
-    return { ok: false, error: 'Imagen demasiado grande. Máximo ~1 MB en base64.' };
+    return { ok: false, error: 'Imagen demasiado grande: prueba con una foto más pequeña.' };
   }
   console.log('[llm.js] imagen válida: MIME=' + mimeType + ', base64 length=' + base64.length);
 
@@ -360,7 +360,7 @@ export async function analizarImagen(entrada = {}) {
           } catch {
             throw new Error('La IA no devolvió un JSON válido.');
           }
-          if (!Array.isArray(analisis.alimentos)) throw new Error('Respuesta inválida: falta array alimentos.');
+          if (!Array.isArray(analisis.alimentos)) throw new Error('Respuesta inválida: falta lista alimentos.');
 
           const alimentosValidos = analisis.alimentos
             .filter(a => a && typeof a.nombre === 'string' && a.nombre.trim())

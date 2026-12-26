@@ -1,5 +1,5 @@
 // FASE 9 · PARTE 3 — lógica pura de seguimiento corporal.
-// No lee localStorage ni estado global: trabaja sobre el array estado.medidas
+// No lee localStorage ni estado global: trabaja sobre el lista estado.medidas
 // que ya usa DanTal. La PARTE 4 podrá importar resumenEvolucion() sin crear
 // un modelo de datos paralelo ni repetir cálculos en la interfaz.
 import { hoyIso, iso, deIso, lunes, sumarDias } from './generador.js';

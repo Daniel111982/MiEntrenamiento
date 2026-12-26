@@ -14,7 +14,7 @@ const CAMPOS = [
   'nutrition_data_per', 'completeness', 'image_front_small_url',
 ].join(',');
 
-// Micronutrientes que Open Food Facts puede declarar por 100 g.
+// Vitaminas y minerales que Open Food Facts puede declarar por 100 g.
 // Solo se guardan si vienen en la ficha: nunca se inventan ni se estiman.
 const MICROS_OFF = {
   calcio: 'calcium_100g',

@@ -5,7 +5,7 @@
 //    en memoria (blob + object URL) y se libera al descartar, cancelar,
 //    reemplazar, cerrar o guardar. Nunca se escribe en localStorage/IndexedDB.
 //  - El análisis con IA solo se ejecuta tras marcar la autorización. La imagen
-//    se envía como data URL base64 ({ dataUrl }) al proveedor propio configurado
+//    se envía como base64 ({ dataUrl }) al proveedor propio configurado
 //    y, solo si este falla, a la IA del servidor (coach-ia, modo visión). Este
 //    módulo NO simula un análisis, NO inventa alimentos ni cantidades y NO guarda
 //    la imagen. Si la IA falla o no está disponible, permite identificar los
@@ -109,7 +109,7 @@ async function bitmapDesdeArchivo(file) {
   }
 }
 
-// Convierte un Blob a data URL (base64) usando FileReader.
+// Convierte un Blob a base64 (base64) usando FileReader.
 function blobADataUrl(blob) {
   return new Promise((resolve, reject) => {
     if (!blob || !(blob instanceof Blob) || blob.size === 0) {
@@ -122,7 +122,7 @@ function blobADataUrl(blob) {
       if (typeof result === 'string' && /^data:image\/[a-z+.-]+;base64,/.test(result)) {
         resolve(result);
       } else {
-        reject(new Error('No se pudo generar la data URL de la imagen.'));
+        reject(new Error('No se pudo preparar la imagen.'));
       }
     };
     reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
@@ -130,7 +130,7 @@ function blobADataUrl(blob) {
   });
 }
 
-// Fallback: convierte una object URL (blob:...) a data URL vía fetch + FileReader.
+// Fallback: convierte una object URL (blob:...) a base64 vía fetch + FileReader.
 async function objectUrlADataUrl(objectUrl) {
   if (!objectUrl || typeof objectUrl !== 'string' || !objectUrl.startsWith('blob:')) {
     throw new Error('La dirección temporal de la imagen no es válida.');
@@ -149,7 +149,7 @@ function longitudBase64(dataUrl) {
   return i >= 0 ? String(dataUrl).length - i - 1 : 0;
 }
 
-// Genera una data URL JPEG que cumple el límite de la Edge Function. Si la
+// Genera una base64 JPEG que cumple el límite de la Edge Function. Si la
 // compresión inicial se pasa del límite, recompone la imagen con menos lado y
 // calidad en lugar de enviar algo que el servidor rechazaría.
 async function dataUrlParaIA(blob) {
@@ -593,7 +593,7 @@ async function analizar() {
       throw new Error('Imagen demasiado grande para análisis (>12 MB).');
     }
 
-    // Convertir el blob a una data URL válida y dentro del límite del servidor.
+    // Convertir el blob a una base64 válida y dentro del límite del servidor.
     // Método principal: FileReader.readAsDataURL.
     // Fallback: leer la object URL y convertirla a base64.
     let dataUrl;

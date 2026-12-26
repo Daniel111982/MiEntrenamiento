@@ -1,15 +1,16 @@
 // =====================================================================
-// Coach DanTal · motor local de explicaciones y adaptación en tiempo real
+// Tu entrenador · respuesta sin conexión de explicaciones y adaptación en tiempo real
 // ---------------------------------------------------------------------
 // Este módulo NO necesita internet. Analiza tu programa, tus series y tu
 // historial, y devuelve sugerencias que tú confirmas con un toque.
-// El chat puede usar además un modelo de lenguaje real (js/llm.js); cuando
+// El chat puede usar además un IA externa real (js/llm.js); cuando
 // no hay clave, responde este mismo motor con respuestas basadas en datos.
 //
 // Regla de oro (igual que en el resto de la app): separo siempre el
 // «Dato real» (lo registrado) de la «Estimación» (lo calculado).
 // =====================================================================
-import { porId, MUSCULOS } from './ejercicios.js';
+import { porId, MUSCULOS, EJERCICIOS } from './ejercicios.js';
+import { buscarTemaApp, mapaDanTalParaIA, normalizar } from './asistente.js';
 import { OBJETIVOS, METODOS, SEMANAS_CICLO, fase, descansoRecomendado, unoRM, lunes, hoyIso, iso, sumarDias, alternativas, EQUIPAMIENTO, EQUIPAMIENTO_EXTRAS } from './generador.js';
 import { racha, volumenSesion, volumenMuscular, recuperacion, mejorSerie } from './stats.js';
 import { guiaEjercicio } from './tecnica.js';
@@ -33,10 +34,17 @@ function incremento(ej, valoracion) {
 // Contexto
 // =====================================================================
 /**
- * Reúne todo lo que el coach necesita saber en un objeto plano.
+ * Reúne todo lo que tu entrenador necesita saber en un objeto plano.
  * @param {object} estado  Estado del usuario (perfil, plan, historial, medidas…).
  * @param {object} objetivosNutri  Metas de nutrición calculadas.
- * @param {object} extras  { semana, enCurso } para forzar el contexto de una sesión concreta.
+ * @param {object} extras  { semana, enCurso, recetas } para forzar el contexto de una
+ *   sesión concreta, y el contrato de la fase H para saber desde dónde se pregunta:
+ *   - pantalla: ruta hash actual sin «#» (p. ej. 'sesion', 'nutricion') o { ruta, nombre }.
+ *   - sesionEnCurso: null o { tipo: 'entrenamiento'|'running', nombre, ejercicioActual
+ *     (nombre), seriesHechas, seriesTotal } (running: bloquesHechos/bloquesTotal).
+ *   - ejercicioActual: nombre o { id, nombre } del ejercicio en contexto (ficha/sesión).
+ *   app.js también puede asignar ctx.pantalla / ctx.sesionEnCurso tras construir el
+ *   contexto; resumenParaIA() y responder() leen ambas vías.
  */
 export function construirContextoCoach(estado = {}, objetivosNutri = {}, extras = {}) {
   const hist = estado.historial || [];
@@ -56,9 +64,22 @@ export function construirContextoCoach(estado = {}, objetivosNutri = {}, extras 
   const peso30 = pesos.filter(p => p.fecha <= sumarDias(hoy, -30)).pop();
 
   // Ingesta REAL del día (lo registrado, nunca una estimación). Se calcula
-  // aquí para que tanto el prompt del LLM como el motor local la vean.
+  // aquí para que tanto el prompt del LLM como la respuesta sin conexión la vean.
   const consumoHoy = consumoDelDia(estado, hoy);
   const estancamiento = detectarEstancamiento(hist);
+
+  // Actividad diaria registrada (pasos/distancia): solo días con dato real,
+  // un día sin registro no cuenta como 0 pasos.
+  const actividadDias = (estado.actividad || []).filter(a => a?.fecha).slice().sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const actividadHoy = actividadDias.find(a => a.fecha === hoy) || null;
+  const actividad7 = actividadDias.filter(a => a.fecha > sumarDias(hoy, -7) && a.pasos != null);
+  const actividad = {
+    dias: actividadDias.length,
+    hoy: actividadHoy,
+    ultimo: actividadDias[actividadDias.length - 1] || null,
+    media7: actividad7.length ? Math.round(actividad7.reduce((t, a) => t + (Number(a.pasos) || 0), 0) / actividad7.length) : null,
+    dias7: actividad7.length,
+  };
 
   return {
     perfil, semana, fase: f,
@@ -83,11 +104,17 @@ export function construirContextoCoach(estado = {}, objetivosNutri = {}, extras 
     estancamiento,
     pesoActual,
     cambioPeso30: pesoActual && peso30 ? Math.round((pesoActual - Number(peso30.peso)) * 10) / 10 : null,
+    actividad,
+    // Fase H: desde dónde se pregunta (ver contrato arriba). Sin extras, null:
+    // tu entrenador no finge una pantalla que nadie le ha dicho.
+    pantalla: extras.pantalla || null,
+    sesionEnCurso: extras.sesionEnCurso || null,
+    ejercicioActual: extras.ejercicioActual || null,
   };
 }
 
 // Suma las entradas REALES del diario de hoy con las mismas reglas que usa la
-// pantalla de Nutrición: escaneados (macros por 100 g), recetas y catálogo.
+// pantalla de Nutrición: escaneados (nutrientes principales por 100 g), recetas y catálogo.
 function macrosEntradaCoach(en) {
   if (!en) return { kcal: 0, prot: 0, carbs: 0, grasa: 0, fibra: 0 };
   if (en.macros100) {
@@ -179,12 +206,12 @@ function ultimoDe(ctx, id) {
   return null;
 }
 
-// Resumen en texto plano del contexto (para el prompt del modelo de lenguaje).
+// Resumen en texto plano del contexto (para el prompt del IA externa).
 export function resumenParaIA(ctx) {
   const l = [];
   const p = ctx.perfil || {};
   l.push(`Objetivo: ${ctx.objetivo.nombre}. Nivel: ${p.nivel || '—'}. Días/semana: ${(p.diasSemana || []).length}. Lugar: ${p.lugar || '—'}. Duración objetivo: ${p.duracion || '—'} min.`);
-  // «Tu gimnasio» (fase E): el coach IA debe conocer el material real para
+  // «Tu gimnasio» (fase E): el entrenador con IA debe conocer el material real para
   // no recomendar máquinas, polea o barras que el usuario no tiene. Sin
   // preset elegido no se afirma nada: vale el lugar/equipo del cuestionario.
   const presetGimnasio = EQUIPAMIENTO[p.equipamiento];
@@ -221,6 +248,36 @@ export function resumenParaIA(ctx) {
   if (ctx.adaptacion?.pendientes) {
     l.push(`Hay ${ctx.adaptacion.pendientes} propuesta(s) de adaptación pendiente(s) de revisión en la app. Menciónalas, pero no las des por aceptadas ni las apliques sin consentimiento.`);
   }
+  // FASE H: la IA sabe de la app. Pantalla actual y sesión en curso (si
+  // app.js las pasa en ctx.pantalla / ctx.sesionEnCurso; si no, la sesión
+  // sale de ctx.enCurso) y el mapa de rutas generado desde la misma base
+  // de conocimiento que responde en local (js/asistente.js). Va antes del
+  // contexto integral y del detalle nutricional para que el recorte a
+  // 6000 caracteres del servicio no se lo coma.
+  const pantallaRuta = typeof ctx.pantalla === 'string' ? ctx.pantalla : ctx.pantalla?.ruta;
+  const pantallaNombre = typeof ctx.pantalla === 'object' ? ctx.pantalla?.nombre : null;
+  if (pantallaRuta) l.push(`Pantalla actual: #${pantallaRuta}${pantallaNombre ? ` (${pantallaNombre})` : ''}. El usuario pregunta desde ahí.`);
+  const ejActualNombre = typeof ctx.ejercicioActual === 'string' ? ctx.ejercicioActual : ctx.ejercicioActual?.nombre;
+  const ses = ctx.sesionEnCurso;
+  if (ses) {
+    const avance = ses.seriesTotal != null ? `, ${ses.seriesHechas || 0}/${ses.seriesTotal} series hechas`
+      : ses.bloquesTotal != null ? `, ${ses.bloquesHechos || 0}/${ses.bloquesTotal} bloques hechos` : '';
+    const ejSes = ses.ejercicioActual || ejActualNombre;
+    l.push(`Sesión en curso (${ses.tipo || 'entrenamiento'}): «${ses.nombre || 'sin nombre'}»${avance}${ejSes ? `, ejercicio actual: ${ejSes}` : ''}${ses.pausada ? ', en pausa' : ''}.`);
+  } else if (ctx.enCurso) {
+    const ejs = ctx.enCurso.ejercicios || [];
+    const hechas = ejs.reduce((t, e) => t + (e.series || []).filter(r => r.hecho).length, 0);
+    const total = ejs.reduce((t, e) => t + (e.series || []).length, 0);
+    const actual = ejs.find(e => (e.series || []).some(r => !r.hecho));
+    l.push(`Sesión en curso: «${ctx.enCurso.nombre || 'sin nombre'}», ${hechas}/${total} series hechas${actual ? `, ejercicio actual: ${porId[actual.id]?.nombre || actual.nombre || actual.id}` : ''}.`);
+  } else if (ejActualNombre) {
+    l.push(`Ejercicio en contexto: ${ejActualNombre}.`);
+  }
+  const act = ctx.actividad;
+  if (act?.dias) {
+    l.push(`Actividad diaria registrada: ${act.hoy?.pasos != null ? `hoy ${n0(act.hoy.pasos)} pasos` : 'hoy sin pasos registrados'}${act.media7 != null ? `, media ${n0(act.media7)} pasos/día en ${act.dias7} días registrados de la última semana` : ''}. Un día sin registro no es 0 pasos.`);
+  }
+  l.push(mapaDanTalParaIA());
   // FASE 7: el contexto integral entra en ESTE MISMO resumen (no hay segundo
   // prompt ni segundo endpoint). Se inserta antes del detalle nutricional
   // antiguo para que no se pierda si el servicio recorta el contexto a 6000.
@@ -230,7 +287,7 @@ export function resumenParaIA(ctx) {
 }
 
 /**
- * Serializa el detalle nutricional que app.js añade al contexto del coach.
+ * Serializa el detalle nutricional que app.js añade al contexto de tu entrenador.
  * Reglas explícitas para el modelo: solo registros reales, un día sin
  * anotaciones no es consumo cero, sin diagnósticos ni recetas médicas, y
  * siempre DATO REAL separado de ESTIMACIÓN. Se incluyen metas, los 7 DÍAS
@@ -278,7 +335,7 @@ export function resumenNutricionParaIA(ctx) {
     l.push(`DATO REAL · planificador ${plan.fecha}: ${comidas || 'sin comidas planificadas'}; total ${plan.total?.kcal || 0} kcal y ${plan.total?.prot || 0} g P. El plan NO entra en el diario hasta que el usuario lo confirme.`);
   }
   const disp = d.disponibles;
-  if (disp?.recetas?.length) l.push(`CATÁLOGO (macros calculados desde ingredientes) · recetas disponibles: ${disp.recetas.map(r => `${r.nombre} (${r.kcal} kcal, ${r.prot} g P${r.comidas?.length ? `, ${r.comidas.join('/')}` : ''})`).join('; ')}.`);
+  if (disp?.recetas?.length) l.push(`CATÁLOGO (nutrientes calculados desde los ingredientes) · recetas disponibles: ${disp.recetas.map(r => `${r.nombre} (${r.kcal} kcal, ${r.prot} g P${r.comidas?.length ? `, ${r.comidas.join('/')}` : ''})`).join('; ')}.`);
   if (disp?.alimentos?.length) l.push(`CATÁLOGO (valores por 100 g de alimentos.js) · alimentos disponibles: ${disp.alimentos.map(a => `${a.nombre} (${a.kcal} kcal, ${a.prot} g P)`).join('; ')}.`);
   const sug = (est.sugerencias || []).slice(0, 2).map(s => s.titulo).join('; ');
   if (sug) l.push(`ESTIMACIÓN · sugerencias calculadas: ${sug}. No son diagnósticos.`);
@@ -300,9 +357,9 @@ export function explicarEjercicio(item, perfil = {}, semana = 1, ctx = null) {
   const series = item.series || 0;
   const reps = item.metodo === 'tabata' ? '8 × 20 s / 10 s'
     : item.tipo === 'tiempo' ? `${item.repsMax} s`
-      : (item.repsMin === item.repsMax ? `${item.repsMin} reps` : `${item.repsMin}-${item.repsMax} reps`);
+      : (item.repsMin === item.repsMax ? `${item.repsMin} repeticiones` : `${item.repsMin}-${item.repsMax} repeticiones`);
   const desc = item.metodo === 'tabata' ? '10 s entre rondas' : item.descanso != null ? `${item.descanso} s` : '—';
-  const tipo = ej.compuesto ? 'compuesto' : ej.patron === 'core' ? 'de core' : 'de aislamiento';
+  const tipo = ej.compuesto ? 'compuesto' : ej.patron === 'core' ? 'de abdomen y tronco' : 'de aislamiento';
   const mus = ej.musculos ? nombresMus(ej.musculos) : 'varios músculos';
 
   const por = [];
@@ -314,15 +371,15 @@ export function explicarEjercicio(item, perfil = {}, semana = 1, ctx = null) {
 
   if (item.metodo && item.metodo !== 'normal') por.push(`Usa el método <b>${esc(METODOS[item.metodo]?.nombre || item.metodo)}</b>: ${esc(METODOS[item.metodo]?.desc || '')}`);
   if (item.foco) por.push('Está marcado como <b>prioritario</b>: por eso va primero y lleva una serie extra. Es un músculo que has decidido reforzar.');
-  if (f.nombre === 'Acumulación') por.push('Estás en <b>acumulación</b>: toca más volumen (repeticiones algo más altas y descansos más cortos) para construir base.');
-  if (f.nombre === 'Realización') por.push('Estás en <b>realización</b>: menos repeticiones y más descanso para mover la carga más alta con buena técnica.');
+  if (f.clave === 'Acumulación') por.push('Estás en la fase de <b>base</b>: toca más trabajo total (repeticiones algo más altas y descansos más cortos) para construir base.');
+  if (f.clave === 'Realización') por.push('Estás en la fase de <b>rendimiento máximo</b>: menos repeticiones y más descanso para mover la carga más alta con buena técnica.');
   if (f.descarga) por.push('Esta semana es de <b>descarga</b>: una serie menos a propósito, para disipar la fatiga.');
   if (item.descanso != null && item.descanso !== rec && item.metodo !== 'tabata') por.push(`El descanso recomendado para este ejercicio y tu objetivo «${esc(obj.nombre)}» es de <b>${rec} s</b>; tú tienes ${item.descanso} s.`);
 
   const ult = ctx ? ultimoDe(ctx, item.id) : null;
   if (ult) {
     const m = mejorSerie(ult.series);
-    if (m?.kg) por.push(`La última vez hiciste hasta <b>${m.kg} kg × ${m.reps}</b> (1RM estimado ${unoRM(m.kg, m.reps)} kg).`);
+    if (m?.kg) por.push(`La última vez hiciste hasta <b>${m.kg} kg × ${m.reps}</b> (peso máximo estimado ${unoRM(m.kg, m.reps)} kg).`);
     else if (m?.reps) por.push(`La última vez hiciste hasta <b>${m.reps} repeticiones</b>.`);
   }
 
@@ -378,7 +435,7 @@ export function sugerenciaEnVivo(item, perfil = {}, ctx = null) {
     const inc = incremento(ej, valoracion);
     return {
       id: `carga-up:${item.id}:${hechas.length}`, icono: '⏫', titulo: 'Vas sobrado: sube la carga',
-      texto: `Has llegado a ${item.repsMax} reps en todas las series. Suma ${inc} kg en las series que te quedan (${pend.length}).`,
+      texto: `Has llegado a ${item.repsMax} repeticiones en todas las series. Suma ${inc} kg en las series que te quedan (${pend.length}).`,
       motivo: `Completar el tope del rango indica que el músculo ya tolera más. Subir ${inc} kg mantiene la sobrecarga progresiva.`,
       label: `Subir ${inc} kg`, accion: { tipo: 'carga', delta: inc },
     };
@@ -387,7 +444,7 @@ export function sugerenciaEnVivo(item, perfil = {}, ctx = null) {
     const kg = Math.round(Math.max(...kgs) * 0.95 * 2) / 2;
     return {
       id: `carga-down:${item.id}:${hechas.length}`, icono: '⏬', titulo: 'Te has quedado corto',
-      texto: `Estás por debajo de ${item.repsMin} reps. Baja un 5 % (a ~${kg} kg) para recuperar el rango.`,
+      texto: `Estás por debajo de ${item.repsMin} repeticiones. Baja un 5 % (a ~${kg} kg) para recuperar el rango.`,
       motivo: 'Si no llegas al mínimo de repeticiones, la carga es demasiado alta: bajar un poco recupera la calidad del estímulo.',
       label: `Bajar a ${kg} kg`, accion: { tipo: 'cargaFija', kg },
     };
@@ -403,7 +460,7 @@ export function sugerenciaEnVivo(item, perfil = {}, ctx = null) {
   if (alcanzaMax && !conPeso) {
     return {
       id: `reps-up:${item.id}:${hechas.length}`, icono: '➕', titulo: 'Añade dificultad',
-      texto: `Has llegado a ${item.repsMax} reps sin peso. Ralentiza la bajada o pasa a una variante más difícil.`,
+      texto: `Has llegado a ${item.repsMax} repeticiones sin peso. Ralentiza la bajada o pasa a una variante más difícil.`,
       motivo: 'En ejercicios de peso corporal, la progresión se hace con el control del movimiento o una variante más exigente.',
       label: 'Entendido', accion: { tipo: 'nada' },
     };
@@ -412,7 +469,7 @@ export function sugerenciaEnVivo(item, perfil = {}, ctx = null) {
 }
 
 /**
- * Sugerencias para toda la sesión en curso (tiempo, fatiga, finalizador…).
+ * Sugerencias para toda la sesión en curso (tiempo, fatiga, final intenso…).
  */
 export function sugerenciasSesion(enCurso, perfil = {}, ctx = null, { minutos = null } = {}) {
   const out = [];
@@ -420,14 +477,14 @@ export function sugerenciasSesion(enCurso, perfil = {}, ctx = null, { minutos = 
   const ejs = enCurso.ejercicios || [];
   const pendientes = ejs.filter(e => e.series.some(r => !r.hecho));
 
-  // 1) Se está alargando: el finalizador sobra.
+  // 1) Se está alargando: el final intenso sobra.
   const finalizador = pendientes.find(e => e.final || e.metodo === 'tabata');
   if (finalizador && minutos != null && minutos > 75) {
     out.push({
       id: 'skip-final', icono: '🏁', titulo: 'La sesión se alarga',
       texto: `Llevas ${minutos} min. El bloque metabólico del final es lo primero que puedes quitar hoy sin perder lo importante.`,
-      motivo: 'Los compuestos y accesorios ya han hecho el trabajo principal. Si el tiempo aprieta, el finalizador es prescindible.',
-      label: 'Quitar el finalizador', accion: { tipo: 'saltarFinal' },
+      motivo: 'Los compuestos y accesorios ya han hecho el trabajo principal. Si el tiempo aprieta, el final intenso es prescindible.',
+      label: 'Quitar el final intenso', accion: { tipo: 'saltarFinal' },
     });
   }
 
@@ -505,7 +562,7 @@ export function sugerenciasSemana(ctx) {
       out.push({
         id: 'peso-estancado', icono: '🍽️', titulo: 'El peso no sube',
         texto: 'Para ganar músculo necesitas energía extra. Tu peso no ha subido en 30 días: prueba a añadir 150-200 kcal al día.',
-        motivo: 'Sin superávit calórico, el cuerpo no tiene material para construir músculo aunque entrenes bien. Es una estimación, ajústala según tu evolución.',
+        motivo: 'Sin comer más de lo que gastas, el cuerpo no tiene material para construir músculo aunque entrenes bien. Es una estimación, ajústala según tu evolución.',
         label: 'Ver mis objetivos', accion: { tipo: 'nutricion' },
       });
     }
@@ -514,7 +571,7 @@ export function sugerenciasSemana(ctx) {
 }
 
 // =====================================================================
-// Chat integrado (sin modelo de lenguaje)
+// Chat integrado (sin IA externa)
 // =====================================================================
 /** Preguntas rápidas según el contexto. */
 export function preguntasSugeridas(ctx) {
@@ -523,23 +580,21 @@ export function preguntasSugeridas(ctx) {
     const ej = ctx.enCurso.ejercicios.find(e => e.series.some(r => !r.hecho));
     if (ej) q.push(`¿Cuánto peso pongo en ${porId[ej.id]?.nombre || 'el siguiente ejercicio'}?`);
   }
-  q.push('¿Por qué este orden de ejercicios?');
-  q.push('¿Cuánto debo descansar?');
-  q.push('¿Cuántas series son suficientes?');
-  q.push('¿Estoy progresando?');
-  q.push('¿Cómo se hace este ejercicio?');
+  q.push('¿Qué músculos puedo entrenar hoy?');
   q.push('¿Qué como hoy? ¿Cuánta proteína me falta?');
-  q.push('¿Cuánta proteína necesito?');
-  if (ctx.fatigados.length) q.push('¿Qué músculos puedo entrenar hoy?');
+  q.push('¿Estoy progresando?');
+  q.push('¿Cuánto debo descansar?');
+  q.push('¿Cómo se hace este ejercicio?');
+  q.push('¿Cómo importo mis datos de salud?');
   return q.slice(0, 6);
 }
 
 // ---------------------------------------------------------------------
-// Respuestas nutricionales del motor local (mismo chat, mismo contexto)
+// Respuestas nutricionales dla respuesta sin conexión (mismo chat, mismo contexto)
 // ---------------------------------------------------------------------
 // Un vaso del diario son 250 ml, igual que en la pantalla de Hidratación.
 const VASO_ML_COACH = 250;
-const COMIDA_NOMBRES = { desayuno: 'desayuno', comida: 'comida', snack: 'merienda', cena: 'cena' };
+const COMIDA_NOMBRES = { desayuno: 'desayuno', comida: 'comida', snack: 'snack', cena: 'cena' };
 const NUTRIENTES_COACH = [
   { k: 'prot', meta: 'protG', nombre: 'proteína', uni: 'g', umbral: 5, icono: '🥩' },
   { k: 'carbs', meta: 'carbsG', nombre: 'hidratos', uni: 'g', umbral: 15, icono: '🍚' },
@@ -625,7 +680,7 @@ function metasNutriTxt(d) {
 
 const AVISO_NUTRI = '<p class="tenue">Solo cuento lo que has anotado. Un día sin registros no es consumo cero. Es orientación, no consejo médico: no diagnostico ni receto.</p>';
 
-/** Respuesta estructurada del coach nutricional con los datos del contexto. */
+/** Respuesta estructurada de tu entrenador nutricional con los datos del contexto. */
 function responderNutricion(pregunta, ctx, tipo) {
   const d = datosNutri(ctx);
   const h = d.hoy;
@@ -663,7 +718,7 @@ function responderNutricion(pregunta, ctx, tipo) {
       html: `<p><b>Dato real del planificador:</b> ${plan.total
         ? `${n0(plan.total.kcal)} kcal y ${plan.total.prot} g de proteína previstos`
         : 'sin comidas planificadas'} para ${esc(fecha)}. Lo planificado NO está en el diario.</p>
-        <p><b>Estimación:</b> ${metas}. Opciones para ${esc(COMIDA_NOMBRES[comida] || comida)} con recetas de la app: sus macros están calculados desde los ingredientes con alimentos.js${favoritasSet.size ? '; priorizo tus favoritas' : ''}.</p>
+        <p><b>Estimación:</b> ${metas}. Opciones para ${esc(COMIDA_NOMBRES[comida] || comida)} con recetas de la app: sus nutrientes están calculados desde los ingredientes${favoritasSet.size ? '; priorizo tus favoritas' : ''}.</p>
         ${propuestas.length ? propuestas.map(p => `<div class="coach-sug" data-sug="${esc(p.id)}">
           <span class="cs-ic">${p.icono}</span>
           <div class="cs-t"><b>${esc(p.titulo)}</b><p>${esc(p.texto)}</p>
@@ -794,13 +849,21 @@ function responderNutricion(pregunta, ctx, tipo) {
 }
 
 /**
- * Respuesta del motor local a una pregunta en lenguaje natural.
+ * Respuesta dla respuesta sin conexión a una pregunta en lenguaje natural.
  * Es el único punto de entrada del chat local: en app.js, coachEnviar()
  * llega aquí tanto en modo local como sin conexión o cuando la IA falla.
  * Por eso la protección va aquí y no en cada llamada: si el motor lanza,
  * el chat recibe una respuesta honesta y terminar() guarda igual la
  * pregunta, la respuesta y el historial, sin dejar el chat colgado.
- * @returns {{titulo:string, html:string, fuente?:string}}
+ *
+ * Contrato para la interfaz (fase H): siempre { titulo, html }. Cuando la
+ * respuesta es determinista y local —tema de la app o dato calculado de
+ * tus registros— trae además `local: true` y `enlaces: [{ ruta, texto }]`
+ * con rutas hash reales sin «#» (máx. 4) para pintar botones tocables y
+ * responder sin esperar a la IA (sin cuenta, sin clave, sin conexión).
+ * Sin `enlaces`, app.js puede dejar que responda la IA si está conectada
+ * y usar esta respuesta como red de seguridad.
+ * @returns {{titulo:string, html:string, local?:true, enlaces?:Array<{ruta:string, texto:string}>}}
  */
 export function responder(pregunta, ctx) {
   try {
@@ -813,93 +876,479 @@ export function responder(pregunta, ctx) {
     console.error('Coach local: no se pudo preparar la respuesta', e);
     return {
       titulo: 'No he podido analizarlo',
-      html: `<p>Algo ha fallado al preparar mi respuesta con tus datos, así que prefiero no inventar una. No se ha cambiado ningún registro y tu pregunta queda guardada en el chat.</p>
+      html: `<p>Algo ha fallado al preparar mi respuesta con tus datos, así que prefiero no inventar una. No se ha cambiado ningún registro y tu pregunta queda guardada en la conversación.</p>
         <p>Vuelve a preguntármelo; si sigue pasando, revisa que tus registros estén completos y prueba con una pregunta más concreta.</p>`,
     };
   }
 }
 
-function responderLocal(pregunta, ctx) {
-  const p = String(pregunta || '').toLowerCase();
-  const tiene = (...ws) => ws.some(w => p.includes(w));
+// ---------------------------------------------------------------------
+// Router del chat local (fase H). Orden de reconocimiento:
+//  1. Preguntas deterministas con tus datos o en contexto (sesión en
+//     curso, por qué este peso, peso corporal, músculos de hoy,
+//     ejercicio nombrado, cambiar ejercicio, running/pasos/sueño/
+//     suplementos/agua con datos reales o respuesta honesta).
+//  2. Nutrición concreta (día, semana, mes, cena, proteína, plan).
+//  3. Tema de la app (base de conocimiento de asistente.js): respuesta
+//     local con enlaces a rutas reales, sin cuenta/clave/conexión.
+//  4. Intenciones clásicas de entrenamiento y nutrición.
+//  5. Fallback honesto que lista lo que sí sabe; sin enlaces, para que
+//     la IA pueda responder si está conectada.
+// Todo se compara sobre el texto normalizado (sin acentos ni signos) y
+// con raíces verbales, para que «¿Cómo cambio un ejercicio?», «Quiero
+// cambiar este ejercicio», «¿Qué ceno hoy?» y «¿Qué puedo cenar?»
+// acierten igual.
+// ---------------------------------------------------------------------
+const conEnlaces = (r, enlaces) => ({ ...r, local: true, enlaces: enlaces.slice(0, 4) });
+const fmtDec = v => Number(v).toLocaleString('es-ES', { maximumFractionDigits: 1 });
 
-  // --- Nutrición: se atiende antes que las reglas genéricas de "semana" o
-  // "progreso" para que las preguntas del coach nutricional no se desvien.
-  const nutriDia = tiene('analiza mi día', 'analiza mi dia', 'mi día de hoy', 'mi dia de hoy', 'qué he comido', 'que he comido', 'comido hoy', 'resumen de hoy', 'cómo voy hoy', 'como voy hoy');
-  const nutriSemana = tiene('analiza mi última semana', 'analiza mi ultima semana', 'mi última semana', 'mi ultima semana', 'balance semanal', 'resumen semanal', 'semana de comidas', 'semana nutricional', 'cómo he comido esta semana', 'como he comido esta semana');
-  const nutriMes = tiene('mes pasado', 'último mes', 'ultimo mes', '30 días', '30 dias', 'comparación mensual', 'comparacion mensual', 'respecto al mes');
-  const nutriCena = tiene('cenar', 'para cenar', 'qué cena', 'que cena', 'comer para completar', 'comida para completar');
-  const nutriProt = tiene('proteína', 'proteina', 'proteínas', 'proteinas');
-  const nutriLibre = tiene('nutrición', 'nutricion', 'déficit', 'deficit', 'hidratos', 'carbohidratos', 'fibra', 'grasa corporal', 'kcal', 'caloría', 'caloria', 'dieta', 'alimentación', 'alimentacion', 'registro de comidas', 'objetivos nutricionales');
-  const nutriPlan = tiene('completar mi plan', 'propuestas para mi plan', 'opciones para mi plan', 'mi plan del', 'plan de comidas');
-  if (nutriPlan || nutriDia || nutriSemana || nutriMes || nutriCena || nutriProt || nutriLibre) {
+// Ejercicio al que se refiere «este ejercicio»: el de la sesión en curso
+// (primero con series pendientes), el que app.js pase en contexto o el
+// primero del plan.
+function itemActual(ctx) {
+  const enCurso = ctx.enCurso?.ejercicios || [];
+  const item = enCurso.find(e => (e.series || []).some(r => !r.hecho)) || enCurso[0] || null;
+  if (item) return item;
+  const idCtx = typeof ctx.ejercicioActual === 'object' ? ctx.ejercicioActual?.id : null;
+  if (idCtx && porId[idCtx]) return { id: idCtx, series: [] };
+  const nombreCtx = (typeof ctx.ejercicioActual === 'string' && ctx.ejercicioActual)
+    || ctx.sesionEnCurso?.ejercicioActual || null;
+  if (nombreCtx) {
+    const ej = Object.values(porId).find(e => e.nombre === nombreCtx);
+    if (ej) return { id: ej.id, series: [] };
+  }
+  return ctx.planSesiones?.flatMap(s => s.ejercicios || [])[0] || null;
+}
+
+// Ejercicio nombrado en la pregunta («sentadilla búlgara», «press de
+// banca»): coincidencia por palabras significativas del nombre del
+// catálogo, sin acentos y tolerando el plural. Devuelve { ej, familia }
+// donde familia son variantes empatadas, o null si no hay un nombre
+// claro (una sola palabra genérica como «remo» no basta para elegir).
+const PALABRAS_VACIAS = new Set(['con', 'sin', 'de', 'la', 'el', 'en', 'y', 'a', 'al', 'del', 'para', 'por', 'un', 'una', 'los', 'las', 'su', 'se', 'dos', 'tres']);
+const raizPalabra = w => (w.length > 4 && w.endsWith('s') ? w.slice(0, -1) : w);
+function ejercicioNombrado(p) {
+  // Alias en claro: la palabra antigua y la nueva nombran el mismo ejercicio.
+  p = p.replace(/\bface pull\b/g, 'tiron a la cara en polea')
+    .replace(/\bdead bug\b/g, 'brazo y pierna contrarios boca arriba')
+    .replace(/\bhack squat\b/g, 'sentadilla en maquina inclinada')
+    .replace(/\bpull through\b/g, 'extension de cadera en polea baja')
+    .replace(/\bthruster\b/g, 'sentadilla con empuje sobre la cabeza')
+    .replace(/\bswing\b/g, 'balanceo')
+    .replace(/\bgoblet\b/g, 'al pecho')
+    .replace(/\bpike\b/g, 'en v invertida')
+    .replace(/\bpistol\b/g, 'a una pierna')
+    .replace(/\bsissy\b/g, 'inclinada atras')
+    .replace(/\blandmine\b/g, 'con barra anclada en el suelo')
+    .replace(/\brenegado\b/g, 'en plancha')
+    .replace(/\bkettlebells?\b/g, 'pesa rusa')
+    .replace(/\bfartlek\b/g, 'cambios de ritmo')
+    .replace(/\btempo\b/g, 'ritmo fuerte controlado');
+  const palabras = new Set(p.split(' ').filter(Boolean).map(raizPalabra));
+  let mejor = null;
+  const candidatos = [];
+  for (const ej of EJERCICIOS) {
+    const tokens = normalizar(ej.nombre).split(' ').filter(w => w.length > 2 && !PALABRAS_VACIAS.has(w)).map(raizPalabra);
+    if (!tokens.length) continue;
+    const tokensHallados = tokens.filter(t => palabras.has(t));
+    const hallados = tokensHallados.length;
+    if (!hallados) continue;
+    const c = { ej, hallados, total: tokens.length, ratio: hallados / tokens.length, token: tokensHallados[0] };
+    candidatos.push(c);
+    if (!mejor
+      || c.hallados > mejor.hallados
+      || (c.hallados === mejor.hallados && c.ratio > mejor.ratio)
+      || (c.hallados === mejor.hallados && c.ratio === mejor.ratio
+        && (ej.equipo?.length || 9) < (mejor.ej.equipo?.length || 9))) mejor = c;
+  }
+  if (!mejor) return null;
+  const familia = candidatos.filter(c => c.hallados === mejor.hallados && c.ratio === mejor.ratio && c.ej.id !== mejor.ej.id);
+  // Una sola palabra solo nombra si es larga y distintiva: «peso» en
+  // «¿Por qué este peso?» no es el peso muerto.
+  const claro = mejor.hallados >= 2 || mejor.total === 1
+    || (mejor.hallados === 1 && mejor.ratio >= 0.5 && familia.length <= 2 && (mejor.token || '').length >= 7);
+  return claro ? { ej: mejor.ej, familia: familia.map(c => c.ej) } : null;
+}
+
+// Respuesta de técnica de un ejercicio concreto, con la guía existente.
+function respuestaTecnica(ej, familia = []) {
+  const guia = guiaEjercicio(ej);
+  const pasos = (guia.pasos || []).slice(0, 4);
+  const claves = (guia.claves || []).slice(0, 3);
+  const errores = (guia.errores || []).slice(0, 3);
+  return conEnlaces({
+    titulo: `Cómo hacer ${ej.nombre}`,
+    html: `<p>Trabaja sobre todo <b>${esc(nombresMus(ej.musculos || []))}</b>. La guía completa (animación anatómica, pasos y vídeo) está en su ficha.</p>
+      ${pasos.length ? `<ol class="ciencia-puntos">${pasos.map(c => `<li>${esc(c)}</li>`).join('')}</ol>` : ''}
+      ${claves.length ? `<ul class="ciencia-puntos">${claves.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}
+      ${guia.resp ? `<p><b>Respiración:</b> ${esc(guia.resp)}.</p>` : ''}
+      ${errores.length ? `<p><b>Errores que conviene evitar:</b> ${errores.map(c => esc(c)).join(' · ')}.</p>` : ''}
+      ${familia.length ? `<p class="tenue">También tienes en el catálogo: ${familia.slice(0, 3).map(e => esc(e.nombre)).join(', ')}.</p>` : ''}
+      <p class="tenue">Si al hacerlo notas dolor articular, para y consúltalo con un profesional. La técnica va antes que la carga.</p>`,
+  }, [
+    { ruta: `ejercicio/${ej.id}`, texto: `Ficha de ${ej.nombre}` },
+    { ruta: 'ejercicios', texto: 'Entrena · Ejercicios' },
+  ]);
+}
+
+// «¿Por qué este peso?» / «¿Cuánto pongo en X?»: la carga sugerida sale
+// de tu última sesión de ese ejercicio, el rango objetivo y tu
+// valoración. Sin referencia tuya, se dice y se da la regla general.
+function respuestaCarga(ctx, item, { porQue = false } = {}) {
+  const ej = item ? (porId[item.id] || {}) : {};
+  const nombre = ej.nombre || item?.nombre || 'ese ejercicio';
+  const ult = item ? ultimoDe(ctx, item.id) : null;
+  const m = ult ? mejorSerie(ult.series) : null;
+  const inc = incremento(ej, ult?.valoracion);
+  const rango = item?.repsMin && item?.repsMax ? `${item.repsMin}-${item.repsMax} repeticiones` : null;
+  const filaPendiente = (item?.series || []).find(r => !r.hecho && r.kgSug);
+  const sugerido = filaPendiente?.kgSug || null;
+  const enlaces = [
+    ...(item?.id ? [{ ruta: `ejercicio/${item.id}`, texto: `Ficha de ${nombre}` }] : []),
+    { ruta: ctx.enCurso ? 'sesion' : 'programa', texto: ctx.enCurso ? 'Sesión en curso' : 'Entrena · Hoy' },
+  ];
+  if (!m?.kg) {
+    return conEnlaces({
+      titulo: porQue ? `Por qué este peso en ${nombre}` : `Cuánto poner en ${nombre}`,
+      html: `<p>No tengo una sesión tuya registrada de <b>${esc(nombre)}</b> todavía, así que no hay una carga tuya de la que partir${sugerido ? `; la sugerencia de hoy (${fmtDec(sugerido)} kg) es solo un punto de partida` : ''}.</p>
+        <p>Empieza con un peso que te deje hacer ${rango ? `<b>${rango}</b>` : 'el rango'} con buena técnica, dejando 2-3 repeticiones en reserva (RIR 2-3 en compuestos, RIR 1-2 en aislamiento). Al marcar tus series, la app aprende de ese registro y ajusta la sugerencia.</p>`,
+    }, enlaces);
+  }
+  const completo = item?.repsMax ? m.reps >= item.repsMax : null;
+  const explicacion = ult.valoracion === 'duro'
+    ? 'y valoraste la sesión como dura, así que se mantiene la carga'
+    : completo
+      ? `y completaste el tope del rango, así que toca subir <b>${fmtDec(inc)} kg</b> (a <b>${fmtDec(m.kg + inc)} kg</b>)`
+      : completo === false
+        ? 'y no llegaste al tope del rango, así que se repite la carga buscando sumar repeticiones'
+        : 'y desde ahí se ajusta según completes el rango';
+  return conEnlaces({
+    titulo: porQue ? `Por qué este peso en ${nombre}` : `Cuánto poner en ${nombre}`,
+    html: `<p>${sugerido ? `Te sugiere <b>${fmtDec(sugerido)} kg</b> porque ` : 'La referencia es tu última sesión: '}la última vez hiciste <b>${fmtDec(m.kg)} kg × ${m.reps} repeticiones</b>${rango ? ` con objetivo de <b>${rango}</b>` : ''} ${explicacion}.</p>
+      <ul class="ciencia-puntos">
+        <li>Si hoy completas el rango con margen, la próxima vez sube ${fmtDec(inc)} kg.</li>
+        <li>Si te quedas corto de repeticiones, baja un 5 % o repite e intenta sumar una.</li>
+        <li>Tu valoración al terminar (fácil, bien o duro) también ajusta cuánto sube.</li>
+      </ul>
+      <p class="tenue">Regla: <b>RIR 2-3</b> en los compuestos, <b>RIR 1-2</b> en los de aislamiento. Es una sugerencia desde tus datos, no una orden: si la técnica se rompe, baja.</p>`,
+  }, enlaces);
+}
+
+function responderLocal(pregunta, ctx) {
+  const p = normalizar(pregunta);
+  const tiene = (...ws) => ws.some(w => p.includes(normalizar(w)));
+  const re = (rx) => rx.test(p);
+
+  // --- Sesión en curso: cómo va hasta ahora ---
+  if (re(/\b(como ha ido|como va|como llevo) mi sesion\b/) || tiene('sesion hasta ahora')) {
+    const ejs = ctx.enCurso?.ejercicios || [];
+    if (!ejs.length) {
+      return conEnlaces({
+        titulo: 'Tu sesión',
+        html: `<p>Ahora mismo no tienes una sesión en curso. Tu sesión de hoy está en Entrena, y el historial de las hechas en Evoluciona.</p>`,
+      }, [{ ruta: 'programa', texto: 'Entrena · Hoy' }, { ruta: 'seguimiento/historial', texto: 'Historial' }]);
+    }
+    const hechas = ejs.reduce((t, e) => t + (e.series || []).filter(r => r.hecho).length, 0);
+    const total = ejs.reduce((t, e) => t + (e.series || []).length, 0);
+    const completados = ejs.filter(e => (e.series || []).length && e.series.every(r => r.hecho));
+    const actual = ejs.find(e => (e.series || []).some(r => !r.hecho));
+    const volumen = Math.round(ejs.reduce((t, e) => t + (e.series || []).filter(r => r.hecho)
+      .reduce((a, r) => a + (Number(r.kg) || 0) * (Number(r.reps) || 0), 0), 0));
+    return conEnlaces({
+      titulo: `Tu sesión «${ctx.enCurso.nombre || 'en curso'}» hasta ahora`,
+      html: `<p>Llevas <b>${hechas} de ${total} series</b> hechas${completados.length ? ` y ${completados.length} ${completados.length === 1 ? 'ejercicio completado' : 'ejercicios completados'} (${completados.map(e => esc(porId[e.id]?.nombre || e.nombre || e.id)).join(', ')})` : ''}${volumen ? `, con <b>${n0(volumen)} kg</b> movidos en las series registradas` : ''}.</p>
+        <p>${actual ? `Te queda por delante <b>${esc(porId[actual.id]?.nombre || actual.nombre || actual.id)}</b> y lo que sigue en la sesión.` : 'Ya están todas las series hechas: solo falta terminar y valorar la sesión.'}</p>`,
+    }, [{ ruta: 'sesion', texto: 'Sesión en curso' }]);
+  }
+
+  // Ejercicio nombrado en la pregunta, si lo hay: manda sobre «este».
+  const nombrado = ejercicioNombrado(p);
+  const itemNombrado = nombrado
+    ? ((ctx.enCurso?.ejercicios || []).find(e => e.id === nombrado.ej.id)
+      || ctx.planSesiones?.flatMap(s => s.ejercicios || []).find(e => e.id === nombrado.ej.id)
+      || { id: nombrado.ej.id, series: [] })
+    : null;
+
+  // --- Por qué este peso / este objetivo ---
+  if (re(/\bpor que (este|ese|el|me sugiere|sugiere|tan|tanto)\b/) && tiene('peso', 'carga', 'objetivo', 'kg', 'kilos')
+    || re(/\bpor que (este|ese) (peso|objetivo)\b/)) {
+    const item = itemNombrado || itemActual(ctx);
+    if (item) return respuestaCarga(ctx, item, { porQue: true });
+  }
+  if (re(/\bcuanto y por que\b/) || tiene('por que este ejercicio')) {
+    const item = itemNombrado || itemActual(ctx);
+    if (item) {
+      const nSeries = Array.isArray(item.series) ? item.series.filter(r => !r.drop).length : item.series;
+      const e = explicarEjercicio({ ...item, series: nSeries || 3 }, ctx.perfil || {}, ctx.semana || 1, ctx);
+      return conEnlaces(e, [{ ruta: `ejercicio/${item.id}`, texto: `Ficha de ${porId[item.id]?.nombre || 'el ejercicio'}` }]);
+    }
+  }
+
+  // --- Peso corporal (no confundir con la carga en barra) ---
+  const esPesoCorporal = (re(/\b(peso corporal|he perdido|he ganado|he adelgazado|he engordado|perdido peso|ganado peso|subido de peso|bajado de peso|mi peso|cuanto peso ahora|cuanto peso$|cuanto peso hoy)\b/)
+    || (re(/\bcuanto peso\b/) && !tiene('pongo', 'poner', 'levanto', 'cargo') && !nombrado && !ctx.enCurso && !ctx.sesionEnCurso))
+    && !re(/\b(registr|apunt|anot|donde|import)\w*\b/);
+  if (esPesoCorporal) {
+    const detalle = ctx.nutricionDetalle?.real || {};
+    const peso = ctx.pesoActual ?? detalle.peso?.v ?? null;
+    const cambio = ctx.cambioPeso30 ?? detalle.cambioPeso30 ?? null;
+    const enlaces = [
+      { ruta: 'seguimiento/medidas', texto: 'Peso y medidas' },
+      { ruta: 'seguimiento/evolucion', texto: 'Evolución corporal' },
+    ];
+    if (peso == null) {
+      return conEnlaces({
+        titulo: 'Tu peso corporal',
+        html: `<p>Todavía no tienes ningún peso registrado, así que no puedo decirte cuánto has perdido o ganado sin inventarlo. Apúntalo en «Peso y medidas» (o impórtalo desde tus datos de salud) y con dos registros ya verás la tendencia.</p>`,
+      }, enlaces);
+    }
+    const cambioTxt = cambio == null
+      ? 'No tengo un registro de hace unos 30 días para comparar el cambio.'
+      : cambio < 0 ? `En los últimos 30 días has perdido <b>${fmtDec(Math.abs(cambio))} kg</b> según tus registros.`
+        : cambio > 0 ? `En los últimos 30 días has ganado <b>${fmtDec(cambio)} kg</b> según tus registros.`
+          : 'En los últimos 30 días tu peso registrado no ha cambiado.';
+    return conEnlaces({
+      titulo: 'Tu peso corporal',
+      html: `<p>Tu último peso registrado es <b>${fmtDec(peso)} kg</b>. ${cambioTxt}</p>
+        <p class="tenue">Es el peso de la báscula que has anotado, no la carga de ningún ejercicio. La tendencia completa está en «Evolución corporal».</p>`,
+    }, enlaces);
+  }
+
+  // --- Qué músculos puedo entrenar hoy ---
+  if (re(/\bque musculos\b/) || re(/\bque (puedo )?entreno hoy\b/) || tiene('musculos listos', 'musculos recuperados', 'que entrenar hoy')) {
+    const rec = ctx.recuperacion || {};
+    const entradas = Object.entries(rec);
+    const listos = entradas.filter(([, r]) => r.pct >= 90).map(([m]) => MUSCULOS[m] || m);
+    const medios = entradas.filter(([, r]) => r.pct >= 60 && r.pct < 90).map(([m, r]) => `${MUSCULOS[m] || m} (${r.pct} %)`);
+    const cargados = entradas.filter(([, r]) => r.pct < 60).map(([m, r]) => `${MUSCULOS[m] || m} (${r.pct} %)`);
+    const sinDatos = !ctx.sesiones;
+    return conEnlaces({
+      titulo: 'Qué músculos puedes entrenar hoy',
+      html: sinDatos
+        ? `<p>Aún no tienes sesiones registradas, así que no hay fatiga que estimar: puedes entrenar cualquier músculo. Cuando registres sesiones, calculo la recuperación de cada músculo (36-72 h según las series) y te digo cuáles están listos.</p>`
+        : `<p><b>Listos para entrenar:</b> ${listos.length ? esc(listos.join(', ')) : 'ninguno del todo'}.</p>
+          ${medios.length ? `<p><b>A medias:</b> ${esc(medios.join(', '))}. Puedes trabajarlos suave o dejarlos a mañana.</p>` : ''}
+          ${cargados.length ? `<p><b>Aún cargados:</b> ${esc(cargados.join(', '))}. Mejor no repetirlos hoy con intensidad.</p>` : ''}
+          ${ctx.proxima ? `<p class="tenue">Tu próxima sesión prevista es «${esc(ctx.planSesiones[ctx.proxima.sesion]?.nombre || '')}» el ${esc(ctx.proxima.fecha)}.</p>` : ''}
+          <p class="tenue">Estimación desde tus series registradas y las horas desde que entrenaste cada músculo; si tienes agujetas fuertes o dolor, manda eso.</p>`,
+    }, [
+      { ruta: 'seguimiento/recuperacion', texto: 'Recuperación muscular' },
+      { ruta: 'programa', texto: 'Entrena · Hoy' },
+    ]);
+  }
+
+  // --- Cambiar / sustituir un ejercicio (nombrado o el actual) ---
+  const esCambiarEjercicio = (re(/\b(cambi|sustitu|reemplaz)\w*\b/) && tiene('ejercicio', 'este', 'ese', 'maquina'))
+    || tiene('alternativa', 'otro ejercicio', 'maquina ocupada', 'esta ocupada');
+  if (esCambiarEjercicio) {
+    const item = itemNombrado || itemActual(ctx);
+    const actual = item ? (porId[item.id] || {}) : {};
+    const opciones = item ? alternativas(item.id, ctx.perfil || {}) : [];
+    const nombres = (opciones || []).slice(0, 3).map(a => esc(a.nombre || porId[a.id]?.nombre || a.id));
+    return conEnlaces({
+      titulo: 'Cambiar un ejercicio',
+      html: `<p>${item ? `Para <b>${esc(actual.nombre || item.nombre || 'ese ejercicio')}</b>, mantén el mismo patrón y elige una de estas opciones con tu material:` : 'Mantén el mismo patrón (empuje, tirón, sentadilla, bisagra…) para no desequilibrar el programa.'}</p>
+      ${nombres.length ? `<ul class="ciencia-puntos">${nombres.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}
+      <ul class="ciencia-puntos">
+        <li>Desde la sesión, pulsa <b>⇄</b> en el ejercicio para ver y aplicar las alternativas.</li>
+        <li>Si una máquina está ocupada, pulsa <b>▶</b> para hacer otro ejercicio antes.</li>
+      </ul>
+      <p class="tenue">Las alternativas se filtran por el equipamiento de «Tu gimnasio» y tu material del cuestionario.</p>`,
+    }, [
+      ...(ctx.enCurso ? [{ ruta: 'sesion', texto: 'Sesión en curso' }] : []),
+      { ruta: 'ejercicios', texto: 'Entrena · Ejercicios' },
+    ]);
+  }
+
+  // --- Técnica / cuánto peso de un ejercicio nombrado ---
+  const esTecnica = re(/\b(como se hace|como hago|como se ejecuta|tecnica|postura|forma correcta|bien hecho|para que sirve|que musculos trabaja|que trabaja)\b/);
+  if (nombrado && esTecnica) {
+    const tecnica = respuestaTecnica(nombrado.ej, nombrado.familia);
+    // La hoja de la ficha pregunta técnica y peso a la vez: se responden las dos.
+    if (re(/\b(cuanto peso|que peso|cuanto pongo|cuantos kilos|que carga)\b/)) {
+      const carga = respuestaCarga(ctx, itemNombrado);
+      return { ...tecnica, html: tecnica.html + carga.html };
+    }
+    return tecnica;
+  }
+  if (nombrado && re(/\b(cuanto peso|que peso|cuanto pongo|cuantos kilos|que carga)\b/)) {
+    return respuestaCarga(ctx, itemNombrado);
+  }
+
+  // --- Sueño: DanTal no lo registra (respuesta honesta) ---
+  if (re(/\b(sueno|dormido|dormi|dormir|descanso nocturno|horas de sueno)\b/)) {
+    return conEnlaces({
+      titulo: 'Tu sueño',
+      html: `<p>DanTal no registra el sueño, así que no tengo datos de cómo has dormido y no voy a inventarlos. La importación de salud trae peso, medidas y actividad diaria (pasos, distancia, calorías), pero no horas de sueño.</p>
+        <p>Lo que sí estimo es la recuperación muscular desde tus sesiones. Y como regla general: dormir 7-9 h y llegar a tu proteína es la base para que el entrenamiento se convierta en músculo.</p>`,
+    }, [
+      { ruta: 'ajustes/salud', texto: 'Datos de salud' },
+      { ruta: 'seguimiento/recuperacion', texto: 'Recuperación muscular' },
+    ]);
+  }
+
+  // --- Pasos / actividad diaria con datos ---
+  if (tiene('pasos') && !tiene('importar', 'traer', 'donde', 'sincronizar', 'hoja')) {
+    const act = ctx.actividad || {};
+    const enlaces = [
+      { ruta: 'seguimiento/pasos', texto: 'Actividad diaria' },
+      { ruta: 'ajustes/salud', texto: 'Importar salud' },
+    ];
+    if (!act.dias) {
+      return conEnlaces({
+        titulo: 'Tus pasos',
+        html: `<p>Todavía no tienes pasos registrados en DanTal, así que no sé cuántos has hecho hoy. Puedes anotarlos a mano en «Actividad diaria» o traerlos importando tus datos de salud o conectando una hoja.</p>`,
+      }, enlaces);
+    }
+    return conEnlaces({
+      titulo: 'Tus pasos',
+      html: `<p>${act.hoy?.pasos != null
+        ? `Hoy llevas <b>${n0(act.hoy.pasos)} pasos</b> registrados.`
+        : `Hoy aún no hay pasos registrados${act.ultimo?.pasos != null ? `; el último día con dato es el ${esc(act.ultimo.fecha)} con <b>${n0(act.ultimo.pasos)} pasos</b>` : ''}.`}</p>
+        ${act.media7 != null ? `<p>Tu media de los últimos 7 días es <b>${n0(act.media7)} pasos/día</b>, calculada solo sobre los ${act.dias7} días registrados (un día sin registro no cuenta como 0).</p>` : ''}`,
+    }, enlaces);
+  }
+
+  // --- Running con datos ---
+  if ((tiene('running', 'correr', 'carrera') && re(/\b(como va|como voy|cuanto|cuantas|ultima|historial|he corrido|mis carreras|mi carrera)\b/))
+    || tiene('como va mi carrera')) {
+    let integral = null;
+    try { integral = ctx.integral || null; } catch { integral = null; }
+    const c = integral?.carrera || null;
+    const enlaces = [
+      { ruta: 'carrera', texto: 'Running' },
+      { ruta: 'carrera/historial', texto: 'Historial de running' },
+      { ruta: 'carrera/plan', texto: 'Plan de running' },
+    ];
+    if (!c || !c.resumen?.veces) {
+      return conEnlaces({
+        titulo: 'Tu running',
+        html: `<p>No tienes carreras registradas en los últimos 30 días, así que no puedo resumir tu running con datos reales.${c?.plan ? ` Tu plan tiene <b>${c.plan.sesiones} sesiones</b> previstas (${c.plan.km} km)${c.objetivo ? ` con objetivo «${esc(c.objetivo)}»` : ''}: lo que toca esta semana está en el plan.` : ' En Entrena → Running puedes crear tu plan o registrar una salida; con dos o tres registros ya te digo cómo vas.'}</p>`,
+      }, enlaces);
+    }
+    const r = c.resumen;
+    const ritmo = r.ritmo ? `${Math.floor(r.ritmo / 60)}:${String(r.ritmo % 60).padStart(2, '0')} min/km` : null;
+    const ultima = c.recientes?.[0];
+    return conEnlaces({
+      titulo: 'Tu running',
+      html: `<p>En los últimos 30 días tienes <b>${r.veces} ${r.veces === 1 ? 'carrera' : 'carreras'}</b> registradas: <b>${fmtDec(r.km)} km</b> en ${r.min} min${ritmo ? `, a un ritmo medio de <b>${ritmo}</b>` : ''}.</p>
+        ${ultima ? `<p>La última fue «${esc(ultima.nombre)}» el ${esc(ultima.fecha)}: ${fmtDec(ultima.km)} km en ${ultima.min} min.</p>` : ''}
+        ${c.plan ? `<p>Tu plan de running tiene <b>${c.plan.sesiones} sesiones</b> previstas (${c.plan.km} km en total)${c.objetivo ? ` con objetivo «${esc(c.objetivo)}»` : ''}; lo que toca esta semana está en el plan.</p>` : ''}`,
+    }, enlaces);
+  }
+
+  // --- Ritmo de running / empezar a correr ---
+  if ((tiene('ritmo') && !tiene('donde', 'calculadora')) || re(/\bempiez\w* a (correr|hacer running)\b/) || re(/\bempezar (a correr|con el running)\b/)) {
+    let integral = null;
+    try { integral = ctx.integral || null; } catch { integral = null; }
+    const r = integral?.carrera?.resumen || null;
+    const ritmo = r?.ritmo ? `${Math.floor(r.ritmo / 60)}:${String(r.ritmo % 60).padStart(2, '0')} min/km` : null;
+    return conEnlaces({
+      titulo: tiene('ritmo') ? 'A qué ritmo correr' : 'Empezar a correr',
+      html: `<p>${ritmo
+        ? `Tu ritmo medio registrado en los últimos 30 días es <b>${ritmo}</b> (${r.veces} carreras, ${fmtDec(r.km)} km). Para carreras suaves, corre más lento que eso: a un ritmo en el que puedas hablar en frases completas; los bloques de calidad van cerca o algo por encima de tu ritmo medio, según marque tu plan.`
+        : 'Sin carreras registradas no tengo tu ritmo real, así que no te doy una cifra inventada: empieza a un ritmo en el que puedas hablar en frases completas, alternando correr y caminar si hace falta, y registra la salida para que la app calcule tu ritmo.'}</p>
+        <p>Sube los kilómetros poco a poco (en torno a un 10 % semanal como referencia), deja días de descanso entre salidas y para si aparece dolor articular: DanTal no es un servicio médico.</p>
+        <p class="tenue">La calculadora de ritmos saca tus ritmos de entrenamiento a partir de una marca real tuya.</p>`,
+    }, [
+      { ruta: 'carrera/calculadora', texto: 'Calculadora de ritmos' },
+      { ruta: 'carrera/plan', texto: 'Plan de running' },
+    ]);
+  }
+
+  // --- Suplementos con datos (sin recomendar ninguno) ---
+  if (tiene('suplemento') && re(/\b(que|cuanto|cuantos|resumen|componentes|tomo|tomas|registrado|ultimo mes)\b/)
+    && !tiene('donde', 'registro los', 'registrar', 'apuntar', 'catalogo')) {
+    let integral = null;
+    try { integral = ctx.integral || null; } catch { integral = null; }
+    const s = integral?.suplementos || null;
+    const enlaces = [{ ruta: 'nutricion/suplementos', texto: 'Suplementos' }];
+    if (!s || !s.tomas) {
+      return conEnlaces({
+        titulo: 'Tus suplementos',
+        html: `<p>No tienes tomas de suplementos registradas en el último mes, así que no puedo resumir qué tomas. Apúntalas en Nutre → Más → Suplementos y te lo resumo con datos reales. No recomiendo suplementos: eso, si acaso, con un profesional sanitario.</p>`,
+      }, enlaces);
+    }
+    const productos = (s.productos || []).slice(0, 5);
+    return conEnlaces({
+      titulo: 'Tus suplementos',
+      html: `<p>En el último mes tienes <b>${s.tomas} tomas</b> registradas${productos.length ? `: ${productos.map(x => `<b>${esc(x.nombre)}</b>${x.frecuencia ? ` (${esc(x.frecuencia)})` : ''}`).join(', ')}` : ''}.</p>
+        <p class="tenue">Es el resumen de lo que has anotado; las tomas sin composición declarada no añaden cifras. No recomiendo ni ajusto suplementos: no es consejo médico.</p>`,
+    }, enlaces);
+  }
+
+  // --- Agua con datos ---
+  if (tiene('agua') && re(/\b(cuanta|cuanto|bebido|bebi|vasos|hoy)\b/) && !tiene('donde', 'apunto', 'apuntar', 'registrar')) {
+    const vasos = ctx.consumoHoy?.vasos || ctx.nutricionDetalle?.real?.hoy?.vasos || 0;
+    const metaMl = ctx.nutricion?.aguaMl || ctx.nutricionDetalle?.estimacion?.metas?.aguaMl || 0;
+    return conEnlaces({
+      titulo: 'Tu agua de hoy',
+      html: `<p>Hoy llevas <b>${vasos} ${vasos === 1 ? 'vaso' : 'vasos'}</b> registrados (${fmtDec(vasos * 0.25)} L)${metaMl ? ` de una referencia estimada de ${(metaMl / 1000).toFixed(1)} L (${Math.round(metaMl / 250)} vasos)` : ''}.</p>
+        <p class="tenue">Solo cuento lo que has anotado en Nutre → Más → Agua; si has bebido fuera de la app, apúntalo para que el dato sea real.</p>`,
+    }, [{ ruta: 'nutricion/hidratacion', texto: 'Agua · Hidratación' }]);
+  }
+
+  // --- Nutrición concreta (antes que las reglas genéricas) ---
+  const nutriDia = tiene('analiza mi dia', 'mi dia de hoy', 'que he comido', 'comido hoy', 'resumen de hoy', 'como voy hoy');
+  const nutriSemana = tiene('analiza mi ultima semana', 'mi ultima semana', 'balance semanal', 'resumen semanal', 'semana de comidas', 'semana nutricional', 'como he comido esta semana');
+  const nutriMes = tiene('mes pasado', 'ultimo mes', '30 dias', 'comparacion mensual', 'respecto al mes');
+  const nutriCena = re(/\bcen(o|as|a|amos|an|ar|ando|e|es|en)\b/) || tiene('para cenar', 'comer para completar', 'comida para completar');
+  const nutriProt = tiene('proteina', 'proteinas');
+  const nutriPlan = tiene('completar mi plan', 'completo mi plan', 'propuestas para mi plan', 'opciones para mi plan', 'mi plan del', 'plan de comidas');
+  if (nutriPlan || nutriDia || nutriSemana || nutriMes || nutriCena || nutriProt) {
     const tipo = nutriPlan ? 'plan'
       : nutriDia ? 'dia'
       : nutriSemana ? 'semana'
         : nutriMes ? 'mes'
-          : nutriCena ? 'cena'
-            : nutriProt ? 'proteinas' : 'libre';
+          : nutriCena ? 'cena' : 'proteinas';
     return responderNutricion(pregunta, ctx, tipo);
   }
 
-  // --- Peso / cuánto poner ---
-  if (tiene('cuanto peso', 'cuánto peso', 'que peso', 'qué peso', 'carga', 'kg pongo', 'cuanto pongo', 'cuánto pongo', 'cuantas series pongo')) {
-    const item = ctx.enCurso?.ejercicios.find(e => e.series.some(r => !r.hecho));
-    if (item) {
-      const ult = ultimoDe(ctx, item.id);
-      const m = ult ? mejorSerie(ult.series) : null;
-      const ej = porId[item.id] || {};
-      const inc = incremento(ej, ult?.valoracion);
-      const base = m?.kg ? m.kg : null;
-      return {
-        titulo: `Cuánto poner en ${porId[item.id]?.nombre || 'el ejercicio'}`,
-        html: `<p>${base ? `La última vez usaste <b>${base} kg</b> y llegaste a <b>${m.reps} reps</b>.` : 'No tengo una referencia tuya todavía para este ejercicio.'}</p>
-          <ul class="ciencia-puntos">
-            <li>Objetivo de hoy: <b>${item.repsMin}-${item.repsMax} reps</b>.</li>
-            ${base ? `<li>Si la última vez completaste el rango con margen: sube <b>${inc} kg</b> (${base + inc} kg).</li>
-            <li>Si te costó o la sesión fue dura: repite <b>${base} kg</b> e intenta sumar una repetición.</li>` : '<li>Empieza con un peso que te deje hacer el rango con buena técnica, dejando 2-3 repeticiones en reserva.</li>'}
-          </ul>
-          <p class="tenue">Regla: <b>RIR 2-3</b> en los compuestos, <b>RIR 1-2</b> en los de aislamiento.</p>`,
-      };
-    }
+  // --- Tema de la app: respuesta local con enlaces a rutas reales ---
+  const tema = buscarTemaApp(p);
+  if (tema) {
+    const { caso } = tema;
+    return conEnlaces({
+      titulo: caso.nombre,
+      html: `<p>${esc(caso.respuestaChat || caso.respuesta)}</p>`,
+    }, caso.enlaces || []);
+  }
+
+  // --- Nutrición libre ---
+  const nutriLibre = tiene('nutricion', 'deficit', 'hidratos', 'carbohidratos', 'fibra', 'grasa corporal', 'kcal', 'caloria', 'calorias', 'dieta', 'alimentacion', 'registro de comidas', 'objetivos nutricionales');
+  if (nutriLibre) return responderNutricion(pregunta, ctx, 'libre');
+
+  // --- Peso / cuánto poner (carga) ---
+  if (tiene('cuanto peso pongo', 'que peso pongo', 'kg pongo', 'cuanto pongo', 'que carga', 'cuanta carga', 'cuanto levanto')) {
+    const item = itemNombrado || itemActual(ctx);
+    if (item) return respuestaCarga(ctx, item);
     return { titulo: 'Cuánto peso poner', html: '<p>Empieza el primer ejercicio con un peso que te deje 2-3 repeticiones en reserva (RIR 2-3). A partir de ahí, si completas el tope del rango con margen, sube; si no llegas al mínimo, baja un 5 %. La app te sugiere la carga en cada serie.</p>' };
   }
 
-  // --- Técnica dentro del chat ("cómo se hace") ---
-  if (tiene('como se hace', 'cómo se hace', 'tecnica', 'técnica', 'postura', 'forma correcta', 'bien hecho')) {
-    const item = ctx.enCurso?.ejercicios.find(e => e.series.some(r => !r.hecho))
-      || ctx.enCurso?.ejercicios[0]
-      || ctx.planSesiones.flatMap(s => s.ejercicios || [])[0];
-    const e = item ? (porId[item.id] || {}) : {};
-    const nombre = item ? (e.nombre || item.nombre || 'ese ejercicio') : 'ese ejercicio';
-    const guia = item && e.desc ? guiaEjercicio(e) : { pasos: [], claves: [], errores: [], resp: '' };
-    const pasos = (guia.pasos || []).slice(0, 4);
-    const claves = (guia.claves || []).slice(0, 3);
-    const errores = (guia.errores || []).slice(0, 3);
-    return {
-      titulo: `Cómo hacer ${nombre}`,
-      html: `<p>La guía completa (dibujo, pasos y vídeo) está en <a href="#ejercicio/${item?.id || ''}">la ficha del ejercicio</a>. Te resumo lo importante:</p>
-        ${pasos.length ? `<ol class="ciencia-puntos">${pasos.map(c => `<li>${esc(c)}</li>`).join('')}</ol>` : ''}
-        ${claves.length ? `<ul class="ciencia-puntos">${claves.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}
-        ${guia.resp ? `<p><b>Respiración:</b> ${esc(guia.resp)}.</p>` : ''}
-        ${errores.length ? `<p><b>Errores que conviene evitar:</b> ${errores.map(c => esc(c)).join(' · ')}.</p>` : ''}
-        <p class="tenue">Si al hacerlo notas dolor articular, para y consúltalo con un profesional. La técnica va antes que la carga.</p>`,
-    };
+  // --- Técnica del ejercicio actual ---
+  if (esTecnica) {
+    const item = itemActual(ctx);
+    const ej = item ? porId[item.id] : null;
+    if (ej) return respuestaTecnica(ej);
+    return conEnlaces({
+      titulo: 'Técnica de un ejercicio',
+      html: '<p>Dime el nombre del ejercicio («¿Cómo se hace la sentadilla búlgara?») o entra en Entrena → Ejercicios: cada ficha lleva su animación anatómica, pasos y errores comunes.</p>',
+    }, [{ ruta: 'ejercicios', texto: 'Entrena · Ejercicios' }]);
   }
 
   // --- Orden ---
-  if (tiene('orden', 'por que este orden', 'por qué este orden', 'primero', 'piramide', 'pirámide', 'ascendente')) {
+  if (tiene('orden', 'por que este orden', 'primero', 'piramide', 'ascendente')) {
     return {
       titulo: 'Por qué este orden',
       html: `<p>Lo más exigente va primero. Los <b>compuestos</b> (sentadilla, press, remo…) mueven más músculo y peso, así que se hacen cuando el sistema nervioso está fresco: así haces más repeticiones y con mejor técnica.</p>
-      <p>Después van los <b>accesorios de aislamiento</b>, luego el <b>core</b> y, si toca, un <b>finalizador metabólico</b>. Los ejercicios que marcas como prioritarios (foco) suben al principio a propósito.</p>
+      <p>Después van los <b>accesorios de aislamiento</b>, luego el <b>abdomen y el tronco</b> y, si toca, un <b>final intenso y corto</b>. Los ejercicios que marcas como prioritarios suben al principio a propósito.</p>
       <p class="tenue">En la <b>pirámide ascendente</b> empiezas ligero y subes: una o dos series de aproximación y series de trabajo cada vez más pesadas con menos repeticiones.</p>
       <p class="tenue">Lo tienes detallado en <a href="#sesion/ciencia">🧠 Entender tu sesión</a>.</p>`,
     };
   }
 
-  // --- Descanso ---
-  if (tiene('descanso', 'descansar', 'cuanto espero', 'cuánto espero', 'pausa entre')) {
+  // --- Descanso entre series ---
+  if (re(/\b(descanso|descansar|descansando)\b/) || tiene('cuanto espero', 'pausa entre')) {
     const d = ctx.enCurso ? (ctx.enCurso.ejercicios.find(e => e.series.some(r => !r.hecho))?.descanso ?? null) : null;
     return {
       titulo: 'Cuánto descansar',
@@ -908,12 +1357,12 @@ function responderLocal(pregunta, ctx) {
         <li><b>Fuerza:</b> 2-3 min.</li><li><b>Músculo:</b> 1,5-2 min.</li><li><b>Tonificar/perder grasa:</b> 45-60 s.</li><li><b>Aislamiento:</b> algo menos que los compuestos.</li>
       </ul>
       ${d != null ? `<p>En tu objetivo actual y este ejercicio: <b>${d} s</b>.</p>` : ''}
-      <p class="tenue">Puedes ajustarlo por ejercicio desde la pantalla de la sesión.</p>`,
+      <p class="tenue">El temporizador aparece en la sesión al marcar la serie, y puedes ajustar el descanso por ejercicio desde la propia sesión.</p>`,
     };
   }
 
   // --- Series / volumen ---
-  if (tiene('cuantas series', 'cuántas series', 'volumen', 'cuanto entrenar', 'cuánto entrenar', 'suficiente')) {
+  if (tiene('cuantas series', 'volumen', 'cuanto entrenar', 'suficiente')) {
     const vol = ctx.volumenMuscular || {};
     const top = Object.entries(vol).sort((a, b) => b[1] - a[1]).filter(([, v]) => v > 0).slice(0, 4);
     return {
@@ -932,14 +1381,14 @@ function responderLocal(pregunta, ctx) {
       <ul class="ciencia-puntos">
         <li><b>Compuestos: RIR 2-3</b> (deja margen para no romper la técnica).</li>
         <li><b>Aislamiento: RIR 1-2</b> en la última serie.</li>
-        <li><b>Finalizador / Tabata:</b> al máximo, sin perder la forma.</li>
+        <li><b>Final intenso / Tabata (intervalos cortos):</b> al máximo, sin perder la forma.</li>
       </ul>
       <p class="tenue">Ir al fallo estimula de forma parecida, pero añade mucha más fatiga que luego hay que recuperar.</p>`,
     };
   }
 
   // --- Progreso / estancamiento ---
-  if (tiene('progres', 'mejorando', 'evolucion', 'evolución', 'como voy', 'cómo voy', 'avanzando', 'estanc', 'atascado', 'no subo')) {
+  if (re(/\b(progres\w*|mejorando|evolucion|como voy|avanzando|estanc\w*|atascado|no subo)\b/)) {
     const parados = ctx.estancamiento || [];
     return {
       titulo: '¿Estoy progresando?',
@@ -947,14 +1396,15 @@ function responderLocal(pregunta, ctx) {
       ${ctx.ultima ? `<p>Última sesión: <b>${esc(ctx.ultima.nombre)}</b>${ctx.ultima.valoracion ? ` (${ctx.ultima.valoracion})` : ''}.</p>` : ''}
       ${parados.length ? `<div class="alerta"><b>He detectado un posible estancamiento</b>
         <p>${parados.slice(0, 3).map(e => `<b>${esc(e.nombre)}</b> lleva ${e.porcentaje}% de cambio en sus últimas 3 sesiones${e.volumenCae ? ' y su volumen baja' : ''}`).join('; ')}.</p>
-        <p class="tenue">Son tus datos reales. Prueba a subir 1-2 kg o una repetición en esos ejercicios, o revisa descanso y comida antes de añadir volumen.</p></div>` : ''}
-      <p class="tenue">La mejor señal de progreso es hacer más repeticiones o mover más peso con la misma técnica. Mira tus récords en <a href="#seguimiento/records">Seguimiento → Récords</a> y tu <a href="#seguimiento/informe">informe semanal</a>.</p>`,
+        <p class="tenue">Son tus datos reales. Prueba a subir 1-2 kg o una repetición en esos ejercicios, o revisa descanso y comida antes de añadir volumen.</p></div>`
+        : '<p>No detecto un estancamiento claro en tus últimas sesiones registradas; si un ejercicio concreto no sube, dímelo por su nombre y lo miramos.</p>'}
+      <p class="tenue">La mejor señal de progreso es hacer más repeticiones o mover más peso con la misma técnica. Mira tus récords en <a href="#seguimiento/records">Evoluciona → Récords</a> y tu <a href="#seguimiento/informe">informe semanal</a>.</p>`,
     };
   }
 
-  // --- Recuperación / qué entrenar hoy ---
-  if (tiene('recuper', 'cansado', 'descansar hoy', 'que entreno hoy', 'qué entreno hoy', 'agujetas', 'dolor', 'lesion', 'lesión')) {
-    if (tiene('dolor', 'lesion', 'lesión')) return {
+  // --- Recuperación / dolor ---
+  if (tiene('recuper', 'cansado', 'descansar hoy', 'agujetas', 'dolor', 'lesion')) {
+    if (tiene('dolor', 'lesion') && !tiene('sin lesionar', 'evitar lesionar', 'no lesionarme')) return {
       titulo: 'Sobre el dolor o una molestia',
       html: `<p>Si notas dolor articular, pinchazos o una molestia que no es simple agujetas, <b>para ese ejercicio</b> y no entrenes a través del dolor.</p>
       <p>DanTal no es un servicio médico. Ante cualquier duda, consulta con un fisio o un profesional sanitario antes de seguir.</p>`,
@@ -971,7 +1421,7 @@ function responderLocal(pregunta, ctx) {
   }
 
   // --- Nutrición (metas estimadas VS ingesta real) ---
-  if (tiene('proteina', 'proteína', 'comer', 'caloria', 'caloría', 'kcal', 'dieta', 'aliment', 'agua', 'hidrat', 'he comido', 'comido hoy', 'que como', 'qué como')) {
+  if (tiene('comer', 'agua', 'hidrat', 'he comido', 'que como')) {
     const n = ctx.nutricion || {};
     const c = ctx.consumoHoy || {};
     const faltaKcal = n.kcal && c.kcal ? Math.round(n.kcal - c.kcal) : null;
@@ -979,10 +1429,10 @@ function responderLocal(pregunta, ctx) {
     return {
       titulo: 'Nutrición para tu objetivo',
       html: `${n.kcal ? `<p><b>Objetivo estimado:</b> ${n0(n.kcal)} kcal, ${n.protG} g de proteína, ${n.carbsG} g de hidratos, ${n.grasaG} g de grasa y ${(n.aguaMl / 1000).toFixed(1)} L de agua al día.</p>`
-          : `<p>Configura tus objetivos en <a href="#nutricion/objetivos">Nutrición → Objetivos</a> para calcular tus calorías y macros.</p>`}
+          : `<p>Configura tus objetivos en <a href="#nutricion/objetivos">Nutre → Más → Objetivos</a> para calcular tus calorías, proteína, hidratos y grasa.</p>`}
         <p><b>Dato real de hoy:</b> ${n0(c.kcal || 0)} kcal, ${c.prot || 0} g de proteína, ${c.carbs || 0} g de hidratos, ${c.grasa || 0} g de grasa y ${c.vasos || 0} vasos de agua${c.comidas ? ` (${comidasTxt(c.comidas)})` : ''}.</p>
         ${faltaKcal != null ? `<p class="tenue">${faltaKcal > 0 ? `Te quedan <b>${n0(faltaKcal)} kcal</b> para llegar a tu objetivo estimado.` : `Ya has superado la estimación en <b>${n0(Math.abs(faltaKcal))} kcal</b>. No pasa nada: ajusta mañana, no hoy.`}${faltaProt != null && faltaProt > 0 ? ` Y te faltan <b>${faltaProt} g</b> de proteína.` : ''}</p>` : ''}
-        <p class="tenue">Solo cuento lo que has registrado. Si comes algo fuera de la app, anótalo en <a href="#nutricion">Nutrición → Diario</a> para que el dato real sea fiable. No es consejo médico.</p>`,
+        <p class="tenue">Solo cuento lo que has registrado. Si comes algo fuera de la app, anótalo en <a href="#nutricion">Nutre → Diario</a> para que el dato real sea fiable. No es consejo médico.</p>`,
     };
   }
 
@@ -995,48 +1445,29 @@ function responderLocal(pregunta, ctx) {
     };
   }
 
-  // --- Cambiar un ejercicio (con alternativas concretas del catálogo) ---
-  if (tiene('cambiar', 'sustituir', 'alternativa', 'otro ejercicio', 'no tengo', 'maquina', 'máquina', 'ocupada')) {
-    const item = ctx.enCurso?.ejercicios.find(e => e.series.some(r => !r.hecho))
-      || ctx.enCurso?.ejercicios[0]
-      || ctx.planSesiones.flatMap(s => s.ejercicios || [])[0];
-    const actual = item ? (porId[item.id] || {}) : {};
-    const opciones = item ? alternativas(item.id, ctx.perfil || {}) : [];
-    const nombres = (opciones || []).slice(0, 3).map(a => esc(a.nombre || porId[a.id]?.nombre || a.id));
-    return {
-      titulo: 'Cambiar un ejercicio',
-      html: `<p>${item ? `Para <b>${esc(actual.nombre || item.nombre || 'ese ejercicio')}</b>, mantén el mismo patrón y elige una de estas opciones:` : 'Mantén el mismo patrón (empuje, tirón, sentadilla, bisagra…) para no desequilibrar el programa.'}</p>
-      ${nombres.length ? `<ul class="ciencia-puntos">${nombres.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}
-      <ul class="ciencia-puntos">
-        <li>Desde la sesión, pulsa <b>⇄</b> en el ejercicio para ver y aplicar las alternativas.</li>
-        <li>Si una máquina está ocupada, pulsa <b>▶</b> para hacer otro ejercicio antes.</li>
-      </ul>
-      <p class="tenue">Las alternativas se filtran por el material que marcaste en tu perfil.</p>`,
-    };
-  }
-
   // --- Adherencia / tiempo ---
-  if (tiene('tiempo', 'no tengo tiempo', 'acortar', 'duracion', 'duración', 'cuanto dura', 'cuánto dura')) {
+  if (tiene('tiempo', 'no tengo tiempo', 'acortar', 'duracion', 'cuanto dura')) {
     return {
       titulo: 'Si vas justo de tiempo',
       html: `<p>Tus sesiones están pensadas para ~${ctx.perfil.duracion || 60} min. Si un día vas justo:</p>
       <ul class="ciencia-puntos">
-        <li>Quita primero el <b>finalizador metabólico</b> y los accesorios, nunca los compuestos.</li>
+        <li>Quita primero el <b>final intenso y corto</b> y los accesorios, nunca los compuestos.</li>
         <li>Mantén el <b>calentamiento</b> (5 min): te protege y mejora el rendimiento.</li>
         <li>Puedes usar el botón <b>Acortar</b> en la tarjeta de la sesión.</li>
       </ul>`,
     };
   }
 
-  // --- Resumen por defecto ---
+  // --- Fallback honesto: lo que sí sabe, sin disfrazarlo de respuesta ---
   return {
-    titulo: '¿En qué te ayudo?',
-    html: `<p>Puedo explicarte el <b>cuánto y el porqué</b> de tu programa y adaptarlo a cómo vas. Prueba a preguntarme:</p>
+    titulo: 'Eso no lo sé responder',
+    html: `<p>No tengo una respuesta fiable para eso con tus datos ni con lo que sé de DanTal, así que prefiero decírtelo a inventarme una.</p>
+    <p>Lo que sí sé responder, también sin conexión:</p>
     <ul class="ciencia-puntos">
-      <li>«¿Cuánto peso pongo?»</li>
-      <li>«¿Por qué este orden de ejercicios?»</li>
-      <li>«¿Cuánto debo descansar?»</li>
-      <li>«¿Estoy progresando?»</li>
+      <li><b>La app:</b> «¿Cómo importo mis datos de salud?», «¿Dónde está Tu gimnasio?», tema oscuro, copia de seguridad, Cámara Mágica, escáner, recordatorios, acceso de prueba, planificador, lista de la compra, privacidad…</li>
+      <li><b>Entrenamiento:</b> «¿Qué músculos puedo entrenar hoy?», «¿Por qué este peso?», «¿Cómo cambio un ejercicio?», técnica de un ejercicio por su nombre, descanso, series y progreso.</li>
+      <li><b>Nutrición:</b> «¿Qué ceno hoy?», «¿Cuánta proteína me falta?», «Analiza mi día de hoy» o tu última semana.</li>
+      <li><b>Tus datos:</b> peso corporal, pasos, running y suplementos registrados.</li>
     </ul>
     <p class="tenue">Resumen de hoy: ${ctx.sesiones ? `${ctx.sesiones} sesiones, racha de ${ctx.racha} semanas` : 'aún sin sesiones'}, semana ${ctx.semana} (${ctx.fase.nombre})${ctx.proxima ? `, próxima sesión «${esc(ctx.planSesiones[ctx.proxima.sesion]?.nombre || '')}»` : ''}.</p>`,
   };
