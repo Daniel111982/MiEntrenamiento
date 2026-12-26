@@ -9,38 +9,71 @@ const fmt = v => Math.round(num(v)).toLocaleString('es-ES');
 const fmt1 = v => (Math.round(num(v) * 10) / 10).toLocaleString('es-ES', { maximumFractionDigits: 1 });
 const circ = r => 2 * Math.PI * r;
 
-// Anillo de calorías: se llena hasta el objetivo y pasa a rojo si se supera.
-export function anilloKcal(kcal, meta = 0, { tam = 124, grosor = 11 } = {}) {
+// Rosco de progreso hacia un objetivo (2.58, Nutre · Diario): arco =
+// consumido/objetivo, cifra en el centro y texto fuera con las cifras.
+// El exceso llena el arco y añade una marca radial en lo alto (nunca rojo
+// ni solo color: el texto «+X sobre el objetivo» lo acompaña). Sin dato
+// declarado el rosco va vacío y punteado; sin objetivo no hay arco ni %
+// inventado, solo la cifra registrada.
+export function roscoProgreso({ valor = 0, meta = 0, tam = 104, grosor = 11,
+  color = 'var(--acento)', centro = '', sub = '', aria = '', sinDato = false } = {}) {
   const r = (tam - grosor) / 2 - 2;
   const c = circ(r);
-  const valor = num(kcal);
-  const objetivo = num(meta);
-  const pct = objetivo ? Math.min(1, valor / objetivo) : 0;
+  const v = num(valor);
+  const m = num(meta);
+  const exceso = !sinDato && m > 0 && v > m;
+  const pct = m && !sinDato ? Math.min(1, v / m) : 0;
   const medio = tam / 2;
-  const color = objetivo && valor > objetivo ? 'var(--peligro)' : 'var(--naranja)';
-  const arco = objetivo
+  const pista = `<circle cx="${medio}" cy="${medio}" r="${r.toFixed(1)}" fill="none"
+      stroke="var(--borde)" stroke-width="${grosor}"${sinDato ? ' stroke-dasharray="3 5"' : ''}/>`;
+  const arco = pct > 0
     ? `<circle cx="${medio}" cy="${medio}" r="${r.toFixed(1)}" fill="none" stroke="${color}" stroke-width="${grosor}" stroke-linecap="round"
-         stroke-dashlista="${c.toFixed(1)} ${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - pct)).toFixed(1)}"
+         stroke-dasharray="${c.toFixed(1)} ${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - pct)).toFixed(1)}"
          transform="rotate(-90 ${medio} ${medio})"/>`
     : '';
-  const pie = objetivo ? `${Math.round(pct * 100)} % de ${fmt(objetivo)}` : 'sin objetivo';
+  // Marca del exceso: trazo radial sobre el arco completo, en lo alto.
+  const marca = exceso
+    ? `<line x1="${medio}" y1="${(medio - r - grosor / 2 - 1).toFixed(1)}" x2="${medio}" y2="${(medio - r + grosor / 2 + 1).toFixed(1)}"
+         stroke="var(--texto)" stroke-width="2.5" stroke-linecap="round" class="g-rosco-marca"/>`
+    : '';
+  const tamCentro = tam >= 90 ? 26 : 15;
+  const textoCentro = centro === '' ? '' : `<text x="${medio}" y="${(medio + (sub ? 1 : tamCentro * 0.36)).toFixed(1)}" text-anchor="middle"
+      class="g-num" style="font-size:${tamCentro}px">${esc(centro)}</text>`;
+  const textoSub = sub ? `<text x="${medio}" y="${(medio + 16).toFixed(1)}" text-anchor="middle" class="g-sub">${esc(sub)}</text>` : '';
+  return `<svg viewBox="0 0 ${tam} ${tam}" width="${tam}" height="${tam}" role="img" aria-label="${esc(aria)}">
+      ${pista}${arco}${marca}${textoCentro}${textoSub}
+    </svg>`;
+}
+
+// Anillo de calorías: rosco principal del Diario. La cifra del centro la
+// decide quien llama (restante o consumido según el selector); el arco
+// siempre representa lo consumido frente al objetivo.
+export function anilloKcal(kcal, meta = 0, { tam = 104, grosor = 11, centro = null,
+  sub = 'kcal', color = 'var(--acento)', aria = null, sinDato = false, pie = undefined } = {}) {
+  const valor = num(kcal);
+  const objetivo = num(meta);
+  const exceso = !sinDato && objetivo > 0 && valor > objetivo;
+  const textoPie = pie !== undefined ? pie
+    : sinDato ? 'sin dato declarado'
+    : !objetivo ? 'sin objetivo'
+    : exceso ? `+${fmt(valor - objetivo)} kcal sobre el objetivo`
+    : `${Math.round(valor / objetivo * 100)} % de ${fmt(objetivo)} kcal`;
   return `<div class="g-anillo">
-    <svg viewBox="0 0 ${tam} ${tam}" width="${tam}" height="${tam}" role="img" aria-label="${fmt(valor)} de ${fmt(objetivo)} kcal">
-      <circle cx="${medio}" cy="${medio}" r="${r.toFixed(1)}" fill="none" stroke="var(--borde)" stroke-width="${grosor}"/>
-      ${arco}
-      <text x="${medio}" y="${medio - 2}" text-anchor="middle" class="g-num">${fmt(valor)}</text>
-      <text x="${medio}" y="${medio + 16}" text-anchor="middle" class="g-sub">kcal</text>
-    </svg>
-    <small>${pie}</small>
+    ${roscoProgreso({ valor, meta: objetivo, tam, grosor, color, sinDato,
+      centro: centro ?? (sinDato ? '—' : fmt(valor)), sub,
+      aria: aria ?? (sinDato ? 'Calorías: sin dato declarado'
+        : objetivo ? `Calorías: ${fmt(valor)} de ${fmt(objetivo)} kcal, ${Math.round(valor / objetivo * 100)} por ciento${exceso ? `, ${fmt(valor - objetivo)} sobre el objetivo` : ''}`
+        : `Calorías: ${fmt(valor)} kcal registradas, sin objetivo`) })}
+    ${textoPie ? `<small>${esc(textoPie)}</small>` : ''}
   </div>`;
 }
 
 // Donut de reparto de proteína, hidratos y grasa (proteína, hidratos y grasa).
 export function donutMacros(macros = {}, { tam = 124, grosor = 16 } = {}) {
   const partes = [
-    { nombre: 'Proteína', g: num(macros.prot), color: 'var(--acento)' },
-    { nombre: 'Hidratos', g: num(macros.carbs), color: 'var(--acento2)' },
-    { nombre: 'Grasa', g: num(macros.grasa), color: 'var(--amarillo)' },
+    { nombre: 'Proteína', g: num(macros.prot), color: 'var(--macro-prot)' },
+    { nombre: 'Hidratos', g: num(macros.carbs), color: 'var(--macro-carbs)' },
+    { nombre: 'Grasa', g: num(macros.grasa), color: 'var(--macro-grasa)' },
   ];
   const energias = partes.map(p => p.g * (p.nombre === 'Grasa' ? 9 : 4));
   const total = energias.reduce((a, b) => a + b, 0);
@@ -53,7 +86,7 @@ export function donutMacros(macros = {}, { tam = 124, grosor = 16 } = {}) {
       const longitud = c * energias[i] / total;
       const visible = Math.max(0, longitud - 1.5);
       const arco = `<circle cx="${medio}" cy="${medio}" r="${r.toFixed(1)}" fill="none" stroke="${p.color}" stroke-width="${grosor}"
-          stroke-dashlista="${visible.toFixed(1)} ${(c - visible).toFixed(1)}" stroke-dashoffset="${(-consumido).toFixed(1)}"
+          stroke-dasharray="${visible.toFixed(1)} ${(c - visible).toFixed(1)}" stroke-dashoffset="${(-consumido).toFixed(1)}"
           transform="rotate(-90 ${medio} ${medio})"><title>${p.nombre}: ${fmt1(p.g)} g</title></circle>`;
       consumido += longitud;
       return arco;
@@ -73,10 +106,10 @@ export function donutMacros(macros = {}, { tam = 124, grosor = 16 } = {}) {
 // Barra apilada y cantidades compactas para cada alimento del diario.
 export function miniMacros(macros = {}) {
   const partes = [
-    { k: 'P', valor: num(macros.prot), color: 'var(--acento)' },
-    { k: 'C', valor: num(macros.carbs), color: 'var(--acento2)' },
-    { k: 'G', valor: num(macros.grasa), color: 'var(--amarillo)' },
-    { k: 'F', valor: num(macros.fibra), color: 'var(--violeta)' },
+    { k: 'P', valor: num(macros.prot), color: 'var(--macro-prot)' },
+    { k: 'C', valor: num(macros.carbs), color: 'var(--macro-carbs)' },
+    { k: 'G', valor: num(macros.grasa), color: 'var(--macro-grasa)' },
+    { k: 'F', valor: num(macros.fibra), color: 'var(--macro-fibra)' },
   ];
   const suma = partes.reduce((a, p) => a + p.valor, 0);
   const pista = suma

@@ -7,6 +7,7 @@
 // =====================================================================
 
 import { macrosDe, alergenosDe, ALERGENOS_UE, ESTADOS_ALERGENO } from './alimentos.js';
+import { PASO_VER_MAS, ventanaVerMas, htmlVerMas } from './ver-mas.js';
 import { CLAVES_MICROS } from './escaner.js';
 import {
   CAMPOS_MACROS, ESTADOS_DATO, TIPOS_SUPLEMENTO, UNIDADES_CONVERSION,
@@ -76,6 +77,7 @@ const uiSup = {
   q: '', tipo: '', estadoDato: '', soloFav: false,
   marca: '', linea: '', categoria: '', formato: '', sabor: '', soloHSN: false,
   lista: [], todas: [], indice: new Map(), cargando: true, error: '',
+  visibles: PASO_VER_MAS.suplementos, // ventana «ver más» (se reinicia al filtrar)
 };
 let api = null;
 let listeners = false;
@@ -176,7 +178,6 @@ function pintar() {
   const root = document.querySelector('#suplementosRoot');
   if (!root) return;
   const filtros = document.querySelector('#supFiltros');
-  const listaEl = document.querySelector('#supLista');
   const info = document.querySelector('#supInfo');
   if (filtros) filtros.innerHTML = htmlFiltros();
   if (info) {
@@ -185,6 +186,14 @@ function pintar() {
       if (info.isConnected) info.textContent = `${uiSup.lista.length} ficha(s) en este dispositivo · ${x.disponible ? `guardado en este dispositivo · sincronización desactivada` : 'sin guardado en el dispositivo: solo ejemplos'}`;
     }).catch(() => {});
   }
+  pintarLista();
+}
+
+// Solo la lista (sin tocar los filtros, para no perder el foco al buscar).
+// Pinta una ventana de PASO_VER_MAS.suplementos y amplía con «ver más»:
+// antes se pintaban las ~971 tarjetas completas de golpe.
+function pintarLista() {
+  const listaEl = document.querySelector('#supLista');
   if (!listaEl) return;
   if (uiSup.cargando) { listaEl.innerHTML = '<p class="tenue centro">Cargando suplementos guardados en este dispositivo…</p>'; return; }
   if (uiSup.error) { listaEl.innerHTML = `<p class="aviso">${api.esc(uiSup.error)}</p>`; return; }
@@ -194,7 +203,10 @@ function pintar() {
     listaEl.innerHTML = avisoHSN + `<p class="tenue centro">Sin resultados. Prueba otra búsqueda o registra un suplemento nuevo.</p>`;
     return;
   }
-  listaEl.innerHTML = avisoHSN + filtradas.map(tarjeta).join('');
+  const v = ventanaVerMas(filtradas, uiSup.visibles, PASO_VER_MAS.suplementos);
+  listaEl.innerHTML = avisoHSN + v.mostradas.map(tarjeta).join('')
+    + htmlVerMas({ ...v, paso: PASO_VER_MAS.suplementos, accion: 'supVerMas',
+      atributo: 'data-sup-a', sustantivo: ' suplementos' });
 }
 
 function tarjeta(s) {
@@ -204,32 +216,31 @@ function tarjeta(s) {
   const esHSN = s.origen === 'hsn-oficial';
   const nPropias = variantesDeProducto(uiSup.todas, s.id).length;
   const nVariantes = nPropias || Number(s.numVariantes) || (s.variantesResumen || []).length || 0;
+  // Celda densa (2.58): nombre, marca/tipo/variantes y las acciones en
+  // una fila. El detalle (códigos, origen, composición, pendientes) vive
+  // en la ficha, a un toque; Ficha, Tomar y favorito siguen aquí.
   const sub = [
-    s.marca, s.lineaNombre || s.linea, s.tipoProducto || TIPOS_SUPLEMENTO.find(t => t.clave === s.tipo)?.nombre || s.tipo,
-    s.presentacion || s.formato, s.ean ? `Código de barras ${s.ean}` : '',
-    s.gtin && s.gtin !== s.ean ? `Código de barras ${s.gtin}` : '',
-    s.skuOficial ? `Código interno ${s.skuOficial}` : '',
+    s.marca, s.tipoProducto || TIPOS_SUPLEMENTO.find(t => t.clave === s.tipo)?.nombre || s.tipo,
+    nVariantes ? `${nVariantes} variante(s)` : '',
+    s.dosisDeclarada?.texto || '',
+    macros ? '' : 'sin composición declarada',
   ].filter(Boolean).join(' · ');
-  const origen = esHSN
-    ? `🏷️ Catálogo oficial HSN · ${esc(nVariantes)} variante(s)`
-    : `${s.esEjemplo ? (s.origen === 'semilla-real-off' ? '📚 Ejemplo con datos reales verificables' : '📝 Ejemplo pendiente de ficha verificable') : '✍️ Registro del usuario'}${nVariantes ? ` · ${esc(nVariantes)} variante(s)` : ''}`;
   return `<article class="tarjeta sup-tarjeta ${esHSN ? 'sup-tarjeta-hsn' : ''}">
-    <div class="fila"><h3>💊 ${esc(nombreClaroSup(s.nombre))}</h3><span class="badge sup-estado ${estado}">${esc(ETIQUETA_ESTADO[estado])}</span></div>
-    <p class="tenue">${esc(sub)}</p>
-    <p class="sup-dato">${macros ? `${macros} dato(s) de composición declarados` : 'Sin composición declarada: datos pendientes'}${s.dosisDeclarada?.texto ? ` · ${esc(s.dosisDeclarada.texto)}` : ''}</p>
-    <p class="tenue">${origen}</p>
-    ${(s.pendienteVerificacion || []).length ? `<p class="sup-pendiente">Pendiente: ${esc(s.pendienteVerificacion.map(etiquetaNutriente).join(', '))}</p>` : ''}
-    <div class="botones">
-      <button class="btn sec" data-sup-a="supFicha" data-id="${esc(s.id)}">📋 Ficha</button>
+    <span class="ic violeta" aria-hidden="true">💊</span>
+    <span class="celda-t"><b>${esc(nombreClaroSup(s.nombre))}</b>
+      <small>${esc(sub)}</small></span>
+    <span class="badge sup-estado ${estado}">${esc(ETIQUETA_ESTADO[estado])}</span>
+    <span class="sup-acciones">
+      <button class="icono peq" data-sup-a="supFicha" data-id="${esc(s.id)}" title="Ficha" aria-label="Ficha de ${esc(nombreClaroSup(s.nombre))}">📋</button>
       ${nVariantes > 0
-    ? `<button class="btn" data-sup-a="supVariantesToma" data-id="${esc(s.id)}">＋ Tomar variante</button>`
-    : `<button class="btn" data-sup-a="supToma" data-id="${esc(s.id)}">＋ Tomar</button>`}
-      <button class="icono peq" data-sup-a="supFav" data-id="${esc(s.id)}" title="Favorito">${s.favorito ? '⭐' : '☆'}</button>
+    ? `<button class="btn peq" data-sup-a="supVariantesToma" data-id="${esc(s.id)}">＋ Tomar</button>`
+    : `<button class="btn peq" data-sup-a="supToma" data-id="${esc(s.id)}">＋ Tomar</button>`}
+      <button class="icono peq" data-sup-a="supFav" data-id="${esc(s.id)}" title="Favorito" aria-label="Favorito">${s.favorito ? '⭐' : '☆'}</button>
       ${s.esEjemplo
-    ? `<button class="icono peq" data-sup-a="supDuplicar" data-id="${esc(s.id)}" title="Copiar como ficha propia">⧉</button>`
-    : `<button class="icono peq" data-sup-a="supEditar" data-id="${esc(s.id)}" title="Editar">✎</button>
-           <button class="icono peq" data-sup-a="supBorrar" data-id="${esc(s.id)}" title="Borrar">🗑️</button>`}
-    </div>
+    ? `<button class="icono peq" data-sup-a="supDuplicar" data-id="${esc(s.id)}" title="Copiar como ficha propia" aria-label="Copiar como ficha propia">⧉</button>`
+    : `<button class="icono peq" data-sup-a="supEditar" data-id="${esc(s.id)}" title="Editar" aria-label="Editar">✎</button>
+           <button class="icono peq" data-sup-a="supBorrar" data-id="${esc(s.id)}" title="Borrar" aria-label="Borrar">🗑️</button>`}
+    </span>
   </article>`;
 }
 
@@ -721,9 +732,10 @@ function alClic(ev) {
     case 'supRestablecer':
       restablecerSemilla().then(n => recargar().then(() => api.toast?.(n ? `${n} ejemplo(s) restablecido(s)` : 'Los ejemplos ya estaban presentes')));
       break;
-    case 'supFiltroTipo': uiSup.tipo = b.dataset.v || ''; pintar(); break;
-    case 'supFiltroEstado': uiSup.estadoDato = b.dataset.v || ''; pintar(); break;
-    case 'supFiltroHSN': uiSup.soloHSN = !uiSup.soloHSN; pintar(); break;
+    case 'supFiltroTipo': uiSup.tipo = b.dataset.v || ''; uiSup.visibles = PASO_VER_MAS.suplementos; pintar(); break;
+    case 'supFiltroEstado': uiSup.estadoDato = b.dataset.v || ''; uiSup.visibles = PASO_VER_MAS.suplementos; pintar(); break;
+    case 'supFiltroHSN': uiSup.soloHSN = !uiSup.soloHSN; uiSup.visibles = PASO_VER_MAS.suplementos; pintar(); break;
+    case 'supVerMas': uiSup.visibles += PASO_VER_MAS.suplementos; pintarLista(); break;
     default: break;
   }
 }
@@ -732,11 +744,8 @@ function alEscribir(ev) {
   const t = ev.target;
   if (t.matches?.('[data-sup-buscar]')) {
     uiSup.q = t.value || '';
-    const listaEl = document.querySelector('#supLista');
-    if (listaEl) {
-      const filtradas = (uiSup.fnBuscar || (lista => lista))(uiSup.lista, uiSup.q, filtrosActuales());
-      listaEl.innerHTML = filtradas.length ? filtradas.map(tarjeta).join('') : '<p class="tenue centro">Sin resultados.</p>';
-    }
+    uiSup.visibles = PASO_VER_MAS.suplementos;
+    pintarLista();
     const chips = document.querySelectorAll('#supFiltros .chip[data-sup-a]');
     chips.forEach(c => {
       if (c.dataset.supA === 'supFiltroTipo') c.classList.toggle('on', (c.dataset.v || '') === uiSup.tipo);
@@ -750,10 +759,11 @@ function alEscribir(ev) {
   };
   if (t.matches?.('[data-sup-a]') && filtrosSelect[t.dataset.supA]) {
     uiSup[filtrosSelect[t.dataset.supA]] = t.value || '';
+    uiSup.visibles = PASO_VER_MAS.suplementos;
     pintar(); return;
   }
   if (t.matches?.('[data-sup-a="supFiltroFav"]')) {
-    uiSup.soloFav = Boolean(t.checked); pintar(); return;
+    uiSup.soloFav = Boolean(t.checked); uiSup.visibles = PASO_VER_MAS.suplementos; pintar(); return;
   }
   if (t.matches?.('[data-sup-cant]')) actualizarVistaToma();
 }

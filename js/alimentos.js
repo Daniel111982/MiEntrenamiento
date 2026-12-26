@@ -406,8 +406,11 @@ export function buscarAlimentos(texto = '', categoria = '') {
 }
 
 // Catálogo de recetas: se puebla al descargar los catálogos diferidos
-// (425 importadas + 7 BioMuscleLab activas = 432), mismo contenido que
-// antes de la fase J, solo que ya no se parsea al arrancar.
+// (213 importadas reales + 7 BioMuscleLab activas = 220), mismo contenido
+// que antes de la fase J, solo que ya no se parsea al arrancar. El array
+// importado trae 425 posiciones con 212 huecos undefined: se filtran en
+// la carga, porque un hueco rompe cualquier .map/.find posterior y el
+// contador anunciaba 432 recetas cuando las reales son 220.
 export const RECETAS = [];
 
 // Recetas verificadas importadas (UniTools, CC BY-SA 4.0). Se normalizan
@@ -457,9 +460,14 @@ const cargaCatalogos = crearCargaDiferida('alimentos y recetas', async () => {
     import('./recetas-biomusclelab.js'),
   ]);
   if (!RECETAS.length) {
-    RECETAS.push(...(recetas.RECETAS_IMPORTADAS || []).map(normalizarRecetaImportada));
-    // BioMuscleLab: recetas activas ya normalizadas.
-    RECETAS.push(...(bml.RECETAS_BML || []));
+    // Solo recetas reales con id: los huecos del catálogo importado no
+    // entran, y cada receta se enriquece al cargar (categorías en
+    // español, clasificación dietética y texto claro), como antes de la
+    // fase J; sin esto los filtros dietéticos no verificaban ninguna.
+    RECETAS.push(...(recetas.RECETAS_IMPORTADAS || [])
+      .filter(r => r && r.id).map(normalizarRecetaImportada).map(enriquecerReceta));
+    // BioMuscleLab: recetas activas ya normalizadas, mismo enriquecido.
+    RECETAS.push(...(bml.RECETAS_BML || []).filter(r => r && r.id).map(enriquecerReceta));
   }
 });
 
@@ -491,6 +499,7 @@ const CATEGORIA_ES = {
   snack_merienda: 'snacks', meriendas: 'snacks', snacks: 'snacks',
   pre_entreno: 'antes de entrenar', post_entreno: 'después de entrenar',
   preentreno: 'antes de entrenar', postentreno: 'después de entrenar',
+  'antes de entrenars': 'antes de entrenar', 'después de entrenars': 'después de entrenar',
   postres_saludables: 'postres saludables', vegetarian: 'vegetarianas', vegan: 'veganas',
   soup: 'platos de cuchara', stew: 'platos de cuchara', salad: 'ensaladas',
   main: 'platos principales', 'gluten-free': 'sin gluten', meal_prep: 'preparables por adelantado',
@@ -537,10 +546,6 @@ export function categoriasEnEspanol(r) {
 }
 // Clasificación dietética derivada (FASE 10 · PARTE 2). Se calcula una sola
 // vez desde los ingredientes reales; activar filtros nunca modifica la receta.
-// Filtrar elementos indefinidos por seguridad (usando bucle para no reasignar const).
-for (let i = RECETAS.length - 1; i >= 0; i--) {
-  if (!RECETAS[i]) RECETAS.splice(i, 1);
-}
 // Español claro en los textos de receta que ve el usuario (nombre,
 // descripción, ingredientes y pasos). No toca ids, cantidades ni valores:
 // «fit», «bowl» o «whey» del catálogo importado se dicen en español.
@@ -573,8 +578,12 @@ export function textoClaroReceta(t) {
     .replace(/\bfrijoles\b/gi, 'alubias')
     .replace(/recetas_210_revisadas\.json/gi, 'Biblioteca DanTal');
 }
-RECETAS.forEach((r, i) => {
-  RECETAS[i] = {
+// Enriquecido único de cada receta al cargar el catálogo diferido:
+// texto claro, categorías en español y clasificación dietética. Antes
+// de la fase J esto corría sobre RECETAS ya poblado; al diferir la carga
+// quedó corriendo sobre el array vacío y nunca se aplicaba.
+function enriquecerReceta(r) {
+  return {
     ...r,
     nombre: textoClaroReceta(r.nombre),
     descripcion: textoClaroReceta(r.descripcion),
@@ -582,7 +591,7 @@ RECETAS.forEach((r, i) => {
     pasos: (r.pasos || []).map(textoClaroReceta),
     categorias: categoriasEnEspanol(r), dieta: clasificarReceta(r, alimentoPorId),
   };
-});
+}
 
 // Totales y desglose de una receta.
 export function resumenReceta(receta) {

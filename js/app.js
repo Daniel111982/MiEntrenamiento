@@ -57,7 +57,8 @@ import { informeSemanal, textoInforme } from './informe.js';
 import { informeNutricional, textoInformeNutricional, aporteNutricional, clasificarAporte } from './informe-nutricion.js';
 import { generarMenu, listaCompra, textoListaCompra, planAlimentacion, candidatasReceta, comidaConReceta, recalcularComida, recalcularDia } from './menu.js';
 import { soportaCodigos, escanearCodigo, historialEscaner, limpiarHistorialEscaner, productoManual, guardarProductoLocal, CLAVES_MICROS } from './escaner.js';
-import { donutMacros, miniMacros, barrasComidas, sparklineKcal, tarjetaEntrada, barraMicro, barrasSemana, barrasComparacion, barrasVolumen, lineaRecuperacion, evolucionFuerza, evolucionMedidas } from './graficos.js';
+import { anilloKcal, roscoProgreso, donutMacros, miniMacros, barrasComidas, sparklineKcal, tarjetaEntrada, barraMicro, barrasSemana, barrasComparacion, barrasVolumen, lineaRecuperacion, evolucionFuerza, evolucionMedidas } from './graficos.js';
+import { PASO_VER_MAS, ventanaVerMas, htmlVerMas } from './ver-mas.js';
 import { reorganizarSemana, ajustarSesion, huecosLibres } from './planificador.js';
 import { POLITICA, politicaHTML, consentimiento, registrarConsentimiento, necesitaReaceptacion, finalidadAutorizada } from './rgpd.js';
 import {
@@ -86,7 +87,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.57'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.58'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -635,6 +636,11 @@ const UI_INICIAL = {
   recetaTipo: '', recetaIng: '', recetaKcalMax: '', recetaProtMin: '', recetaTiempoMax: '',
   recetaCategoriaActual: '',
   recetaRaciones: {}, // raciones elegidas por receta en la ficha
+  // Ventanas «ver más» (2.58): se reinician al cambiar búsqueda o filtro.
+  alimentosVisibles: PASO_VER_MAS.alimentos, recetasVisibles: PASO_VER_MAS.recetas,
+  historialVisibles: PASO_VER_MAS.historial, fotosVisibles: PASO_VER_MAS.fotos,
+  recetaModalVisibles: PASO_VER_MAS.recetas, prefVisibles: PASO_VER_MAS.recetas,
+  menuCambiarVisibles: PASO_VER_MAS.recetas,
   recetaBorrador: null,
   coachIgnorados: [], coachIAOk: null, coachHoja: null, coachOrigen: null,
   informeOffset: 0, informeNutriOffset: 0, informeNutriPeriodo: 'semanal',
@@ -1658,19 +1664,6 @@ function macrosDia(fecha = diaNutri()) {
   return sumarMacros(Object.keys(COMIDAS).map(c => macrosComida(dia[c])));
 }
 
-function barrasMacros(consumo, metas) {
-  if (!metas) return '';
-  const filas = [
-    ['prot', 'Proteína', consumo.prot, metas.protG, 'g'],
-    ['carbs', 'Carbohidratos', consumo.carbs, metas.carbsG, 'g'],
-    ['grasa', 'Grasas', consumo.grasa, metas.grasaG, 'g'],
-    ['fibra', 'Fibra', consumo.fibra, metas.fibraG, 'g'],
-  ];
-  return `<div class="macro-barras">${filas.map(([cls, nombre, val, meta, u]) => {
-    const pct = meta ? Math.min(100, Math.round(val / meta * 100)) : 0;
-    return `<div class="macro-barra p-${cls}"><span>${nombre}</span><div class="macro-pista"><i style="width:${pct}%"></i></div><b>${Math.round(val)}/${Math.round(meta)} ${u}</b></div>`;
-  }).join('')}</div>`;
-}
 
 // =====================================================================
 // Seguridad local: contraseña con SHA-256 + salt, pregunta y código maestro
@@ -1853,12 +1846,16 @@ function saludo() {
   return h < 6 ? 'Buenas noches' : h < 14 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches';
 }
 
-// Fila de estado de un verbo en Hoy: icono lineal, dato real y progreso.
-const filaVerbo = (href, icono, verbo, texto, pct = null) => `
+// Fila de estado de un verbo en Hoy: dato real y, si hay objetivo real,
+// rosco de progreso de 52 px (2.58, sustituye a la barra de 6 px). Sin
+// objetivo (Evoluciona) se mantiene el icono: no se inventa un porcentaje.
+const filaVerbo = (href, icono, verbo, texto, progreso = null) => `
   <a class="verbo" href="#${href}">
-    <span class="verbo-ic" aria-hidden="true">${icono}</span>
-    <span class="verbo-t"><b>${verbo}</b><small>${texto}</small>
-    ${pct == null ? '' : `<span class="verbo-barra"><i style="width:${Math.max(0, Math.min(100, Math.round(pct)))}%"></i></span>`}</span>
+    ${progreso
+      ? `<span class="verbo-rosco">${roscoProgreso({ valor: progreso.valor, meta: progreso.meta,
+          tam: 52, grosor: 6, centro: progreso.centro, aria: progreso.aria })}</span>`
+      : `<span class="verbo-ic" aria-hidden="true">${icono}</span>`}
+    <span class="verbo-t"><b>${verbo}</b><small>${texto}</small></span>
     <span class="chev" aria-hidden="true">›</span>
   </a>`;
 const ICONO_ENTRENA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>';
@@ -1908,14 +1905,18 @@ function filasVerbosHoy() {
 
   const metas = metasNutricion();
   const consumo = macrosDia(hoy());
-  let textoNutre, pctNutre = null;
+  let textoNutre, progresoNutre = null;
   if (metas) {
     const kcalRest = Math.round(metas.kcal - consumo.kcal);
     const protRest = Math.round(metas.protG - consumo.prot);
     textoNutre = kcalRest >= 0
       ? `Te quedan ${fmtNum(kcalRest)} kcal${protRest > 0 ? ` y ${protRest} g de proteína` : ''}`
       : `Te has pasado ${fmtNum(-kcalRest)} kcal del objetivo`;
-    pctNutre = metas.kcal ? consumo.kcal / metas.kcal * 100 : null;
+    if (metas.kcal) progresoNutre = {
+      valor: consumo.kcal, meta: metas.kcal,
+      centro: `${Math.round(consumo.kcal / metas.kcal * 100)} %`,
+      aria: `Nutre: ${fmtNum(consumo.kcal)} de ${fmtNum(metas.kcal)} kcal, ${Math.round(consumo.kcal / metas.kcal * 100)} por ciento`,
+    };
   } else {
     textoNutre = consumo.kcal > 0
       ? `${fmtNum(consumo.kcal)} kcal registradas hoy`
@@ -1931,8 +1932,11 @@ function filasVerbosHoy() {
       : 'Tu evolución aparecerá con tu primera sesión';
 
   return `<section class="verbos" aria-label="Entrena, nutre, evoluciona">
-    ${filaVerbo('programa', ICONO_ENTRENA, 'Entrena', textoEntrena, totalSemana ? hechasSemana / totalSemana * 100 : null)}
-    ${filaVerbo('nutricion', ICONO_NUTRE, 'Nutre', textoNutre, pctNutre)}
+    ${filaVerbo('programa', ICONO_ENTRENA, 'Entrena', textoEntrena, totalSemana ? {
+      valor: hechasSemana, meta: totalSemana, centro: `${hechasSemana}/${totalSemana}`,
+      aria: `Entrena: ${hechasSemana} de ${totalSemana} sesiones esta semana`,
+    } : null)}
+    ${filaVerbo('nutricion', ICONO_NUTRE, 'Nutre', textoNutre, progresoNutre)}
     ${filaVerbo('seguimiento', ICONO_EVOLUCIONA, 'Evoluciona', textoEvoluciona)}
   </section>`;
 }
@@ -3212,9 +3216,20 @@ function segActividad() {
 
 function segRecuperacion() {
   const rec = recuperacion(estado.historial);
+  const valores = Object.values(rec).map(r => r.pct);
+  const media = valores.length ? Math.round(valores.reduce((t, x) => t + x, 0) / valores.length) : null;
+  const listos = valores.filter(x => x >= 90).length;
   return pagina({
     titulo: 'Recuperación', padre: 'seguimiento', sub: 'Evoluciona · Fuerza · Estimada según las series y las horas desde que entrenaste cada músculo',
     cuerpo: `${cabeceraEvoluciona('fuerza', 'seguimiento/recuperacion')}
+      <div class="tarjeta"><div class="rosco-principal">
+        ${roscoProgreso({ valor: media ?? 0, meta: 100, tam: 104, grosor: 11,
+          centro: media == null ? '—' : `${media} %`, sub: 'media',
+          sinDato: media == null,
+          aria: media == null ? 'Recuperación media: sin dato' : `Recuperación media: ${media} por ciento, ${listos} de ${valores.length} músculos listos` })}
+        <div class="rosco-principal-txt"><p class="kcal-etiqueta">Recuperación media</p>
+        <p class="tenue kcal-secundario">${media == null ? 'Sin sesiones todavía: no hay fatiga que estimar.' : `${listos} de ${valores.length} músculos listos (90 % o más). El detalle por músculo va debajo, en barras.`}</p></div>
+      </div></div>
       <div class="tarjeta">${cuerpoSVG(coloresRecuperacion(rec))}${leyendaRec}</div>
       <div class="tarjeta">${Object.entries(rec).sort((a, b) => a[1].pct - b[1].pct).map(([m, r]) => barraRecuperacion(m, r)).join('')}</div>
       <p class="tenue">Un músculo se considera listo a partir del 90 %. Más series exigen más descanso: entre 36 y 72 horas.</p>
@@ -4433,13 +4448,16 @@ function navegadorDiasNutri() {
   </div>`;
 }
 
-// Rediseño fase 3: bloque único de nutrientes principales del Diario. Sustituye las tres
-// repeticiones anteriores (tarjetas, barras y anillo/donut/barras): kcal
-// restantes como cifra principal, selector Restante/Consumido y cuatro
-// barras etiquetadas con consumido/objetivo, porcentaje y restante. El
-// exceso se marca con zona rayada y texto, nunca solo con color ni como
-// error rojo. Sin objetivo no se inventa porcentaje; sin dato declarado
-// se muestra «—», no un cero.
+// Bloque único de nutrientes principales del Diario: rosco principal de
+// kcal (arco = consumido/objetivo, cifra del centro según el selector
+// Restante/Consumido) y cuatro roscos pequeños por macro con % en el
+// centro y gramos/objetivo y restante en texto (2.58, pedido de Daniel:
+// «gráficos en forma de rosco, como en otras apps de nutrición»). El
+// exceso llena el arco, lleva marca radial y texto «+X sobre el objetivo»,
+// nunca rojo ni solo color. Sin objetivo no se inventa porcentaje; sin
+// dato declarado el rosco va vacío y punteado con «sin dato declarado»,
+// no un cero. El donut del detalle del día es otro dato (reparto de
+// energía entre proteína/hidratos/grasa), no este progreso: se mantiene.
 function lecturaMacro(valor, meta) {
   const v = Number(valor) || 0;
   const m = Number(meta) || 0;
@@ -4455,24 +4473,23 @@ function lecturaMacro(valor, meta) {
     anchoExceso: exceso ? exceso / v * 100 : 0,
   };
 }
-function barraMacroNutre(nombre, valor, meta, clase, vista, conDato) {
+function roscoMacroNutre(nombre, valor, meta, clase, conDato) {
   const l = lecturaMacro(valor, meta);
-  const pista = conDato && meta
-    ? `<i style="width:${l.ancho.toFixed(1)}%"></i>${l.exceso ? `<i class="exceso" style="width:${l.anchoExceso.toFixed(1)}%"></i>` : ''}`
-    : '';
+  const centro = !conDato ? '—' : meta ? `${l.pct} %` : fmtDec(valor);
   const detalle = !conDato
     ? '<span>sin dato declarado</span>'
     : !meta
       ? `<span><b>${fmtDec(valor)} g</b> registrados</span><span>sin objetivo</span>`
-      : `<span><b>${fmtDec(valor)} / ${fmtDec(meta)} g</b> · ${l.pct} %</span><span class="barra-resto">${l.exceso
+      : `<span><b>${fmtDec(valor)} / ${fmtDec(meta)} g</b></span><span class="rosco-resto">${l.exceso
         ? `+${fmtDec(l.exceso)} g sobre el objetivo`
-        : vista === 'consumido' ? `${fmtDec(valor)} g consumidos` : `te quedan ${fmtDec(l.restante)} g`}</span>`;
-  return `<div class="barra-macro p-${clase}">
-    <span class="barra-macro-n">${nombre}</span>
-    <div class="barra-cuerpo">
-      <div class="macro-pista${meta && conDato ? '' : ' sin-meta'}" role="img" aria-label="${nombre}: ${conDato ? `${fmtDec(valor)} gramos${meta ? ` de ${fmtDec(meta)}, ${l.pct} por ciento` : ''}` : 'sin dato declarado'}">${pista}</div>
-      <div class="barra-detalle">${detalle}</div>
-    </div>
+        : l.restante ? `te quedan ${fmtDec(l.restante)} g` : 'objetivo alcanzado'}</span>`;
+  const aria = `${nombre}: ${!conDato ? 'sin dato declarado'
+    : meta ? `${fmtDec(valor)} gramos de ${fmtDec(meta)}, ${l.pct} por ciento${l.exceso ? `, ${fmtDec(l.exceso)} gramos sobre el objetivo` : ''}`
+    : `${fmtDec(valor)} gramos registrados, sin objetivo`}`;
+  return `<div class="rosco-macro p-${clase}">
+    ${roscoProgreso({ valor, meta, tam: 56, grosor: 7, color: `var(--macro-${clase})`, centro, aria, sinDato: !conDato })}
+    <span class="rosco-macro-n">${nombre}</span>
+    <div class="rosco-detalle">${detalle}</div>
   </div>`;
 }
 // Mini vista de 7 días que termina en el día seleccionado: barras de kcal
@@ -4512,26 +4529,37 @@ function bloqueMacrosHTML(consumo, metas, fecha, aguaMl = 0, aguaMeta = 0, conDa
     </div>`;
   let principal;
   if (!conDato) {
-    principal = `<div class="kcal-principal"><b>—</b><span>kcal</span></div>
-      <p class="tenue">Los registros de este día no declaran aporte nutricional; no se cuentan como cero.</p>`;
+    principal = `<div class="rosco-principal">
+      ${anilloKcal(0, 0, { sinDato: true, centro: '—', pie: false })}
+      <div class="rosco-principal-txt"><p class="kcal-etiqueta">kcal</p>
+      <p class="tenue">Los registros de este día no declaran aporte nutricional; no se cuentan como cero.</p></div>
+    </div>`;
   } else if (!metas) {
-    principal = `<div class="kcal-principal"><b>${fmtNum(consumo.kcal)}</b><span>kcal registradas</span></div>
-      <p class="tenue">Define tus <a class="enlace" href="#nutricion/objetivos">objetivos</a> para ver cuánto te queda cada día.</p>`;
+    principal = `<div class="rosco-principal">
+      ${anilloKcal(consumo.kcal, 0, { pie: false })}
+      <div class="rosco-principal-txt"><p class="kcal-etiqueta">kcal registradas</p>
+      <p class="tenue">Define tus <a class="enlace" href="#nutricion/objetivos">objetivos</a> para ver cuánto te queda cada día.</p></div>
+    </div>`;
   } else {
     const l = lecturaMacro(consumo.kcal, metas.kcal);
     const cifra = vista === 'consumido' ? consumo.kcal : l.exceso || l.restante;
     const etiqueta = vista === 'consumido' ? 'kcal consumidas' : l.exceso ? 'kcal sobre el objetivo' : 'kcal restantes';
-    principal = `<div class="kcal-principal"><b>${fmtNum(cifra)}</b><span>${etiqueta}</span></div>
-      <p class="tenue kcal-secundario">Objetivo ${fmtNum(metas.kcal)} kcal · consumidas ${fmtNum(consumo.kcal)} · ${l.pct} % del día</p>`;
+    principal = `<div class="rosco-principal">
+      ${anilloKcal(consumo.kcal, metas.kcal, { centro: fmtNum(cifra), pie: false,
+        aria: `Calorías: ${fmtNum(cifra)} ${etiqueta}. Consumidas ${fmtNum(consumo.kcal)} de ${fmtNum(metas.kcal)} kcal, ${l.pct} por ciento${l.exceso ? `, ${fmtNum(l.exceso)} sobre el objetivo` : ''}` })}
+      <div class="rosco-principal-txt"><p class="kcal-etiqueta">${etiqueta}</p>
+      <p class="tenue kcal-secundario">Objetivo ${fmtNum(metas.kcal)} kcal · consumidas ${fmtNum(consumo.kcal)} · ${l.pct} % del día</p>
+      ${l.exceso && vista === 'consumido' ? `<p class="rosco-exceso">+${fmtNum(l.exceso)} kcal sobre el objetivo</p>` : ''}</div>
+    </div>`;
   }
-  return `<section class="tarjeta bloque-macros" aria-label="Resumen de proteína, hidratos y grasa del día">
+  return `<section class="tarjeta bloque-macros" aria-label="Resumen de calorías, proteína, hidratos, grasa y fibra del día">
     <div class="fila bloque-macros-cab"><h2>${fecha === hoy() ? 'Hoy' : fmtCorta(fecha)}</h2>${selector}</div>
     ${principal}
-    <div class="barras-macros">
-      ${barraMacroNutre('Proteína', consumo.prot, metas?.protG, 'prot', vista, conDato)}
-      ${barraMacroNutre('Hidratos', consumo.carbs, metas?.carbsG, 'carbs', vista, conDato)}
-      ${barraMacroNutre('Grasa', consumo.grasa, metas?.grasaG, 'grasa', vista, conDato)}
-      ${barraMacroNutre('Fibra', consumo.fibra, metas?.fibraG, 'fibra', vista, conDato)}
+    <div class="roscos-macros">
+      ${roscoMacroNutre('Proteína', consumo.prot, metas?.protG, 'prot', conDato)}
+      ${roscoMacroNutre('Hidratos', consumo.carbs, metas?.carbsG, 'carbs', conDato)}
+      ${roscoMacroNutre('Grasa', consumo.grasa, metas?.grasaG, 'grasa', conDato)}
+      ${roscoMacroNutre('Fibra', consumo.fibra, metas?.fibraG, 'fibra', conDato)}
     </div>
   </section>`;
 }
@@ -5017,7 +5045,14 @@ function nutricionInforme() {
       <div class="tarjeta">
         <h2>🥗 Reparto medio de proteína, hidratos y grasa</h2>
         ${inf.diasRegistrados ? donutMacros(inf.medias) : '<p class="tenue">Sin días con datos en este periodo: no hay reparto que mostrar.</p>'}
-        ${metas ? barrasMacros(inf.medias, metas) : '<p class="tenue">Configura tus objetivos para comparar con tus metas.</p>'}
+        ${metas ? `<div class="roscos-macros">
+          ${roscoMacroNutre('Proteína', inf.medias.prot, metas.protG, 'prot', Boolean(inf.diasRegistrados))}
+          ${roscoMacroNutre('Hidratos', inf.medias.carbs, metas.carbsG, 'carbs', Boolean(inf.diasRegistrados))}
+          ${roscoMacroNutre('Grasa', inf.medias.grasa, metas.grasaG, 'grasa', Boolean(inf.diasRegistrados))}
+          ${roscoMacroNutre('Fibra', inf.medias.fibra, metas.fibraG, 'fibra', Boolean(inf.diasRegistrados))}
+        </div>
+        <p class="tenue">Media diaria frente a tu objetivo, con los mismos roscos del Diario.</p>`
+        : '<p class="tenue">Configura tus objetivos para comparar con tus metas.</p>'}
       </div>
       <div class="tarjeta">
         <h2>📊 Comparativa con el ${esc((per.etiqueta || 'periodo').toLowerCase())} anterior</h2>
@@ -5132,11 +5167,18 @@ function itemComida(en, clave, idx) {
 function listaAlimentosHTML() {
   const lista = buscarAlimentos(ui.nutriQ, ui.nutriCat);
   if (!lista.length) return '<p class="tenue centro">Sin resultados. Prueba con otra palabra o escribe una marca (Lidl, Dia, Carrefour…).</p>';
-  return lista.map(a => `<button class="celda" data-a="ponerAlimento" data-id="${a.id}">
+  // Ventana «ver más» de 40 (2.58): al abrir ya no se pintan los 662.
+  // Con búsqueda, buscarAlimentos corta a 80: se anuncia, no se oculta.
+  const v = ventanaVerMas(lista, ui.alimentosVisibles, PASO_VER_MAS.alimentos);
+  const corte = ui.nutriQ && lista.length >= 80
+    ? '<p class="tenue centro">La búsqueda se corta en los 80 primeros resultados: afina la palabra o la marca para ver otros.</p>' : '';
+  return v.mostradas.map(a => `<button class="celda" data-a="ponerAlimento" data-id="${a.id}">
     <span class="ic ${a.supermercado ? 'azul' : 'verde'}">${a.supermercado ? '🛒' : '🍽️'}</span>
     <span class="celda-t"><b>${esc(a.nombre)}</b>${a.marca ? ` <small class="tenue">(${esc(a.marca)})</small>` : ''}
       <small>${a.cantidad ? `${esc(a.cantidad)} · ` : ''}${a.porcion} g · ${fmtNum(a.kcal * a.porcion / 100)} kcal · ${fmtNum(a.prot * a.porcion / 100)} g proteína</small></span>
-    <span class="chev">＋</span></button>`).join('');
+    <span class="chev">＋</span></button>`).join('')
+    + htmlVerMas({ ...v, paso: PASO_VER_MAS.alimentos, accion: 'alimentosVerMas', sustantivo: ' alimentos' })
+    + corte;
 }
 
 // Vuelve a pintar la lista dentro del modal de alimentos (sin cerrarlo).
@@ -5152,6 +5194,7 @@ function elegirAlimento(comida) {
   ui.comidaSel = comida;
   ui.nutriQ = '';
   ui.nutriCat = '';
+  ui.alimentosVisibles = PASO_VER_MAS.alimentos;
   modal(`<h2>${COMIDAS[comida].icono} Añadir a ${COMIDAS[comida].nombre}</h2>
     <div class="buscador"><span>🔍</span><input type="search" placeholder="Buscar alimento o marca (Lidl, Dia…)" data-a="nutriBuscar" class="buscar" aria-label="Buscar alimento"></div>
     <div class="chips scroll">
@@ -5322,16 +5365,22 @@ function cantidadAlimento(id) {
   }
 }
 
-function elegirReceta(comida) {
-  ui.comidaSel = comida;
-  modal(`<h2>${COMIDAS[comida].icono} Recetas para ${COMIDAS[comida].nombre}</h2>
-    <div class="celdas">${RECETAS.map(r => {
+function listaElegirRecetaHTML() {
+  const v = ventanaVerMas(RECETAS, ui.recetaModalVisibles, PASO_VER_MAS.recetas);
+  return `<div class="celdas">${v.mostradas.map(r => {
       const t = resumenRecetaPorRacion(r).total;
       return `<button class="celda" data-a="ponerReceta" data-id="${r.id}">
-        <span class="ic naranja">${r.icono}</span>
+        <span class="ic naranja">${r.icono || '🍽️'}</span>
         <span class="celda-t"><b>${esc(r.nombre)}</b><small>${fmtNum(t.kcal)} kcal · ${Math.round(t.prot)} g proteína</small></span>
         <span class="chev">＋</span></button>`;
-    }).join('')}</div>`);
+    }).join('')}</div>`
+    + htmlVerMas({ ...v, paso: PASO_VER_MAS.recetas, accion: 'recetaModalVerMas', sustantivo: ' recetas' });
+}
+function elegirReceta(comida) {
+  ui.comidaSel = comida;
+  ui.recetaModalVisibles = PASO_VER_MAS.recetas;
+  modal(`<h2>${COMIDAS[comida].icono} Recetas para ${COMIDAS[comida].nombre}</h2>
+    <div id="listaElegirReceta">${listaElegirRecetaHTML()}</div>`);
 }
 
 
@@ -5368,7 +5417,7 @@ const estadoRecetaTexto = estado => ({
     aviso: '⛔ Información incompleta: falta algún alimento de referencia o la fuente no declaró nutrientes de algún ingrediente. Los valores pueden quedar por debajo de los reales; lo desconocido nunca se cuenta como cero.',
   },
 }[estado] || { titulo: '', aviso: '' });
-const CATS_FICHA = ['desayunos', 'comidas', 'snacks', 'antes de entrenars', 'después de entrenars', 'cenas', 'ensaladas', 'platos de cuchara', 'carnes', 'pescados', 'vegetarianas'];
+const CATS_FICHA = ['desayunos', 'comidas', 'snacks', 'antes de entrenar', 'después de entrenar', 'cenas', 'ensaladas', 'platos de cuchara', 'carnes', 'pescados', 'vegetarianas'];
 function categoriasFicha(r) {
   const todas = (r?.categorias || []).filter(c => !/^[A-Z]{2}$/.test(String(c)));
   const destacadas = todas.filter(c => CATS_FICHA.includes(String(c).toLowerCase()));
@@ -5530,7 +5579,8 @@ function planComidaHTML(clave, dia, fecha) {
 
 function planAddAlimento(fecha, comida) {
   const q = (ui.planBusca || '').trim().toLowerCase();
-  const lista = (q ? buscarAlimentos(q) : ALIMENTOS).slice(0, 60);
+  const todos = q ? buscarAlimentos(q) : ALIMENTOS;
+  const lista = todos.slice(0, 60);
   modal(`<h2>${COMIDAS[comida].icono} Añadir alimento</h2>
     <form id="formPlanBuscar" data-f="${fecha}" data-c="${comida}" class="plan-select">
       <label class="campo">Buscar<input name="q" value="${esc(ui.planBusca || '')}" placeholder="Nombre del alimento"></label>
@@ -5539,15 +5589,17 @@ function planAddAlimento(fecha, comida) {
     <div class="celdas">${lista.map(a => `<button class="celda" data-a="planPonerAlimento" data-f="${fecha}" data-c="${comida}" data-id="${a.id}">
       <span class="ic verde">🥗</span>
       <span class="celda-t"><b>${esc(a.nombre)}</b><small>${fmtNum(a.kcal)} kcal/100 g · ración ${a.porcion || 100} g${a.fuente ? ' · ' + esc(a.fuente) : ''}</small></span>
-      <span class="chev">＋</span></button>`).join('') || '<p class="tenue">Sin resultados.</p>'}</div>`);
+      <span class="chev">＋</span></button>`).join('') || '<p class="tenue">Sin resultados.</p>'}</div>
+    ${todos.length > lista.length ? `<p class="tenue centro">Mostrando ${lista.length} de ${todos.length} alimentos: busca por nombre para afinar.</p>` : ''}`);
 }
 
 function planAddReceta(fecha, comida) {
   const q = (ui.planBusca || '').trim().toLowerCase();
-  const lista = todasRecetas().filter(r => !q
+  const todas = todasRecetas().filter(r => !q
     || String(r.nombre).toLowerCase().includes(q)
     || (r.ingredientes || []).some(i => String(i.nombre || '').toLowerCase().includes(q)))
-    .filter(r => !(r.comidas || []).length || r.comidas.includes(comida)).slice(0, 80);
+    .filter(r => !(r.comidas || []).length || r.comidas.includes(comida));
+  const lista = todas.slice(0, 80);
   modal(`<h2>${COMIDAS[comida].icono} Añadir receta</h2>
     <form id="formPlanBuscar" data-f="${fecha}" data-c="${comida}" class="plan-select">
       <label class="campo">Buscar<input name="q" value="${esc(ui.planBusca || '')}" placeholder="Nombre o ingrediente"></label>
@@ -5559,7 +5611,8 @@ function planAddReceta(fecha, comida) {
         ${r.imagen ? `<img class="mini-producto" src="${esc(r.imagen)}" alt="" loading="lazy">` : `<span class="ic naranja">${r.icono || '🍽️'}</span>`}
         <span class="celda-t"><b>${esc(r.nombre)}</b><small>${fmtNum(t.kcal)} kcal · ${Math.round(t.prot)} g proteína · ${recetaEstado(r)}</small></span>
         <span class="chev">＋</span></button>`;
-    }).join('') || '<p class="tenue">No hay recetas para esta comida con ese filtro.</p>'}</div>`);
+    }).join('') || '<p class="tenue">No hay recetas para esta comida con ese filtro.</p>'}</div>
+    ${todas.length > lista.length ? `<p class="tenue centro">Mostrando ${lista.length} de ${todas.length} recetas: busca por nombre o ingrediente para afinar.</p>` : ''}`);
 }
 
 function planEditar(fecha, comida, entradaId) {
@@ -5644,11 +5697,10 @@ const RECETA_CATEGORIAS = [
   { id: 'desayunos', nombre: 'DESAYUNOS', titulo: 'Desayunos', icono: '🌅', comidas: ['desayuno'], cats: ['desayunos'] },
   { id: 'comidas', nombre: 'COMIDAS', titulo: 'Comidas', icono: '🍽️', comidas: ['comida'], cats: ['comidas'] },
   { id: 'meriendas', nombre: 'SNACKS', titulo: 'Snacks', icono: '🍎', comidas: ['snack'], cats: ['meriendas', 'snacks'] },
-  { id: 'antes de entrenars', nombre: 'PREENTRENO', titulo: 'Antes de entrenar', icono: '⚡', cats: ['antes de entrenars'] },
-  { id: 'después de entrenars', nombre: 'POSTENTRENO', titulo: 'Después de entrenar', icono: '💪', cats: ['después de entrenars'] },
+  { id: 'antes de entrenar', nombre: 'PREENTRENO', titulo: 'Antes de entrenar', icono: '⚡', cats: ['antes de entrenar'] },
+  { id: 'después de entrenar', nombre: 'POSTENTRENO', titulo: 'Después de entrenar', icono: '💪', cats: ['después de entrenar'] },
   { id: 'cenas', nombre: 'CENAS', titulo: 'Cenas', icono: '🌙', comidas: ['cena'], cats: ['cenas'] },
 ];
-const LIMITE_RECETAS = 400;
 const normBuscar = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const categoriaRecetaPorId = id => RECETA_CATEGORIAS.find(c => c.id === id) || null;
 
@@ -5743,26 +5795,31 @@ function recetasFiltradas() {
 function recetaCardHTML(r) {
   const estado = recetaEstado(r);
   const t = recetaMacros(r);
+  const dietas = FILTROS_DIETA.filter(f => recetaCumpleDieta(r, f.clave));
+  // Celda densa (2.58): miniatura cuadrada pequeña o icono, nombre y una
+  // línea de macros por ración. La foto grande y el detalle viven en la
+  // ficha (un toque); favorita y editar siguen en la celda.
   return `<div class="tarjeta receta-card">
     <a class="receta-titulo" href="#nutricion/receta/${encodeURIComponent(r.id)}">
-      ${r.imagen ? `<img class="receta-foto" src="${esc(r.imagen)}" alt="" loading="lazy" decoding="async">` : ''}
-      <div class="fila"><h2>${r.icono || '🍽️'} ${esc(r.nombre)}</h2><span class="receta-estado ${estado}" title="${estadoRecetaTexto(estado).titulo}">${estado}</span></div>
-      <div class="receta-macros"><span>${fmtNum(t.kcal)} kcal</span><span>${Math.round(t.prot)} g P</span><span>${Math.round(t.carbs)} g C</span><span>${Math.round(t.grasa)} g G</span></div>
-      <div class="receta-dietas">${FILTROS_DIETA.filter(f => recetaCumpleDieta(r, f.clave))
-        .map(f => `<span class="dieta-badge verificada" title="Verificada: ${esc(f.nombre.toLowerCase())}">${f.icono} ${f.nombre}</span>`).join('')}</div>
-      <small class="tenue">Por ración · ${racionesFicha(r)} en la receta</small>
-      <p class="tenue">${(r.comidas || []).map(c => COMIDAS[c]?.nombre).filter(Boolean).join(' · ')}</p>
+      ${r.imagen
+        ? `<img class="receta-mini" src="${esc(r.imagen)}" alt="" loading="lazy" decoding="async">`
+        : `<span class="ic naranja receta-mini-ic" aria-hidden="true">${r.icono || '🍽️'}</span>`}
+      <span class="celda-t"><b>${esc(r.nombre)}</b>
+        <small>${fmtNum(t.kcal)} kcal · ${Math.round(t.prot)} g P · ${Math.round(t.carbs)} g C · ${Math.round(t.grasa)} g G por ración${(r.comidas || []).length ? ` · ${(r.comidas || []).map(c => COMIDAS[c]?.nombre).filter(Boolean).join(' · ')}` : ''}</small>
+        ${dietas.length ? `<span class="receta-dietas">${dietas.map(f => `<span class="dieta-badge verificada" title="Verificada: ${esc(f.nombre.toLowerCase())}">${f.icono} ${f.nombre}</span>`).join('')}</span>` : ''}
+      </span>
+      <span class="receta-estado ${estado}" title="${estadoRecetaTexto(estado).titulo}">${estado}</span>
     </a>
-    <div class="fila"><button class="icono peq" data-a="recetaFav" data-id="${esc(r.id)}" title="Favorita">${recetaEsFavorita(r.id) ? '⭐' : '☆'}</button>
-      ${recetaEsPropia(r.id) ? `<a class="enlace" href="#nutricion/receta/${encodeURIComponent(r.id)}/editar">Editar</a>` : ''}</div>
+    <span class="receta-acciones"><button class="icono peq" data-a="recetaFav" data-id="${esc(r.id)}" title="Favorita" aria-label="Favorita">${recetaEsFavorita(r.id) ? '⭐' : '☆'}</button>
+      ${recetaEsPropia(r.id) ? `<a class="enlace" href="#nutricion/receta/${encodeURIComponent(r.id)}/editar">Editar</a>` : ''}</span>
   </div>`;
 }
 
 function recetasResultadosHTML(lista) {
-  const mostradas = Math.min(lista.length, LIMITE_RECETAS);
-  return `<div class="receta-grid">${lista.slice(0, LIMITE_RECETAS).map(recetaCardHTML).join('')
+  const v = ventanaVerMas(lista, ui.recetasVisibles, PASO_VER_MAS.recetas);
+  return `<div class="receta-grid">${v.mostradas.map(recetaCardHTML).join('')
     || vacioMsg('🔎', 'Sin recetas', 'Prueba con otra búsqueda, cambia de categoría o limpia los filtros.')}</div>
-    ${lista.length > LIMITE_RECETAS ? `<p class="tenue centro">Mostrando ${mostradas} de ${lista.length}. Afina la búsqueda para ver más.</p>` : ''}`;
+    ${htmlVerMas({ ...v, paso: PASO_VER_MAS.recetas, accion: 'recetasVerMas', sustantivo: ' recetas' })}`;
 }
 
 function botonFiltrosHTML() {
@@ -5839,7 +5896,7 @@ function recetasInicioHTML() {
         <span class="receta-cat-icono">${c.icono}</span><b>${c.nombre}</b><small>${n} coincidencia${n === 1 ? '' : 's'}</small>
       </button>`;
     }).join('')}</div>
-    <p class="tenue centro aviso-contadores-recetas">220 recetas únicas. Una receta puede aparecer en varias categorías; las tarjetas suman 484 asignaciones</p>
+    <p class="tenue centro aviso-contadores-recetas">${todas.length} recetas únicas. Una receta puede aparecer en varias categorías; las tarjetas suman ${RECETA_CATEGORIAS.reduce((t, c) => t + todas.filter(r => recetaEnCategoria(r, c.id)).length, 0)} asignaciones</p>
     <div id="recetaResultados">${hayResultados ? recetasResultadosHTML(lista) : ''}</div>
     ${AVISO_RECETAS}`;
 }
@@ -5872,7 +5929,8 @@ function nutricionRecetas() {
   });
 }
 
-function actualizarResultadosRecetas() {
+function actualizarResultadosRecetas(reiniciar = false) {
+  if (reiniciar) ui.recetasVisibles = PASO_VER_MAS.recetas;
   const cont = $('#recetaResultados');
   if (!cont) return;
   const lista = recetasFiltradas();
@@ -5910,7 +5968,7 @@ function actualizarCampoReceta(input) {
     case 'prot': ui.recetaProtMin = input.value; break;
     case 'tiempo': ui.recetaTiempoMax = input.value; break;
   }
-  actualizarResultadosRecetas();
+  actualizarResultadosRecetas(true);
 }
 
 function nutricionReceta(id) {
@@ -6042,8 +6100,13 @@ function nutricionAgua() {
       ${segmentosNutre('mas')}
       ${navegadorDiasNutri()}
       <div class="tarjeta">
-        <div class="fila"><h2>💧 ${(aguaMl / 1000).toFixed(2)} L</h2><span class="tenue">objetivo ${(objetivo / 1000).toFixed(1)} L · ${pct} %</span></div>
-        <div class="macro-pista" style="margin:6px 0 14px"><i style="width:${pct}%"></i></div>
+        <div class="rosco-principal">
+          ${roscoProgreso({ valor: aguaMl, meta: objetivo, tam: 104, grosor: 11,
+            color: 'var(--acento2)', centro: (aguaMl / 1000).toFixed(2), sub: 'L',
+            aria: `Agua: ${(aguaMl / 1000).toFixed(2)} de ${(objetivo / 1000).toFixed(1)} litros, ${pct} por ciento` })}
+          <div class="rosco-principal-txt"><p class="kcal-etiqueta">💧 Agua del día</p>
+          <p class="tenue kcal-secundario">Objetivo ${(objetivo / 1000).toFixed(1)} L · ${pct} %${aguaMl > objetivo ? ` · +${((aguaMl - objetivo) / 1000).toFixed(2)} L sobre el objetivo` : ''}</p></div>
+        </div>
         <div class="agua-vasos">${Array.from({ length: nVasos }, (_, i) => `<button class="vaso-btn ${i < vasos ? 'lleno' : ''}" data-a="vaso" data-n="${i + 1}" aria-label="Vaso ${i + 1} de ${nVasos}"></button>`).join('')}</div>
         <div class="botones">
           <button class="btn sec" data-a="aguaMenos" ${vasos ? '' : 'disabled'}>− Un vaso</button>
@@ -6346,17 +6409,23 @@ function segRecords() {
 function segHistorial() {
   const hist = estado.historial;
   if (!hist.length) return pagina({ titulo: 'Historial', padre: 'seguimiento', sub: 'Evoluciona · Historial', cuerpo: cabeceraEvoluciona('historial', 'seguimiento/historial') + vacioMsg('🗂️', 'Sin sesiones todavía', 'Cuando termines una sesión aparecerá aquí.') });
+  // Ventana «ver más» de 30 (2.58): de la más reciente a la más antigua,
+  // agrupadas por mes solo las visibles (los récords se calculan solo
+  // para esas, no para todo el historial).
+  const indices = hist.map((_, i) => i).reverse();
+  const v = ventanaVerMas(indices, ui.historialVisibles, PASO_VER_MAS.historial);
   const porMes = {};
-  hist.forEach((h, i) => { const k = h.fecha.slice(0, 7); (porMes[k] = porMes[k] || []).push(i); });
+  v.mostradas.forEach(i => { const k = hist[i].fecha.slice(0, 7); (porMes[k] = porMes[k] || []).push(i); });
   return pagina({
     titulo: 'Historial', padre: 'seguimiento', sub: `Evoluciona · Historial · ${hist.length} sesiones`,
     cuerpo: cabeceraEvoluciona('historial', 'seguimiento/historial') + Object.keys(porMes).sort().reverse().map(k => grupo(
       new Date(k + '-01T12:00').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }),
-      porMes[k].reverse().map(i => {
+      porMes[k].map(i => {
         const h = hist[i];
         const prs = recordsDeSesion(hist, i).length;
         return celda(`historial/${i}`, prs ? '🏆' : '🏋️', esc(h.nombre), `${fmtCorta(h.fecha)} · ${Math.round(h.duracion / 60)} min${h.valoracion ? ` · ${VALORACION[h.valoracion]}` : ''}`, prs ? 'amarillo' : 'azul', `${fmtNum(volumenSesion(h))} kg`);
-      }).join(''))).join(''),
+      }).join(''))).join('')
+      + htmlVerMas({ ...v, paso: PASO_VER_MAS.historial, accion: 'historialVerMas', sustantivo: ' sesiones' }),
   });
 }
 
@@ -6664,11 +6733,22 @@ function ejercicios() {
     (!q || e.nombre.toLowerCase().includes(q)));
   let cuerpo;
   if (!lista.length) cuerpo = vacioMsg('⌕', 'Sin resultados', 'Prueba con otra palabra o quita el filtro.');
+  // Al buscar o filtrar se ven todos los resultados (lista plana); sin
+  // filtro, cada músculo es un grupo plegable y solo el primero va
+  // abierto (2.58): ya no se pintan los 228 de golpe en pantalla.
   else if (ui.filtro || q || ui.soloPropios || ui.soloTG) cuerpo = `<div class="celdas">${lista.map(itemEjercicio).join('')}</div>`;
-  else cuerpo = Object.entries(MUSCULOS).map(([m, nombre]) => {
-    const deEste = lista.filter(e => e.musculos[0] === m);
-    return deEste.length ? grupo(`${nombre} · ${deEste.length}`, deEste.map(itemEjercicio).join('')) : '';
-  }).join('');
+  else {
+    let primero = true;
+    cuerpo = Object.entries(MUSCULOS).map(([m, nombre]) => {
+      const deEste = lista.filter(e => e.musculos[0] === m);
+      if (!deEste.length) return '';
+      const abierto = primero; primero = false;
+      return `<details class="grupo grupo-ej"${abierto ? ' open' : ''}>
+        <summary>${nombre} · ${deEste.length}</summary>
+        <div class="celdas">${deEste.map(itemEjercicio).join('')}</div>
+      </details>`;
+    }).join('');
+  }
   const nPropios = EJERCICIOS.filter(e => e.propio).length;
   const nTG = EJERCICIOS.filter(e => infoTechnogym(e)?.video).length;
   return pagina({
@@ -10883,13 +10963,17 @@ function segFotos() {
         <label class="campo">Foto<input type="file" name="foto" accept="image/*" required></label>
         <button class="btn" type="submit">Guardar foto</button>
       </form>
-      ${fotos.length ? `<div class="celdas fotos-progreso">${fotos.map(f => `
+      ${fotos.length ? (() => {
+        const v = ventanaVerMas(fotos, ui.fotosVisibles, PASO_VER_MAS.fotos);
+        return `<div class="fotos-progreso">${v.mostradas.map(f => `
         <div class="tarjeta foto-progreso">
-          <img class="foto-ej" src="${f.datos}" alt="Foto de progreso del ${fmtCorta(f.fecha)}">
+          <img class="foto-mini" src="${f.datos}" alt="Foto de progreso del ${fmtCorta(f.fecha)}" loading="lazy" decoding="async">
           <div class="fila"><b>${fmtCorta(f.fecha)} · ${esc(f.angulo || 'Frente')}</b>
-            <button class="icono peq" data-a="fotoProgresoQuitar" data-id="${f.id}" title="Borrar foto">🗑️</button></div>
+            <button class="icono peq" data-a="fotoProgresoQuitar" data-id="${f.id}" title="Borrar foto" aria-label="Borrar foto">🗑️</button></div>
           ${f.nota ? `<p class="tenue">${esc(f.nota)}</p>` : ''}
         </div>`).join('')}</div>`
+        + htmlVerMas({ ...v, paso: PASO_VER_MAS.fotos, accion: 'fotosVerMas', sustantivo: ' fotos' });
+      })()
         : vacioMsg('📸', 'Todavía no hay fotos', 'Guarda una foto cada 2-4 semanas, siempre con la misma luz y ángulo.')}
     `,
   });
@@ -11007,32 +11091,44 @@ function nutricionMenu() {
   });
 }
 
-function menuPreferencias() {
+function listaPreferenciasHTML() {
   const pref = preferenciasMenu();
-  modal(`<h2>⭐ Mis preferencias de recetas</h2>
-    <p class="tenue">Marca las que te gustan para que aparezcan más a menudo, o descarta las que no quieres ver. Nunca dejamos una comida vacía: si descartas todas las de una comida, se usarán igualmente.</p>
-    <div class="celdas">${RECETAS.map(r => {
+  const v = ventanaVerMas(RECETAS, ui.prefVisibles, PASO_VER_MAS.recetas);
+  return `<div class="celdas">${v.mostradas.map(r => {
       const fav = pref.favoritas.includes(r.id), exc = pref.excluidas.includes(r.id);
-      return `<div class="celda"><span class="ic ${fav ? 'amarillo' : exc ? 'rojo' : 'verde'}">${r.icono}</span>
-        <span class="celda-t"><b>${esc(r.nombre)}</b><small>${r.comidas.map(c => COMIDAS[c]?.nombre).filter(Boolean).join(' · ')}</small></span>
+      return `<div class="celda"><span class="ic ${fav ? 'amarillo' : exc ? 'rojo' : 'verde'}">${r.icono || '🍽️'}</span>
+        <span class="celda-t"><b>${esc(r.nombre)}</b><small>${(r.comidas || []).map(c => COMIDAS[c]?.nombre).filter(Boolean).join(' · ')}</small></span>
         <span class="chips">
           <button class="chip ${fav ? 'on' : ''}" data-a="prefReceta" data-id="${r.id}" data-tipo="favorita">⭐</button>
           <button class="chip ${exc ? 'on' : ''}" data-a="prefReceta" data-id="${r.id}" data-tipo="excluida">🚫</button>
         </span></div>`;
-    }).join('')}</div>
+    }).join('')}</div>`
+    + htmlVerMas({ ...v, paso: PASO_VER_MAS.recetas, accion: 'prefVerMas', sustantivo: ' recetas' });
+}
+function menuPreferencias() {
+  modal(`<h2>⭐ Mis preferencias de recetas</h2>
+    <p class="tenue">Marca las que te gustan para que aparezcan más a menudo, o descarta las que no quieres ver. Nunca dejamos una comida vacía: si descartas todas las de una comida, se usarán igualmente.</p>
+    <div id="listaPreferencias">${listaPreferenciasHTML()}</div>
     <div class="botones"><button class="btn" data-a="prefCerrar">Listo</button></div>`);
 }
 
-function menuCambiar(dia, comida) {
+function listaMenuCambiarHTML(dia, comida) {
   const pref = preferenciasMenu();
-  const kcal = objetivoKcalComida(dia, comida);
   const candidatas = candidatasReceta(comida, pref.favoritas, pref.excluidas);
+  const v = ventanaVerMas(candidatas, ui.menuCambiarVisibles, PASO_VER_MAS.recetas);
+  return `<div class="celdas">${v.mostradas.map(r => `<button class="celda" data-a="menuElegirReceta" data-dia="${dia}" data-comida="${comida}" data-id="${r.id}">
+      <span class="ic naranja">${r.icono || '🍽️'}</span>
+      <span class="celda-t"><b>${esc(r.nombre)}</b><small>${pref.favoritas.includes(r.id) ? '⭐ Favorita · ' : ''}${fmtNum(resumenReceta(r).total.kcal)} kcal de base</small></span>
+      <span class="chev">＋</span></button>`).join('')}</div>`
+    + htmlVerMas({ ...v, paso: PASO_VER_MAS.recetas, accion: 'menuCambiarVerMas', sustantivo: ' recetas' });
+}
+function menuCambiar(dia, comida) {
+  const kcal = objetivoKcalComida(dia, comida);
+  ui.menuCambiarVisibles = PASO_VER_MAS.recetas;
+  ui.menuCambiarCtx = { dia, comida };
   modal(`<h2>🔄 Cambiar ${COMIDAS[comida].nombre.toLowerCase()}</h2>
     <p class="tenue">${kcal ? `Elige otra receta y la ajustaremos a ${fmtNum(kcal)} kcal para no romper tu objetivo del día.` : 'Elige otra receta: sin objetivo calculado se pondrá en su ración base, sin inventar calorías.'}</p>
-    <div class="celdas">${candidatas.map(r => `<button class="celda" data-a="menuElegirReceta" data-dia="${dia}" data-comida="${comida}" data-id="${r.id}">
-      <span class="ic naranja">${r.icono}</span>
-      <span class="celda-t"><b>${esc(r.nombre)}</b><small>${pref.favoritas.includes(r.id) ? '⭐ Favorita · ' : ''}${fmtNum(resumenReceta(r).total.kcal)} kcal de base</small></span>
-      <span class="chev">＋</span></button>`).join('')}</div>`);
+    <div id="listaMenuCambiar">${listaMenuCambiarHTML(dia, comida)}</div>`);
 }
 
 function menuEditar(dia, comida) {
@@ -11446,6 +11542,7 @@ document.addEventListener('click', async ev => {
     case 'recetaCategoriaIr':
       ui.recetaCategoriaActual = String(d.v || '');
       ui.recetaBusca = '';
+      ui.recetasVisibles = PASO_VER_MAS.recetas;
       render(); break;
     case 'recetaPanelAbrir': {
       const panel = $('.receta-filtros-panel');
@@ -11464,7 +11561,7 @@ document.addEventListener('click', async ev => {
         recetaBusca: '', recetaCategoria: '', recetaTipo: '', recetaIng: '',
         recetaKcalMax: '', recetaProtMin: '', recetaTiempoMax: '', recetaFiltro: '',
         recetaSoloFavoritas: false, recetaSoloPropias: false, recetaDietas: [],
-        recetaCategoriaActual: '',
+        recetaCategoriaActual: '', recetasVisibles: PASO_VER_MAS.recetas,
       });
       render(); break;
     case 'recetaDieta': {
@@ -11473,11 +11570,12 @@ document.addEventListener('click', async ev => {
       const activas = new Set(Array.isArray(ui.recetaDietas) ? ui.recetaDietas : []);
       if (activas.has(clave)) activas.delete(clave); else activas.add(clave);
       ui.recetaDietas = [...activas];
-      actualizarResultadosRecetas(); break;
+      actualizarResultadosRecetas(true); break;
     }
-    case 'recetaFiltro': ui.recetaFiltro = d.v || ''; actualizarResultadosRecetas(); break;
-    case 'recetaFavFiltro': ui.recetaSoloFavoritas = !ui.recetaSoloFavoritas; actualizarResultadosRecetas(); break;
-    case 'recetaPropiasFiltro': ui.recetaSoloPropias = !ui.recetaSoloPropias; actualizarResultadosRecetas(); break;
+    case 'recetaFiltro': ui.recetaFiltro = d.v || ''; actualizarResultadosRecetas(true); break;
+    case 'recetaFavFiltro': ui.recetaSoloFavoritas = !ui.recetaSoloFavoritas; actualizarResultadosRecetas(true); break;
+    case 'recetaPropiasFiltro': ui.recetaSoloPropias = !ui.recetaSoloPropias; actualizarResultadosRecetas(true); break;
+    case 'recetasVerMas': ui.recetasVisibles += PASO_VER_MAS.recetas; actualizarResultadosRecetas(); break;
     case 'recetaFav': {
       estado.recetasFavoritas = estado.recetasFavoritas || [];
       const idx = estado.recetasFavoritas.indexOf(d.id);
@@ -11756,6 +11854,8 @@ document.addEventListener('click', async ev => {
       if (f[d.id]) { delete f[d.id]; guardar(); render(); toast('Foto borrada de este dispositivo'); }
       break;
     }
+    case 'historialVerMas': ui.historialVisibles += PASO_VER_MAS.historial; render(); break;
+    case 'fotosVerMas': ui.fotosVisibles += PASO_VER_MAS.fotos; render(); break;
     case 'metaQuitar': estado.metaCorporal = null; guardar(); render(); toast('Meta corporal eliminada'); break;
     case 'menuGenerar': {
       const metasMenu = metasNutricion();
@@ -11777,7 +11877,20 @@ document.addEventListener('click', async ev => {
       guardar(); toast('Menú guardado en tu dispositivo');
       break;
     }
-    case 'menuPreferencias': menuPreferencias(); break;
+    case 'menuPreferencias': ui.prefVisibles = PASO_VER_MAS.recetas; menuPreferencias(); break;
+    case 'prefVerMas': {
+      ui.prefVisibles += PASO_VER_MAS.recetas;
+      const cont = $('#listaPreferencias');
+      if (cont) cont.innerHTML = listaPreferenciasHTML();
+      break;
+    }
+    case 'menuCambiarVerMas': {
+      ui.menuCambiarVisibles += PASO_VER_MAS.recetas;
+      const cont = $('#listaMenuCambiar');
+      const ctx = ui.menuCambiarCtx || {};
+      if (cont && ctx.comida) cont.innerHTML = listaMenuCambiarHTML(ctx.dia, ctx.comida);
+      break;
+    }
     case 'prefReceta': {
       const pref = estado.menuPreferencias || (estado.menuPreferencias = { favoritas: [], excluidas: [] });
       const clave = d.tipo === 'favorita' ? 'favoritas' : 'excluidas';
@@ -12074,6 +12187,12 @@ document.addEventListener('click', async ev => {
     }
     case 'addAlimento': elegirAlimento(d.comida); break;
     case 'addReceta': elegirReceta(d.comida); break;
+    case 'recetaModalVerMas': {
+      ui.recetaModalVisibles += PASO_VER_MAS.recetas;
+      const cont = $('#listaElegirReceta');
+      if (cont) cont.innerHTML = listaElegirRecetaHTML();
+      break;
+    }
     case 'fotoComidaAbrir': abrirFotoComida({ comida: d.comida || '', fecha: diaNutri() }); break;
     case 'ponerAlimento': cantidadAlimento(d.id); break;
     case 'ponerReceta': {
@@ -12141,7 +12260,8 @@ document.addEventListener('click', async ev => {
       setTimeout(() => $('#formCantidad input')?.focus(), 50);
       break;
     }
-    case 'nutriCat': ui.nutriCat = d.m; refrescarListaAlimentos(); break;
+    case 'nutriCat': ui.nutriCat = d.m; ui.alimentosVisibles = PASO_VER_MAS.alimentos; refrescarListaAlimentos(); break;
+    case 'alimentosVerMas': ui.alimentosVisibles += PASO_VER_MAS.alimentos; refrescarListaAlimentos(); break;
     case 'vaso': estado.agua[diaNutri()] = Number(d.n); guardar(); render(); break;
     case 'aguaMas': estado.agua[diaNutri()] = vasosDia() + 1; guardar(); render(); break;
     case 'aguaMenos': estado.agua[diaNutri()] = Math.max(0, vasosDia() - 1); guardar(); render(); break;
@@ -12466,7 +12586,7 @@ document.addEventListener('input', ev => {
     guardarBorradorCoach(t.value);
   } else if (d.a === 'recetaBuscar') {
     ui.recetaBusca = t.value;
-    actualizarResultadosRecetas();
+    actualizarResultadosRecetas(true);
   } else if (d.a === 'recetaCampo') {
     actualizarCampoReceta(t);
   } else if (d.a === 'dato') {
@@ -12488,6 +12608,7 @@ document.addEventListener('input', ev => {
     actualizarCalculadora();
   } else if (d.a === 'nutriBuscar') {
     ui.nutriQ = t.value;
+    ui.alimentosVisibles = PASO_VER_MAS.alimentos;
     refrescarListaAlimentos();
   } else if (d.a === 'cantidadAlimento') {
     const id = $('#formAlimento')?.dataset.id;

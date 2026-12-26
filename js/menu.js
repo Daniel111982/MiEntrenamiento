@@ -63,7 +63,7 @@ export function planAlimentacion({ kcal = 2000, objetivo = 'mantener' } = {}) {
 // Las favoritas aparecen el doble de veces; las descartadas se omiten salvo que
 // no quede ninguna receta para esa comida (nunca dejamos una comida vacía).
 function elegirReceta(comida, dia, semilla, favoritas = [], excluidas = []) {
-  const base = RECETAS.filter(r => r.comidas.includes(comida));
+  const base = RECETAS.filter(r => r?.comidas?.includes(comida));
   if (!base.length) return null;
   const activas = base.filter(r => !excluidas.includes(r.id));
   const candidatas = activas.length ? activas : base;
@@ -123,7 +123,7 @@ export function generarMenu({ kcal = 2000, objetivo = 'mantener', dias = 7, semi
 
 // Recetas que el usuario puede elegir para una comida (favoritas primero).
 export function candidatasReceta(comida, favoritas = [], excluidas = []) {
-  const base = RECETAS.filter(r => r.comidas.includes(comida));
+  const base = RECETAS.filter(r => r?.comidas?.includes(comida));
   const activas = base.filter(r => !excluidas.includes(r.id));
   const lista = activas.length ? activas : base;
   return [...lista].sort((a, b) =>

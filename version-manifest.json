@@ -1,9 +1,22 @@
 {
-  "appVersion": "2.57",
-  "swVersion": "dantal-v10.35",
+  "appVersion": "2.58",
+  "swVersion": "dantal-v10.36",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.58",
+      "swVersion": "dantal-v10.36",
+      "date": "2026-12-26",
+      "type": "feature",
+      "title": "Roscos en Nutre, listados con «ver más» y recetas reales",
+      "changes": [
+        "En Nutre · Diario, tus calorías y tus macros (proteína, hidratos, grasa y fibra) se ven en roscos: el arco muestra cuánto llevas de tu objetivo, la cifra va en el centro y, si te pasas, se dice cuánto por encima. Sin objetivo o sin dato declarado no se inventa ningún porcentaje.",
+        "El mismo rosco en el agua del día, en las filas de Hoy, en tu recuperación media y en el informe de nutrición, para leer tu día de un vistazo.",
+        "Los listados largos (suplementos, alimentos, recetas, historial y fotos de progreso) enseñan primero una ventana y amplían con el botón «Ver más», diciendo cuántos quedan; las tarjetas de suplementos y recetas son más compactas y los ejercicios se agrupan por músculo.",
+        "Recetas: el contador dice la verdad, 220 recetas reales, y los filtros por tipo de comida y dieta vuelven a funcionar sobre todas ellas."
+      ]
+    },
     {
       "version": "2.57",
       "swVersion": "dantal-v10.35",
