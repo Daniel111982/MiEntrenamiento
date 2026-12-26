@@ -72,11 +72,24 @@ function entorno(nombre) {
   return String(globalThis.process?.env?.[nombre] ?? '');
 }
 
+// Claves nuevas de Supabase: SUPABASE_SECRET_KEYS y
+// SUPABASE_PUBLISHABLE_KEYS llegan como JSON con la clave en
+// `default`. Si no están (proyectos legacy), se cae a las variables
+// en singular de siempre.
+function clavePorDefecto(nombre) {
+  try {
+    const datos = JSON.parse(entorno(nombre) || '{}');
+    return typeof datos?.default === 'string' ? datos.default : '';
+  } catch { return ''; }
+}
+
 function config() {
   return {
     supabaseUrl: entorno('SUPABASE_URL').replace(/\/$/, ''),
-    serviceKey: entorno('SUPABASE_SERVICE_ROLE_KEY'),
-    anonKey: entorno('SUPABASE_ANON_KEY') || entorno('SUPABASE_PUBLISHABLE_KEY'),
+    serviceKey: clavePorDefecto('SUPABASE_SECRET_KEYS')
+      || entorno('SUPABASE_SERVICE_ROLE_KEY'),
+    anonKey: clavePorDefecto('SUPABASE_PUBLISHABLE_KEYS')
+      || entorno('SUPABASE_ANON_KEY') || entorno('SUPABASE_PUBLISHABLE_KEY'),
     clienteId: entorno('GOOGLE_HEALTH_CLIENT_ID'),
     clienteSecreto: entorno('GOOGLE_HEALTH_CLIENT_SECRET'),
   };
@@ -156,11 +169,15 @@ const entero = v => {
 // --------------------- Base de datos (servidor) ---------------------
 
 async function bd(cfg, ruta, { metodo = 'GET', cuerpo, prefer } = {}, fetchFn) {
+  // Las claves nuevas sb_secret_* solo valen como apikey: como Bearer
+  // PostgREST las rechaza (401 Invalid JWT). La clave legacy de
+  // servicio sí es un JWT y va en ambas cabeceras, como siempre.
+  const esClaveNueva = cfg.serviceKey.startsWith('sb_');
   const res = await fetchFn(`${cfg.supabaseUrl}/rest/v1/${ruta}`, {
     method: metodo,
     headers: {
       apikey: cfg.serviceKey,
-      Authorization: `Bearer ${cfg.serviceKey}`,
+      ...(esClaveNueva ? {} : { Authorization: `Bearer ${cfg.serviceKey}` }),
       'Content-Type': 'application/json',
       ...(prefer ? { Prefer: prefer } : {}),
     },
@@ -169,7 +186,12 @@ async function bd(cfg, ruta, { metodo = 'GET', cuerpo, prefer } = {}, fetchFn) {
   const texto = await res.text();
   let datos = null;
   try { datos = texto ? JSON.parse(texto) : null; } catch { datos = null; }
-  if (!res.ok) throw new Error(`bd ${res.status}`);
+  if (!res.ok) {
+    // Detalle solo para el registro del servidor (ver catch de
+    // manejar): al cliente nunca le llega más que el aviso genérico.
+    const detalle = [datos?.code, datos?.message].filter(Boolean).join(' ');
+    throw new Error(`bd ${res.status}${detalle ? `: ${detalle}` : ''}`);
+  }
   return datos;
 }
 
@@ -183,6 +205,8 @@ const leerConexion = async (cfg, usuarioId, fetchFn) => {
 async function usuarioDeLaPeticion(cfg, req, fetchFn) {
   const auth = req.headers.get('Authorization') || '';
   if (!/^Bearer\s+\S+$/.test(auth)) return null;
+  // apikey: la publishable/anon del proyecto; Authorization: el JWT
+  // de la persona, nunca una clave sb_*.
   const res = await fetchFn(`${cfg.supabaseUrl}/auth/v1/user`, {
     headers: { apikey: cfg.anonKey, Authorization: auth },
   });
@@ -596,6 +620,7 @@ export async function manejar(req, fetchFn = fetch) {
   const usuario = await usuarioDeLaPeticion(cfg, req, fetchFn);
   if (!usuario) return json({ error: 'Inicia sesión para usar Google Health.' }, 401);
   const cuerpo = await req.json().catch(() => ({}));
+  const accion = String(cuerpo.accion || '');
   try {
     switch (cuerpo.accion) {
       case 'estado': {
@@ -614,7 +639,11 @@ export async function manejar(req, fetchFn = fetch) {
       case 'desconectar': return await accionDesconectar(cfg, usuario, fetchFn);
       default: return json({ error: 'Acción no reconocida.' }, 400);
     }
-  } catch {
+  } catch (e) {
+    // Solo servidor: acción y error, sin tokens ni cuerpo de la
+    // petición. Al cliente, el aviso genérico de siempre.
+    console.error('google-health', accion || '(sin acción)',
+      e instanceof Error ? e.message : String(e));
     return json({ error: 'Algo ha fallado en el servidor. Inténtalo de nuevo en un rato.' }, 500);
   }
 }
