@@ -61,15 +61,21 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; background: var(--fondo); }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; background: var(--fondo); overflow-x: clip; }
 body {
   margin: 0; background: var(--fondo); color: var(--texto); font: 16px/1.5 var(--fuente);
   background-image: radial-gradient(900px 420px at 85% -120px, color-mix(in srgb, var(--acento2) 16%, transparent), transparent),
                     radial-gradient(700px 380px at -10% 10%, color-mix(in srgb, var(--violeta) 10%, transparent), transparent);
-  background-repeat: no-repeat; background-attachment: fixed; min-height: 100vh;
+  background-repeat: no-repeat; background-attachment: fixed; min-height: 100vh; overflow-x: clip; max-width: 100%;
 }
 main { max-width: 680px; margin: 0 auto; padding: env(safe-area-inset-top) 16px calc(110px + env(safe-area-inset-bottom)); }
 main.entra { animation: entrar .22s ease-out; }
+/* 2.65: ninguna pantalla se desliza de lado; solo los contenedores
+   pensados para ello (segmentos, chips, tablas anchas) desplazan dentro. */
+img, svg, video, iframe { max-width: 100%; }
+.tarjeta, .celdas, .tiles > *, .segmentos > * { min-width: 0; }
+.tabla-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+pre, code { overflow-wrap: anywhere; white-space: pre-wrap; }
 @keyframes entrar { from { opacity: 0; transform: translateY(6px); } }
 h1 { font-size: 1.9rem; margin: 0; letter-spacing: -.03em; line-height: 1.15; }
 h2 { font-size: 1.12rem; margin: 0 0 8px; letter-spacing: -.01em; }
@@ -198,9 +204,9 @@ button.tarjeta { cursor: pointer; }
 .sube { color: var(--acento); } .baja { color: var(--peligro); }
 
 /* ---------- Indicadores ---------- */
-.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 0 0 12px; }
-.tiles.cuatro { grid-template-columns: repeat(4, 1fr); }
-@media (max-width: 480px) { .tiles.cuatro { grid-template-columns: repeat(2, 1fr); } }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 12px; }
+.tiles.cuatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 480px) { .tiles.cuatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .tile { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: var(--radio); padding: 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .tile .ic { width: 32px; height: 32px; font-size: 1rem; border-radius: 10px; margin-bottom: 6px; }
 .tile b { font-size: 1.35rem; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; }
@@ -382,7 +388,7 @@ legend { font-weight: 800; margin-bottom: 6px; font-size: 1.08rem; }
 .chip:has(input:focus-visible) { outline: 2px solid var(--acento2); outline-offset: 2px; }
 .opciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
 .opciones.col { grid-template-columns: 1fr; }
-.opciones.cinco { grid-template-columns: repeat(5, 1fr); }
+.opciones.cinco { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .chip.grande { flex-direction: column; border-radius: var(--radio); padding: 18px 10px; justify-content: center; font-weight: 700; white-space: normal; text-align: center; }
 .chip.grande:has(input:checked) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--acento) 30%, transparent); }
 .chip.fila-op { flex-direction: row; justify-content: flex-start; text-align: left; gap: 14px; padding: 14px 16px; }
@@ -762,7 +768,7 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .subnav a.on { background: var(--acento); color: var(--sobre-acento); border-color: transparent; }
 
 /* ---------- Segmentos de Entrena (fase 2): Hoy · Semana · Ejercicios ---------- */
-.segmentos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; margin: 0 0 14px;
+.segmentos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; margin: 0 0 14px;
   background: color-mix(in srgb, var(--acento) 10%, transparent); border-radius: 16px; }
 .segmentos a { display: grid; place-items: center; min-height: 44px; padding: 8px 4px; border-radius: 12px;
   text-decoration: none; color: var(--tenue); font-weight: 800; font-size: .95rem; }
@@ -814,9 +820,9 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 }
 
 /* ---------- 2.08: graficos visuales, fibra y micronutrientes ---------- */
-.tiles.cinco { grid-template-columns: repeat(5, 1fr); }
+.tiles.cinco { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 620px) { .tiles.cinco { grid-template-columns: repeat(3, 1fr); } }
-@media (max-width: 400px) { .tiles.cinco { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 400px) { .tiles.cinco { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Diario organizado: resumen siempre a la vista y selector de fecha cómodo. */
 .resumen-diario { position: sticky; top: 8px; z-index: 4; }
@@ -1279,9 +1285,9 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .evo-peso { margin: 10px 0 0; }
 
 .evo-tabla-scroll { width: 100%; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; max-height: 420px; overflow-y: auto; }
-.evo-tabla { width: 100%; min-width: 620px; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; }
-.evo-tabla th { position: sticky; top: 0; z-index: 1; text-align: left; color: var(--tenue); background: var(--tarjeta); font-size: .7rem; font-weight: 700; padding: 8px 7px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
-.evo-tabla td { padding: 8px 7px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+.evo-tabla-scroll .evo-tabla { width: 100%; min-width: 620px; border-collapse: collapse; font-size: .82rem; font-variant-numeric: tabular-nums; }
+.evo-tabla-scroll .evo-tabla th { position: sticky; top: 0; z-index: 1; text-align: left; color: var(--tenue); background: var(--tarjeta); font-size: .7rem; font-weight: 700; padding: 8px 7px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+.evo-tabla-scroll .evo-tabla td { padding: 8px 7px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
 .evo-tabla td b { display: block; font-size: .8rem; }
 .evo-tabla td small { display: block; color: var(--tenue); font-size: .66rem; margin-top: 2px; }
 .evo-tabla tr.off td { color: var(--tenue); opacity: .75; }
@@ -1292,7 +1298,7 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
   .evo-cab .chips { width: 100%; }
   .evo-graf svg { min-height: 140px; }
   .evo-tabla-scroll { max-height: 360px; }
-  .evo-tabla { font-size: .76rem; min-width: 580px; }
+  .evo-tabla-scroll .evo-tabla { font-size: .76rem; min-width: 580px; }
   .evo-leyenda { font-size: .68rem; }
 }
 
@@ -1523,7 +1529,7 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 #vistaTomaSuplemento p { margin: 4px 0; }
 .item-suplemento { border-left: 3px solid var(--acento2); padding-left: 10px; }
 .item-suplemento .badge { margin-left: 4px; }
-.sup-informe .tiles { grid-template-columns: repeat(4, 1fr); }
+.sup-informe .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .sup-filtros-hsn { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
 .sup-filtros-hsn .campo { margin: 0; min-width: 0; }
 .sup-filtros-hsn select { width: 100%; max-width: 100%; }
@@ -1640,7 +1646,7 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 
 /* ---------- Nutre (fase 3): segmentos, bloque único de macros ----------
    Los colores --macro-* se definen junto al resto de variables del tema. */
-.segmentos.cuatro { grid-template-columns: repeat(4, 1fr); }
+.segmentos.cuatro { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .segmentos button { display: grid; place-items: center; min-height: 44px; padding: 8px 4px; border: 0;
   border-radius: 12px; background: none; color: var(--tenue); font: inherit; font-weight: 800;
   font-size: .95rem; cursor: pointer; }
@@ -1997,3 +2003,26 @@ input[type=password], input[type=email], input[type=url], select { min-height: 4
 .interruptor { min-height: 44px; }
 .celda { min-height: 56px; }
 .subnav a, .segmentos a { min-height: 44px; }
+/* Auditoría 2.65: ninguna pantalla se desliza de lado en móvil estrecho.
+   Los grids de cifras no empujan con su contenido mínimo y los textos
+   largos (nombres, URLs) parten en vez de salirse de su tarjeta. */
+main { overflow-wrap: break-word; }
+.stats, .tira, .ciclo, .mes, .mini-stats, .roscos-macros, .mini-semana-barras { grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); }
+.stats { --cols: 3; } .tira, .mes, .mini-semana-barras { --cols: 7; } .ciclo { --cols: 12; }
+.mini-stats, .roscos-macros { --cols: 4; }
+.barra-m { grid-template-columns: 92px minmax(0, 1fr) 46px; }
+.macro-barra { grid-template-columns: 84px minmax(0, 1fr) 74px; }
+.macro-barra.con-detalle { grid-template-columns: 84px minmax(0, 1fr); }
+.g-comida { grid-template-columns: 92px minmax(0, 1fr) 58px; }
+.g-comp-fila { grid-template-columns: 84px minmax(0, 1fr) 76px; }
+.nav { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 64px minmax(0, 1fr) minmax(0, 1fr); }
+.series td input { min-width: 0; }
+.celda-t, .celda-t b, .celda-t small { overflow-wrap: anywhere; }
+.avatar-extra input[type=url] { min-width: 0; }
+@media (max-width: 620px) { .macro-barra.con-detalle { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 380px) {
+  .series td:first-child { width: 76px; }
+  .series td.anterior { width: 54px; font-size: .82rem; }
+  .series td:last-child { width: 44px; }
+  .ver-mas .btn { min-width: min(220px, 100%); }
+}

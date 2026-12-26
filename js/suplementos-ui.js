@@ -280,16 +280,16 @@ function tablaMacros(s) {
   if (!keys.length) return '<p class="tenue">Sin nutrientes declarados. No se han inventado ceros.</p>';
   const racion = s.tamanoRacion?.gramos;
   const porRacion = racion ? macrosDe(s.macros100, racion) : null;
-  return `<table class="tabla-sup"><thead><tr><th>Nutriente</th><th>Por 100 g</th>${porRacion ? `<th>Por ración (${api.fmtDec(racion)} g)</th>` : ''}</tr></thead><tbody>
+  return `<div class="tabla-scroll"><table class="tabla-sup"><thead><tr><th>Nutriente</th><th>Por 100 g</th>${porRacion ? `<th>Por ración (${api.fmtDec(racion)} g)</th>` : ''}</tr></thead><tbody>
  ${keys.map(k => `<tr><td>${api.esc(etiquetaNutriente(k))}</td><td>${api.fmtDec(s.macros100[k])}</td>${porRacion ? `<td>${k in porRacion ? api.fmtDec(porRacion[k]) : '—'}</td>` : ''}</tr>`).join('')}
- </tbody></table>`;
+ </tbody></table></div>`;
 }
 function tablaMicros(s) {
   const keys = CLAVES_MICROS.filter(k => k in (s.micros100 || {}));
   if (!keys.length) return '<p class="tenue">Sin vitaminas ni minerales declarados en la ficha.</p>';
-  return `<table class="tabla-sup"><thead><tr><th>Vitamina o mineral</th><th>Por 100 g</th><th>Unidad</th></tr></thead><tbody>
+  return `<div class="tabla-scroll"><table class="tabla-sup"><thead><tr><th>Vitamina o mineral</th><th>Por 100 g</th><th>Unidad</th></tr></thead><tbody>
  ${keys.map(k => `<tr><td>${api.esc(etiquetaNutriente(k))}</td><td>${api.fmtDec(s.micros100[k])}</td><td>${UNIDADES_MICRO[k] || ''}</td></tr>`).join('')}
- </tbody></table>`;
+ </tbody></table></div>`;
 }
 function bloqueAlergenos(s) {
   if (!s.alergenos14) return '<p class="tenue">Sin declaración de alérgenos en la ficha.</p>';
@@ -339,14 +339,14 @@ function htmlIdentificadores(s) {
   const esc = api.esc;
   const ids = identificadoresProducto(s);
   if (!ids.length) return '<p class="tenue">Sin códigos declarados: no se han inventado identificadores.</p>';
-  return `<table class="tabla-sup"><thead><tr><th>Código</th><th>Valor declarado</th><th>Comprobación</th><th>Origen</th></tr></thead><tbody>
+  return `<div class="tabla-scroll"><table class="tabla-sup"><thead><tr><th>Código</th><th>Valor declarado</th><th>Comprobación</th><th>Origen</th></tr></thead><tbody>
  ${ids.map(id => {
     const estado = id.valido === null ? 'No aplica (código interno de la tienda)'
       : id.valido ? ` ${esc(id.tipo)} · dígito de control correcto`
         : ` ${esc(id.motivo || 'Formato no válido')}`;
     return `<tr><td>${esc(id.clase)}</td><td>${esc(id.valor)}</td><td>${estado}</td><td>${esc(id.origen)}</td></tr>`;
   }).join('')}
- </tbody></table>`;
+ </tbody></table></div>`;
 }
 
 function htmlFicha(s) {
@@ -383,9 +383,9 @@ function htmlFicha(s) {
  ${tablaMacros(s)}
  ${s.conversionDeclarada ? `<p class="aviso">${ico('repetir')} ${esc(s.conversionDeclarada.nota || 'Conversión registrada desde la ración declarada.')}</p>` : ''}
  ${Object.keys(s.macrosRacionDeclarada || {}).length
-    ? `<details><summary>Tabla original por ración declarada</summary><table class="tabla-sup"><tbody>
+    ? `<details><summary>Tabla original por ración declarada</summary><div class="tabla-scroll"><table class="tabla-sup"><tbody>
  ${Object.entries(s.macrosRacionDeclarada).map(([k, v]) => `<tr><td>${esc(etiquetaNutriente(k))}</td><td>${api.fmtDec(v)}</td></tr>`).join('')}
- </tbody></table></details>`
+ </tbody></table></div></details>`
     : ''}
  ${tablaMicros(s)}
  <h3>Ingredientes y alérgenos</h3>
@@ -405,9 +405,9 @@ function htmlFicha(s) {
  <h3>De dónde sale cada dato</h3>
  ${fila('Fuente', s.fuente)}${fila('URL', s.url)}${fila('Fecha de consulta', s.fechaConsulta)}${fila('Actualizado en la fuente', s.actualizadoOFF)}
  <details><summary>Origen de cada dato (${trazas.length})</summary>
- <table class="tabla-sup"><thead><tr><th>Campo</th><th>Estado</th><th>Fuente</th><th>Fecha</th></tr></thead><tbody>
+ <div class="tabla-scroll"><table class="tabla-sup"><thead><tr><th>Campo</th><th>Estado</th><th>Fuente</th><th>Fecha</th></tr></thead><tbody>
  ${trazas.map(([k, t]) => `<tr><td>${esc(etiquetaNutriente(k))}</td><td>${esc(t?.estado || '—')}</td><td>${esc(t?.fuente || '—')}</td><td>${esc(t?.fechaConsulta || '—')}</td></tr>`).join('')}
- </tbody></table>
+ </tbody></table></div>
  </details>
  ${(s.pendienteVerificacion || []).length ? `<h3>Datos pendientes de verificar</h3><p class="sup-pendiente">${esc(s.pendienteVerificacion.map(etiquetaNutriente).join(', '))}. No se han rellenado con valores estimados.</p>` : ''}
  <h3>Observaciones y advertencias</h3>

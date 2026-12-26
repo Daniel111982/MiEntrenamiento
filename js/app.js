@@ -89,7 +89,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.64'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.65'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -588,7 +588,7 @@ function textoBeta(u) {
   return `Acceso de prueba · ${d} ${d === 1 ? 'día' : 'días'} restantes`;
 }
 const chipBeta = u => esBeta(u)
-  ? `<span class="chip-mini ${betaDeUsuario(u)?.expira && diasRestantes(betaDeUsuario(u).expira, hoy()) < 0 ? 'alt' : 'oro'}">beta</span>`
+  ? `<span class="chip-mini ${betaDeUsuario(u)?.expira && diasRestantes(betaDeUsuario(u).expira, hoy()) < 0 ? 'alt' : 'oro'}">prueba</span>`
   : '';
 
 // Con cuántos días de antelación se avisa de que la beta está a punto de acabar.
@@ -732,9 +732,9 @@ const fmtDia = f => deIso(f.length > 10 ? iso(new Date(f)) : f).toLocaleDateStri
 const fmtDec = v => Number(v).toLocaleString('es-ES', { maximumFractionDigits: 1 });
 const fmtSeg = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const nombreEj = id => porId[id]?.nombre || id;
-const objetivoTxt = p => p.tipo === 'tiempo' ? `${p.repsMax} s` : (p.repsMin === p.repsMax ? `${p.repsMin}` : `${p.repsMin}-${p.repsMax}`);
+const objetivoTxt = p => p.tipo === 'tiempo' && p.repsMax != null ? `${p.repsMax} s` : (p.repsMin == null && p.repsMax == null ? '—' : (p.repsMin === p.repsMax || p.repsMax == null ? `${p.repsMin}` : `${p.repsMin}-${p.repsMax}`));
 const musculosDe = ejs => [...new Set(ejs.map(e => porId[e.id]?.musculos[0]).filter(Boolean))];
-const equipoTxt = e => e.equipo.length ? e.equipo.map(q => EQUIPOS[q]).join(', ') : 'Sin material';
+const equipoTxt = e => (e.equipo || []).length ? e.equipo.map(q => EQUIPOS[q] || q).join(', ') : 'Sin material';
 
 // Semana del ciclo para una fecha cualquiera.
 function semanaDe(fecha = hoyIso()) {
@@ -1092,27 +1092,30 @@ function render() {
   });
   pintarBadges();
   $('.nav').hidden = !estado.plan || tab === 'sesion' || tab === 'bienvenida' || tab === 'login' || tab === 'recuperar' || r === 'carrera/entreno';
-  coachFab(tab);
-  if ($('#grafica')) dibujarGrafica();
-  if ($('#graficaFuerza')) dibujarGraficaFuerza();
-  if ($('#graficaMedidas')) dibujarGraficaMedidas();
-  if ($('#graficaEvolucion')) dibujarGraficaEvolucion();
-  if ($('#graficaPasos')) dibujarGraficaPasos();
-  if ($('#nutriResultados')) actualizarNutricion();
-  if ($('#formObjetivos')) actualizarObjetivos();
-  if ($('#calcEnergia') || $('#calcNutricion') || $('#calcFuerza')) actualizarCalculadora();
-  if ($('#formTomaEscaneo')) actualizarVistaTomaEscaneo();
-  if ($('#calcCarRes')) actualizarCalcCarrera();
+  // 2.65: cada gancho tras pintar va protegido; si una gráfica o un cálculo
+  // falla con datos raros, la pantalla ya está pintada y el resto sigue vivo
+  // (antes la excepción cortaba los ganchos siguientes y parecía muerta).
+  const gancho = (nombre, fn) => { try { fn(); } catch (e) { console.error('[DanTal gancho]', nombre, e); } };
+  gancho('coachFab', () => coachFab(tab));
+  if ($('#grafica')) gancho('grafica', dibujarGrafica);
+  if ($('#graficaFuerza')) gancho('graficaFuerza', dibujarGraficaFuerza);
+  if ($('#graficaMedidas')) gancho('graficaMedidas', dibujarGraficaMedidas);
+  if ($('#graficaEvolucion')) gancho('graficaEvolucion', dibujarGraficaEvolucion);
+  if ($('#graficaPasos')) gancho('graficaPasos', dibujarGraficaPasos);
+  if ($('#nutriResultados')) gancho('nutricion', actualizarNutricion);
+  if ($('#formObjetivos')) gancho('objetivos', actualizarObjetivos);
+  if ($('#calcEnergia') || $('#calcNutricion') || $('#calcFuerza')) gancho('calculadora', actualizarCalculadora);
+  if ($('#formTomaEscaneo')) gancho('escaneo', actualizarVistaTomaEscaneo);
+  if ($('#calcCarRes')) gancho('calcCarrera', actualizarCalcCarrera);
   const chat = $('#coachChat');
   if (chat) chat.scrollTop = chat.scrollHeight;
-  if (tab === 'sesion') actualizarCrono();
-  if (r === 'carrera/entreno') actualizarCronoCarrera();
+  if (tab === 'sesion') gancho('crono', actualizarCrono);
+  if (r === 'carrera/entreno') gancho('cronoCarrera', actualizarCronoCarrera);
   document.body.classList.toggle('sin-ayudas', estado.ajustes.ayudas === false);
-  esconderAyuda();
-  aplicarAyudas();
-  pantallaEncendida();
-  consejoAyudas(tab);
-  actualizarIndicadorConexion();
+  gancho('ayudas', () => { esconderAyuda(); aplicarAyudas(); });
+  gancho('pantallaEncendida', pantallaEncendida);
+  gancho('consejoAyudas', () => consejoAyudas(tab));
+  gancho('conexion', actualizarIndicadorConexion);
 }
 
 // Insignia sobre el avatar de Hoy (antes sobre «Ajustes» en la barra
@@ -2056,7 +2059,7 @@ function bloqueRunningHoy() {
   if (c) return `<div class="tarjeta">
       <p class="eyebrow">Entrena · Running en curso</p>
       <h2>${esc(c.nombre)}</h2>
-      <p class="tenue">${c.bloques.filter(b => b.hecho).length} de ${c.bloques.length} bloques hechos</p>
+      <p class="tenue">${(c.bloques || []).filter(b => b.hecho).length} de ${(c.bloques || []).length} bloques hechos</p>
       <button class="btn" data-a="ir" data-v="carrera/entreno">Continuar la carrera</button>
     </div>`;
   const plan = carPlan();
@@ -2148,7 +2151,7 @@ function listaEjercicios(ejs, { editable = false, i = null } = {}) {
       <div class="li-t">
         <a class="enlace fuerte" href="#ejercicio/${e.id}">${esc(nombreEj(e.id))}</a>
         ${e.foco ? '<span class="chip-mini">foco</span>' : ''}
-        ${e.metodo && e.metodo !== 'normal' ? `<span class="chip-mini alt">${METODOS[e.metodo].nombre}</span>` : ''}
+        ${e.metodo && e.metodo !== 'normal' && METODOS[e.metodo] ? `<span class="chip-mini alt">${METODOS[e.metodo].nombre}</span>` : ''}
         <br><span class="tenue">${e.metodo === 'tabata' ? '8 × 20 s / 10 s' : `${e.series} × ${objetivoTxt(e)}`}</span>${tecnicaLinea(ej) ? `<br><span class="tenue tecnica-linea">${esc(tecnicaLinea(ej))}</span>` : ''}
         ${e.metodo === 'tabata' ? '' : editable ? restControl(e, i, j) : `<span class="tenue"> · descanso ${e.descanso} s</span>`}
       </div>
@@ -3014,7 +3017,7 @@ function sesion() {
         <div class="fila">
           ${iconoEjercicio(ej)}
           <div><button class="enlace fuerte" data-a="detalle" data-id="${e.id}">${esc(nombreEj(e.id))}</button>
-            ${e.metodo !== 'normal' ? `<span class="chip-mini alt">${METODOS[e.metodo].nombre}</span>` : ''}<br>
+            ${e.metodo && e.metodo !== 'normal' && METODOS[e.metodo] ? `<span class="chip-mini alt">${METODOS[e.metodo].nombre}</span>` : ''}<br>
             <span class="tenue">${completo ? '✓ ' : ''}${hechasEj}/${e.series.length} series · ${e.metodo === 'tabata' ? 'Tabata (intervalos)' : objetivoTxt(e)}</span>
             ${tecnicaLinea(ej) ? `<br><span class="tenue tecnica-linea">${esc(tecnicaLinea(ej))}</span>` : ''}
             ${hechasEj ? '<br><span class="tenue motivo-cambio">⇄ No se puede cambiar: ya hay series hechas</span>' : ''}</div>
@@ -3552,8 +3555,8 @@ function segEvolucion() {
       <td>${p.n > 1 ? `${p.n} registros` : p.origen === 'estimado' ? 'estimado' : 'medido'}</td>
     </tr>`).join('');
   const mediaHTML = (titulo, filas) => filas.length
-    ? `<table class="evo-tabla"><thead><tr><th>Periodo</th><th>Media (${meta.unidad})</th><th>Registros</th></tr></thead>
-        <tbody>${filas.map(m => `<tr><td>${fmtCorta(m.fecha)}</td><td>${fmtDec(m.v)}</td><td>${m.n}</td></tr>`).join('')}</tbody></table>`
+    ? `<div class="tabla-scroll"><table class="evo-tabla"><thead><tr><th>Periodo</th><th>Media (${meta.unidad})</th><th>Registros</th></tr></thead>
+        <tbody>${filas.map(m => `<tr><td>${fmtCorta(m.fecha)}</td><td>${fmtDec(m.v)}</td><td>${m.n}</td></tr>`).join('')}</tbody></table></div>`
     : `<p class="tenue">Aún no hay suficientes registros para calcular la media ${titulo.toLowerCase()} (se necesitan al menos dos en el periodo).</p>`;
 
   return pagina({
@@ -3605,7 +3608,7 @@ function segEvolucion() {
       <div class="tarjeta">
         <h2>${ico('lista')} ${meta.nombre} por fechas</h2>
         ${tablaPuntos
-          ? `<table class="evo-tabla"><thead><tr><th>Fecha</th><th>Valor</th><th>Origen</th></tr></thead><tbody>${tablaPuntos}</tbody></table>`
+          ? `<div class="tabla-scroll"><table class="evo-tabla"><thead><tr><th>Fecha</th><th>Valor</th><th>Origen</th></tr></thead><tbody>${tablaPuntos}</tbody></table></div>`
           : '<p class="tenue">Aún no hay registros de este dato.</p>'}
       </div>
       <a class="tarjeta enlace-tarjeta" href="#seguimiento/medidas">
@@ -5370,11 +5373,11 @@ function tablaNutricionFicha(a, det) {
   if (!filas) return '';
   return `<div class="ficha-bloque">
     <h3>${ico('grafico')} Información nutricional</h3>
-    <table class="tabla-nutri">
+    <div class="tabla-scroll"><table class="tabla-nutri">
       <thead><tr><th>Nutriente</th><th>por 100 g o 100 ml</th>
       ${rac ? `<th>por ración<br><small>${esc(rac.base)}</small></th>` : ''}</tr></thead>
       <tbody>${filas}</tbody>
-    </table>
+    </table></div>
     <p class="tenue">${dashFicha} = la etiqueta no declara ese valor; no se ha supuesto cero.
     La columna por ración solo aparece cuando la fuente la declara.</p>
   </div>`;
@@ -6740,10 +6743,10 @@ function actualizarCalcFuerza() {
     </div>
     <div class="tarjeta">
       <h2>${ico('grafico')} Cargas según tu peso máximo (1RM)</h2>
-      <table class="tabla-pct"><tr><th>%</th><th>Carga</th><th>Repeticiones aprox.</th></tr>${cargas.filas.map(f => {
+      <div class="tabla-scroll"><table class="tabla-pct"><tr><th>%</th><th>Carga</th><th>Repeticiones aprox.</th></tr>${cargas.filas.map(f => {
     const inv = repsEstimadas(r.principal, f.kg, formula);
     return `<tr><td>${f.pct} %</td><td><b>${fmtDec(f.kg)} kg</b></td><td>${inv.ok ? inv.reps : '—'}</td></tr>`;
-  }).join('')}</table>
+  }).join('')}</table></div>
       ${avisosHTML([...cargas.avisos, ...r.avisos])}
     </div>
     ${formulaHTML(r.formulas, { epley: 'Epley', brzycki: 'Brzycki' })}`;
@@ -7693,7 +7696,7 @@ function modalUsuarioAdmin(id) {
  <button class="btn" type="submit">Guardar cuenta</button></div>
  </form>
  <div class="botones">
- <button class="btn sec" data-a="betaCuenta" data-id="${esc(p.id)}">${ico('entrada')} Gestionar beta</button>
+ <button class="btn sec" data-a="betaCuenta" data-id="${esc(p.id)}">${ico('entrada')} Gestionar acceso de prueba</button>
  ${p.admin ? '' : `<button class="btn rojo" data-a="adminUsuarioBorrar" data-id="${esc(p.id)}">${ico('papelera')} Borrar cuenta</button>`}
  </div>`);
 }
@@ -9784,12 +9787,12 @@ function formUsuario(u, nuevo) {
  </form>`;
 }
 
-// Controles beta dentro del editor de un usuario (solo para el dueño).
+// Controles de acceso de prueba dentro del editor de un usuario (solo para el dueño).
 function formBetaUsuarioHTML(u) {
   const b = betaDeUsuario(u);
   const dias = b?.expira ? Math.max(1, diasRestantes(b.expira, hoy())) : 30;
   return `<fieldset><legend>Persona de prueba</legend>
- <label class="interruptor"><span><b>Cuenta de prueba (beta)</b><br><small class="tenue">Se bloqueará sola cuando termine el tiempo</small></span>
+ <label class="interruptor"><span><b>Cuenta de prueba</b><br><small class="tenue">Se bloqueará sola cuando termine el tiempo</small></span>
  <input type="checkbox" name="esBeta" value="si" data-a="betaToggle" ${b ? 'checked' : ''}></label>
  <div id="betaCampos" ${b ? '' : 'hidden'}>
  ${b?.expira
@@ -9893,7 +9896,7 @@ const PASOS = ['objetivo', 'nivel', 'dias', 'frecuencia', 'duracion', 'lugar', '
 function formPerfil(asistente) {
   const p = { frecuencia: 'auto', ...(estado.perfil || { objetivo: 'musculo', nivel: 'principiante', diasSemana: [0, 2, 4], duracion: 60, lugar: 'gimnasio', equipo: [], enfoque: [], inicio: hoy() }) };
   const radio = (name, val, txt, extra = '') => `<label class="chip ${extra}"><input type="radio" name="${name}" value="${val}" ${String(p[name]) === String(val) ? 'checked' : ''} required>${txt}</label>`;
-  const check = (name, val, txt) => `<label class="chip"><input type="checkbox" name="${name}" value="${val}" ${(p[name] || []).map(String).includes(String(val)) ? 'checked' : ''}>${txt}</label>`;
+  const check = (name, val, txt) => `<label class="chip"><input type="checkbox" name="${name}" value="${val}" ${(Array.isArray(p[name]) ? p[name] : (p[name] == null ? [] : [p[name]])).map(String).includes(String(val)) ? 'checked' : ''}>${txt}</label>`;
   const paso = (n, titulo, ayuda, html) => `<fieldset data-paso="${n}" class="${asistente && n === 0 ? 'on' : ''}">
  <legend>${asistente ? '' : `${n + 1}. `}${titulo}</legend>${ayuda ? `<p class="tenue ayuda">${ayuda}</p>` : ''}${html}</fieldset>`;
   return `<form id="formPerfil" class="${asistente ? 'asistente' : ''}" novalidate>
@@ -10975,7 +10978,7 @@ function carreraSesion(id) {
 
 function carreraEntreno() {
   const c = estado.carreraEnCurso;
-  if (!c) return null;
+  if (!c || !Array.isArray(c.bloques) || !c.bloques.length) return null;
   const total = c.bloques.length;
   const hechos = c.bloques.filter(b => b.hecho).length;
   const pos = c.bloques.findIndex(b => !b.hecho);
@@ -11044,7 +11047,7 @@ function carreraCalculadora() {
     cuerpo: `
  ${segmentosEntrena('semana')}
  <div class="tarjeta">
- <p class="tenue">Escribe una distancia y un tiempo que hayas hecho (una carrera, un test, un entrenamiento fuerte). Te diré qué ritmos entrenar y qué tiempos podrías lograr.</p>
+ <p class="tenue">Escribe una distancia y un tiempo que hayas hecho (una carrera, una prueba, un entrenamiento fuerte). Te diré qué ritmos entrenar y qué tiempos podrías lograr.</p>
  <form id="formCalcCarrera" novalidate>
  <label class="campo">Distancia
  <select name="dist" data-a="calcCar">${DISTANCIAS.map(d => `<option value="${d.id}">${d.nombre}</option>`).join('')}</select>

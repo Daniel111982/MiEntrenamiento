@@ -1,9 +1,23 @@
 {
-  "appVersion": "2.64",
-  "swVersion": "dantal-v10.42",
+  "appVersion": "2.65",
+  "swVersion": "dantal-v10.43",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.65",
+      "swVersion": "dantal-v10.43",
+      "date": "2026-12-26",
+      "type": "fix",
+      "title": "La app ya no se desliza de lado",
+      "changes": [
+        "En Evoluciona · Cuerpo · Evolución las tablas de medias y medidas se salían de la pantalla y toda la página se podía deslizar a la derecha, con las tarjetas cortadas. Ya caben en el ancho del móvil.",
+        "Auditoría completa de las 91 pantallas, con datos y recién creada: ninguna se desliza de lado; solo se mueven por dentro las filas pensadas para ello, como los segmentos y las opciones de Cuerpo. Las tablas de nutrición, cargas y suplementos también se mueven solo por dentro.",
+        "Si una gráfica o un cálculo falla al abrir una pantalla, el resto sigue funcionando en vez de quedarse a medias.",
+        "Corregidas cifras que salían mal sin datos: ya no verás «0 kg» de peso en el informe sin pesarte, ni que has superado tu objetivo cuando aún no tienes objetivo, ni duraciones imposibles en «Entender tu sesión».",
+        "Español claro también en «Entender tu sesión» (abdomen y tronco, no «core») y en la calculadora de running (prueba, no «test»)."
+      ]
+    },
     {
       "version": "2.64",
       "swVersion": "dantal-v10.42",

@@ -77,7 +77,7 @@ const listaEstudios = () => TEMAS_ESTUDIOS.map(g => `
 // ---------------------------------------------------------------------
 // Datos derivados de la sesión concreta.
 // ---------------------------------------------------------------------
-const tipoEj = e => e.metodo === 'tabata' ? 'Tabata (intervalos)' : porId[e.id]?.compuesto ? 'Compuesto' : porId[e.id]?.patron === 'core' ? 'Core' : 'Aislamiento';
+const tipoEj = e => e.metodo === 'tabata' ? 'Tabata (intervalos)' : porId[e.id]?.compuesto ? 'Compuesto' : porId[e.id]?.patron === 'core' ? 'Abdomen y tronco' : 'Aislamiento';
 
 // Nº de series: en el programa es un número; en una sesión en curso es la lista de series.
 const nSeries = e => Array.isArray(e.series) ? e.series.length : (e.series || 0);
@@ -169,7 +169,7 @@ export function htmlCiencia(sesion, perfil = {}, semana = null) {
       <li><b>Calentamiento</b><small>Unos 5 minutos generales y series de aproximación con poco peso en el primer ejercicio.</small></li>
       <li><b>Bloque principal</b><small>Ejercicios compuestos (mueven varios músculos a la vez) con la carga más exigente.</small></li>
       <li><b>Accesorios</b><small>Ejercicios de aislamiento para terminar de trabajar cada músculo.</small></li>
-      ${hayCore ? '<li><b>Core</b><small>Abdomen y estabilidad al final, cuando ya no necesitas la máxima concentración.</small></li>' : ''}
+      ${hayCore ? '<li><b>Abdomen y tronco</b><small>Estabilidad al final, cuando ya no necesitas la máxima concentración.</small></li>' : ''}
       ${hayFinal ? '<li><b>Final intenso metabólico</b><small>Bloque tipo Tabata para subir el gasto calórico y fatigar la zona por completo.</small></li>' : ''}
       <li><b>Vuelta a la calma</b><small>Estiramientos suaves y respiración para bajar pulsaciones.</small></li>
     </ol>
@@ -204,7 +204,7 @@ export function htmlCiencia(sesion, perfil = {}, semana = null) {
       <div><span>Aislamiento</span><b>algo menos que los compuestos</b></div>
       <div><span>Bloque metabólico / Tabata</span><b>20–30 s</b></div>
     </div>
-    <p>En tu sesión los descansos van de <b>${dMin} s</b> a <b>${dMax} s</b>, calculados para tu objetivo (<b>${esc(objetivo.nombre)}</b>): ${esc(objetivo.desc)} Los compuestos descansan más que los accesorios, porque mueven más carga y cansan más.</p>
+    <p>${descansos.length ? `En tu sesión los descansos van de <b>${dMin} s</b> a <b>${dMax} s</b>, calculados` : 'Los descansos de tu sesión están calculados'} para tu objetivo (<b>${esc(objetivo.nombre)}</b>): ${esc(objetivo.desc)} Los compuestos descansan más que los accesorios, porque mueven más carga y cansan más.</p>
     <p class="tenue">Puedes cambiar el descanso de cada ejercicio desde la pantalla de la sesión; el botón «sugerido» lo devuelve al valor recomendado.</p>
     ${citas('descansoLargo', 'descansoFuerza', 'descansoRevision')}
   </section>

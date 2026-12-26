@@ -125,7 +125,7 @@ export function generarInsightsDantal(estado = {}, objetivosNutri = {}, consumoH
     });
   }
 
-  if (consumoHoy) {
+  if (consumoHoy && estimacion.kcal) {
     const restante = Math.round((estimacion.kcal || 0) - (consumoHoy.kcal || 0));
     const protRest = Math.round((estimacion.protG || 0) - (consumoHoy.prot || 0));
     out.push({

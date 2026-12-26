@@ -273,10 +273,13 @@ export function prescribir(item, semana) {
 
 // Duración estimada en minutos: ~40 s por serie + descansos + 1 min de cambio por ejercicio.
 export function duracionEstimada(ejercicios) {
-  const seg = ejercicios.reduce((t, e) => {
+  const seg = (ejercicios || []).reduce((t, e) => {
     if (e.metodo === 'tabata') return t + 240 + 60;
-    const trabajo = e.tipo === 'tiempo' ? e.repsMax : 40;
-    return t + e.series * trabajo + Math.max(0, e.series - 1) * e.descanso + 60 + (e.metodo === 'dropset' ? 45 : 0);
+    // En la sesión en curso `series` es la lista de filas, no un número.
+    const n = Array.isArray(e.series) ? e.series.length : (Number(e.series) || 0);
+    const trabajo = e.tipo === 'tiempo' && Number.isFinite(e.repsMax) ? e.repsMax : 40;
+    const descanso = Number.isFinite(e.descanso) ? e.descanso : 0;
+    return t + n * trabajo + Math.max(0, n - 1) * descanso + 60 + (e.metodo === 'dropset' ? 45 : 0);
   }, 0);
   return Math.round(seg / 60) + 5; // + calentamiento
 }

@@ -186,7 +186,7 @@ export function informeSemanal(estado, { fecha = new Date(), semanas = 1 } = {})
     racha: actual.sesiones ? racha(historial.filter(h => diaDe(h.fecha) <= hasta)) : 0,
     pesoInicial: peso.inicial,
     pesoFinal: peso.final,
-    deltaPeso: peso.n >= 2 ? redondea(peso.final - peso.inicial) : 0,
+    deltaPeso: peso.n >= 2 ? redondea(peso.final - peso.inicial) : null,
     vasosPromedio,
     diasConComidas,
     recordatorios: ag.pendientes, // sesiones del periodo que aún quedan por avisar
@@ -332,7 +332,7 @@ export function textoInforme(informe) {
     `Racha: ${f0(n.racha)} ${numero(n.racha) === 1 ? 'semana' : 'semanas'}`,
   ];
   if (numero(n.pesoFinal)) {
-    lineas.push(`Peso: ${f1(n.pesoInicial)} → ${f1(n.pesoFinal)} kg (${conSigno(n.deltaPeso)} kg)`);
+    lineas.push(n.deltaPeso == null ? `Peso: ${f1(n.pesoFinal)} kg` : `Peso: ${f1(n.pesoInicial)} → ${f1(n.pesoFinal)} kg (${conSigno(n.deltaPeso)} kg)`);
   }
   lineas.push(`Agua: ${f1(n.vasosPromedio)} vasos/día · Comidas: ${f0(n.diasConComidas)} días · Avisos pendientes: ${f0(n.recordatorios)}`);
 
