@@ -586,11 +586,11 @@ dialog[open] { animation: entrar .2s ease-out; }
 .confirmar p { color: var(--tenue); }
 
 /* ---------- Avisos y efectos ---------- */
-.toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 40;
+.toast { pointer-events: none; position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 40;
   display: flex; align-items: center; gap: 14px; max-width: min(560px, calc(100% - 24px)); width: max-content;
   background: #0f172a; color: #f8fafc; border: 1px solid #253154; border-radius: 14px; padding: 12px 16px; box-shadow: var(--sombra); font-size: .92rem; }
 .toast.entra { animation: toastIn .2s ease-out; }
-.toast button { background: none; border: 0; color: #4ade80; font: 800 .92rem var(--fuente); cursor: pointer; padding: 4px; white-space: nowrap; }
+.toast button { pointer-events: auto; background: none; border: 0; color: #4ade80; font: 800 .92rem var(--fuente); cursor: pointer; padding: 4px; white-space: nowrap; }
 body[data-vista=sesion] .toast, body[data-vista=bienvenida] .toast { bottom: calc(90px + env(safe-area-inset-bottom)); }
 @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 10px); } }
 .confeti { position: fixed; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }

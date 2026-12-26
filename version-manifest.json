@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.63",
-  "swVersion": "dantal-v10.41",
+  "appVersion": "2.64",
+  "swVersion": "dantal-v10.42",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.64",
+      "swVersion": "dantal-v10.42",
+      "date": "2026-12-26",
+      "type": "fix",
+      "title": "La navegación no se queda muerta si una pantalla falla",
+      "changes": [
+        "Si una pantalla como Evoluciona falla al abrirse con tus datos, DanTal lo dice en pantalla y te deja reintentar o volver a Hoy, en vez de quedarse en la pantalla anterior como si el botón no funcionara.",
+        "Tocar el destino de la barra inferior en el que ya estás vuelve a cargar esa pantalla.",
+        "El aviso flotante ya no tapa los toques de la barra inferior."
+      ]
+    },
     {
       "version": "2.63",
       "swVersion": "dantal-v10.41",

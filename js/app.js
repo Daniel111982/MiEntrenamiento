@@ -89,7 +89,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.63'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.64'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -916,6 +916,14 @@ const RUTAS = [
 const ruta = () => decodeURIComponent(location.hash.slice(1)).replace(/^\/+|\/+$/g, '');
 function ir(v) { if (ruta() === v) render(); else location.hash = v; }
 window.addEventListener('hashchange', render);
+// Tocar el destino en el que ya estás (o al que el hash ya apunta tras un
+// fallo) no dispara hashchange: sin esto el botón parece no funcionar.
+document.addEventListener('click', ev => {
+  const a = ev.target.closest?.('a[href^="#"]');
+  if (!a) return;
+  const destino = a.getAttribute('href').slice(1);
+  if (destino && destino === ruta()) { ev.preventDefault(); render(); }
+});
 
 // Re-aceptación bloqueante: con cuenta abierta y aceptación de una versión
 // anterior (o sin registro), no se usa la app hasta aceptar la vigente.
@@ -1046,7 +1054,20 @@ function render() {
     ui.coachOrigen = render.ultima === '' ? 'hoy' : render.ultima;
   }
   const [re, pagina, tab] = entrada;
-  const html = pagina(...r.match(re).slice(1));
+  // 2.64: si una pantalla falla al pintarse (p. ej. con datos recién
+  // sincronizados), el hash ya cambió y sin esto la app se quedaba en la
+  // pantalla anterior y el botón parecía muerto: volver a tocarlo no
+  // dispara hashchange porque la ruta ya es esa. Se enseña el error, la
+  // navegación sigue viva y se puede salir a Hoy o reintentar.
+  let html;
+  try {
+    html = pagina(...r.match(re).slice(1));
+  } catch (e) {
+    console.error('[DanTal render]', r, e);
+    html = `<header class="barra"><div class="barra-fila"><div class="barra-tit"><h1>Algo no se pudo mostrar</h1><p class="tenue">Tus datos están guardados; esta pantalla ha fallado al abrirse.</p></div></div></header>
+      <div class="tarjeta"><p>Prueba de nuevo o vuelve a Hoy. Si se repite, díselo a tu coach o revisa la pantalla desde otro destino de la barra inferior.</p>
+      <div class="botones"><button class="btn" data-a="ir" data-v="${r}">Reintentar</button><a class="btn sec" href="#hoy">Ir a Hoy</a></div></div>`;
+  }
   if (html == null) { ir('hoy'); return; } // p. ej. una sesión o ejercicio que ya no existe
   document.body.dataset.vista = tab;
   const v = $('#vista');
@@ -3368,7 +3389,7 @@ const MEDIDAS_CAMPOS = {
 // Estos tres campos pueden venir de una báscula o de una estimación: siempre
 // se guarda su origen dentro del registro (medido | estimado | desconocido).
 const COMPOSICION_CAMPOS = ['grasa', 'masaMuscular', 'masaGrasa'];
-const medidasDe = () => (estado.medidas || []).slice().sort((a, b) => a.fecha.localeCompare(b.fecha));
+const medidasDe = () => (estado.medidas || []).filter(m => m?.fecha).slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
 
 function valoresMedida(campo) {
   return medidasDe()
@@ -3606,7 +3627,7 @@ const ACTIVIDAD_CAMPOS = {
   fcReposo: { nombre: 'Pulso en reposo', unidad: 'ppm', min: 25, max: 220, paso: 1 },
 };
 
-const actividadDe = () => (estado.actividad || []).slice().sort((a, b) => a.fecha.localeCompare(b.fecha));
+const actividadDe = () => (estado.actividad || []).filter(a => a?.fecha).slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
 const diaActividad = f => (estado.actividad || []).find(a => a.fecha === f) || null;
 const ultimosDias = n => Array.from({ length: n }, (_, i) => sumarDias(hoy(), i - (n - 1)));
 const fmtFechaHora = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })} · ${d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`; };

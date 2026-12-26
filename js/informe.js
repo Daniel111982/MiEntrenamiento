@@ -71,13 +71,17 @@ function resumenSesiones(lista) {
 }
 
 function pesosEn(medidas, desde, hasta) {
-  const lista = lista(medidas)
+  // Ojo: la variable no puede llamarse «lista», porque sombrea a la
+  // función lista() de arriba y la llamada cae en zona muerta temporal
+  // (ReferenceError). Eso rompía informeSemanal() y con él la pantalla
+  // Evoluciona, que lo llama al pintarse: el botón parecía no funcionar.
+  const pesos = lista(medidas)
     .filter(m => m && enRango(m.fecha, desde, hasta) && numero(m.peso) > 0)
     .sort((a, b) => diaDe(a.fecha).localeCompare(diaDe(b.fecha)));
   return {
-    n: lista.length,
-    inicial: lista.length ? numero(lista[0].peso) : 0,
-    final: lista.length ? numero(lista[lista.length - 1].peso) : 0,
+    n: pesos.length,
+    inicial: pesos.length ? numero(pesos[0].peso) : 0,
+    final: pesos.length ? numero(pesos[pesos.length - 1].peso) : 0,
   };
 }
 
@@ -333,10 +337,10 @@ export function textoInforme(informe) {
   lineas.push(`Agua: ${f1(n.vasosPromedio)} vasos/día · Comidas: ${f0(n.diasConComidas)} días · Avisos pendientes: ${f0(n.recordatorios)}`);
 
   const bloque = (titulo, items) => {
-    const lista = lista(items);
-    if (!lista.length) return;
+    const entradas = lista(items);
+    if (!entradas.length) return;
     lineas.push('', titulo);
-    for (const item of lista) lineas.push(`${item?.icono || '•'} ${item?.texto || ''}`.trim());
+    for (const item of entradas) lineas.push(`${item?.icono || '•'} ${item?.texto || ''}`.trim());
   };
   bloque('Avances', i.avances);
   bloque('Dificultades', i.dificultades);
