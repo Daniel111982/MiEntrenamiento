@@ -1823,6 +1823,11 @@ dialog .coach-entrada { position: sticky; bottom: -20px; background: var(--fondo
 .coach-hoja-chat .chat-b { max-width: 94%; }
 .coach-hoja-chips { margin-bottom: 10px; }
 .coach-hoja-chips .chip { min-height: 44px; }
+/* 2.68: historial del coach plegado; solo el último intercambio a la vista */
+.coach-anterior { align-self: stretch; }
+.coach-anterior summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--tenue); font-size: .86rem; }
+.coach-anterior .chat-b { margin-bottom: 8px; }
+.coach-nueva { min-height: 44px; }
 #formCoachHoja { margin-bottom: 0; }
 #formCoachHoja input { min-height: 48px; }
 #formCoachHoja .btn { min-height: 48px; min-width: 52px; }

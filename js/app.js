@@ -89,7 +89,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.67'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.68'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -2747,11 +2747,12 @@ function coachHojaHTML() {
   const chips = ui.coachChat.length ? [] : chipsCoachDisponibles(ui.coachHoja?.chips || []).slice(0, 3);
   return `<h2 class="registro-tit"><span aria-hidden="true">✦</span> Tu coach</h2>
     <div class="coach-chat coach-hoja-chat" id="coachChat" role="log" aria-live="polite" aria-label="Conversación con tu coach">
-      ${ui.coachChat.length ? ui.coachChat.map(burbujaChat).join('') : '<div class="chat-b coach"><p>¡Hola! Pregúntame por tu entrenamiento, tu comida o cómo funciona DanTal.</p></div>'}
+      ${coachChatHTML('<div class="chat-b coach"><p>¡Hola! Pregúntame por tu entrenamiento, tu comida o cómo funciona DanTal.</p></div>')}
       ${ui.coachPensando ? '<div class="chat-b coach pensando" aria-label="Tu coach está pensando"><span></span><span></span><span></span></div>' : ''}
     </div>
     ${chips.length ? `<div class="chips coach-chips coach-hoja-chips">${chips.map(q => `<button type="button" class="chip" data-a="coachPreg" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
-    ${formCoachHTML('formCoachHoja', 'Pregunta o dicta tu comida…', 'Escribe tu pregunta')}`;
+    ${formCoachHTML('formCoachHoja', 'Pregunta o dicta tu comida…', 'Escribe tu pregunta')}
+    ${ui.coachChat.length ? '<button type="button" class="enlace centro bloque coach-nueva" data-a="coachLimpiar">Nueva conversación</button>' : ''}`;
 }
 
 function abrirCoachHoja(sugerencia = '') {
@@ -2793,6 +2794,23 @@ function enlacesCoachValidos(enlaces) {
     .filter(e => e && typeof e.ruta === 'string' && /^[\w-]+(\/[\w-]+)*$/.test(e.ruta) && String(e.texto || '').trim())
     .slice(0, 4)
     .map(e => ({ ruta: e.ruta, texto: String(e.texto).trim() }));
+}
+
+// 2.68: historial limpio. Se pinta solo el último intercambio (desde
+// tu última pregunta) y lo anterior queda plegado en «Conversación
+// anterior», sin deslizar entre respuestas viejas. El historial se
+// sigue guardando (60) y la IA recibe los últimos 12 mensajes; además
+// «Nueva conversación» está a un toque también en la hoja.
+function coachChatHTML(vacioHTML) {
+  if (!ui.coachChat.length) return vacioHTML;
+  let corte = ui.coachChat.length - 1;
+  while (corte > 0 && ui.coachChat[corte].rol !== 'usuario') corte--;
+  const anteriores = ui.coachChat.slice(0, corte);
+  const ultimos = ui.coachChat.slice(corte);
+  const plegado = anteriores.length
+    ? `<details class="coach-anterior"><summary>Conversación anterior (${anteriores.length} ${anteriores.length === 1 ? 'mensaje' : 'mensajes'})</summary>${anteriores.map(burbujaChat).join('')}</details>`
+    : '';
+  return plegado + ultimos.map(burbujaChat).join('');
 }
 
 function burbujaChat(m) {
@@ -2862,7 +2880,11 @@ async function coachEnviar(texto) {
   // Fase H: si la respuesta sin conexión ya sabe la respuesta y trae enlaces a rutas
   // reales (tema de la app), se responde al momento, sin esperar a la IA:
   // funciona sin cuenta, sin clave y sin conexión.
-  if (respuestaLocal?.enlaces?.length) {
+  // 2.68: solo secuestra la pregunta lo local SEGURO (app: tema de la
+  // app o dato determinista). Tener enlaces ya no basta: una respuesta
+  // local con enlaces pero sin seguridad dejaba a la IA sin llamarse
+  // (la canela respondió Press de banca y ni llegó petición al servidor).
+  if (respuestaLocal?.app && respuestaLocal.enlaces?.length) {
     guardarBorradorCoach('');
     terminar([respuestaLocal]);
     return;
@@ -2885,7 +2907,9 @@ async function coachEnviar(texto) {
     ]);
     return;
   }
-  const mensajes = ui.coachChat.filter(m => m.texto).map(m => ({ rol: m.rol, texto: m.texto }));
+  // 2.68: a la IA va el contexto reciente (últimos 12 mensajes), no
+  // todo el historial acumulado: basta para seguir la conversación.
+  const mensajes = ui.coachChat.filter(m => m.texto).slice(-12).map(m => ({ rol: m.rol, texto: m.texto }));
   let res;
   try {
     res = await chatear({ mensajes, contexto: resumenParaIA(ctx) });
@@ -2968,7 +2992,7 @@ function coach() {
       ${avisoCoachOffline(motor)}
       ${ui.coachChat.length ? '' : periodoCoachHTML(integral) + faltantesCoachHTML(integral)}
       <div class="coach-chat" id="coachChat">
-        ${ui.coachChat.length ? ui.coachChat.map(burbujaChat).join('') : mensajeBienvenidaCoach(ctx)}
+        ${coachChatHTML(mensajeBienvenidaCoach(ctx))}
         ${ui.coachPensando ? '<div class="chat-b coach pensando"><span></span><span></span><span></span></div>' : ''}
       </div>
       ${formCoachHTML('formCoach', 'Pregúntame el cuánto y el porqué… o dicta tu comida', 'Escribe tu pregunta')}
@@ -6385,10 +6409,10 @@ function nutricionIA() {
  </div>`).join('')}
  </div>` : ''}
       <div class="coach-chat coach-nutri-chat" id="coachChat" role="log" aria-live="polite" aria-label="Conversación con tu coach nutricional">
-        ${ui.coachChat.length ? ui.coachChat.map(burbujaChat).join('') : `<div class="chat-b coach">
+        ${coachChatHTML(`<div class="chat-b coach">
  <p>¡Hola! Soy tu coach nutricional. Pregúntame por tu día, tu semana, qué te falta o qué podrías cenar.</p>
  <p class="tenue">Solo uso lo que has anotado: ${hoyReal.registrado ? `hoy tienes ${hoyReal.comidas} ${hoyReal.comidas === 1 ? 'comida anotada' : 'comidas anotadas'}.` : 'hoy todavía no hay comidas registradas.'}</p>
- </div>`}
+ </div>`)}
         ${ui.coachPensando ? '<div id="coachPensando" class="chat-b coach pensando" aria-label="Tu coach está pensando"><span></span><span></span><span></span></div>' : ''}
       </div>
       ${formCoachHTML('formCoach', 'Pregúntame por tu alimentación… o dicta tu comida', 'Escribe tu pregunta nutricional')}
@@ -12951,7 +12975,9 @@ document.addEventListener('click', async ev => {
     }
     case 'coachLimpiar':
       ui.coachChat = []; estado.coachChat = []; guardar(); ui.coachIgnorados = [];
-      guardarBorradorCoach(''); render();
+      guardarBorradorCoach('');
+      // 2.68: en la hoja se repinta la hoja, no la pantalla de debajo.
+      if (ui.coachHoja && $('#modal')?.open) pintarCoachHoja(); else render();
       break;
     case 'coachIAProbar': {
       ui.coachIAOk = null; render();

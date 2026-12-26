@@ -31,6 +31,24 @@
 // pintan en procesos hijos con límite duro que se matan si se pasan (un
 // harness que cargaba la app entera se colgó ~50 min el 2026-12-26).
 //
+// 2.68, ideas robadas a herramientas conocidas sin adoptarlas (todas
+// piden npm y varias navegador real; DanTal no usa npm):
+//   - Playwright/Testing Library: probar como usa la app una persona y
+//     aserciones de ausencia («esto NO debe aparecer»).
+//   - Cypress/MSW: red simulada con handlers declarados, registro de
+//     peticiones y fallo ante petición no declarada; así se comprueba
+//     que una pregunta general SÍ llega a la IA (1 petición) y una
+//     local segura NO la llama (0 peticiones).
+//   - Jest: casos dorados e instantánea semántica pequeña (texto visible
+//     normalizado), no snapshots gigantes que se aprueban sin leer.
+//   - Pact/contrato: forma exacta de petición/respuesta cliente↔Edge
+//     Function, incluidos errores; el servidor real se verifica tras
+//     desplegar mirando sus registros (ningún mock prueba eso).
+//   - Lighthouse: presupuestos (turnos y caracteres visibles en la hoja
+//     del coach, mensajes enviados a la IA) con límite que falla.
+//   - Property-based: frases generadas con semilla fija (alimentos ×
+//     patrones) que nunca deben caer en un tema local equivocado.
+//
 // Lo que NO puede probar sin navegador real ni el móvil de Daniel (queda
 // declarado en el informe, no fingido): el desplazamiento lateral real
 // con el dedo, el teclado abierto, el micrófono, el temporizador sobre
@@ -233,7 +251,7 @@ function fechaHace(dias) {
 }
 
 async function hijo(escenario) {
-  const salida = { escenario, pantallas: [], coach: [], flujos: [], ia: [], errores: [] };
+  const salida = { escenario, pantallas: [], coach: [], flujos: [], ia: [], dorados: [], historial: null, contrato: null, errores: [] };
   // --- DOM simulado mínimo: lo justo para que la app pinte su HTML ---
   class El {
     constructor(t = 'div') {
@@ -314,7 +332,7 @@ async function hijo(escenario) {
 
   const tmp = join(RAIZ, 'js', `.probar-app-tmp-${process.pid}.mjs`);
   try {
-    const gancho = `\nexport const __pruebas = { RUTAS, ui, vacio, coachEnviar, coachAplicar, render,
+    const gancho = `\nexport const __pruebas = { RUTAS, ui, vacio, coachEnviar, coachAplicar, render, coachHojaHTML,
       marcarSerie, terminar, guardarSesion, cargar, alternativas, EQUIPAMIENTO, porId,
       necesitaReaceptacion, registrarConsentimiento, finalidadAutorizada,
       fusionarMedidasGoogle, fusionarActividadGoogle, borrarGoogleHealth,
@@ -336,7 +354,7 @@ async function hijo(escenario) {
     if (escenario !== 'vacio') {
       e.perfil = perfil;
       e.plan = P.generarPrograma(perfil);
-      e.rgpd = { version: '1.5', aceptada: true, fecha: new Date().toISOString(), finalidades: ['esencial', 'sincronizacion', 'analitica_ia', 'google_health'] };
+      e.rgpd = { version: '1.5', aceptado: true, fecha: new Date().toISOString(), finalidades: ['esencial', 'sincronizacion', 'analitica_ia', 'google_health'] };
       e.nutricion = { ...e.nutricion, sexo: 'hombre', edad: 43, altura: 178, peso: 90, actividad: 'moderada', objetivo: 'perder' };
       // Google Health: peso bajando 92 → 90, actividad, sueño y pulso.
       e.medidas = [
@@ -674,6 +692,99 @@ async function hijo(escenario) {
 
     }
     if (escenario === 'ia') {
+      // --- Casos dorados del router + red simulada tipo MSW (2.68) ---
+      // Cada caso declara la vía esperada: 'ia' = exactamente 1 petición
+      // al servidor y su respuesta; 'local' = 0 peticiones y respuesta
+      // local segura. Así se caza el secuestro de la canela (2.68): el
+      // motor local respondió Press de banca y ni llegó petición a
+      // coach-ia (confirmado en los registros de Supabase).
+      const peticiones = [];
+      globalThis.fetch = async (url, opciones = {}) => {
+        const u = String(url);
+        if (!u.includes('/functions/v1/coach-ia')) {
+          throw new Error(`petición no declarada en pruebas: ${u}`);
+        }
+        peticiones.push({ url: u, metodo: opciones.method || 'GET',
+          cabeceras: opciones.headers || {}, cuerpo: opciones.body || '' });
+        return { ok: true, status: 200,
+          text: async () => JSON.stringify({ texto: 'Respuesta de la IA de prueba.' }) };
+      };
+      const dorados = [
+        // La pregunta exacta de Daniel y su familia: nunca un ejercicio.
+        ['Para que sirve la canela de ceylan a qué hora se toma porque es mala la de casia', 'ia', 'Press de banca'],
+        ['Sabes algo de la canela de ceylan y la canela casia', 'ia', 'Press de banca'],
+        ['¿Para qué sirve la creatina?', 'ia', null],
+        ['¿A qué hora tomo el magnesio?', 'ia', null],
+        ['¿Qué suplemento tomo para dormir mejor?', 'ia', null],
+        ['¿Puedo cenar canela?', 'ia', null],
+        ['¿Cuánta proteína tiene la canela?', 'ia', null],
+        ['¿Cuánto tiempo tarda en hacer efecto la creatina?', 'ia', null],
+        ['¿Qué pasos sigo para hacer pan casero?', 'ia', null],
+        ['Me duele la rodilla, ¿qué tomo?', 'ia', null],
+        ['¿Cuál es la capital de Francia?', 'ia', null],
+        // Local seguro: datos de Daniel o tema de la app, sin llamar a la IA.
+        ['¿Cómo se hace el press de banca?', 'local', null],
+        ['¿Para qué sirve el press de banca?', 'local', null],
+        ['¿Qué músculos puedo entrenar hoy?', 'local', null],
+        ['¿Cómo conecto Google Health?', 'local', null],
+        ['¿Cuánta proteína me falta hoy?', 'local', null],
+        ['¿Cómo he dormido?', 'local', null],
+      ];
+      // Frases generadas (semilla fija por construcción): alimentos y
+      // suplementos × patrones que antes disparaban temas locales.
+      for (const x of ['la canela', 'el jengibre', 'la cúrcuma', 'el magnesio', 'la creatina', 'el kéfir']) {
+        dorados.push([`¿Para qué sirve ${x}?`, 'ia', 'Press de banca']);
+        dorados.push([`¿A qué hora se toma ${x}?`, 'ia', null]);
+      }
+      for (const [q, via, prohibido] of dorados) {
+        P.ui.coachChat = []; P.ui.coachPensando = false;
+        const antes = peticiones.length;
+        const t0 = Date.now();
+        try {
+          await Promise.race([P.coachEnviar(q),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('se quedó «pensando» >15 s')), 15000))]);
+          const hechas = peticiones.length - antes;
+          const texto = P.ui.coachChat.filter(m => m.rol === 'coach')
+            .map(m => m.texto || textoVisibleDe(m.html || '')).join(' ');
+          const problemas = [];
+          if (via === 'ia' && hechas !== 1) problemas.push(`debía llegar 1 petición a la IA y llegaron ${hechas} (secuestrada en local)`);
+          if (via === 'ia' && !/Respuesta de la IA de prueba/.test(texto)) problemas.push('no se mostró la respuesta de la IA');
+          if (via === 'local' && hechas !== 0) problemas.push(`respuesta local segura pero llamó a la IA ${hechas} vez/veces`);
+          if (prohibido && texto.includes(prohibido)) problemas.push(`responde «${prohibido}» a una pregunta que no es de ese ejercicio`);
+          if (P.ui.coachPensando) problemas.push('sigue «pensando»');
+          salida.dorados.push({ q, via, ok: !problemas.length, ms: Date.now() - t0, problemas, peticiones: hechas });
+        } catch (err) {
+          salida.dorados.push({ q, via, ok: false, ms: Date.now() - t0, problemas: [err.message] });
+        }
+      }
+      // Contrato cliente→servidor de la última petición registrada.
+      const ult = peticiones[peticiones.length - 1] || {};
+      let cuerpo = {};
+      try { cuerpo = JSON.parse(ult.cuerpo || '{}'); } catch { /* se marca abajo */ }
+      salida.contrato = {
+        metodo: ult.metodo, ruta: /\/functions\/v1\/coach-ia$/.test(ult.url || ''),
+        autorizacion: /^Bearer /.test(ult.cabeceras?.Authorization || ult.cabeceras?.authorization || ''),
+        apikey: Boolean(ult.cabeceras?.apikey || ult.cabeceras?.Apikey),
+        mensajes: Array.isArray(cuerpo.mensajes) && cuerpo.mensajes.length > 0
+          && cuerpo.mensajes.every(m => ['user', 'assistant'].includes(m.rol) && typeof m.texto === 'string'),
+        maxMensajes: Array.isArray(cuerpo.mensajes) ? cuerpo.mensajes.length : 0,
+        contexto: typeof cuerpo.contexto === 'string',
+      };
+      // --- Historial limpio: secuencia e instantánea semántica (2.68) ---
+      P.ui.coachChat = [];
+      for (let i = 1; i <= 20; i++) {
+        P.ui.coachChat.push({ rol: 'usuario', texto: `Pregunta antigua número ${i}` });
+        P.ui.coachChat.push({ rol: 'coach', texto: `Respuesta antigua número ${i} con bastante texto para ocupar sitio en la hoja del coach.` });
+      }
+      const htmlHoja = P.coachHojaHTML();
+      const visible = textoVisibleDe(htmlHoja.replace(/<details[\s\S]*?<\/details>/g, ' '));
+      salida.historial = {
+        plegado: /Conversación anterior \(38 mensajes\)/.test(htmlHoja),
+        ultimoVisible: visible.includes('Pregunta antigua número 20'),
+        primeroOculto: !visible.includes('Pregunta antigua número 1 '),
+        nuevaConversacion: htmlHoja.includes('Nueva conversación'),
+        caracteresVisibles: visible.length,
+      };
       // --- IA simulada: éxito, error, espera agotada, sin red, sin sesión ---
       const llm = await import(new URL('./llm.js', `file://${join(RAIZ, 'js')}/`).href);
       const casosIA = [
@@ -993,6 +1104,35 @@ async function principal() {
         return `«${String(c.detalle).slice(0, 90)}» en ${c.ms} ms`;
       });
     }
+    grupo('Coach · casos dorados y contrato (2.68)');
+    await prueba('ninguna pregunta general queda secuestrada por lo local', () => {
+      const malas = (hijoIA?.dorados || []).filter(d => !d.ok);
+      afirmar(hijoIA?.dorados?.length, 'sin casos dorados del router');
+      afirmarSin(malas.map(d => `«${d.q}» (${d.via}): ${(d.problemas || []).join('; ')}`),
+        'falsos positivos del router local');
+      const ia = hijoIA.dorados.filter(d => d.via === 'ia').length;
+      const local = hijoIA.dorados.filter(d => d.via === 'local').length;
+      return `${hijoIA.dorados.length} casos dorados: ${ia} llegan a la IA (1 petición), ${local} responden en local seguro (0 peticiones), 0 falsos positivos`;
+    });
+    await prueba('historial del coach limpio: último intercambio y resto plegado', () => {
+      const h = hijoIA?.historial;
+      afirmar(h, 'sin instantánea de la hoja del coach');
+      afirmar(h.plegado, 'la conversación anterior no queda plegada con su conteo');
+      afirmar(h.ultimoVisible && h.primeroOculto, 'se ven preguntas antiguas fuera del plegado');
+      afirmar(h.nuevaConversacion, 'sin «Nueva conversación» a un toque en la hoja');
+      afirmar(h.caracteresVisibles < 1200,
+        `presupuesto de hoja superado: ${h.caracteresVisibles} caracteres visibles tras 20 intercambios`);
+      return `tras 20 intercambios: ${h.caracteresVisibles} caracteres visibles, resto plegado`;
+    });
+    await prueba('contrato cliente↔coach-ia: forma de la petición', () => {
+      const c = hijoIA?.contrato;
+      afirmar(c, 'sin petición registrada a coach-ia');
+      afirmar(c.metodo === 'POST' && c.ruta, 'la petición no va por POST a /functions/v1/coach-ia');
+      afirmar(c.autorizacion && c.apikey, 'faltan cabeceras de autorización o apikey');
+      afirmar(c.mensajes && c.contexto, 'cuerpo sin mensajes {rol,texto} o sin contexto');
+      afirmar(c.maxMensajes <= 12, `se envían ${c.maxMensajes} mensajes a la IA; el contexto debe ser el reciente`);
+      return 'POST con autorización, mensajes recientes y contexto, como espera la función';
+    });
     await prueba('IA sin sesión: aviso claro, no cuelgue', () => {
       const llm = leer('js/llm.js');
       afirmar(/haySesionNube\(\)/.test(llm) && /no está disponible ahora/.test(llm),
@@ -1059,7 +1199,10 @@ async function principal() {
   console.log('teclado abierto, micrófono y su permiso, temporizador sobre la serie,');
   console.log('temas renderizados, PWA instalada y la IA real con la sesión de Daniel.');
   if (fallan.length) {
-    console.log(`\n${fallan.length} fallo(s): en el móvil se vería lo que dice cada ✗.`);
+    const porGrupo = {};
+    for (const r of fallan) porGrupo[r.grupo] = (porGrupo[r.grupo] || 0) + 1;
+    console.log(`\nFallos por causa: ${Object.entries(porGrupo).map(([g, n]) => `${g}: ${n}`).join(' · ')}`);
+    console.log(`${fallan.length} fallo(s): en el móvil se vería lo que dice cada ✗.`);
     process.exit(1);
   }
   console.log('\nTodo pasa. En el móvil queda la comprobación con el dedo y la IA real.');

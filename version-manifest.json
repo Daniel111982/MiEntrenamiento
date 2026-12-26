@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.67",
-  "swVersion": "dantal-v10.45",
+  "appVersion": "2.68",
+  "swVersion": "dantal-v10.46",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.68",
+      "swVersion": "dantal-v10.46",
+      "date": "2026-12-26",
+      "type": "fix",
+      "title": "Tu coach ya no responde otra cosa: lo general va a la IA",
+      "changes": [
+        "Preguntaste por la canela de Ceilán y tu coach respondió cómo hacer press de banca, sin llegar a llamar a la IA. Ya no: lo que no es claramente de tu entrenamiento, tu comida o la app va a la IA, y si no está disponible te dice que no lo sabe en vez de responder otra cosa.",
+        "La conversación de tu coach se ve limpia: solo el último intercambio a la vista, lo anterior plegado en «Conversación anterior» y «Nueva conversación» a un toque también en la hoja.",
+        "La herramienta de pruebas aprende de las conocidas: casos dorados que comprueban que cada pregunta va por su vía, red simulada que cuenta las peticiones a la IA, contrato con el servidor y presupuestos de pantalla limpia."
+      ]
+    },
     {
       "version": "2.67",
       "swVersion": "dantal-v10.45",

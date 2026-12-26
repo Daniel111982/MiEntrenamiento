@@ -597,7 +597,9 @@ export function preguntasSugeridas(ctx) {
   q.push('¿Qué como hoy? ¿Cuánta proteína me falta?');
   q.push('¿Estoy progresando?');
   q.push('¿Cuánto debo descansar?');
-  q.push('¿Cómo se hace este ejercicio?');
+  // 2.68: «este ejercicio» solo si hay uno en contexto; sin él, la
+  // pregunta caía al primer ejercicio del plan (Press de banca).
+  if (ctx.enCurso || ctx.ejercicioActual) q.push('¿Cómo se hace este ejercicio?');
   q.push('¿Cómo importo mis datos de salud?');
   return q.slice(0, 6);
 }
@@ -942,6 +944,15 @@ function itemActual(ctx) {
     if (ej) return { id: ej.id, series: [] };
   }
   return ctx.planSesiones?.flatMap(s => s.ejercicios || [])[0] || null;
+}
+
+// 2.68: ejercicio «actual» de verdad (sesión en curso o ficha en
+// contexto), sin caer al primero del plan. Caer al plan hizo que
+// «¿Para qué sirve la canela…?» respondiera la técnica del Press de
+// banca: «para que sirve» disparaba técnica y el «actual» era el plan.
+function itemActualSeguro(ctx) {
+  if (!ctx.enCurso && !ctx.ejercicioActual && !ctx.sesionEnCurso?.ejercicioActual) return null;
+  return itemActual(ctx);
 }
 
 // Ejercicio nombrado en la pregunta («sentadilla búlgara», «press de
@@ -1384,6 +1395,9 @@ function responderLocal(pregunta, ctx) {
   }
 
   // --- Técnica / cuánto peso de un ejercicio nombrado ---
+  // 2.68: «para que sirve» solo es técnica si nombra un ejercicio.
+  // Sin ejercicio nombrado es una pregunta general (un alimento, un
+  // suplemento…) y debe ir a la IA, no a la técnica del plan.
   const esTecnica = re(/\b(como se hace|como hago|como se ejecuta|tecnica|postura|forma correcta|bien hecho|para que sirve|que musculos trabaja|que trabaja)\b/);
   if (nombrado && esTecnica) {
     const tecnica = respuestaTecnica(nombrado.ej, nombrado.familia);
@@ -1399,7 +1413,7 @@ function responderLocal(pregunta, ctx) {
   }
 
   // --- Sueño: con datos si los hay (Google Health o a mano) ---
-  if (re(/\b(sueno|dormido|dormi|dormir|descanso nocturno|horas de sueno)\b/)) {
+  if (re(/\b(como he dormido|cuanto he dormido|cuanto dormi|mi sueno|horas de sueno|dormi anoche|sueno de anoche|que tal he dormido)\b/)) {
     const act = ctx.actividad || {};
     const fmtSueno = min => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
     if (act.suenoUltimo) {
@@ -1423,7 +1437,7 @@ function responderLocal(pregunta, ctx) {
   }
 
   // --- Pasos / actividad diaria con datos ---
-  if (tiene('pasos') && !tiene('importar', 'traer', 'donde', 'sincronizar', 'hoja')) {
+  if (re(/\b(cuantos pasos|pasos de hoy|pasos llevo|llevo.*pasos|mi actividad de hoy)\b/) && !tiene('importar', 'traer', 'donde', 'sincronizar', 'hoja')) {
     const act = ctx.actividad || {};
     const enlaces = [
       { ruta: 'seguimiento/pasos', texto: 'Actividad diaria' },
@@ -1473,7 +1487,7 @@ function responderLocal(pregunta, ctx) {
   }
 
   // --- Ritmo de running / empezar a correr ---
-  if ((tiene('ritmo') && !tiene('donde', 'calculadora')) || re(/\bempiez\w* a (correr|hacer running)\b/) || re(/\bempezar (a correr|con el running)\b/)) {
+  if (re(/\b(a que ritmo|mi ritmo|ritmo de carrera|ritmo corriendo|ritmo en running)\b/) || re(/\bempiez\w* a (correr|hacer running)\b/) || re(/\bempezar (a correr|con el running)\b/)) {
     let integral = null;
     try { integral = ctx.integral || null; } catch { integral = null; }
     const r = integral?.carrera?.resumen || null;
@@ -1492,7 +1506,7 @@ function responderLocal(pregunta, ctx) {
   }
 
   // --- Suplementos con datos (sin recomendar ninguno) ---
-  if (tiene('suplemento') && re(/\b(que|cuanto|cuantos|resumen|componentes|tomo|tomas|registrado|ultimo mes)\b/)
+  if (re(/\b(mis suplementos|resumen de suplementos|que suplementos (tomo|he tomado)|componentes tiene el suplemento|suplementos del ultimo mes|suplementos registrados)\b/)
     && !tiene('donde', 'registro los', 'registrar', 'apuntar', 'catalogo')) {
     let integral = null;
     try { integral = ctx.integral || null; } catch { integral = null; }
@@ -1513,7 +1527,7 @@ function responderLocal(pregunta, ctx) {
   }
 
   // --- Agua con datos ---
-  if (tiene('agua') && re(/\b(cuanta|cuanto|bebido|bebi|vasos|hoy)\b/) && !tiene('donde', 'apunto', 'apuntar', 'registrar')) {
+  if (re(/\b(cuanta agua he bebido|agua he bebido hoy|vasos de agua (llevo|he bebido)|mi agua de hoy)\b/) && !tiene('donde', 'apunto', 'apuntar', 'registrar')) {
     const vasos = ctx.consumoHoy?.vasos || ctx.nutricionDetalle?.real?.hoy?.vasos || 0;
     const metaMl = ctx.nutricion?.aguaMl || ctx.nutricionDetalle?.estimacion?.metas?.aguaMl || 0;
     return conEnlaces({
@@ -1527,8 +1541,8 @@ function responderLocal(pregunta, ctx) {
   const nutriDia = tiene('analiza mi dia', 'mi dia de hoy', 'que he comido', 'comido hoy', 'resumen de hoy', 'como voy hoy');
   const nutriSemana = tiene('analiza mi ultima semana', 'mi ultima semana', 'balance semanal', 'resumen semanal', 'semana de comidas', 'semana nutricional', 'como he comido esta semana');
   const nutriMes = tiene('mes pasado', 'ultimo mes', '30 dias', 'comparacion mensual', 'respecto al mes');
-  const nutriCena = re(/\bcen(o|as|a|amos|an|ar|ando|e|es|en)\b/) || tiene('para cenar', 'comer para completar', 'comida para completar');
-  const nutriProt = tiene('proteina', 'proteinas');
+  const nutriCena = re(/\b(que ceno|que puedo cenar|ideas para cenar|que cenar hoy|para cenar hoy)\b/) || tiene('comer para completar', 'comida para completar');
+  const nutriProt = re(/\b(proteina me falta|cuanta proteina (llevo|he comido|me falta)|mi proteina de hoy|proteina de hoy)\b/);
   const nutriPlan = tiene('completar mi plan', 'completo mi plan', 'propuestas para mi plan', 'opciones para mi plan', 'mi plan del', 'plan de comidas');
   if (nutriPlan || nutriDia || nutriSemana || nutriMes || nutriCena || nutriProt) {
     const tipo = nutriPlan ? 'plan'
@@ -1536,7 +1550,12 @@ function responderLocal(pregunta, ctx) {
       : nutriSemana ? 'semana'
         : nutriMes ? 'mes'
           : nutriCena ? 'cena' : 'proteinas';
-    return responderNutricion(pregunta, ctx, tipo);
+    // 2.68: nutrición concreta con tus datos es local segura (con
+    // enlaces): no necesita IA ni debe esperar a ella. La libre, no.
+    return conEnlaces(responderNutricion(pregunta, ctx, tipo), [
+      { ruta: 'nutricion', texto: 'Nutre · Diario' },
+      { ruta: 'nutricion/objetivos', texto: 'Objetivos' },
+    ]);
   }
 
   // --- Tema de la app: respuesta local con enlaces a rutas reales ---
@@ -1560,19 +1579,17 @@ function responderLocal(pregunta, ctx) {
     return { titulo: 'Cuánto peso poner', html: '<p>Empieza el primer ejercicio con un peso que te deje 2-3 repeticiones en reserva (RIR 2-3). A partir de ahí, si completas el tope del rango con margen, sube; si no llegas al mínimo, baja un 5 %. La app te sugiere la carga en cada serie.</p>' };
   }
 
-  // --- Técnica del ejercicio actual ---
-  if (esTecnica) {
-    const item = itemActual(ctx);
+  // --- Técnica del ejercicio actual: solo con contexto real y
+  // refiriéndose a él («este ejercicio»). Sin eso, no se secuestra la
+  // pregunta: sigue hacia la IA o el «no lo sé» honesto.
+  if (esTecnica && re(/\b(este|ese) ejercicio\b/)) {
+    const item = itemActualSeguro(ctx);
     const ej = item ? porId[item.id] : null;
     if (ej) return respuestaTecnica(ej);
-    return conEnlaces({
-      titulo: 'Técnica de un ejercicio',
-      html: '<p>Dime el nombre del ejercicio («¿Cómo se hace la sentadilla búlgara?») o entra en Entrena → Ejercicios: cada ficha lleva su animación anatómica, pasos y errores comunes.</p>',
-    }, [{ ruta: 'ejercicios', texto: 'Entrena · Ejercicios' }]);
   }
 
   // --- Orden ---
-  if (tiene('orden', 'por que este orden', 'primero', 'piramide', 'ascendente')) {
+  if (re(/\b(por que este orden|orden de los ejercicios|orden de la sesion|piramide ascendente)\b/)) {
     return {
       titulo: 'Por qué este orden',
       html: `<p>Lo más exigente va primero. Los <b>compuestos</b> (sentadilla, press, remo…) mueven más músculo y peso, así que se hacen cuando el sistema nervioso está fresco: así haces más repeticiones y con mejor técnica.</p>
@@ -1583,7 +1600,7 @@ function responderLocal(pregunta, ctx) {
   }
 
   // --- Descanso entre series ---
-  if (re(/\b(descanso|descansar|descansando)\b/) || tiene('cuanto espero', 'pausa entre')) {
+  if (re(/\b(cuanto (debo )?descansar|descanso entre series|cuanto espero entre|pausa entre series)\b/)) {
     const d = ctx.enCurso ? (ctx.enCurso.ejercicios.find(e => e.series.some(r => !r.hecho))?.descanso ?? null) : null;
     return {
       titulo: 'Cuánto descansar',
@@ -1597,7 +1614,7 @@ function responderLocal(pregunta, ctx) {
   }
 
   // --- Series / volumen ---
-  if (tiene('cuantas series', 'volumen', 'cuanto entrenar', 'suficiente')) {
+  if (re(/\b(cuantas series|volumen de entrenamiento|cuanto entrenar|series son suficientes|series por musculo)\b/)) {
     const vol = ctx.volumenMuscular || {};
     const top = Object.entries(vol).sort((a, b) => b[1] - a[1]).filter(([, v]) => v > 0).slice(0, 4);
     return {
@@ -1609,7 +1626,7 @@ function responderLocal(pregunta, ctx) {
   }
 
   // --- Fallo / RIR ---
-  if (tiene('fallo', 'rir', 'hasta el fallo', 'apretar', 'intensidad')) {
+  if (re(/\b(hasta el fallo|que es el rir|repeticiones en reserva|entrenar al fallo)\b/)) {
     return {
       titulo: '¿Hasta el fallo?',
       html: `<p>No hace falta llegar siempre al fallo. Lo eficaz es <b>quedarte cerca</b>, medido en repeticiones en reserva (RIR).</p>
@@ -1623,7 +1640,7 @@ function responderLocal(pregunta, ctx) {
   }
 
   // --- Progreso / estancamiento ---
-  if (re(/\b(progres\w*|mejorando|evolucion|como voy|avanzando|estanc\w*|atascado|no subo)\b/)) {
+  if (re(/\b(estoy progresando|mi progreso|como voy entrenando|estancado en|no subo de peso en)\b/)) {
     const parados = ctx.estancamiento || [];
     return {
       titulo: '¿Estoy progresando?',
@@ -1638,7 +1655,7 @@ function responderLocal(pregunta, ctx) {
   }
 
   // --- Recuperación / dolor ---
-  if (tiene('recuper', 'cansado', 'descansar hoy', 'agujetas', 'dolor', 'lesion')) {
+  if (re(/\b(recuperacion muscular|estoy cansado para entrenar|descansar hoy|agujetas|dolor al entrenar|me duele al entrenar|lesion entrenando)\b/)) {
     if (tiene('dolor', 'lesion') && !tiene('sin lesionar', 'evitar lesionar', 'no lesionarme')) return {
       titulo: 'Sobre el dolor o una molestia',
       html: `<p>Si notas dolor articular, pinchazos o una molestia que no es simple agujetas, <b>para ese ejercicio</b> y no entrenes a través del dolor.</p>
@@ -1656,7 +1673,7 @@ function responderLocal(pregunta, ctx) {
   }
 
   // --- Nutrición (metas estimadas VS ingesta real) ---
-  if (tiene('comer', 'agua', 'hidrat', 'he comido', 'que como')) {
+  if (re(/\b(que como hoy|que debo comer|cuanto debo comer|que he comido hoy)\b/)) {
     const n = ctx.nutricion || {};
     const c = ctx.consumoHoy || {};
     const faltaKcal = n.kcal && c.kcal ? Math.round(n.kcal - c.kcal) : null;
@@ -1672,7 +1689,7 @@ function responderLocal(pregunta, ctx) {
   }
 
   // --- Descarga / ciclo ---
-  if (tiene('descarga', 'deload', 'ciclo', 'fase', 'semana')) {
+  if (re(/\b(semana de descarga|mi ciclo|que fase (estoy|toca)|en que semana del ciclo)\b/)) {
     return {
       titulo: 'Tu ciclo',
       html: `<p>Estás en la <b>semana ${ctx.semana}</b> del ciclo de ${SEMANAS_CICLO}, fase de <b>${ctx.fase.nombre}</b>${ctx.fase.descarga ? ' y es semana de <b>descarga</b>' : ''}.</p>
@@ -1681,7 +1698,7 @@ function responderLocal(pregunta, ctx) {
   }
 
   // --- Adherencia / tiempo ---
-  if (tiene('tiempo', 'no tengo tiempo', 'acortar', 'duracion', 'cuanto dura')) {
+  if (re(/\b(no tengo tiempo para entrenar|acortar la sesion|cuanto dura mi sesion|sesion mas corta)\b/)) {
     return {
       titulo: 'Si vas justo de tiempo',
       html: `<p>Tus sesiones están pensadas para ~${ctx.perfil.duracion || 60} min. Si un día vas justo:</p>
