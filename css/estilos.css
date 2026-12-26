@@ -1119,7 +1119,9 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .coach-fab:active { transform: scale(.94); }
 
 /* Chat */
-.coach-chat { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow-y: auto; padding: 4px 2px 8px; margin-bottom: 10px; }
+/* 2.70: zona de lectura amplia también en las pantallas del coach y
+   nutricional (antes 46vh: respuesta larga cortada en zona pequeña). */
+.coach-chat { position: relative; display: flex; flex-direction: column; gap: 8px; max-height: 62vh; max-height: 62dvh; overflow-y: auto; overscroll-behavior: contain; padding: 4px 2px 8px; margin-bottom: 10px; }
 .chat-b { max-width: 88%; padding: 10px 12px; border-radius: 16px; font-size: .92rem; line-height: 1.4; }
 .chat-b p { margin: 0 0 6px; } .chat-b p:last-child { margin-bottom: 0; }
 .chat-b.usuario { align-self: flex-end; background: color-mix(in srgb, var(--acento2) 22%, var(--tarjeta)); border: 1px solid color-mix(in srgb, var(--acento2) 40%, var(--borde));
@@ -1138,7 +1140,8 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .coach-entrada input { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--borde); background: var(--tarjeta); color: var(--texto); font: inherit; }
 .coach-entrada .btn { flex: none; width: 52px; padding: 0; font-size: 1.1rem; }
 .coach-entrada .coach-micro { width: 52px; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; }
-.coach-dictado-aviso { margin: -4px 0 10px; font-size: .82rem; }
+.coach-dictado-aviso { margin: 6px 0 0; font-size: .82rem; }
+.coach-dictado-aviso[hidden] { display: none; }
 .coach-registro-botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .coach-registro-botones .btn { min-height: 48px; }
 .coach-chips { margin-bottom: 16px; }
@@ -1165,7 +1168,7 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .coach-nutri-datos span { flex: 1 1 auto; min-width: 0; padding: 7px 9px; border-radius: var(--radio-s);
   background: color-mix(in srgb, var(--acento) 8%, var(--tarjeta)); border: 1px solid var(--borde);
   font-size: .78rem; font-weight: 700; text-align: center; }
-.coach-nutri-chat { max-height: 52vh; min-height: 180px; }
+.coach-nutri-chat { max-height: 60vh; max-height: 60dvh; min-height: 180px; }
 .coach-nutri-chat .chat-b { max-width: 94%; }
 .coach-nutri-chat .chat-b.coach { background: color-mix(in srgb, var(--acento) 5%, var(--tarjeta)); }
 .coach-nutri-avisos { margin: 14px 0 10px; border: 1px solid var(--borde); border-radius: var(--radio-s);
@@ -1176,7 +1179,7 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .coach-nutri-avisos[open] summary::before { content: '▾ '; }
 .coach-nutri-avisos .insight { margin-top: 10px; }
 @media (max-width: 520px) {
-  .coach-nutri-chat { max-height: 46vh; }
+  .coach-nutri-chat { max-height: 58vh; max-height: 58dvh; }
   .coach-nutri-datos span { flex: 1 1 100%; }
   .coach-nutri-chat .chat-b { max-width: 100%; }
 }
@@ -1814,14 +1817,32 @@ button.enlace { display: inline-flex; align-items: center; min-height: 44px; }
 .coach-fijo-ic { font-size: 1.15rem; line-height: 1; flex: none; }
 .coach-fijo-txt { flex: 1; text-align: center; font-weight: 800; }
 
-/* Hoja del coach sobre la pantalla actual: mismo diálogo modal de siempre,
-   chat con su propio scroll y entrada siempre a la vista. */
+/* Hoja del coach sobre la pantalla actual: mismo diálogo modal de siempre.
+   2.70 (capturas de Daniel): antes la respuesta larga vivía en una zona
+   de 42dvh con su propio desplazamiento dentro de un diálogo que también
+   se desplazaba, y debajo robaban sitio el campo, la ayuda del dictado
+   en dos líneas y «Nueva conversación». Ahora la hoja aprovecha casi
+   toda la altura visible, hay UN solo desplazamiento (la conversación,
+   que se queda con todo el espacio libre) y el campo con micrófono y
+   enviar queda fijo abajo de la hoja, sobre el teclado. */
 .coach-hoja-nota { margin: -6px 0 10px; font-size: .86rem; }
-.coach-hoja-chat { max-height: 42vh; max-height: 42dvh; min-height: 120px; }
-/* 2.67: campo, micrófono y enviar siempre visibles en la hoja. */
-dialog .coach-entrada { position: sticky; bottom: -20px; background: var(--fondo2); padding: 8px 0 20px; margin-bottom: 0; }
+dialog.coach-hoja-dialog { width: min(560px, calc(100% - 16px));
+  height: calc(var(--coach-vv-h, 100dvh) - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height: calc(var(--coach-vv-h, 100dvh) - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin-top: calc(8px + env(safe-area-inset-top)); margin-bottom: auto;
+  overflow: hidden; }
+dialog.coach-hoja-dialog .modal-cont { height: 100%; box-sizing: border-box;
+  display: flex; flex-direction: column;
+  padding: 14px 16px calc(12px + env(safe-area-inset-bottom)); }
+dialog.coach-hoja-dialog .cerrar-x { position: absolute; top: 10px; right: 10px; float: none; margin: 0; }
+.coach-hoja-cab { flex: none; display: flex; align-items: center; gap: 8px; padding-right: 44px; }
+.coach-hoja-cab .registro-tit { flex: 1; min-width: 0; margin: 0; }
+.coach-hoja-cab .coach-nueva { flex: none; min-height: 44px; padding: 6px 10px; font-size: .86rem; white-space: nowrap; }
+.coach-hoja-chat { flex: 1 1 auto; min-height: 0; max-height: none; margin-bottom: 0; }
+dialog.coach-hoja-dialog .coach-entrada { flex: none; position: static; margin: 8px 0 0; padding: 0; background: none; }
+dialog.coach-hoja-dialog .coach-dictado-aviso { flex: none; }
 .coach-hoja-chat .chat-b { max-width: 94%; }
-.coach-hoja-chips { margin-bottom: 10px; }
+.coach-hoja-chips { flex: none; margin: 8px 0 0; }
 .coach-hoja-chips .chip { min-height: 44px; }
 /* 2.68: historial del coach plegado; solo el último intercambio a la vista */
 .coach-anterior { align-self: stretch; }

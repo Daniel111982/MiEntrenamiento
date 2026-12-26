@@ -45,7 +45,8 @@
 //     Function, incluidos errores; el servidor real se verifica tras
 //     desplegar mirando sus registros (ningún mock prueba eso).
 //   - Lighthouse: presupuestos (turnos y caracteres visibles en la hoja
-//     del coach, mensajes enviados a la IA) con límite que falla.
+//     del coach, mensajes enviados a la IA, y desde la 2.70 altura de
+//     lectura de la hoja en móvil tipo y con teclado simulado) que fallan.
 //   - Property-based: frases generadas con semilla fija (alimentos ×
 //     patrones) que nunca deben caer en un tema local equivocado.
 //
@@ -153,6 +154,92 @@ export function detectarFuncionRota(codigo, donde = '') {
     const definido = new RegExp(`(?:const|let|var|function)\\s+${nombre}\\b`).test(codigo);
     if (usado && !definido) hallazgos.push(`${donde}: usa ${nombre} sin definirlo; la función se cae al responder`);
   }
+  return hallazgos;
+}
+
+
+// Hoja del coach que estrangula la lectura (capturas de Daniel,
+// 2026-12-26: respuesta larga cortada a media frase en una zona pequeña
+// con desplazamiento dentro de la burbuja, y con el teclado abierto la
+// respuesta quedaba en una franja). Presupuesto tipo Lighthouse
+// calculado desde el CSS real en un móvil tipo: la conversación debe
+// quedarse con la mayor parte de la altura, con UN solo desplazamiento
+// en la hoja, sin que la ayuda del dictado ni «Nueva conversación»
+// resten altura en el pie, y con el teclado abierto el campo debe
+// quedar sobre el teclado (visualViewport) con lectura útil.
+function reglaCss(css, selector) {
+  const escapado = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = [...css.matchAll(new RegExp(`(?:^|\\n)${escapado}\\s*\\{([^}]*)\\}`, 'g'))];
+  return m.length ? m[m.length - 1][1] : '';
+}
+const vhDe = decl => {
+  const m = decl.match(/max-height:\s*(\d+(?:\.\d+)?)(?:dvh|vh)/g);
+  return m ? Number(m[m.length - 1].match(/(\d+(?:\.\d+)?)/)[1]) : null;
+};
+export function presupuestoLecturaCoach(css, app, { ancho = 360, alto = 740, teclado = false } = {}) {
+  const visible = teclado ? Math.round(alto * 0.57) : alto;
+  const hoja = reglaCss(css, 'dialog.coach-hoja-dialog');
+  const chat = reglaCss(css, '.coach-hoja-chat');
+  const sigueTeclado = /visualViewport/.test(app) && /--coach-vv-h/.test(css) && /--coach-vv-h/.test(hoja);
+  // Alto de la hoja: si sigue al área visible, casi todo lo visible;
+  // si no, el diálogo genérico (88dvh del alto de maquetación, que con
+  // el teclado abierto no es lo que se ve).
+  const altoHoja = sigueTeclado ? visible - 16 : Math.round(alto * ((vhDe(reglaCss(css, 'dialog')) ?? 88) / 100));
+  // Costes fijos estimados desde el diseño: cabecera 44, campo 48 +
+  // margen, rellenos de la hoja 26.
+  let pie = 44 + 56 + 26;
+  const hojaHTML = app.slice(app.indexOf('function coachHojaHTML'), app.indexOf('function abrirCoachHoja'));
+  const form = app.slice(app.indexOf('function formCoachHTML'), app.indexOf('let reconocimientoVoz'));
+  // Ayuda del dictado siempre visible: líneas según el ancho útil.
+  const avisoSiempre = /coach-dictado-aviso/.test(form) && !/hidden/.test(form.slice(form.indexOf('coach-dictado-aviso') - 120, form.indexOf('coach-dictado-aviso') + 90));
+  if (avisoSiempre) {
+    const texto = 'Al dictar, tu navegador pasa la voz a texto (en Chrome el audio va a Google; DanTal no lo guarda).';
+    const porLinea = Math.max(20, Math.floor((ancho - 40) / 7));
+    pie += Math.ceil(texto.length / porLinea) * 20 + 6;
+  }
+  // «Nueva conversación» en el pie (después del campo) resta 44.
+  const nuevaEnPie = hojaHTML.indexOf('coachLimpiar') > hojaHTML.indexOf('formCoachHTML');
+  if (nuevaEnPie) pie += 44;
+  const topeChat = vhDe(chat);
+  let lectura = altoHoja - pie;
+  if (topeChat !== null) lectura = Math.min(lectura, Math.round(alto * topeChat / 100));
+  if (/flex:\s*1/.test(chat) && /min-height:\s*0/.test(chat)) lectura = altoHoja - pie;
+  return { visible, altoHoja, pie, lectura, sigueTeclado, avisoSiempre, nuevaEnPie,
+    pctVisible: Math.round(lectura / visible * 100) };
+}
+export function detectarHojaCoachEstrangulada(css, app) {
+  const hallazgos = [];
+  const hoja = reglaCss(css, 'dialog.coach-hoja-dialog');
+  const chatHoja = reglaCss(css, '.coach-hoja-chat');
+  const chat = reglaCss(css, '.coach-chat');
+  const burbuja = reglaCss(css, '.chat-b');
+  // Un solo desplazamiento en la hoja: la conversación; el diálogo no.
+  const dialogDesplaza = /overflow-y:\s*auto/.test(reglaCss(css, 'dialog')) && !/overflow:\s*hidden/.test(hoja);
+  if (dialogDesplaza && /overflow-y:\s*auto/.test(chat))
+    hallazgos.push('hoja del coach con dos desplazamientos anidados (diálogo y conversación): se desliza dentro de la burbuja');
+  const tope = vhDe(chatHoja);
+  if (tope !== null && tope < 60)
+    hallazgos.push(`zona de conversación de la hoja con max-height ${tope}dvh: respuesta larga cortada en zona pequeña`);
+  if (/max-height/.test(burbuja))
+    hallazgos.push('la burbuja del coach tiene max-height: la respuesta se corta dentro de la burbuja');
+  for (const [nombre, alto, teclado, minPct, minPx] of [
+    ['móvil 360×740', 740, false, 65, 480],
+    ['móvil estrecho 320×640', 640, false, 65, 400],
+    ['teclado abierto (visible ~57 %)', 740, true, 55, 240],
+  ]) {
+    const p = presupuestoLecturaCoach(css, app, { ancho: alto === 640 ? 320 : 360, alto, teclado });
+    if (p.lectura < minPx || p.pctVisible < minPct)
+      hallazgos.push(`presupuesto de lectura en ${nombre}: ${p.lectura}px (${p.pctVisible} % de lo visible; mínimo ${minPx}px y ${minPct} %)`);
+    if (teclado && !p.sigueTeclado)
+      hallazgos.push('con el teclado abierto la hoja no sigue al área visible (visualViewport): el campo puede quedar bajo el teclado');
+  }
+  const p = presupuestoLecturaCoach(css, app, {});
+  if (p.avisoSiempre) hallazgos.push('la ayuda del dictado está siempre visible en el pie y roba altura de lectura');
+  if (p.nuevaEnPie) hallazgos.push('«Nueva conversación» está en el pie, bajo el campo, restando altura de lectura');
+  // Pantallas del coach y nutricional: mismo criterio, zona amplia.
+  const topePantalla = vhDe(chat);
+  if (topePantalla !== null && topePantalla < 60)
+    hallazgos.push(`pantalla del coach con zona de ${topePantalla}dvh: respuesta larga cortada en zona pequeña`);
   return hallazgos;
 }
 
@@ -1024,6 +1111,56 @@ async function principal() {
     return 'instrucción corregida en cliente y servidor · canela respondida en local';
   });
 
+  await prueba('hoja del coach: la respuesta se lee entera, sin zona pequeña (2.70)', () => {
+    const css = leer('css/estilos.css');
+    const app = leer('js/app.js');
+    afirmarSin(detectarHojaCoachEstrangulada(css, app), 'hoja del coach que estrangula la lectura');
+    const sin = presupuestoLecturaCoach(css, app, { ancho: 360, alto: 740 });
+    const estrecho = presupuestoLecturaCoach(css, app, { ancho: 320, alto: 640 });
+    const teclado = presupuestoLecturaCoach(css, app, { ancho: 360, alto: 740, teclado: true });
+    return `lectura ${sin.lectura}px de 740 (${sin.pctVisible} %) · estrecho ${estrecho.lectura}px · con teclado ${teclado.lectura}px de ${teclado.visible} visibles, campo sobre el teclado`;
+  });
+  await prueba('al llegar la respuesta se lee desde su principio, no desde el final (2.70)', () => {
+    const app = leer('js/app.js');
+    const ini = app.indexOf('function desplazarCoachAlInicio');
+    afirmar(ini > 0, 'no hay desplazamiento al principio de la respuesta: se salta al final y queda cortada a media frase');
+    const fn = new Function(`${app.slice(ini, app.indexOf('\n}\n', ini) + 3)}; return desplazarCoachAlInicio;`)();
+    // DOM simulado: respuesta larga, tu pregunta a 800px del inicio.
+    const larga = { scrollHeight: 2000, clientHeight: 500, offsetTop: 100, scrollTop: 0,
+      querySelector: () => ({ offsetTop: 900 }) };
+    fn(larga);
+    afirmar(larga.scrollTop === 796, `respuesta larga: destino ${larga.scrollTop}, debía dejar tu pregunta arriba (796)`);
+    afirmar(larga.scrollTop < larga.scrollHeight - larga.clientHeight, 'respuesta larga: saltó al final');
+    const corta = { scrollHeight: 400, clientHeight: 500, offsetTop: 100, scrollTop: 50,
+      querySelector: () => ({ offsetTop: 120 }) };
+    fn(corta);
+    afirmar(corta.scrollTop === 0, 'respuesta corta: salto raro, debía quedarse arriba sin desplazar');
+    const bienvenida = { scrollHeight: 900, clientHeight: 500, offsetTop: 0, scrollTop: 0, querySelector: () => null };
+    fn(bienvenida);
+    afirmar(bienvenida.scrollTop === 400, 'sin marca de último intercambio debía ir al final');
+    // La marca va en tu última pregunta y el «pensando» dentro de la zona.
+    afirmar(app.includes("coach-ultimo-inicio"), 'coachChatHTML no marca tu última pregunta');
+    const hoja = app.slice(app.indexOf('function coachHojaHTML'), app.indexOf('function abrirCoachHoja'));
+    afirmar(hoja.indexOf('pensando') > hoja.indexOf('id="coachChat"') && hoja.indexOf('pensando') < hoja.indexOf('coach-hoja-chips') || hoja.includes('aria-label="Tu coach está pensando"'),
+      'el indicador de escribiendo no queda dentro de la zona de conversación');
+    afirmar(/coachLeerRespuesta/.test(app) && /\.blur\(\)/.test(app),
+      'tras enviar no se cierra el teclado para leer en la hoja');
+    return 'larga → tu pregunta arriba · corta sin salto · escribiendo visible · teclado se cierra al enviar';
+  });
+  await prueba('ayuda del dictado y «Nueva conversación» no roban lectura (2.70)', () => {
+    const app = leer('js/app.js');
+    const hoja = app.slice(app.indexOf('function coachHojaHTML'), app.indexOf('function abrirCoachHoja'));
+    afirmar(hoja.indexOf('coachLimpiar') < hoja.indexOf('id="coachChat"'),
+      '«Nueva conversación» no está arriba junto al título');
+    afirmar(!hoja.slice(hoja.indexOf('formCoachHTML')).includes('coachLimpiar'),
+      '«Nueva conversación» sigue en el pie bajo el campo');
+    afirmar(app.includes('En Chrome el audio va a Google; DanTal no lo guarda'),
+      'se perdió el aviso de privacidad del dictado');
+    afirmar(/coachDictadoAviso = true/.test(app) && /avisoEl\.hidden = false/.test(app),
+      'el aviso del dictado no aparece al usar el micrófono');
+    return 'nueva conversación arriba (44px) · aviso del dictado solo al dictar, sin perderlo';
+  });
+
   // ---------- 6. Catálogo ----------
   grupo('Catálogo de ejercicios');
   await prueba('228 ejercicios con la misma estructura (lint existente)', () => {
@@ -1068,6 +1205,30 @@ async function principal() {
     afirmar(detectarJerga('Running · Preguntar a tu coach · Snack de hoy', 'nutre').length === 0,
       'marca como jerga lo que Daniel decidió dejar');
     return 'fartlek salta; Running/coach/Snack no';
+  });
+
+  await prueba('caza la hoja del coach de las capturas: zona pequeña y pie que roba (2.70)', () => {
+    const cssAntes = [
+      'dialog { max-height: 88dvh; overflow-y: auto; }',
+      '.coach-chat { max-height: 46vh; overflow-y: auto; }',
+      '.chat-b { max-width: 88%; }',
+      '.coach-hoja-chat { max-height: 42dvh; min-height: 120px; }',
+    ].join('\n');
+    const appAntes = [
+      "function formCoachHTML(id) { const aviso = '<p class=\"tenue coach-dictado-aviso\">Al dictar…</p>'; return `<form id=\"${id}\"></form>${aviso}`; }",
+      "let reconocimientoVoz = null;",
+      "function coachHojaHTML() { return `<div class=\"coach-chat coach-hoja-chat\" id=\"coachChat\"></div>${formCoachHTML('formCoachHoja')}<button data-a=\"coachLimpiar\">Nueva conversación</button>`; }",
+      "function abrirCoachHoja() { const chat = $('#coachChat'); chat.scrollTop = chat.scrollHeight; }",
+    ].join('\n');
+    const hallazgos = detectarHojaCoachEstrangulada(cssAntes, appAntes);
+    afirmar(hallazgos.length >= 5, `el detector solo caza ${hallazgos.length} de los fallos de las capturas: ${hallazgos.join(' | ')}`);
+    const p = presupuestoLecturaCoach(cssAntes, appAntes, { ancho: 360, alto: 740 });
+    afirmar(p.lectura <= 320, `presupuesto de antes ${p.lectura}px: debía salir la zona pequeña de las capturas`);
+    // Y el salto al final de antes dejaba el principio fuera de la vista.
+    const chat = { scrollHeight: 2000, clientHeight: 311 };
+    const destinoAntes = chat.scrollHeight;
+    afirmar(destinoAntes - chat.clientHeight > 800, 'el destino de antes no reproduce el corte a media frase');
+    return `${hallazgos.length} fallos cazados en el diseño de antes · lectura de antes ${p.lectura}px de 740`;
   });
 
   // ---------- 1+2+3+5. Pantallas pintadas en hijos con límite duro ----------

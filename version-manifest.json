@@ -1,9 +1,22 @@
 {
-  "appVersion": "2.69",
-  "swVersion": "dantal-v10.47",
+  "appVersion": "2.70",
+  "swVersion": "dantal-v10.48",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.70",
+      "swVersion": "dantal-v10.48",
+      "date": "2026-12-26",
+      "type": "fix",
+      "title": "La respuesta de tu coach se lee entera, desde el principio",
+      "changes": [
+        "Dijiste que tu coach responde bien pero que cómo se ve la respuesta al darle al botón está mal: salía cortada a media frase en una zona pequeña y había que deslizar dentro de la burbuja. Ya no: la hoja de tu coach aprovecha casi toda la pantalla, la conversación se queda con todo el espacio libre y hay un solo desplazamiento, el de la conversación.",
+        "Al enviar, el teclado se cierra para leer y la respuesta se abre desde su principio, con tu pregunta arriba, no desde el final. El campo, el micrófono y el botón de enviar quedan fijos abajo, sobre el teclado cuando escribes.",
+        "«Nueva conversación» sube junto al título y la ayuda del dictado solo aparece al usar el micrófono, sin perder el aviso de que en Chrome el audio va a Google y DanTal no lo guarda. Lo mismo en la pantalla de tu coach y en el coach de nutrición: zona de lectura más amplia.",
+        "La herramienta de pruebas aprende a ver esto también: mide la altura de lectura en un móvil tipo y con el teclado simulado, y caza el diseño de tus capturas si volviera."
+      ]
+    },
     {
       "version": "2.69",
       "swVersion": "dantal-v10.47",

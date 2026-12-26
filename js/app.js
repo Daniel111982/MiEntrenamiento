@@ -89,7 +89,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.69'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.70'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1193,7 +1193,7 @@ function render() {
   if ($('#formTomaEscaneo')) gancho('escaneo', actualizarVistaTomaEscaneo);
   if ($('#calcCarRes')) gancho('calcCarrera', actualizarCalcCarrera);
   const chat = $('#coachChat');
-  if (chat) chat.scrollTop = chat.scrollHeight;
+  if (chat) desplazarCoachAlInicio(chat);
   if (tab === 'sesion') gancho('crono', actualizarCrono);
   if (r === 'carrera/entreno') gancho('cronoCarrera', actualizarCronoCarrera);
   document.body.classList.toggle('sin-ayudas', estado.ajustes.ayudas === false);
@@ -2699,12 +2699,13 @@ function hayDictadoVoz() {
 }
 function formCoachHTML(id, placeholder, aria) {
   const micro = hayDictadoVoz()
-    ? `<button type="button" class="btn sec coach-micro" data-a="coachDictar" data-f="${id}" aria-label="Dictar por voz" title="Dictar por voz">${ico('microfono')}</button>`
+    ? `<button type="button" class="btn sec coach-micro" data-a="coachDictar" data-f="${id}" aria-label="Dictar por voz. En Chrome el audio va a Google; DanTal no lo guarda" title="Dictar por voz">${ico('microfono')}</button>`
     : '';
-  // 2.67: una sola línea. El párrafo largo saturaba la hoja y se salía
-  // por abajo; el aviso de privacidad del dictado se queda, corto.
+  // 2.70: el aviso de privacidad del dictado no roba altura de lectura
+  // siempre: aparece al usar el micrófono (dictarAlCoach lo muestra y
+  // queda visible) y va en la etiqueta accesible del botón.
   const aviso = hayDictadoVoz()
-    ? '<p class="tenue coach-dictado-aviso">Al dictar, tu navegador pasa la voz a texto (en Chrome el audio va a Google; DanTal no lo guarda).</p>'
+    ? `<p class="tenue coach-dictado-aviso" ${ui.coachDictadoAviso ? '' : 'hidden'}>Al dictar, tu navegador pasa la voz a texto (en Chrome el audio va a Google; DanTal no lo guarda).</p>`
     : '';
   return `<form id="${id}" class="coach-entrada">
       <input type="text" name="q" value="${esc(ui.coachBorrador || '')}" placeholder="${esc(placeholder)}" autocomplete="off" enterkeyhint="send" aria-label="${esc(aria)}">
@@ -2723,7 +2724,11 @@ function dictarAlCoach(formId) {
   rec.lang = 'es-ES';
   rec.interimResults = false;
   rec.maxAlternatives = 1;
-  toast('Escuchando… di tu frase y revisa el texto antes de enviarlo.');
+  ui.coachDictadoAviso = true;
+  const avisoEl = document.querySelector(`#${formId}`)?.parentElement?.querySelector('.coach-dictado-aviso')
+    || document.querySelector('.coach-dictado-aviso');
+  if (avisoEl) avisoEl.hidden = false;
+  toast('Escuchando… En Chrome el audio va a Google; DanTal no lo guarda. Revisa el texto antes de enviarlo.');
   rec.onresult = ev => {
     const texto = ev.results?.[0]?.[0]?.transcript?.trim();
     if (texto) {
@@ -2745,26 +2750,62 @@ function coachHojaHTML() {
   // 2.67: sin nota repetida y chips solo para empezar la conversación;
   // con mensajes ya en curso no compiten con lo que se está hablando.
   const chips = ui.coachChat.length ? [] : chipsCoachDisponibles(ui.coachHoja?.chips || []).slice(0, 3);
-  return `<h2 class="registro-tit"><span aria-hidden="true">✦</span> Tu coach</h2>
+  // 2.70: «Nueva conversación» arriba, junto al título y compacta
+  // (44 px táctiles): en el pie robaba altura de lectura a la respuesta.
+  return `<div class="coach-hoja-cab"><h2 class="registro-tit"><span aria-hidden="true">✦</span> Tu coach</h2>
+    ${ui.coachChat.length ? '<button type="button" class="enlace coach-nueva" data-a="coachLimpiar">Nueva conversación</button>' : ''}</div>
     <div class="coach-chat coach-hoja-chat" id="coachChat" role="log" aria-live="polite" aria-label="Conversación con tu coach">
       ${coachChatHTML('<div class="chat-b coach"><p>¡Hola! Pregúntame por tu entrenamiento, tu comida o cómo funciona DanTal.</p></div>')}
       ${ui.coachPensando ? '<div class="chat-b coach pensando" aria-label="Tu coach está pensando"><span></span><span></span><span></span></div>' : ''}
     </div>
     ${chips.length ? `<div class="chips coach-chips coach-hoja-chips">${chips.map(q => `<button type="button" class="chip" data-a="coachPreg" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
-    ${formCoachHTML('formCoachHoja', 'Pregunta o dicta tu comida…', 'Escribe tu pregunta')}
-    ${ui.coachChat.length ? '<button type="button" class="enlace centro bloque coach-nueva" data-a="coachLimpiar">Nueva conversación</button>' : ''}`;
+    ${formCoachHTML('formCoachHoja', 'Pregunta o dicta tu comida…', 'Escribe tu pregunta')}`;
 }
 
 function abrirCoachHoja(sugerencia = '') {
   const ctx = coachContexto();
   const chips = [...new Set([sugerencia, ...preguntasSugeridas(ctx)].filter(Boolean))].slice(0, 3);
   ui.coachHoja = { chips };
-  modal(coachHojaHTML());
-  const chat = $('#coachChat');
-  if (chat) chat.scrollTop = chat.scrollHeight;
+  modal(coachHojaHTML(), { clase: 'coach-hoja-dialog' });
+  ajustarHojaCoachAlTeclado();
+  desplazarCoachAlInicio($('#coachChat'));
   // Sin abrir el teclado de golpe: el foco va al cierre y los chips quedan
   // a la vista; tocar el campo abre el teclado cuando Daniel quiera.
   $('#modal .cerrar-x')?.focus();
+}
+
+// 2.70: la hoja sigue al área visible real (visualViewport): con el
+// teclado abierto se encoge a lo que se ve y el campo queda justo sobre
+// el teclado; sin teclado aprovecha casi toda la pantalla. Sin
+// visualViewport manda el CSS (100dvh), como hasta ahora.
+function ajustarHojaCoachAlTeclado() {
+  const d = $('#modal');
+  const vv = window.visualViewport;
+  if (!d?.open || !d.classList.contains('coach-hoja-dialog') || !vv) return;
+  d.style.setProperty('--coach-vv-h', `${Math.round(vv.height)}px`);
+  d.style.transform = vv.offsetTop ? `translateY(${Math.round(vv.offsetTop)}px)` : '';
+}
+let hojaCoachEscuchaTeclado = false;
+function escucharTecladoHojaCoach() {
+  if (hojaCoachEscuchaTeclado || !window.visualViewport) return;
+  hojaCoachEscuchaTeclado = true;
+  window.visualViewport.addEventListener('resize', ajustarHojaCoachAlTeclado);
+  window.visualViewport.addEventListener('scroll', ajustarHojaCoachAlTeclado);
+}
+
+// 2.70: al llegar la respuesta se lee DESDE SU PRINCIPIO (tu pregunta y
+// el inicio de la respuesta), no desde el final: antes se saltaba al
+// fondo y una respuesta larga quedaba cortada a media frase. Si todo
+// cabe, no hay salto. La marca la pone coachChatHTML en tu última
+// pregunta; sin marca (bienvenida) se va al final, como siempre.
+function desplazarCoachAlInicio(chat) {
+  if (!chat) return;
+  const maximo = Math.max(0, chat.scrollHeight - chat.clientHeight);
+  if (!maximo) { chat.scrollTop = 0; return; }
+  const inicio = chat.querySelector?.('.coach-ultimo-inicio');
+  if (!inicio) { chat.scrollTop = maximo; return; }
+  const destino = inicio.offsetTop - chat.offsetTop - 4;
+  chat.scrollTop = Math.max(0, Math.min(maximo, destino));
 }
 
 // Repinta SOLO la hoja (la pantalla de debajo ni se re-renderiza): así el
@@ -2774,13 +2815,19 @@ function pintarCoachHoja() {
   const cont = d?.querySelector('.modal-cont');
   if (!ui.coachHoja || !d?.open || !cont) { render(); return; }
   const focoEnCampo = document.activeElement?.closest?.('#formCoachHoja');
+  // 2.70: tras enviar no se devuelve el foco al campo: el teclado se
+  // cierra y la hoja recupera toda su altura para leer la respuesta
+  // desde el principio. Tocar el campo vuelve a escribir cuando quiera.
+  const leerRespuesta = ui.coachLeerRespuesta;
   cont.innerHTML = `<button class="cerrar-x" data-a="cerrar" aria-label="Cerrar">✕</button>${coachHojaHTML()}`;
-  const chat = $('#coachChat');
-  if (chat) chat.scrollTop = chat.scrollHeight;
-  if (focoEnCampo) {
+  ajustarHojaCoachAlTeclado();
+  desplazarCoachAlInicio($('#coachChat'));
+  if (focoEnCampo && !leerRespuesta) {
     const campo = $('#formCoachHoja input[name=q]');
     campo?.focus();
     campo?.setSelectionRange(campo.value.length, campo.value.length);
+  } else if (leerRespuesta) {
+    document.activeElement?.blur?.();
   } else {
     $('#modal .cerrar-x')?.focus();
   }
@@ -2810,11 +2857,11 @@ function coachChatHTML(vacioHTML) {
   const plegado = anteriores.length
     ? `<details class="coach-anterior"><summary>Conversación anterior (${anteriores.length} ${anteriores.length === 1 ? 'mensaje' : 'mensajes'})</summary>${anteriores.map(burbujaChat).join('')}</details>`
     : '';
-  return plegado + ultimos.map(burbujaChat).join('');
+  return plegado + ultimos.map((m, i) => burbujaChat(m, i === 0 ? ' coach-ultimo-inicio' : '')).join('');
 }
 
-function burbujaChat(m) {
-  if (m.rol === 'usuario') return `<div class="chat-b usuario"><p>${esc(m.texto)}</p></div>`;
+function burbujaChat(m, extraClase = '') {
+  if (m.rol === 'usuario') return `<div class="chat-b usuario${extraClase}"><p>${esc(m.texto)}</p></div>`;
   let cuerpo;
   if (m.error) cuerpo = `<p class="chat-error">${ico('aviso')} ${esc(m.texto)}</p>`;
   else if (m.html) cuerpo = m.html;
@@ -2825,7 +2872,7 @@ function burbujaChat(m) {
   const etiqueta = m.local ? 'Respuesta local'
     : m.fuente === 'servidor' ? 'IA de DanTal'
       : m.fuente === 'clave' ? 'IA conectada' : '';
-  return `<div class="chat-b coach">${cuerpo}${enlacesHTML}${etiqueta ? `<span class="chat-fuente">${etiqueta}</span>` : ''}</div>`;
+  return `<div class="chat-b coach${extraClase}">${cuerpo}${enlacesHTML}${etiqueta ? `<span class="chat-fuente">${etiqueta}</span>` : ''}</div>`;
 }
 
 function mensajeBienvenidaCoach(ctx) {
@@ -2846,6 +2893,8 @@ async function coachEnviar(texto) {
   guardarBorradorCoach('');
   ui.coachChat.push({ rol: 'usuario', texto: q });
   ui.coachPensando = true;
+  ui.coachLeerRespuesta = true; // 2.70: teclado cerrado para leer (hoja)
+  ui.coachDictadoAviso = false; // la ayuda del dictado ya se vio; no roba lectura
   const pintar = () => { if (ui.coachHoja && $('#modal')?.open) pintarCoachHoja(); else render(); };
   pintar();
   // Fase J: recetas y alimentos completos para responder de nutrición;
@@ -2875,6 +2924,7 @@ async function coachEnviar(texto) {
     guardar();
     ui.coachPensando = false;
     pintar();
+    ui.coachLeerRespuesta = false;
   };
   const errorLocal = { rol: 'coach', error: true, texto: 'No he podido responder. Tu pregunta queda en el campo para reintentarla.' };
   // Fase H: si la respuesta sin conexión ya sabe la respuesta y trae enlaces a rutas
@@ -10112,9 +10162,12 @@ function moverPaso(d) {
 // Modal
 // =====================================================================
 let focoPrevioModal = null;
-function modal(html, { cerrar = true } = {}) {
+function modal(html, { cerrar = true, clase = '' } = {}) {
   const d = $('#modal');
   if (!d.open) focoPrevioModal = document.activeElement;
+  d.className = clase;
+  if (clase === 'coach-hoja-dialog') escucharTecladoHojaCoach();
+  else { d.style.removeProperty('--coach-vv-h'); d.style.transform = ''; }
   d.innerHTML = `<div class="modal-cont">${cerrar ? '<button class="cerrar-x" data-a="cerrar" aria-label="Cerrar">✕</button>' : ''}${html}</div>`;
   if (cerrar) delete d.dataset.fija; else d.dataset.fija = '1';
   if (!d.open) d.showModal();
@@ -10127,6 +10180,10 @@ $('#modal').addEventListener('close', () => {
   if (focoPrevioModal?.isConnected) focoPrevioModal.focus();
   focoPrevioModal = null;
   ui.coachHoja = null; // la hoja de tu entrenador en contexto se cierra con el diálogo
+  const d = $('#modal');
+  d.className = '';
+  d.style.removeProperty('--coach-vv-h');
+  d.style.transform = '';
 });
 const cerrarModal = () => $('#modal').open && $('#modal').close();
 
