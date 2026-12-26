@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.68",
-  "swVersion": "dantal-v10.46",
+  "appVersion": "2.69",
+  "swVersion": "dantal-v10.47",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.69",
+      "swVersion": "dantal-v10.47",
+      "date": "2026-12-26",
+      "type": "fix",
+      "title": "Tu coach responde la nutrición general: canela, creatina y mitos",
+      "changes": [
+        "Preguntaste para qué sirve la canela de Ceilán, a qué hora se toma y por qué la casia es mala, y tu coach dijo que no sabía responder. Ya responde: Ceilán frente a casia, la cumarina y su referencia de seguridad, con las comidas y sin hora mágica, y sin venderla como tratamiento.",
+        "Lo mismo con lo frecuente: creatina, cafeína, magnesio, omega 3, vitamina D, colágeno, jengibre, cúrcuma, huevos y colesterol, ayuno, proteína tras entrenar, hidratos por la noche, detox, agua, sal, edulcorantes, alcohol, fibra, kéfir, hierro, B12, quemagrasas, melatonina y más, con matices y sin consejo médico personal.",
+        "Y la IA ya no rechaza preguntas generales por no estar en tus datos: tus datos son para lo personal; lo general se responde con conocimiento general. Para que la IA del servidor lo aprenda hay que redesplegar su función al publicar."
+      ]
+    },
     {
       "version": "2.68",
       "swVersion": "dantal-v10.46",

@@ -204,7 +204,7 @@ export const CASOS = [
     claves: [
       'registrar la comida', 'apuntar la comida', 'anadir comida', 'registrar lo que como', 'apuntar lo que como',
       'diario de comidas', 'donde apunto la merienda', 'registrar un snack', 'apuntar el snack', 'no se como apuntar la comida', 'contar calorias', 'contar las calorias', 'contar macros',
-      'anotar lo que como', 'donde apunto lo que como', 'apuntar una comida', 'registrar una comida',
+      'anotar lo que como', 'donde apunto lo que como', 'apuntar una comida', 'registrar una comida', 'donde registro una comida', 'registro una comida',
     ],
     respuesta: 'En Nutre → Diario apuntas lo que comes y bebes por comida (desayuno, comida, snack y cena) y la app calcula calorías, proteína, hidratos y grasa. También puedes registrar con el Escáner de código de barras o con la Cámara mágica: foto al plato y te estima las calorías.',
   },
@@ -404,7 +404,7 @@ export const CASOS = [
     ],
     claves: [
       'registrar mi peso', 'registro mi peso', 'registrar el peso', 'registro el peso', 'apuntar mi peso', 'anotar mi peso', 'apuntar el peso',
-      'registrar medidas', 'apuntar medidas', 'donde me peso', 'fotos de progreso', 'meta corporal',
+      'registrar medidas', 'apuntar medidas', 'donde me peso', 'peso y medidas', 'veo mi peso', 'fotos de progreso', 'meta corporal',
     ],
     respuesta: 'En Evoluciona → Cuerpo → «Peso y medidas» apuntas tu peso y perímetros con su fecha; la tendencia se ve en «Evolución corporal». También puedes traerlos importando datos de salud, y guardar tus fotos en «Fotos de progreso».',
   },
@@ -578,7 +578,7 @@ export const CASOS = [
       { ruta: 'nutricion', texto: 'Nutre · Diario' },
     ],
     claves: [
-      'registrar comida hablando', 'comida por voz', 'dictar comida', 'hablar con el coach', 'microfono del coach',
+      'registrar comida hablando', 'registro una comida hablando', 'registrar una comida hablando', 'comida por voz', 'dictar comida', 'hablar con el coach', 'microfono del coach',
       'anadir comida hablando', 'registrar hablando', 'dictado por voz', 'anade al desayuno como',
     ],
     respuesta: 'Sí: dile o escríbele a tu coach una frase como «Añade al desayuno 20 g de nueces, un yogur natural y un kiwi». DanTal la interpreta en tu dispositivo contra su catálogo, te enseña la propuesta con calorías y macros y nada se guarda hasta que pulses «Añadir al desayuno»; si algo no está en el catálogo o es ambiguo, te lo dice y queda fuera. Con el botón del micrófono puedes dictarla: al pulsarlo, tu navegador convierte tu voz en texto (en Chrome el audio viaja a Google; DanTal no guarda el audio) y revisas el texto antes de enviarlo. También vale el micrófono de tu teclado.',

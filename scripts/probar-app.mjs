@@ -711,14 +711,15 @@ async function hijo(escenario) {
       };
       const dorados = [
         // La pregunta exacta de Daniel y su familia: nunca un ejercicio.
-        ['Para que sirve la canela de ceylan a qué hora se toma porque es mala la de casia', 'ia', 'Press de banca'],
-        ['Sabes algo de la canela de ceylan y la canela casia', 'ia', 'Press de banca'],
-        ['¿Para qué sirve la creatina?', 'ia', null],
-        ['¿A qué hora tomo el magnesio?', 'ia', null],
+        ['Para que sirve la canela de Ceilán, a qué hora se toma y por la casia es mala', 'local', 'Press de banca'],
+        ['Para que sirve la canela de ceylan a qué hora se toma porque es mala la de casia', 'local', 'Press de banca'],
+        ['Sabes algo de la canela de ceylan y la canela casia', 'local', 'Press de banca'],
+        ['¿Para qué sirve la creatina?', 'local', null],
+        ['¿A qué hora tomo el magnesio?', 'local', null],
         ['¿Qué suplemento tomo para dormir mejor?', 'ia', null],
-        ['¿Puedo cenar canela?', 'ia', null],
+        ['¿Puedo cenar canela?', 'local', null],
         ['¿Cuánta proteína tiene la canela?', 'ia', null],
-        ['¿Cuánto tiempo tarda en hacer efecto la creatina?', 'ia', null],
+        ['¿Cuánto tiempo tarda en hacer efecto la creatina?', 'local', null],
         ['¿Qué pasos sigo para hacer pan casero?', 'ia', null],
         ['Me duele la rodilla, ¿qué tomo?', 'ia', null],
         ['¿Cuál es la capital de Francia?', 'ia', null],
@@ -733,8 +734,8 @@ async function hijo(escenario) {
       // Frases generadas (semilla fija por construcción): alimentos y
       // suplementos × patrones que antes disparaban temas locales.
       for (const x of ['la canela', 'el jengibre', 'la cúrcuma', 'el magnesio', 'la creatina', 'el kéfir']) {
-        dorados.push([`¿Para qué sirve ${x}?`, 'ia', 'Press de banca']);
-        dorados.push([`¿A qué hora se toma ${x}?`, 'ia', null]);
+        dorados.push([`¿Para qué sirve ${x}?`, 'local', 'Press de banca']);
+        dorados.push([`¿A qué hora se toma ${x}?`, 'local', null]);
       }
       for (const [q, via, prohibido] of dorados) {
         P.ui.coachChat = []; P.ui.coachPensando = false;
@@ -1009,6 +1010,20 @@ async function principal() {
     return 'un aviso corto · chips solo al empezar · ayuda de una línea';
   });
 
+  await prueba('la IA no rechaza lo general por no estar en tus datos (2.69)', () => {
+    for (const ruta of ['js/llm.js', 'supabase/functions/coach-ia/index.ts']) {
+      const texto = leer(ruta);
+      afirmar(texto.includes('preguntas generales de entrenamiento, nutrición'),
+        `${ruta}: la instrucción no manda responder lo general`);
+      afirmar(!texto.includes('Basa todo en los DATOS DEL USUARIO'),
+        `${ruta}: sigue la instrucción que hacía rechazar la canela`);
+    }
+    const coach = leer('js/coach.js');
+    afirmar(coach.includes('TEMAS_NUTRICION_GENERAL') && coach.includes('0,1 mg de cumarina'),
+      'sin temas locales de nutrición general ni el dato de la cumarina');
+    return 'instrucción corregida en cliente y servidor · canela respondida en local';
+  });
+
   // ---------- 6. Catálogo ----------
   grupo('Catálogo de ejercicios');
   await prueba('228 ejercicios con la misma estructura (lint existente)', () => {
@@ -1104,8 +1119,8 @@ async function principal() {
         return `«${String(c.detalle).slice(0, 90)}» en ${c.ms} ms`;
       });
     }
-    grupo('Coach · casos dorados y contrato (2.68)');
-    await prueba('ninguna pregunta general queda secuestrada por lo local', () => {
+    grupo('Coach · casos dorados y contrato (2.68/2.69)');
+    await prueba('cada pregunta va por su vía: nutrición general frecuente en local, resto a la IA', () => {
       const malas = (hijoIA?.dorados || []).filter(d => !d.ok);
       afirmar(hijoIA?.dorados?.length, 'sin casos dorados del router');
       afirmarSin(malas.map(d => `«${d.q}» (${d.via}): ${(d.problemas || []).join('; ')}`),
