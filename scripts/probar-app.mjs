@@ -28,6 +28,9 @@
 //      Hoy/Semana y mover/intercambiar/saltar (2.71).
 //   8. Arranque: precarga del service worker en presupuesto, versiones
 //      coherentes y sintaxis de todo el JS.
+//   9. Cifras del panel de administración contra su fuente real: total
+//      único que ven las cuentas con desglose serie/servidor/supermercado
+//      (2.72, el 67/563 de la captura de Daniel).
 //
 // Nunca se cuelga: cada prueba tiene límite de tiempo y las pantallas se
 // pintan en procesos hijos con límite duro que se matan si se pasan (un
@@ -274,6 +277,74 @@ export function detectarCalendarioMezclado(app, coach = '') {
     hallazgos.push('el calendario solo pinta la primera cita del día: la segunda queda invisible');
   if (!/repararAgenda\(limpios\)/.test(app))
     hallazgos.push('al cargar no se repara una agenda con el día consumido por adelantado');
+  return hallazgos;
+}
+
+// Cifras del panel de administración (2.72, captura de Daniel: «Ejercicios
+// globales 67», «Alimentos globales 563»): eran solo las filas del servidor
+// enseñadas como si fueran todo el catálogo, sin el de serie (228/726) ni
+// el de supermercado (26.856 de Open Food Facts). El panel debe enseñar el
+// total único que ven las cuentas con desglose por fuente, y lo no cargado
+// como «…», nunca como cero.
+export function detectarCifrasAdmin(app, alimentos = '') {
+  const hallazgos = [];
+  if (/celda\('ajustes\/admin\/ejercicios'[^)]*\(ui\.catalogos\.ejercicio \|\| \[\]\)\.length/.test(app))
+    hallazgos.push('el panel cuenta ejercicios solo con las filas del servidor (el 67 de la captura), sin los 228 de serie');
+  if (/celda\('ajustes\/admin\/alimentos'[^)]*\(ui\.catalogos\.alimento \|\| \[\]\)\.length/.test(app))
+    hallazgos.push('el panel cuenta alimentos solo con las filas del servidor (el 563 de la captura), sin serie ni supermercado');
+  if (!/cuentaCatalogoGlobal\(EJERCICIOS_BASE/.test(app))
+    hallazgos.push('ejercicios del panel sin cuenta serie+servidor por id único');
+  if (!/cuentaCatalogoGlobal\(idsAlimentosDeSerie\(\)/.test(app))
+    hallazgos.push('alimentos del panel sin cuenta serie+servidor por id único');
+  if (!/totalBuscable/.test(app) || !/cuentaSupermercado\(\)/.test(app))
+    hallazgos.push('el total de alimentos no incluye el catálogo de supermercado buscable');
+  if (!/TOTAL_CATALOGO_SUPERMERCADO/.test(alimentos))
+    hallazgos.push('sin total del archivo de supermercado contrastable con lo buscable');
+  if (/grupo\('Publicados \(' \+ lista\.length/.test(app))
+    hallazgos.push('la lista del servidor se llama «Publicados» contando también los ocultos');
+  if (/const activos = \(Array\.isArray\(lista\) \? lista : \[\]\)\.filter\(a => a\.activo !== false\);\s*\n\s*if \(JSON\.stringify\(activos\)/.test(app))
+    hallazgos.push('los contenidos ocultos se filtran al cargar: desaparecen del panel y no se pueden republicar');
+  if (/celda\('ajustes\/admin\/usuarios'[^)]*\(perfilesNube \|\| \[\]\)\.length \|\| ''/.test(app))
+    hallazgos.push('usuarios sin cargar se enseña en blanco/cero en vez de «…»');
+  if (!/function planAddAlimento[\s\S]{0,1200}?cargarCatalogoSupermercados\(\)/.test(app))
+    hallazgos.push('el planificador no descarga el catálogo de supermercado: solo lo encuentra si el diario ya lo cargó');
+  return hallazgos;
+}
+
+// Acceso universal al catálogo (2.72, Daniel 2026-12-26 23:14 y 23:15):
+// «Todos los usuarios deben tener acceso a todos los alimentos y
+// ejercicios. Lo mismo con los suplementos». Ningún ejercicio, alimento
+// ni suplemento del catálogo puede quedar solo para administración, solo
+// con sesión en la nube, fuera del buscador por navegar sin texto, fuera
+// del coach al dictar, fuera del escáner por no haber abierto antes otra
+// pantalla, o invisible en la biblioteca por no tener músculo.
+export function detectarAccesoUniversal(fuentes = {}) {
+  const { app = '', alimentos = '', coach = '', escaner = '', sql = '' } = fuentes;
+  const hallazgos = [];
+  if (/function cargarCatalogos\(\)[\s\S]{0,300}?modoNube\(\)\s*&&\s*haySesionNube/.test(app)
+    || /function cargarContenidos\(\)[\s\S]{0,300}?modoNube\(\)\s*&&\s*haySesionNube/.test(app))
+    hallazgos.push('los globales solo se cargan con cuenta en la nube y sesión: un usuario local o con sesión cerrada queda fuera');
+  if (!/aplicarCacheGlobales\(\);/.test(app))
+    hallazgos.push('sin caché local de globales: sin conexión tras descargar se pierde el catálogo global');
+  if (!/to anon, authenticated[\s\S]{0,80}?using \(activo\)/.test(sql))
+    hallazgos.push('el SQL no da lectura pública de filas activas (anon): sin cuenta no llegan los globales');
+  if (/revoke all on public\.catalogos from anon;\s*$/.test(sql) && !/grant select on public\.catalogos to anon/.test(sql))
+    hallazgos.push('catalogos revocado a anon sin grant de lectura: solo cuentas autenticadas');
+  if (!/\['otros', 'Otros'\]/.test(app))
+    hallazgos.push('la biblioteca agrupa solo por músculo: un ejercicio global sin músculo principal queda invisible al navegar');
+  if (/buscarAlimentos[\s\S]{0,900}?if \(palabras\.length\)[\s\S]{0,200}?productosSupermercado/.test(alimentos)
+    && !/for \(const a of \[\.\.\.ALIMENTOS, \.\.\.productosSupermercado\]\)/.test(alimentos))
+    hallazgos.push('el supermercado solo entra buscando con texto: navegando se ven 726 de 27.582');
+  if (!/alimentosBuscables\(\)/.test(coach))
+    hallazgos.push('el coach al dictar comidas no busca en todo lo buscable (supermercado fuera)');
+  if (!/inicializarSuplementos\(\)/.test(escaner))
+    hallazgos.push('el escáner no importa HSN: un código de suplemento sale «no encontrado» si nunca se abrió Suplementos');
+  if (!/cargarCatalogoSupermercados\(\)/.test(escaner))
+    hallazgos.push('el escáner no descarga supermercado: un código de supermercado sale «no encontrado» si nunca se buscó un alimento');
+  if (!/celda\('nutricion\/suplementos'[^)]*HSN_META\.totalBases/.test(app))
+    hallazgos.push('el panel no enseña el contador real de suplementos (HSN + ejemplos)');
+  if (/nutricionSuplementos\(\)[\s\S]{0,300}?soyDueno/.test(app))
+    hallazgos.push('la pantalla de suplementos está reservada a administración');
   return hallazgos;
 }
 
@@ -1401,6 +1472,203 @@ async function principal() {
     afirmar(/\['pendiente', 'reorganizada'\]\.includes\(c\.estado/.test(coach), 'el coach usa otro criterio de próxima');
     afirmar(/c\.estado !== 'saltada'/.test(coach), 'el coach cuenta saltadas en la adherencia');
     return 'una sola agenda y un solo criterio (pendiente/reorganizada) en Hoy, Semana y coach';
+  });
+
+  // ---------- Cifras del panel de administración (2.72) ----------
+  grupo('Panel de administración · cifras reales');
+  await prueba('caso exacto de Daniel: 67/563 del servidor no son el catálogo', async () => {
+    const { cuentaCatalogoGlobal, cuentaVisiblesOcultos } = await import(new URL('../js/nube.js', import.meta.url));
+    const Ej = await import(new URL('../js/ejercicios.js', import.meta.url));
+    const Al = await import(new URL('../js/alimentos.js', import.meta.url));
+    await Al.cargarCatalogosAlimentos();
+    const idsEj = Ej.EJERCICIOS_BASE.map(e => e.id);
+    const idsAl = Al.idsAlimentosDeSerie();
+    afirmar(idsEj.length === 228, `serie de ejercicios ${idsEj.length}, se esperaban 228`);
+    afirmar(idsAl.length === 726, `serie de alimentos ${idsAl.length}, se esperaban 726`);
+    const des = Al.desgloseAlimentosDeSerie();
+    afirmar(des.listo && des.arranque + des.importados + des.naturales === des.total && des.total === 726,
+      `desglose de serie no suma: ${JSON.stringify(des)}`);
+    // Servidor como en su captura: 67 ejercicios y 563 alimentos, todos
+    // editando ids de serie (el caso que produce exactamente su pantalla
+    // sin sumar ninguno nuevo).
+    const filasEj = idsEj.slice(0, 67).map(id => ({ id, activo: true, datos: { id } }));
+    const filasAl = idsAl.slice(0, 563).map(id => ({ id, activo: true, datos: { id } }));
+    const ce = cuentaCatalogoGlobal(idsEj, filasEj);
+    const ca = cuentaCatalogoGlobal(idsAl, filasAl);
+    afirmar(ce.total === 228 && ce.editados === 67 && ce.nuevos === 0,
+      `ejercicios: total ${ce.total}, editados ${ce.editados}, nuevos ${ce.nuevos}`);
+    afirmar(ca.total === 726 && ca.editados === 563 && ca.nuevos === 0,
+      `alimentos de serie: total ${ca.total}, editados ${ca.editados}, nuevos ${ca.nuevos}`);
+    // Nuevos, ocultos y duplicados: cada id cuenta una vez.
+    const mixta = cuentaCatalogoGlobal(['a', 'b'], [
+      { id: 'a', activo: true }, { id: 'nuevo', activo: true },
+      { id: 'nuevo', activo: true }, { id: 'oculto', activo: false },
+      { id: 'b', activo: false },
+    ]);
+    afirmar(mixta.total === 3 && mixta.nuevos === 1 && mixta.editados === 1
+      && mixta.visiblesServidor === 2 && mixta.ocultosServidor === 2,
+      `mixta mal contada: ${JSON.stringify(mixta)}`);
+    afirmar(mixta.serie + mixta.nuevos === mixta.total, 'el desglose no suma el total');
+    const vo = cuentaVisiblesOcultos([{ id: 'x', activo: true }, { id: 'y', activo: false }]);
+    afirmar(vo.visibles === 1 && vo.ocultos === 1, 'visibles/ocultos mal contados');
+    return '67/563 eran filas del servidor editando la serie: el total sigue 228 ejercicios y 726 alimentos de serie';
+  });
+  await prueba('supermercado: el contador es lo buscable real por fuente', async () => {
+    const Al = await import(new URL('../js/alimentos.js', import.meta.url));
+    await Al.cargarCatalogosAlimentos();
+    const datos = JSON.parse(leer('supabase/catalogo-supermercados.json'));
+    const productos = datos.productos || [];
+    afirmar(datos.total === productos.length, `el archivo dice total ${datos.total} y trae ${productos.length}`);
+    afirmar(Al.TOTAL_CATALOGO_SUPERMERCADO === productos.length,
+      `panel anuncia ${Al.TOTAL_CATALOGO_SUPERMERCADO} de supermercado y el archivo trae ${productos.length}`);
+    const idsSerie = Al.idsAlimentosDeSerie();
+    const buscables = Al.contarBuscablesSupermercado(productos, idsSerie);
+    afirmar(buscables === productos.length,
+      `buscables de supermercado ${buscables} de ${productos.length}: hay productos que no entran al buscar`);
+    const union = new Set([...idsSerie, ...productos.map(p => p.id)]);
+    afirmar(union.size === idsSerie.length + productos.length,
+      `solape serie/supermercado: unión ${union.size} frente a ${idsSerie.length}+${productos.length}`);
+    afirmar(productos.every(p => p.id && p.nombre && Number.isFinite(Number(p.kcal))),
+      'hay productos de supermercado sin id, nombre o kcal: no serían buscables con valores');
+    return `${idsSerie.length} de serie + ${productos.length} de supermercado (Open Food Facts) = ${union.size} buscables únicos, sin solape`;
+  });
+  await prueba('el panel enseña total con desglose y caza el código de la captura', () => {
+    const app = leer('js/app.js');
+    const alimentos = leer('js/alimentos.js');
+    const hallazgos = detectarCifrasAdmin(app, alimentos);
+    afirmar(hallazgos.length === 0, hallazgos.join(' | '));
+    const antes = [
+      "celda('ajustes/admin/ejercicios', ICONO_ENTRENA, 'Ejercicios globales', 'Catálogo que ven todas las cuentas', 'azul', (ui.catalogos.ejercicio || []).length || '')",
+      "celda('ajustes/admin/alimentos', ICONO_NUTRE, 'Alimentos globales', 'Catálogo de nutrición de la app', 'verde', (ui.catalogos.alimento || []).length || '')",
+      "celda('ajustes/admin/usuarios', ICONO_PERSONA, 'Usuarios en la nube', 'Edita', 'naranja', (perfilesNube || []).length || '')",
+      "grupo('Publicados (' + lista.length + ')', lista.map(f => adminFila('ejercicio', f)).join(''))",
+      "const activos = (Array.isArray(lista) ? lista : []).filter(a => a.activo !== false);\n    if (JSON.stringify(activos) === JSON.stringify(ui.contenidos)) return;",
+      "function planAddAlimento(fecha, comida) { const todos = buscarAlimentos(q); }",
+    ].join('\n');
+    const cazados = detectarCifrasAdmin(antes, '');
+    afirmar(cazados.length >= 8, `el detector solo caza ${cazados.length} fallos de antes: ${cazados.join(' | ')}`);
+    return `panel con total único y desglose por fuente · el código de la captura cae con ${cazados.length} hallazgos`;
+  });
+
+// ---------- Acceso universal: ejercicios, alimentos y suplementos (2.72) ----------
+  grupo('Acceso universal · todo el catálogo para cualquier usuario');
+  await prueba('usuario normal y administración ven el mismo total único', async () => {
+    const { cuentaCatalogoGlobal } = await import(new URL('../js/nube.js', import.meta.url));
+    const Ej = await import(new URL('../js/ejercicios.js', import.meta.url));
+    const Al = await import(new URL('../js/alimentos.js', import.meta.url));
+    await Al.cargarCatalogosAlimentos();
+    // Servidor con un nuevo visible, uno que edita serie y uno oculto:
+    // el total que ven las cuentas es serie+nuevo; el oculto no lo ve
+    // nadie en el catálogo (administración lo ve aparte en su lista).
+    const filasEj = [
+      { id: Ej.EJERCICIOS_BASE[0].id, activo: true },
+      { id: 'global-nuevo-ej', activo: true },
+      { id: 'global-oculto-ej', activo: false },
+    ];
+    const ce = cuentaCatalogoGlobal(Ej.EJERCICIOS_BASE.map(e => e.id), filasEj);
+    afirmar(ce.total === 229 && ce.nuevos === 1 && ce.ocultosServidor === 1,
+      `ejercicios por rol: ${JSON.stringify(ce)}`);
+    const filasAl = [
+      { id: Al.idsAlimentosDeSerie()[0], activo: true },
+      { id: 'global-nuevo-al', activo: true },
+      { id: 'global-oculto-al', activo: false },
+    ];
+    const ca = cuentaCatalogoGlobal(Al.idsAlimentosDeSerie(), filasAl);
+    afirmar(ca.total === 727 && ca.nuevos === 1 && ca.ocultosServidor === 1,
+      `alimentos por rol: ${JSON.stringify(ca)}`);
+    // Biblioteca: los 228 de serie tienen músculo principal válido y el
+    // grupo «Otros» recoge cualquier global sin él: ninguno invisible.
+    afirmar(Ej.EJERCICIOS_BASE.length === 228, `serie ${Ej.EJERCICIOS_BASE.length}`);
+    afirmar(Ej.EJERCICIOS_BASE.every(e => e.musculos?.[0] in Ej.MUSCULOS),
+      'hay ejercicios de serie sin músculo principal válido');
+    const sinMusculo = { id: 'x', musculos: [] };
+    afirmar(!(sinMusculo.musculos?.[0] in Ej.MUSCULOS), 'el grupo Otros no recogería un global sin músculo');
+    return 'mismo total único para cualquier cuenta: 228+globales visibles, ocultos fuera; biblioteca sin invisibles';
+  });
+  await prueba('generador: con gimnasio completo y nivel avanzado alcanza los 228', async () => {
+    const Ej = await import(new URL('../js/ejercicios.js', import.meta.url));
+    const Gen = await import(new URL('../js/generador.js', import.meta.url));
+    const perfil = { equipamiento: 'comercial', nivel: 'avanzado', lugar: 'gimnasio' };
+    const alcanzables = Ej.EJERCICIOS_BASE.filter(e => Gen.compatibleEquipamiento(e, perfil));
+    afirmar(alcanzables.length === Ej.EJERCICIOS_BASE.length,
+      `generador alcanza ${alcanzables.length} de ${Ej.EJERCICIOS_BASE.length} con comercial/avanzado`);
+    return `228/228 alcanzables; los filtros son del equipamiento y nivel que declara cada usuario, no de su cuenta`;
+  });
+  await prueba('alimentos buscables por fuente y dictado con marca de supermercado', async () => {
+    const Al = await import(new URL('../js/alimentos.js', import.meta.url));
+    const Coach = await import(new URL('../js/coach.js', import.meta.url));
+    await Al.cargarCatalogosAlimentos();
+    const datos = JSON.parse(leer('supabase/catalogo-supermercados.json'));
+    const producto = datos.productos.find(x => x.marca && /yogur/i.test(x.nombre));
+    afirmar(producto, 'sin yogur de marca en el archivo de supermercado para la prueba');
+    const catalogo = [...Al.alimentosBuscables(),
+      { ...producto, cat: producto.cat || 'lacteos', porcion: producto.porcion || 125 }];
+    const r = Coach.interpretarRegistroComida(
+      `añade al desayuno un yogur ${producto.marca}`, { catalogo, hora: 9 });
+    const texto = JSON.stringify(r || {});
+    afirmar(texto.toLowerCase().includes(String(producto.marca).toLowerCase()),
+      `el dictado con marca no resuelve el producto de supermercado: ${texto.slice(0, 300)}`);
+    // Navegando sin texto también entra todo lo cargado (serie completa).
+    const sinTexto = Al.buscarAlimentos('');
+    afirmar(sinTexto.length >= 726, `buscar sin texto devuelve ${sinTexto.length}, menos que la serie`);
+    return `dictado «yogur ${producto.marca}» resuelto desde supermercado · sin texto se navega la serie entera (${sinTexto.length})`;
+  });
+  await prueba('suplementos: contador real, variantes alcanzables y buscables', async () => {
+    const { HSN_META } = await import(new URL('../js/hsn-catalogo.js', import.meta.url));
+    const Sup = await import(new URL('../js/suplementos.js', import.meta.url));
+    const partes = [];
+    for (let i = 1; i <= 10; i++) {
+      const m = await import(new URL(`../js/hsn/parte-${String(i).padStart(2, '0')}.js`, import.meta.url));
+      partes.push(m.default);
+    }
+    const bases = partes.flatMap(x => x?.bases || []);
+    const variantes = partes.flatMap(x => x?.variantes || []);
+    afirmar(bases.length === HSN_META.totalBases,
+      `HSN bases reales ${bases.length} frente a meta ${HSN_META.totalBases}`);
+    afirmar(variantes.length === HSN_META.totalVariantes,
+      `HSN variantes reales ${variantes.length} frente a meta ${HSN_META.totalVariantes}`);
+    const ids = new Set([...bases, ...variantes].map(x => x.id));
+    afirmar(ids.size === bases.length + variantes.length, 'ids HSN duplicados entre bases y variantes');
+    const semilla = Sup.semillaSuplementos();
+    afirmar(semilla.length === 5, `ejemplos de serie ${semilla.length}`);
+    afirmar(bases.length + semilla.length === 971,
+      `productos que ve cualquier cuenta: ${bases.length}+${semilla.length}`);
+    // Toda variante cuelga de una base existente: alcanzable desde su ficha.
+    const idsBase = new Set(bases.map(b => b.id));
+    const huerfanas = variantes.filter(v => v.productoBaseId && !idsBase.has(v.productoBaseId));
+    afirmar(!huerfanas.length, `${huerfanas.length} variantes HSN sin base: inalcanzables`);
+    // Buscar por sabor de una variante encuentra su producto base.
+    const conSabor = variantes.find(v => v.sabor && v.productoBaseId);
+    afirmar(conSabor, 'sin variante con sabor para probar la búsqueda');
+    const basesNorm = bases.map(b => Sup.normalizarSuplemento(b)).filter(Boolean);
+    const encontrados = Sup.buscarSuplementos(basesNorm, conSabor.sabor);
+    afirmar(encontrados.some(b => b.id === conSabor.productoBaseId),
+      `buscar «${conSabor.sabor}» no encuentra la base de su variante`);
+    // Sin texto, el buscador devuelve todos los productos (971 con ejemplos).
+    const todos = Sup.buscarSuplementos([...basesNorm, ...semilla], '');
+    afirmar(todos.length === 971, `buscador sin texto: ${todos.length} de 971`);
+    return `971 productos (966 HSN + 5 ejemplos) y 2.546 variantes, todas alcanzables y buscables por cualquier cuenta`;
+  });
+  await prueba('sin exclusiones por rol y caza el código de antes', () => {
+    const fuentes = {
+      app: leer('js/app.js'), alimentos: leer('js/alimentos.js'),
+      coach: leer('js/coach.js'), escaner: leer('js/escaner-identidad.js'),
+      sql: leer('supabase/esquema-catalogos-publicos.sql'),
+    };
+    const hallazgos = detectarAccesoUniversal(fuentes);
+    afirmar(hallazgos.length === 0, hallazgos.join(' | '));
+    const antes = {
+      app: "async function cargarCatalogos() { if (!(modoNube() && haySesionNube())) return; }\n"
+        + "async function cargarContenidos() { if (!(modoNube() && haySesionNube())) return; }\n"
+        + "function nutricionSuplementos() { if (!soyDueno()) return ''; }",
+      alimentos: "export function buscarAlimentos(texto='') { if (palabras.length) { for (const a of productosSupermercado) {} } }",
+      coach: "export function interpretarRegistroComida(t, { catalogo = ALIMENTOS } = {}) {}",
+      escaner: "export async function identificarCodigo() { const s = await listarSuplementos(); }",
+      sql: 'revoke all on public.catalogos from anon;',
+    };
+    const cazados = detectarAccesoUniversal(antes);
+    afirmar(cazados.length >= 8, `el detector solo caza ${cazados.length} exclusiones de antes: ${cazados.join(' | ')}`);
+    return `ninguna exclusión por rol en el código · el de antes cae con ${cazados.length} hallazgos`;
   });
 
   // ---------- 1+2+3+5. Pantallas pintadas en hijos con límite duro ----------

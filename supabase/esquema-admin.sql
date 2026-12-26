@@ -36,7 +36,7 @@ alter table public.catalogos enable row level security;
 drop policy if exists "catalogos - leer activos" on public.catalogos;
 create policy "catalogos - leer activos"
   on public.catalogos for select
-  to authenticated
+  to anon, authenticated
   using (activo);
 
 -- Solo el administrador puede escribirlos (y por tanto ver también los ocultos).
@@ -48,6 +48,7 @@ create policy "catalogos - admin escribe"
   with check (public.es_admin());
 
 revoke all on public.catalogos from anon;
+grant select on public.catalogos to anon;
 grant select, insert, update, delete on public.catalogos to authenticated;
 
 create index if not exists catalogos_tipo_orden_idx on public.catalogos (tipo, orden, id);

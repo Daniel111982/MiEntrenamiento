@@ -303,7 +303,7 @@ grant execute on function public.borrar_mi_cuenta() to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 12. Avisos globales de la app (gestión de contenidos del dueño).
---     Cualquier cuenta autenticada puede LEER los avisos activos; solo
+--     Cualquier usuario, con o sin cuenta, puede LEER los avisos activos (2.72); solo
 --     el administrador puede escribirlos. Es gratis y no necesita CMS externo.
 -- ---------------------------------------------------------------------
 create table if not exists public.avisos (
@@ -322,7 +322,7 @@ drop policy if exists "avisos - leer activos" on public.avisos;
 drop policy if exists "avisos - admin escribe" on public.avisos;
 create policy "avisos - leer activos"
   on public.avisos for select
-  to authenticated
+  to anon, authenticated
   using (activo);
 create policy "avisos - admin escribe"
   on public.avisos for all
@@ -331,6 +331,7 @@ create policy "avisos - admin escribe"
   with check (public.es_admin());
 
 revoke all on public.avisos from anon;
+grant select on public.avisos to anon;
 grant select, insert, update, delete on public.avisos to authenticated;
 
 -- ---------------------------------------------------------------------
@@ -353,7 +354,7 @@ alter table public.catalogos enable row level security;
 drop policy if exists "catalogos - leer activos" on public.catalogos;
 create policy "catalogos - leer activos"
   on public.catalogos for select
-  to authenticated
+  to anon, authenticated
   using (activo);
 
 drop policy if exists "catalogos - admin escribe" on public.catalogos;
@@ -364,6 +365,7 @@ create policy "catalogos - admin escribe"
   with check (public.es_admin());
 
 revoke all on public.catalogos from anon;
+grant select on public.catalogos to anon;
 grant select, insert, update, delete on public.catalogos to authenticated;
 
 create index if not exists catalogos_tipo_orden_idx on public.catalogos (tipo, orden, id);

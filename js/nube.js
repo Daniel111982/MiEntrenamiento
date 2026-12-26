@@ -276,6 +276,52 @@ export const borrarContenidoNube = id =>
 export const listarCatalogoNube = tipo =>
   peticion(`/rest/v1/catalogos?tipo=eq.${encodeURIComponent(tipo)}&select=*&order=orden.asc,id.asc`);
 
+// Cuenta honesta de un catálogo global (2.72, captura de Daniel: el panel
+// enseñaba 67 ejercicios y 563 alimentos como si fueran todo el catálogo).
+// Esas cifras eran solo las filas del servidor (tabla `catalogos`): lo que
+// el dueño ha publicado o editado desde el panel. El catálogo que ven las
+// cuentas es el de serie de la app MÁS lo visible del servidor, contando
+// una sola vez cada id: una fila visible con id de serie sustituye a la de
+// serie (la edita, no suma otro), una con id nuevo sí suma y una oculta
+// no la ve ninguna cuenta. Invariantes: serie + nuevos = total y
+// visibles del servidor = nuevos + editados.
+export function cuentaCatalogoGlobal(idsSerie = [], filasServidor = []) {
+  const serie = new Set((idsSerie || []).filter(Boolean));
+  const visibles = new Set();
+  const ocultos = new Set();
+  for (const fila of filasServidor || []) {
+    const id = fila?.id || fila?.datos?.id;
+    if (!id) continue;
+    if (fila.activo === false) ocultos.add(id); else visibles.add(id);
+  }
+  for (const id of visibles) ocultos.delete(id);
+  const nuevos = [...visibles].filter(id => !serie.has(id)).length;
+  const editados = visibles.size - nuevos;
+  return {
+    serie: serie.size,
+    servidor: visibles.size + ocultos.size,
+    visiblesServidor: visibles.size,
+    ocultosServidor: ocultos.size,
+    nuevos,
+    editados,
+    total: serie.size + nuevos,
+  };
+}
+
+// Visibles/ocultos de una lista del servidor sin catálogo de serie detrás
+// (rutinas globales y avisos): lo que ven las cuentas es solo lo visible.
+export function cuentaVisiblesOcultos(filas = []) {
+  const visibles = new Set();
+  const ocultos = new Set();
+  for (const fila of filas || []) {
+    const id = fila?.id || fila?.datos?.id;
+    if (!id) continue;
+    if (fila.activo === false) ocultos.add(id); else visibles.add(id);
+  }
+  for (const id of visibles) ocultos.delete(id);
+  return { visibles: visibles.size, ocultos: ocultos.size, total: visibles.size + ocultos.size };
+}
+
 export const guardarCatalogoNube = fila =>
   peticion('/rest/v1/catalogos', {
     metodo: 'POST',

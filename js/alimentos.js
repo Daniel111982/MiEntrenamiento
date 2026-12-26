@@ -118,6 +118,21 @@ export const ALIMENTOS = [
 // los globales del dueño y los del escáner se añaden después sin tocar esta base.
 export const ALIMENTOS_BASE = ALIMENTOS.map(a => ({ ...a }));
 
+// Ids del catálogo de serie completo (los 67 de arranque más los diferidos
+// importados/naturales cuando se descargan). Hace falta para contar bien en
+// el panel de administración: un alimento publicado desde el servidor con
+// un id de serie lo edita, no suma uno nuevo (2.72).
+const idsAlimentosSerie = new Set(ALIMENTOS_BASE.map(a => a.id));
+export const idsAlimentosDeSerie = () => [...idsAlimentosSerie];
+// Desglose de la serie por fuente, contado al cargar cada catálogo
+// diferido (nada de cifras escritas a mano en el panel).
+const cuentaSerieAlimentos = { arranque: ALIMENTOS_BASE.length, importados: 0, naturales: 0 };
+export const desgloseAlimentosDeSerie = () => ({
+  ...cuentaSerieAlimentos,
+  total: idsAlimentosSerie.size,
+  listo: cuentaSerieAlimentos.importados > 0 && cuentaSerieAlimentos.naturales > 0,
+});
+
 // Fase J (2.56): los catálogos grandes de alimentos (importados y
 // naturales, ~0,85 MB) y de recetas (~0,94 MB) ya no se parsean antes
 // de pintar Hoy. Se descargan al abrir Nutre/recetas/buscador y pueblan
@@ -256,6 +271,24 @@ export function cargarCatalogoSupermercados() {
 }
 
 export const catalogoSupermercadosCargado = () => productosSupermercado.length > 0;
+
+// Productos únicos del archivo de supermercado (Open Food Facts,
+// supabase/catalogo-supermercados.json, generado el 2026-11-20). No se
+// descarga al arrancar: entra al abrir el buscador de alimentos y queda
+// en IndexedDB. La herramienta de pruebas contrasta esta cifra con el
+// archivo y con lo que queda buscable tras normalizar, para que el panel
+// de administración no enseñe un total inventado (2.72).
+export const TOTAL_CATALOGO_SUPERMERCADO = 26856;
+export const cuentaSupermercado = () => ({
+  cargado: productosSupermercado.length > 0,
+  totalArchivo: TOTAL_CATALOGO_SUPERMERCADO,
+  cargados: productosSupermercado.length,
+  ids: productosSupermercado.map(a => a.id),
+});
+// Cuántos productos de una lista quedan buscables de verdad (misma
+// normalización que la carga real, sin duplicar ids ya presentes).
+export const contarBuscablesSupermercado = (lista = [], idsExistentes = []) =>
+  normalizarComercial(lista, new Set(idsExistentes)).length;
 
 // Ficha detallada por lotes: ingredientes, aditivos, alérgenos y ración.
 // Se descarga solo el lote del producto abierto y se guarda en IndexedDB.
@@ -523,21 +556,37 @@ function aplicarRacionRazonable(a) {
 }
 for (const a of ALIMENTOS) aplicarRacionRazonable(aplicarAlias(a));
 
-// Busca alimentos por nombre, marca, código o categoría.
-// Con 26.000 productos de supermercado, solo se incluyen cuando hay búsqueda:
-// así la lista inicial sigue siendo rápida y manejable.
+// Todos los alimentos buscables por cualquier usuario, sin distinción de
+// cuenta ni plan: serie + globales del servidor ya sincronizados en
+// ALIMENTOS + supermercado descargado, cada id una sola vez (2.72).
+export function alimentosBuscables() {
+  const vistos = new Set();
+  const todos = [];
+  for (const a of [...ALIMENTOS, ...productosSupermercado]) {
+    if (!a?.id || vistos.has(a.id)) continue;
+    vistos.add(a.id);
+    todos.push(a);
+  }
+  return todos;
+}
+
+// Busca alimentos por nombre, marca, código o categoría. El catálogo de
+// supermercado entra también navegando por categoría o sin texto (la
+// lista se pinta por tandas con «ver más»): antes solo entraba con texto
+// buscado y un usuario que navegaba veía 726 de 27.582 (2.72).
 const sinAcentos = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 export function buscarAlimentos(texto = '', categoria = '') {
   const q = sinAcentos(texto.trim());
   const palabras = q.split(/\s+/).filter(Boolean);
-  const fuente = palabras.length ? [...ALIMENTOS, ...productosSupermercado] : ALIMENTOS;
   const vistos = new Set();
   const resultados = [];
-  for (const a of fuente) {
+  for (const a of [...ALIMENTOS, ...productosSupermercado]) {
     if (categoria && a.cat !== categoria) continue;
     if (vistos.has(a.id)) continue;
-    const textoAlimento = sinAcentos(`${a.nombre} ${(a.alias || []).join(' ')} ${a.marca || ''} ${a.ean || ''}`);
-    if (!palabras.every(p => textoAlimento.includes(p))) continue;
+    if (palabras.length) {
+      const textoAlimento = sinAcentos(`${a.nombre} ${(a.alias || []).join(' ')} ${a.marca || ''} ${a.ean || ''}`);
+      if (!palabras.every(p => textoAlimento.includes(p))) continue;
+    }
     vistos.add(a.id);
     resultados.push(a);
     if (palabras.length && resultados.length >= 80) break;
@@ -590,10 +639,13 @@ const cargaCatalogos = crearCargaDiferida('alimentos y recetas', async () => {
   // ODbL) y naturales: se añaden sin sobrescribir ningún registro
   // existente; el identificador es la única clave de deduplicación.
   const ya = new Set(ALIMENTOS.map(a => a.id));
-  for (const lista of [importados.ALIMENTOS_IMPORTADOS, naturales.ALIMENTOS_NATURALES]) {
+  for (const [clave, lista] of [['importados', importados.ALIMENTOS_IMPORTADOS], ['naturales', naturales.ALIMENTOS_NATURALES]]) {
+    const idsFuente = new Set();
     for (const a of lista || []) {
+      if (a?.id) { idsAlimentosSerie.add(a.id); idsFuente.add(a.id); }
       if (a && a.id && !ya.has(a.id)) { ALIMENTOS.push(aplicarRacionRazonable(aplicarAlias(a))); ya.add(a.id); }
     }
+    cuentaSerieAlimentos[clave] = idsFuente.size;
   }
   const [recetas, bml] = await Promise.all([
     import('./recetas-catalogo.js'),

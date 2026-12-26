@@ -11,7 +11,7 @@ import { CUERPO_REAL, ZONA_A_GRUPOS, NOMBRES_GRUPOS } from './cuerpo-real.js';
 import { aplicarAyudas, esconder as esconderAyuda } from './ayudas.js';
 import { volumenSesion, mejorSerie, recordAntes, recordsDeSesion, racha, volumenMuscular, recuperacion, volumenSemanas, recuperacionDiaria, historialCSV, TIPOS_SERIE, tipoSerie, esEfectiva, seriesEfectivas, frescuraMuscular } from './stats.js';
 import { MARCA, logoDantal, isotipoCuadrado, cabeceraMarca } from './marca.js';
-import { COMIDAS, CATEGORIAS_ALIMENTO, ALIMENTOS, alimentoPorId, macrosDe, sumarMacros, buscarAlimentos, RECETAS, categoriasEnEspanol, resumenReceta, resumenRecetaPorRacion, estadoDatosReceta, sincronizarAlimentosGlobales, cargarCatalogoSupermercados, hayMicros, macrosEntrada, microsEntrada, detalleComercial, alergenosDe, ALERGENOS_UE, habitualesComida, entradasParaCopiar, cargarCatalogosAlimentos, catalogosAlimentosListos, estadoCatalogosAlimentos, mensajeCatalogosSinDescargar } from './alimentos.js';
+import { COMIDAS, CATEGORIAS_ALIMENTO, ALIMENTOS, alimentoPorId, macrosDe, sumarMacros, buscarAlimentos, RECETAS, categoriasEnEspanol, resumenReceta, resumenRecetaPorRacion, estadoDatosReceta, sincronizarAlimentosGlobales, cargarCatalogoSupermercados, hayMicros, macrosEntrada, microsEntrada, detalleComercial, alergenosDe, ALERGENOS_UE, habitualesComida, entradasParaCopiar, cargarCatalogosAlimentos, catalogosAlimentosListos, estadoCatalogosAlimentos, mensajeCatalogosSinDescargar, idsAlimentosDeSerie, cuentaSupermercado, desgloseAlimentosDeSerie } from './alimentos.js';
 import { FILTROS_DIETA, clasificarReceta, recetaCumpleDieta, etiquetaDieta } from './dieta.js';
 import { generarInsightsDantal } from './ia.js';
 import {
@@ -51,7 +51,7 @@ import {
   solicitarRecuperacionNube, actualizarClaveRecuperacionNube,
   leerDatosNube, guardarDatosNube, borrarCuentaNube,
   listarContenidosNube, guardarContenidoNube, borrarContenidoNube,
-  listarCatalogoNube, guardarCatalogoNube, borrarCatalogoNube, borrarUsuarioAdminNube, googleHealthNube,
+  listarCatalogoNube, guardarCatalogoNube, borrarCatalogoNube, borrarUsuarioAdminNube, googleHealthNube, cuentaCatalogoGlobal, cuentaVisiblesOcultos,
 } from './nube.js';
 import { LOGROS, RETOS, retoDelMes, calcularLogros, progresoReto } from './logros.js';
 import { informeSemanal, textoInforme } from './informe.js';
@@ -64,8 +64,9 @@ import { reorganizarSemana, ajustarSesion, huecosLibres, proximaCita, esPendient
 import { POLITICA, politicaHTML, consentimiento, registrarConsentimiento, necesitaReaceptacion, finalidadAutorizada } from './rgpd.js';
 import {
   buscarSuplementos, calcularToma, detectarDuplicados, entradaSuplemento, esSuplemento,
-  esVarianteProducto, identificadoresProducto, recalcularToma, UNIDADES_CONVERSION,
+  esVarianteProducto, identificadoresProducto, recalcularToma, semillaSuplementos, UNIDADES_CONVERSION,
 } from './suplementos.js';
+import { HSN_META } from './hsn-catalogo.js';
 import {
   abrirFichaSuplemento, abrirFormSuplemento, etiquetaComponente,
   configurarBuscadorSuplementos, configurarSuplementosUI, vistaSuplementos,
@@ -89,7 +90,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.71'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.72'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -749,7 +750,7 @@ const UI_INICIAL = {
   escanerCodigo: null, escanerIdentidad: null, escanerCandidatos: [], escanerSuplemento: null, menuSemilla: 0,
   ultimaEntrada: null, // gráfico de la comida recién añadida al diario
   propuestaPendiente: null, // propuesta inicial de la Parte 2, pendiente de aceptar
-  contenidos: [], contenidoEdit: null,
+  contenidos: [], contenidosEstado: 'inicial', contenidoEdit: null,
   catalogos: { ejercicio: [], alimento: [], rutina: [] },
   catalogosEstado: 'inicial', catalogosError: '', adminEdit: null,
 };
@@ -5568,8 +5569,9 @@ function elegirAlimento(comida) {
   });
   cargarCatalogoSupermercados().then(ok => {
     const aviso = $('#estadoCatalogo');
+    const cue = cuentaAlimentosAdmin();
     if (aviso) aviso.textContent = ok
-      ? 'Ya puedes buscar por producto o marca: Lidl, Dia, Carrefour, Hacendado, Eroski, Aldi y más.'
+      ? `${fmtMiles(cue.totalBuscable)} alimentos buscables: ${fmtMiles(cue.serie)} de serie y ${fmtMiles(cue.supermercado)} de supermercado. Busca por producto o marca: Lidl, Dia, Carrefour, Hacendado, Eroski, Aldi y más.`
       : 'El catálogo de supermercado no está disponible ahora. Se usa la base de serie.';
     refrescarListaAlimentos();
   });
@@ -5934,13 +5936,24 @@ function planComidaHTML(clave, dia, fecha) {
 
 function planAddAlimento(fecha, comida) {
  const q = (ui.planBusca || '').trim().toLowerCase();
- const todos = q ? buscarAlimentos(q) : ALIMENTOS;
+ const todos = buscarAlimentos(q);
  const lista = todos.slice(0, 60);
+ // Como en el diario: el catálogo de serie completo y el de supermercado
+ // (26.856 productos de Open Food Facts) se descargan al buscar, no al
+ // arrancar. Antes el planificador solo los encontraba si ya se habían
+ // descargado en el diario en esta sesión (2.72).
+ if (!catalogosAlimentosListos() || !cuentaSupermercado().cargado) {
+   Promise.all([cargarCatalogosAlimentos(), cargarCatalogoSupermercados()]).then(() => {
+     const form = document.querySelector('#modal #formPlanBuscar');
+     if (form && form.dataset.f === fecha && form.dataset.c === comida) planAddAlimento(fecha, comida);
+   });
+ }
  modal(`<h2>${icoDe(COMIDAS[comida].icono)} Añadir alimento</h2>
     <form id="formPlanBuscar" data-f="${fecha}" data-c="${comida}" class="plan-select">
-      <label class="campo">Buscar<input name="q" value="${esc(ui.planBusca || '')}" placeholder="Nombre del alimento"></label>
+      <label class="campo">Buscar<input name="q" value="${esc(ui.planBusca || '')}" placeholder="Nombre, producto o marca"></label>
       <button class="btn sec" type="submit">Buscar</button>
     </form>
+    <p class="tenue centro">${cuentaSupermercado().cargado ? `${fmtMiles(cuentaAlimentosAdmin().totalBuscable)} alimentos buscables, supermercado incluido.` : 'Cargando el catálogo completo, supermercado incluido…'}</p>
     <div class="celdas">${lista.map(a => `<button class="celda" data-a="planPonerAlimento" data-f="${fecha}" data-c="${comida}" data-id="${a.id}">
  <span class="ic verde">${ico('ensalada')}</span>
  <span class="celda-t"><b>${esc(a.nombre)}</b><small>${fmtNum(a.kcal)} kcal/100 g · ración ${a.porcion || 100} g${a.fuente ? ' · ' + esc(a.fuente) : ''}</small></span>
@@ -7090,8 +7103,10 @@ function ejercicios() {
  else if (ui.filtro || q || ui.soloPropios || ui.soloTG) cuerpo = `<div class="celdas">${lista.map(itemEjercicio).join('')}</div>`;
  else {
  let primero = true;
- cuerpo = Object.entries(MUSCULOS).map(([m, nombre]) => {
- const deEste = lista.filter(e => e.musculos[0] === m);
+ cuerpo = [...Object.entries(MUSCULOS), ['otros', 'Otros']].map(([m, nombre]) => {
+ const deEste = m === 'otros'
+   ? lista.filter(e => !(e.musculos?.[0] in MUSCULOS))
+   : lista.filter(e => e.musculos[0] === m);
  if (!deEste.length) return '';
  const abierto = primero; primero = false;
  return `<details class="grupo grupo-ej"${abierto ? ' open' : ''}>
@@ -7301,19 +7316,70 @@ async function borrarEjPropio(id) {
 // de Hoy. Grupos por tarea —objetivo, conexiones, recordatorios, datos y
 // ayuda— y administración separada al final, solo para el dueño y con los
 // mismos permisos de siempre. Ninguna función cambia de ruta.
+// Cuentas del panel de administración (2.72). Daniel vio «Ejercicios
+// globales 67» y «Alimentos globales 563» y creyó que faltaba catálogo:
+// eran solo las filas del servidor (lo publicado/editado desde el panel),
+// no el catálogo que ven las cuentas. Ahora cada cifra es el total real
+// único con su desglose de serie/servidor, y lo aún no cargado se enseña
+// como «…», nunca como cero ni como si fuera el total.
+const fmtMiles = n => Number(n).toLocaleString('es-ES');
+function cuentaEjerciciosAdmin() {
+  return cuentaCatalogoGlobal(EJERCICIOS_BASE.map(e => e.id), ui.catalogos.ejercicio || []);
+}
+function cuentaAlimentosAdmin() {
+  const base = cuentaCatalogoGlobal(idsAlimentosDeSerie(), ui.catalogos.alimento || []);
+  const superM = cuentaSupermercado();
+  // Buscable real al buscar en el diario: serie + nuevos del servidor +
+  // supermercado (Open Food Facts), cada id una sola vez. Si el catálogo
+  // de supermercado aún no se ha descargado en este dispositivo se usa el
+  // total del archivo, que la herramienta contrasta con lo buscable.
+  const totalBuscable = superM.cargado
+    ? new Set([...idsAlimentosDeSerie(),
+        ...(ui.catalogos.alimento || []).filter(f => f.activo !== false).map(f => f.id || f.datos?.id),
+        ...superM.ids].filter(Boolean)).size
+    : base.total + superM.totalArchivo;
+  return { ...base, supermercado: superM.cargado ? superM.cargados : superM.totalArchivo,
+    supermercadoCargado: superM.cargado, totalBuscable };
+}
+const desgloseServidor = c => c.visiblesServidor
+  ? `${fmtMiles(c.visiblesServidor)} del servidor (${fmtMiles(c.nuevos)} nuevos · ${fmtMiles(c.editados)} editan los de serie)`
+  : 'nada publicado desde el servidor';
+const ocultosTxt = n => n ? ` · ${fmtMiles(n)} ocultos` : '';
+
 function ajustes() {
   const p = estado.perfil;
   if (!p) return bienvenida();
   const o = OBJETIVOS[p.objetivo];
+  // El panel enseña cifras reales: se piden las fuentes que faltan y se
+  // repinta al llegar, sin bloquear Perfil ni inventar un cero mientras.
+  if (modoNube() && soyDueno()) {
+    if (ui.catalogosEstado === 'inicial') cargarCatalogos();
+    if (ui.contenidosEstado === 'inicial') cargarContenidos();
+    if (perfilesNubeEstado === 'inicial') cargarPerfilesNube();
+    if (!catalogosAlimentosListos() && estadoCatalogosAlimentos() === 'sin-descargar') {
+      cargarCatalogosAlimentos().then(() => { if (ruta() === 'ajustes') render(); });
+    }
+  }
+  const catListo = ui.catalogosEstado === 'listo';
+  const cueEj = cuentaEjerciciosAdmin();
+  const cueAl = cuentaAlimentosAdmin();
+  const cueRut = cuentaVisiblesOcultos(ui.catalogos.rutina || []);
+  const cueCon = cuentaVisiblesOcultos(ui.contenidos || []);
+  const perfilesListos = perfilesNubeEstado === 'listo';
+  const betaActivas = perfilesListos
+    ? (perfilesNube || []).filter(x => x.beta && (!x.beta_expira || !estaCaducada(x.beta_expira, hoy()))).length : 0;
+  const porAtender = contarNuevas() + contarEscaladas();
+  const alimentosListos = catalogosAlimentosListos();
   const administracion = modoNube()
     ? (soyDueno() ? grupo('Administración',
-        celda('ajustes/incidencias', ICONO_LISTA, 'Ideas e incidencias', 'Lo que envían los usuarios', 'rojo', contarNuevas() ? `${contarNuevas()} sin leer` : '') +
-        celda('ajustes/admin/ejercicios', ICONO_ENTRENA, 'Ejercicios globales', 'Catálogo que ven todas las cuentas', 'azul', (ui.catalogos.ejercicio || []).length || '') +
-        celda('ajustes/admin/alimentos', ICONO_NUTRE, 'Alimentos globales', 'Catálogo de nutrición de la app', 'verde', (ui.catalogos.alimento || []).length || '') +
-        celda('ajustes/admin/rutinas', ICONO_CALENDARIO, 'Rutinas globales', 'Sesiones que cualquier usuario puede copiar', 'violeta', (ui.catalogos.rutina || []).length || '') +
-        celda('ajustes/admin/usuarios', ICONO_PERSONA, 'Usuarios en la nube', 'Edita cuentas y accesos desde el servidor', 'naranja', (perfilesNube || []).length || '') +
-        celda('ajustes/beta', ICONO_OBJETIVO, 'Personas de prueba', 'Reparte y gestiona los accesos de prueba', 'violeta', '') +
-        celda('ajustes/contenidos', ICONO_ESTRELLA, 'Contenidos de la app', 'Publica avisos para todas las cuentas', 'verde', ui.contenidos.length || ''), 'grupo-admin') : '')
+        celda('ajustes/incidencias', ICONO_LISTA, 'Ideas e incidencias', 'Lo que envían los usuarios de este dispositivo', 'rojo', porAtender ? `${porAtender} por atender` : '0') +
+        celda('ajustes/admin/ejercicios', ICONO_ENTRENA, 'Ejercicios globales', catListo ? `${fmtMiles(cueEj.serie)} de serie · ${desgloseServidor(cueEj)}${ocultosTxt(cueEj.ocultosServidor)}` : 'Contando el catálogo del servidor…', 'azul', catListo ? fmtMiles(cueEj.total) : '…') +
+        celda('ajustes/admin/alimentos', ICONO_NUTRE, 'Alimentos globales', catListo && alimentosListos ? `${fmtMiles(cueAl.serie)} de serie · ${fmtMiles(cueAl.supermercado)} de supermercado · ${desgloseServidor(cueAl)}${ocultosTxt(cueAl.ocultosServidor)}` : 'Contando el catálogo completo…', 'verde', catListo && alimentosListos ? fmtMiles(cueAl.totalBuscable) : '…') +
+        celda('nutricion/suplementos', ICONO_PASTILLA, 'Suplementos', `${fmtMiles(HSN_META.totalBases)} productos HSN y ${fmtMiles(semillaSuplementos().length)} ejemplos · ${fmtMiles(HSN_META.totalVariantes)} variantes HSN · los ve y registra cualquier cuenta; las fichas propias de cada usuario van en su dispositivo y no cuentan aquí`, 'verde', fmtMiles(HSN_META.totalBases + semillaSuplementos().length)) +
+        celda('ajustes/admin/rutinas', ICONO_CALENDARIO, 'Rutinas globales', catListo ? `Sesiones que cualquier usuario puede copiar${ocultosTxt(cueRut.ocultos)}` : 'Contando…', 'violeta', catListo ? fmtMiles(cueRut.visibles) : '…') +
+        celda('ajustes/admin/usuarios', ICONO_PERSONA, 'Usuarios en la nube', 'Edita cuentas y accesos desde el servidor', 'naranja', perfilesListos ? fmtMiles((perfilesNube || []).length) : '…') +
+        celda('ajustes/beta', ICONO_OBJETIVO, 'Personas de prueba', 'Reparte y gestiona los accesos de prueba', 'violeta', perfilesListos ? `${fmtMiles(betaActivas)} activas` : '…') +
+        celda('ajustes/contenidos', ICONO_ESTRELLA, 'Contenidos de la app', ui.contenidosEstado === 'listo' ? `Avisos publicados para todas las cuentas${ocultosTxt(cueCon.ocultos)}` : 'Contando…', 'verde', ui.contenidosEstado === 'listo' ? fmtMiles(cueCon.visibles) : '…'), 'grupo-admin') : '')
     : (soyDueno() || (!hayDueno() && !esBeta(usuarioActual())) ? grupo('Administración',
         soyDueno()
           ? celda('ajustes/incidencias', ICONO_LISTA, 'Ideas e incidencias', 'Lo que envían los usuarios de este dispositivo', 'rojo', contarNuevas() ? `${contarNuevas()} sin leer` : '') +
@@ -7533,7 +7599,7 @@ async function cargarPerfilesNube(forzar = false) {
     perfilesNubeEstado = 'error';
   }
   // La lista tambien se usa en el panel de administracion: actualiza ambas vistas.
-  if (ruta() === 'ajustes/beta' || ruta().startsWith('ajustes/admin')) render();
+  if (ruta() === 'ajustes' || ruta() === 'ajustes/beta' || ruta().startsWith('ajustes/admin')) render();
 }
 
 // Texto del estado beta de una cuenta del servidor.
@@ -7600,8 +7666,8 @@ function ajBetaNube() {
  </div>
  </div>
  <div class="tarjeta">
- <h2>${ico('personas')} Cuentas (${cuentas.length})</h2>
- <p class="tenue">${cargando ? 'Cargando las cuentas del servidor…' : `${activas.length} con acceso activo · ${conBeta.length - activas.length} caducadas`}</p>
+ <h2>${ico('personas')} Cuentas (${perfilesNubeEstado === 'listo' ? fmtMiles(cuentas.length) : '…'})</h2>
+ <p class="tenue">${perfilesNubeEstado !== 'listo' ? 'Cargando las cuentas del servidor…' : `${activas.length} con acceso de prueba activo · ${conBeta.length - activas.length} caducadas`}</p>
  ${perfilesNubeError ? `<p class="tenue error">${esc(perfilesNubeError)}</p>` : ''}
  <div class="botones"><button class="btn sec" data-a="betaRecargar">${ico('sincronizar')} ${cargando ? 'Cargando…' : 'Recargar'}</button></div>
  </div>
@@ -7667,9 +7733,10 @@ function ajContenidos() {
   }
   const ed = ui.contenidoEdit || {};
   const lista = ui.contenidos || [];
+  const cue = cuentaVisiblesOcultos(lista);
   return pagina({
     titulo: 'Contenidos de la app', padre: 'ajustes',
-    sub: 'Avisos para todas las cuentas · solo el dueño puede escribir',
+    sub: ui.contenidosEstado === 'listo' ? `${fmtMiles(cue.visibles)} avisos publicados${ocultosTxt(cue.ocultos)} · solo el dueño puede escribir` : 'Avisos para todas las cuentas · solo el dueño puede escribir',
     cuerpo: `
  <div class="tarjeta">
  <h2>${ed.id ? 'Editar aviso' : 'Nuevo aviso'}</h2>
@@ -7696,7 +7763,7 @@ function ajContenidos() {
  <div class="botones"><button class="btn sec" data-a="contenidoEditar" data-id="${esc(c.id)}">✎ Editar</button>
  <button class="btn sec" data-a="contenidoQuitar" data-id="${esc(c.id)}">${ico('papelera')} Borrar</button></div>
  </div>`).join('')}</div>`
-        : vacioMsg('buzon', 'Sin contenidos publicados', 'Publica el primer aviso para que aparezca en la pantalla de inicio de todos.')}
+        : vacioMsg('buzon', ui.contenidosEstado === 'listo' ? 'Sin contenidos publicados' : 'Cargando contenidos…', ui.contenidosEstado === 'listo' ? 'Publica el primer aviso para que aparezca en la pantalla de inicio de todos.' : 'Un momento, leyendo los avisos del servidor.')}
  `,
   });
 }
@@ -7781,7 +7848,8 @@ function adminEjercicios() {
   const ed = ui.adminEdit?.tipo === 'ejercicio' ? (ui.catalogos.ejercicio || []).find(x => x.id === ui.adminEdit.id) : null;
   const e = ed?.datos || {};
   const lista = ui.catalogos.ejercicio || [];
-  return adminCabecera('Ejercicios globales', 'Los ejercicios que publiques aquí aparecen en la biblioteca de todas las cuentas. Tus ejercicios propios siguen siendo solo tuyos.')
+  const cue = cuentaEjerciciosAdmin();
+  return adminCabecera('Ejercicios globales', `Las cuentas ven ${fmtMiles(cue.total)} ejercicios: ${fmtMiles(cue.serie)} de serie y ${desgloseServidor(cue)}${ocultosTxt(cue.ocultosServidor)}. Lo que publiques aquí aparece en la biblioteca de todas las cuentas; si usas el identificador de uno de serie, lo editas. Tus ejercicios propios siguen siendo solo tuyos.`)
     + `<form id="formAdminEjercicio" class="tarjeta">
  <input type="hidden" name="codigo" value="${esc(ed?.id || '')}">
  <label class="campo">Identificador (letras, números y guiones)
@@ -7803,7 +7871,7 @@ function adminEjercicios() {
  <div class="botones"><button class="btn" type="submit">${ed ? 'Guardar cambios' : 'Publicar ejercicio'}</button>
  ${ed ? '<button class="btn sec" type="button" data-a="adminNuevo">Cancelar edición</button>' : ''}</div>
  </form>`
-    + (lista.length ? grupo('Publicados (' + lista.length + ')', lista.map(f => adminFila('ejercicio', f)).join(''))
+    + (lista.length ? grupo(`En el servidor (${fmtMiles(cue.visiblesServidor)} visibles${ocultosTxt(cue.ocultosServidor)})`, lista.map(f => adminFila('ejercicio', f)).join(''))
       : vacioMsg('pesas', 'Sin ejercicios globales', 'Publica el primero y aparecerá en la biblioteca de todas las cuentas.'));
 }
 
@@ -7812,7 +7880,9 @@ function adminAlimentos() {
   const a = ed?.datos || {};
   const lista = ui.catalogos.alimento || [];
   const num = (v, d) => esc(v ?? d);
-  return adminCabecera('Alimentos globales', 'Proteína, hidratos y grasa por cada 100 g. Se suman al diario, al menú semanal y al informe de nutrición de todas las cuentas.')
+  const cue = cuentaAlimentosAdmin();
+  const des = desgloseAlimentosDeSerie();
+  return adminCabecera('Alimentos globales', `Al buscar, las cuentas encuentran ${fmtMiles(cue.totalBuscable)} alimentos: ${fmtMiles(cue.serie)} de serie${des.listo ? ` (${fmtMiles(des.arranque)} de arranque, ${fmtMiles(des.importados)} importados y ${fmtMiles(des.naturales)} naturales)` : ''}, ${fmtMiles(cue.supermercado)} de supermercado (Open Food Facts, se descargan al buscar) y ${desgloseServidor(cue)}${ocultosTxt(cue.ocultosServidor)}. Los suplementos van aparte y no cuentan aquí. Proteína, hidratos y grasa por cada 100 g; lo que publiques se suma al diario, al menú semanal y al informe de todas las cuentas, y si usas el identificador de uno de serie, lo editas.`)
     + `<form id="formAdminAlimento" class="tarjeta">
  <input type="hidden" name="codigo" value="${esc(ed?.id || '')}">
  <label class="campo">Identificador<input type="text" name="idTexto" pattern="[a-z0-9\\-]+" maxlength="40" value="${esc(ed?.id || '')}" ${ed ? 'readonly' : ''} required placeholder="ej. yogur-soja"></label>
@@ -7833,7 +7903,7 @@ function adminAlimentos() {
  <div class="botones"><button class="btn" type="submit">${ed ? 'Guardar cambios' : 'Publicar alimento'}</button>
  ${ed ? '<button class="btn sec" type="button" data-a="adminNuevo">Cancelar edición</button>' : ''}</div>
  </form>`
-    + (lista.length ? grupo('Publicados (' + lista.length + ')', lista.map(f => adminFila('alimento', f)).join(''))
+    + (lista.length ? grupo(`En el servidor (${fmtMiles(cue.visiblesServidor)} visibles${ocultosTxt(cue.ocultosServidor)})`, lista.map(f => adminFila('alimento', f)).join(''))
       : vacioMsg('ensalada', 'Sin alimentos globales', 'Publica el primero y aparecerá en el buscador de alimentos.'));
 }
 
@@ -7864,7 +7934,8 @@ function adminRutinas() {
   const ed = ui.adminEdit?.tipo === 'rutina' ? (ui.catalogos.rutina || []).find(x => x.id === ui.adminEdit.id) : null;
   const r = ed?.datos || {};
   const lista = ui.catalogos.rutina || [];
-  return adminCabecera('Rutinas globales', 'Prepara sesiones para que cualquier usuario pueda copiarlas en «Mis sesiones». No sustituyen a su programa: las elige cada uno.')
+  const cue = cuentaVisiblesOcultos(lista);
+  return adminCabecera('Rutinas globales', `Las cuentas pueden copiar ${fmtMiles(cue.visibles)} rutinas${ocultosTxt(cue.ocultos)}. Prepara sesiones para que cualquier usuario pueda copiarlas en «Mis sesiones». No sustituyen a su programa: las elige cada uno.`)
     + `<form id="formAdminRutina" class="tarjeta">
  <input type="hidden" name="codigo" value="${esc(ed?.id || '')}">
  <label class="campo">Identificador<input type="text" name="idTexto" pattern="[a-z0-9\\-]+" maxlength="40" value="${esc(ed?.id || '')}" ${ed ? 'readonly' : ''} required placeholder="ej. cuerpo-completo-inicial"></label>
@@ -7888,7 +7959,7 @@ function adminRutinas() {
  <div class="botones"><button class="btn" type="submit">${ed ? 'Guardar cambios' : 'Publicar rutina'}</button>
  ${ed ? '<button class="btn sec" type="button" data-a="adminNuevo">Cancelar edición</button>' : ''}</div>
  </form>`
-    + (lista.length ? grupo('Publicadas (' + lista.length + ')', lista.map(f => adminFila('rutina', f)).join(''))
+    + (lista.length ? grupo(`En el servidor (${fmtMiles(cue.visibles)} visibles${ocultosTxt(cue.ocultos)})`, lista.map(f => adminFila('rutina', f)).join(''))
       : vacioMsg('lista', 'Sin rutinas globales', 'Publica la primera y tus usuarios podrán copiarla desde «Mis sesiones».'));
 }
 
@@ -7908,8 +7979,8 @@ function adminUsuarios() {
   const cuentas = perfilesNube || [];
   return adminCabecera('Usuarios en la nube', 'Edita nombre, avatar, permisos, plan y acceso de prueba de cualquier cuenta. Borrar una cuenta elimina también sus datos y su acceso.', false, false)
     + `<div class="tarjeta">
- <h2>Cuentas (${cuentas.length})</h2>
- <p class="tenue">${perfilesNubeEstado === 'cargando' ? 'Cargando…' : perfilesNubeError ? esc(perfilesNubeError) : 'Los cambios se guardan en el servidor y llegan al usuario al abrir la app.'}</p>
+ <h2>Cuentas (${perfilesNubeEstado === 'listo' ? fmtMiles(cuentas.length) : '…'})</h2>
+ <p class="tenue">${perfilesNubeEstado === 'cargando' || perfilesNubeEstado === 'inicial' ? 'Cargando las cuentas del servidor…' : perfilesNubeError ? esc(perfilesNubeError) : 'Los cambios se guardan en el servidor y llegan al usuario al abrir la app.'}</p>
  <div class="botones"><button class="btn sec" data-a="betaRecargar">${ico('sincronizar')} Recargar cuentas</button></div>
  </div>`
     + (cuentas.length ? grupo('Todas las cuentas', cuentas.map(filaAdminUsuario).join(''))
@@ -8559,7 +8630,7 @@ function marcarAvisosLeidos() {
 
 // Avisos que el dueño publica para todas las cuentas (tabla `avisos` de Supabase).
 function avisoContenidoGlobal() {
-  return (ui.contenidos || []).slice(0, 2).map(c => `
+  return (ui.contenidos || []).filter(c => c.activo !== false).slice(0, 2).map(c => `
  <div class="tarjeta aviso-global">
  <b>${ico('megafono')} ${esc(c.titulo || 'Aviso')}</b>
  <p class="tenue">${esc(c.texto || '')}</p>
@@ -9438,16 +9509,46 @@ async function restaurarSesionNube() {
 
 // Contenidos globales que publica el dueño. Se leen con la clave pública y la
 // seguridad la pone la base de datos: los usuarios normales solo pueden leer.
+const CLAVE_CACHE_GLOBALES = 'mientrenamiento:globales';
+function leerCacheGlobales() {
+  try { return JSON.parse(localStorage.getItem(CLAVE_CACHE_GLOBALES)) || null; } catch { return null; }
+}
+function guardarCacheGlobales(parche) {
+  try {
+    localStorage.setItem(CLAVE_CACHE_GLOBALES, JSON.stringify({ ...(leerCacheGlobales() || {}), ...parche }));
+  } catch { /* sin espacio: se sigue sin caché */ }
+}
+function aplicarCacheGlobales() {
+  const cache = leerCacheGlobales();
+  if (!cache) return;
+  if (Array.isArray(cache.contenidos) && !ui.contenidos.length) ui.contenidos = cache.contenidos;
+  if (cache.catalogos && ui.catalogosEstado === 'inicial') {
+    ui.catalogos = {
+      ejercicio: cache.catalogos.ejercicio || [],
+      alimento: cache.catalogos.alimento || [],
+      rutina: cache.catalogos.rutina || [],
+    };
+    sincronizarEjerciciosGlobales(ui.catalogos.ejercicio.filter(x => x.activo !== false).map(x => x.datos));
+    sincronizarAlimentosGlobales(ui.catalogos.alimento.filter(x => x.activo !== false).map(x => x.datos));
+  }
+}
+
 async function cargarContenidos() {
-  if (!modoNube() || !haySesionNube()) return;
+  if (ui.contenidosEstado === 'inicial') ui.contenidosEstado = 'cargando';
   try {
     const lista = await listarContenidosNube();
-    const activos = (Array.isArray(lista) ? lista : []).filter(a => a.activo !== false);
-    if (JSON.stringify(activos) === JSON.stringify(ui.contenidos)) return;
-    ui.contenidos = activos;
+    const todos = Array.isArray(lista) ? lista : [];
+    const cambio = JSON.stringify(todos) !== JSON.stringify(ui.contenidos);
+    ui.contenidos = todos;
+    ui.contenidosEstado = 'listo';
+    guardarCacheGlobales({ contenidos: todos.filter(a => a.activo !== false) });
     const r = ruta();
-    if (r === '' || r === 'hoy' || r === 'inicio' || r === 'ajustes/contenidos') render();
-  } catch { /* sin conexión: se conservan los contenidos ya cargados */ }
+    if (cambio && (r === '' || r === 'hoy' || r === 'inicio' || r === 'ajustes' || r === 'ajustes/contenidos')) render();
+    else if (r === 'ajustes') render();
+  } catch {
+    if (ui.contenidosEstado !== 'listo') ui.contenidosEstado = 'error';
+    /* sin conexión: se conservan los contenidos ya cargados */
+  }
 }
 
 // Catálogos globales del dueño: ejercicios, alimentos y rutinas.
@@ -9455,7 +9556,6 @@ async function cargarContenidos() {
 // las cuentas normales. Si no están creadas las tablas, la app sigue funcionando
 // con su catálogo de serie y el panel avisa de qué falta.
 async function cargarCatalogos() {
-  if (!modoNube() || !haySesionNube()) return;
   ui.catalogosEstado = 'cargando';
   try {
     const [ejercicios, alimentos, rutinas] = await Promise.all([
@@ -9470,6 +9570,11 @@ async function cargarCatalogos() {
     };
     ui.catalogosEstado = 'listo';
     ui.catalogosError = '';
+    guardarCacheGlobales({ catalogos: {
+      ejercicio: ui.catalogos.ejercicio.filter(x => x.activo !== false),
+      alimento: ui.catalogos.alimento.filter(x => x.activo !== false),
+      rutina: ui.catalogos.rutina.filter(x => x.activo !== false),
+    } });
     sincronizarEjerciciosGlobales(ui.catalogos.ejercicio.filter(x => x.activo !== false).map(x => x.datos));
     sincronizarAlimentosGlobales(ui.catalogos.alimento.filter(x => x.activo !== false).map(x => x.datos));
   } catch (e) {
@@ -13610,6 +13715,7 @@ document.addEventListener('submit', async ev => {
       };
       if (videoCustom) datos.videoCustom = videoCustom; else delete datos.videoCustom;
       if (!datos.nombre) { toast('Escribe el nombre del ejercicio.'); return; }
+      if (!datos.musculos.length) { toast('Marca al menos un músculo: sin él no sale en la biblioteca.'); return; }
     } else if (ev.target.id === 'formAdminAlimento') {
       tipo = 'alimento';
       datos = {
@@ -14624,6 +14730,9 @@ configurarSuplementosUI({
 // Arranque
 // =====================================================================
 iniciarConexion();
+aplicarCacheGlobales();
+cargarContenidos();
+cargarCatalogos();
 capturarRecuperacionNubeDesdeUrl();
 arrancandoNube = modoNube() && haySesionNube();
 render();

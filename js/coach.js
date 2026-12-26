@@ -14,7 +14,7 @@ import { buscarTemaApp, mapaDanTalParaIA, normalizar } from './asistente.js';
 import { OBJETIVOS, METODOS, SEMANAS_CICLO, fase, descansoRecomendado, unoRM, lunes, hoyIso, iso, sumarDias, alternativas, EQUIPAMIENTO, EQUIPAMIENTO_EXTRAS } from './generador.js';
 import { racha, volumenSesion, volumenMuscular, recuperacion, mejorSerie } from './stats.js';
 import { guiaEjercicio } from './tecnica.js';
-import { ALIMENTOS, alimentoPorId, macrosDe, RECETAS, resumenReceta, sumarMacros } from './alimentos.js';
+import { ALIMENTOS, alimentosBuscables, alimentoPorId, macrosDe, RECETAS, resumenReceta, sumarMacros } from './alimentos.js';
 import { proponerComidasPlan } from './plan-comidas.js';
 import { resumenIntegralParaIA } from './contexto-ia.js';
 import { ico, icoDe } from './iconos.js';
@@ -1105,7 +1105,9 @@ function buscarAlimentoDictado(texto, catalogo) {
     // Nombre y alias naturales («boniato», «kéfir», «uvas»): gana la
     // mejor coincidencia de cualquiera de ellos.
     let puntos = null;
-    for (const candidato of [a.nombre, ...(a.alias || [])]) {
+    // Nombre, alias y marca: dictar «yogur Hacendado» encuentra el
+    // producto de supermercado igual que el buscador (2.72).
+    for (const candidato of [a.nombre, ...(a.alias || []), a.marca ? `${a.nombre} ${a.marca}` : '']) {
       const nombre = tokensAlimento(candidato);
       if (!nombre.length) continue;
       const enNombre = buscados.every(w => nombre.includes(w));
@@ -1189,7 +1191,7 @@ function interpretarFragmento(fragmento, catalogo) {
  * incluidas) o la propuesta { comida, franjaSupuesta, items, total }.
  * Pura y comprobable en Node con un catálogo dado.
  */
-export function interpretarRegistroComida(texto, { catalogo = ALIMENTOS, hora = new Date().getHours() } = {}) {
+export function interpretarRegistroComida(texto, { catalogo = alimentosBuscables(), hora = new Date().getHours() } = {}) {
   const bruto = String(texto || '').trim();
   if (!bruto || /[¿?]/.test(bruto)) return null;
   let p = normalizar(bruto)

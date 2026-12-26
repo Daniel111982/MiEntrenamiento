@@ -18,8 +18,8 @@
 // =====================================================================
 
 import { normalizarGTIN, validarGTIN, esVarianteProducto } from './suplementos.js';
-import { listarSuplementos } from './suplementos-idb.js';
-import { buscarAlimentos } from './alimentos.js';
+import { inicializarSuplementos, listarSuplementos } from './suplementos-idb.js';
+import { buscarAlimentos, cargarCatalogoSupermercados } from './alimentos.js';
 import { buscarAlimento } from './escaner.js';
 
 const texto = v => String(v ?? '').trim();
@@ -89,6 +89,12 @@ export async function identificarCodigo(raw, { soloCache = false, incluirRemoto 
     fuente: candidatos[0]?.fuente || null,
   });
 
+  // Acceso universal (2.72): el código se busca en TODO el catálogo,
+  // también si nunca se abrió Suplementos ni el buscador de alimentos en
+  // este dispositivo. Antes solo se miraba lo ya importado en IndexedDB
+  // y lo ya descargado, así que un código HSN o de supermercado salía
+  // «no encontrado» para una cuenta nueva.
+  try { await Promise.allSettled([inicializarSuplementos(), cargarCatalogoSupermercados()]); } catch (_) { /* se sigue con lo que haya */ }
   let suplementos = [];
   try { suplementos = await listarSuplementos(); } catch (_) { /* catálogo no disponible */ }
   const porId = new Map(suplementos.map(s => [s.id, s]));

@@ -1,9 +1,27 @@
 {
-  "appVersion": "2.71",
-  "swVersion": "dantal-v10.49",
+  "appVersion": "2.72",
+  "swVersion": "dantal-v10.50",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.72",
+      "swVersion": "dantal-v10.50",
+      "date": "2026-12-26",
+      "type": "fix",
+      "title": "Todo el catálogo para todos, y el panel lo cuenta entero",
+      "changes": [
+        "Dijiste que las cifras del panel de administración parecían mal: Ejercicios globales 67 y Alimentos globales 563. Tenías razón: esos números eran solo lo publicado o editado desde el servidor, no el catálogo que ven las cuentas.",
+        "Ahora cada cifra es el total real con su desglose: 228 ejercicios de serie más lo que publiques desde el panel, y en alimentos 726 de serie más 26.856 productos de supermercado de Open Food Facts, los que descargaste en su día, más lo del servidor. Si publicas algo con el identificador de uno de serie, lo editas y no suma dos veces; lo oculto se cuenta aparte y lo que aún no ha cargado se enseña como «…», nunca como cero.",
+        "Los productos de supermercado se buscan en el diario y ahora también al añadir un alimento al planificador, que antes solo los encontraba si ya se habían descargado en el diario. Se descargan al buscar, no al abrir la app, y quedan guardados en el dispositivo.",
+        "El resto del panel también cuenta contra su fuente: rutinas y avisos visibles con sus ocultos aparte (un aviso oculto ya no desaparece del panel), usuarios y personas de prueba activas desde el servidor, e ideas por atender de este dispositivo.",
+        "Pediste que todos los usuarios tengan acceso a todos los alimentos y ejercicios, y lo mismo con los suplementos. Revisado entero: lo que publicas desde el panel ya no exige cuenta en la nube ni sesión iniciada para leerse, y queda guardado en el dispositivo para funcionar sin conexión tras descargarlo. Escribir en el servidor sigue siendo solo administración, y lo que ocultes sigue sin verlo nadie. Para que el servidor entregue esos globales sin cuenta falta ejecutar una vez el archivo supabase/esquema-catalogos-publicos.sql en Supabase; hasta entonces, quien ya los descargó los conserva y las cuentas con sesión los reciben como hasta ahora.",
+        "Ningún alimento queda fuera por navegar sin escribir: el catálogo de supermercado entra también al recorrer categorías, en el diario y en el planificador, y tu coach lo encuentra al dictarle una comida con marca, por ejemplo un yogur de una marca concreta. El escáner también busca en todo: si nunca habías abierto Suplementos ni buscado un alimento, un código de suplemento HSN o de supermercado ya no sale como no encontrado.",
+        "Suplementos entra en el panel con su cifra real: 971 productos que ve y registra cualquier cuenta, 966 del catálogo HSN y 5 ejemplos, con 2.546 variantes HSN alcanzables desde la ficha de su producto. Las fichas propias de cada usuario van en su dispositivo y no cuentan en esa cifra.",
+        "Un ejercicio publicado sin músculo principal ya no queda invisible en la biblioteca: aparece en el grupo «Otros», y al publicar uno nuevo el panel pide marcar al menos un músculo. Con gimnasio completo y nivel avanzado, el generador alcanza los 228 ejercicios; los filtros son el equipamiento y el nivel que declara cada usuario, nunca su cuenta.",
+        "La herramienta de pruebas añade invariantes de acceso universal y contadores por rol: usuario normal y administración ven el mismo total único, cada contador se contrasta con su fuente (serie, supermercado entero, HSN entero) y el código de antes, con sus exclusiones, cae con 11 hallazgos."
+      ]
+    },
     {
       "version": "2.71",
       "swVersion": "dantal-v10.49",
