@@ -1,9 +1,22 @@
 {
-  "appVersion": "2.50",
-  "swVersion": "dantal-v10.28",
+  "appVersion": "2.51",
+  "swVersion": "dantal-v10.29",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.51",
+      "swVersion": "dantal-v10.29",
+      "date": "2026-12-26",
+      "type": "feature",
+      "title": "Catálogo ampliado a 228 ejercicios",
+      "changes": [
+        "67 ejercicios nuevos con la misma estructura y coherencia: animación anatómica con los músculos marcados verificada fotograma a fotograma, paso 1 y paso 2 anatómicos fijos y distintos, y técnica completa con agarre, posición e inclinación.",
+        "El catálogo llega a 228: más variantes de agarre, ángulo e implemento en empuje, tirón, pierna, brazos, core y metabólico, con más opciones de casa, bandas y peso corporal.",
+        "El generador y el coach ya los usan según tu equipamiento: comercial completo (228), básico (210), casa con mancuernas (86) y peso corporal (42).",
+        "Sin vídeos nuevos dudosos: las fichas nuevas quedan completas con su animación anatómica y pasos, y ofrecen buscar o guardar un vídeo."
+      ]
+    },
     {
       "version": "2.50",
       "swVersion": "dantal-v10.28",

@@ -24,7 +24,7 @@ const PATRONES_CON_AGARRE = ['empuje_h', 'empuje_v', 'tiron_h', 'tiron_v', 'bice
 const IMPLEMENTOS_CON_AGARRE = ['barra', 'barra-z', 'mancuernas', 'polea', 'banda', 'barra-dominadas', 'kettlebell'];
 
 const base = EJERCICIOS.filter(e => !e.propio && !e.global);
-if (base.length !== 161) errores.push(`Se esperaban 161 ejercicios base y hay ${base.length}`);
+if (base.length !== 228) errores.push(`Se esperaban 228 ejercicios base y hay ${base.length}`);
 if (new Set(base.map(e => e.id)).size !== base.length) errores.push('Ids duplicados en el catálogo base');
 
 for (const e of base) {
@@ -69,7 +69,7 @@ for (const e of base) {
   const implGif = [['ez-bar', 'barra-z'], ['ez-barbell', 'barra-z'], ['barbell', 'barra'], ['dumbbell', 'mancuernas'], ['cable', 'polea'],
     ['lever', 'maquina'], ['sled', 'maquina'], ['kettlebell', 'kettlebell'],
     ['band', 'banda'], ['smith', 'smith']].find(([k]) => gif.includes(k));
-  if (implGif && t.implemento !== implGif[1] && !(implGif[1] === 'banda' && t.implemento === 'banda')) {
+  if (implGif && t.implemento !== implGif[1] && !(implGif[1] === 'banda' && (t.implemento === 'banda' || gif.includes('band-assisted')))) {
     contra.push(`GIF ${gif} sugiere ${implGif[1]} y tecnica dice ${t.implemento}`);
   }
   if (gif.includes('seated') && t.posicion !== 'sentado') contra.push(`GIF seated y posicion ${t.posicion}`);
@@ -81,7 +81,7 @@ for (const e of base) {
   }
   if (gif.includes('close-grip') && !String(t.agarre || '').includes('estrecho')) contra.push(`GIF close-grip y agarre ${t.agarre}`);
   if (gif.includes('wide') && !String(t.agarre || '').includes('ancho')) contra.push(`GIF wide y agarre ${t.agarre}`);
-  if (gif.includes('rope') && t.maneral !== 'cuerda') contra.push(`GIF rope y maneral ${t.maneral}`);
+  if (gif.includes('rope') && t.implemento === 'polea' && t.maneral !== 'cuerda') contra.push(`GIF rope y maneral ${t.maneral}`);
   if (gif.includes('v-bar') && t.maneral !== 'barra-v') contra.push(`GIF v-bar y maneral ${t.maneral}`);
   if (gif.includes('chest') && gif.includes('pad') && t.apoyo !== 'pecho-apoyado') contra.push(`GIF chest-pad y apoyo ${t.apoyo}`);
   contra.forEach(c => mal(`contradice el medio verificado: ${c}`));

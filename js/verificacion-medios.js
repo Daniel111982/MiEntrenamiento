@@ -103,7 +103,7 @@ export const REPDB_OCULTOS = {
 // 2.45, decisión de Daniel: TODAS las miniaturas paso 1/paso 2 y de
 // listados/sesión son anatómicas (fotogramas extremos verificados del GIF
 // propio) o la imagen anatómica propia de los ejercicios sin GIF exacto
-// (más plancha lateral, cuyo GIF es casi estático). 161/161 anatómicos. Las imágenes de fondo
+// (más plancha lateral, cuyo GIF es casi estático). 228/228 anatómicos. Las imágenes de fondo
 // azul (RepDB) ya no se muestran en ninguna ficha, listado ni sesión; el
 // dato puede seguir en Supabase sin usarse para presentar.
 export const MEDIOS_LOCALES = new Set([
@@ -130,6 +130,24 @@ export const MEDIOS_LOCALES = new Set([
   'gemelos-sentado', 'crunch-maquina',
   // Fase C (2.47): los 79 nuevos, mismo estándar anatómico.
   'press-inclinado-barra', 'press-inclinado-mancuernas', 'press-declinado-mancuernas', 'press-banca-estrecho', 'press-banca-smith', 'press-suelo-mancuernas', 'flexiones-pies-elevados', 'press-militar-sentado', 'press-arnold', 'press-hombros-smith', 'press-landmine', 'aperturas-polea-baja', 'aperturas-inclinadas-mancuernas', 'cruce-poleas-alto', 'remo-pecho-apoyado-mancuernas', 'remo-t-barra', 'remo-polea-barra-ancha', 'remo-polea-una-mano', 'remo-smith-inclinado', 'remo-invertido-supino', 'remo-kettlebell-una-mano', 'dominadas-supinas', 'dominadas-neutras', 'jalon-neutro-estrecho', 'jalon-supino', 'pullover-polea-cuerda', 'sentadilla-frontal', 'sentadilla-smith', 'sentadilla-sumo-mancuerna', 'sentadilla-zercher', 'peso-muerto-sumo', 'rumano-una-pierna', 'buenos-dias', 'hip-thrust-mancuerna', 'extension-lumbar-romano', 'zancadas-caminando', 'zancada-lateral', 'subida-cajon', 'bulgara-mancuernas', 'pistol-asistida', 'zancada-inversa-smith', 'extension-cuadriceps-una-pierna', 'sentadilla-sissy', 'curl-femoral-sentado', 'curl-femoral-pie-una-pierna', 'abduccion-polea', 'patada-gluteo-polea', 'puente-gluteo-una-pierna', 'gemelos-prensa', 'gemelos-una-pierna', 'tibial-banda', 'lateral-inclinado-una-mano', 'laterales-maquina', 'aperturas-posteriores-maquina', 'pajaros-polea-cruzada', 'frontal-polea-cuerda', 'curl-barra-z', 'curl-inclinado-mancuernas', 'curl-predicador-barra-z', 'curl-martillo', 'curl-martillo-cuerda', 'curl-concentrado', 'press-frances-barra-z', 'extension-triceps-cuerda', 'extension-triceps-cabeza-cuerda', 'fondos-paralelas', 'patada-triceps-polea', 'press-jm-smith', 'curl-muneca', 'curl-inverso-barra-z', 'paseo-granjero', 'rueda-abdominal', 'press-pallof', 'rotacion-polea', 'elevacion-rodillas-colgado', 'crunch-inverso', 'plancha-toque-hombro', 'thruster-mancuernas', 'remo-ergometro',
+  // Fase F (2.51): los 67 nuevos, mismo estándar anatómico.
+  'press-declinado-barra', 'press-inclinado-smith', 'flexiones-arquero', 'press-suelo-kettlebell-una-mano',
+  'flexiones-manos-elevadas', 'press-tras-nuca-barra', 'press-kettlebell-una-mano', 'press-alterno-mancuernas-pie',
+  'press-hombros-polea', 'press-hombros-bandas-sentado', 'aperturas-declinadas-mancuernas', 'aperturas-polea-media',
+  'aperturas-tumbado-polea', 'elevacion-frontal-bandas', 'elevaciones-laterales-sentado', 'remo-al-cuello-barra',
+  'remo-pendlay-barra', 'remo-alto-pecho-maquina', 'remo-renegado-kettlebell', 'remo-banda-sentado',
+  'remo-barra-supino', 'dominadas-lastradas', 'dominadas-asistidas-banda', 'jalon-maquina',
+  'jalon-unilateral-polea', 'pullover-barra-inclinado', 'extension-muneca-barra', 'curl-muneca-banda',
+  'rodillo-muneca', 'sentadilla-banda', 'sentadilla-frontal-kettlebell', 'sentadilla-mancuernas-lados',
+  'pull-through-polea', 'peso-muerto-banda', 'peso-muerto-mancuernas', 'puente-gluteo-barra',
+  'bulgara-barra', 'zancada-inversa-mancuernas', 'zancada-barra', 'zancada-cruzada',
+  'bulgara-banda', 'extension-cuadriceps-banda', 'sentadilla-sissy-mancuerna', 'curl-nordico-asistido',
+  'curl-femoral-arrodillado-maquina', 'abduccion-banda-sentado', 'patada-gluteo-banda', 'gemelos-banda',
+  'gemelos-sentado-mancuernas', 'curl-prono-inclinado-mancuernas', 'curl-zottman-mancuernas', 'curl-polea-alta-dos-manos',
+  'curl-concentrado-banda', 'patada-triceps-mancuerna', 'extension-triceps-mancuernas-tumbado', 'extension-triceps-polea-una-mano',
+  'fondos-maquina-sentado', 'extension-triceps-corporal-rodillas', 'crunch-suelo', 'crunch-bicicleta',
+  'giro-ruso', 'toque-talones-alterno', 'jackknife-suelo', 'elevacion-piernas-banco',
+  'bicicleta-estatica', 'salto-comba', 'ergometro-esqui',
 ]);
 
 export const medioLocal = (id, cual) =>
