@@ -45,6 +45,99 @@ alter table public.google_health_conexiones
   add column if not exists ultimo_error text,
   add column if not exists actualizado_en timestamptz not null default now();
 
+-- Tipos de una instalación anterior (2026-12-26): «permisos» ya
+-- existía como text[] en la tabla anterior, así que el «add column
+-- if not exists» no lo cambió y el upsert de la función (que envía
+-- los scopes como texto separado por espacios) fallaba con 22P02
+-- «malformed array literal» al guardar la conexión, tras intercambiar
+-- bien el código con Google. Se convierte a text sin borrar datos
+-- (array -> scopes separados por espacios) y se alinean igual las
+-- demás columnas que usa la función si un tipo incompatible pudiera
+-- romper el upsert. Idempotente: si el tipo ya es el correcto, no
+-- hace nada.
+do $$
+declare
+  col record;
+  tipo text;
+begin
+  -- Columnas de texto que la función rellena con texto.
+  for col in
+    select * from (values
+      ('permisos', '''''', true),
+      ('estado', '''conectada''', true),
+      ('ultimo_error', null, false),
+      ('refresh_token_cifrado', null, true)
+    ) as t(nombre, defecto, obligatorio)
+  loop
+    select data_type into tipo from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'google_health_conexiones'
+      and column_name = col.nombre;
+    if tipo is not null and tipo <> 'text' then
+      execute format(
+        'alter table public.google_health_conexiones alter column %I drop default',
+        col.nombre);
+      if tipo = 'ARRAY' then
+        execute format(
+          'alter table public.google_health_conexiones alter column %I type text using array_to_string(%I, '' '')',
+          col.nombre, col.nombre);
+      else
+        execute format(
+          'alter table public.google_health_conexiones alter column %I type text using %I::text',
+          col.nombre, col.nombre);
+      end if;
+    end if;
+    if tipo is not null then
+      if col.defecto is not null then
+        execute format(
+          'alter table public.google_health_conexiones alter column %I set default %s',
+          col.nombre, col.defecto);
+        execute format(
+          'update public.google_health_conexiones set %I = %s where %I is null',
+          col.nombre, col.defecto, col.nombre);
+      end if;
+      if col.obligatorio and col.defecto is not null then
+        execute format(
+          'alter table public.google_health_conexiones alter column %I set not null',
+          col.nombre);
+      end if;
+    end if;
+  end loop;
+
+  -- Columnas de fecha que la función rellena con timestamptz (ISO).
+  for col in
+    select * from (values
+      ('conectado_en', true),
+      ('ultima_sincronizacion', false),
+      ('actualizado_en', true)
+    ) as t(nombre, obligatorio)
+  loop
+    select data_type into tipo from information_schema.columns
+    where table_schema = 'public'
+      and table_name = 'google_health_conexiones'
+      and column_name = col.nombre;
+    if tipo is not null and tipo <> 'timestamp with time zone' then
+      execute format(
+        'alter table public.google_health_conexiones alter column %I drop default',
+        col.nombre);
+      execute format(
+        'alter table public.google_health_conexiones alter column %I type timestamptz using %I::timestamptz',
+        col.nombre, col.nombre);
+    end if;
+    if tipo is not null and col.obligatorio then
+      execute format(
+        'alter table public.google_health_conexiones alter column %I set default now()',
+        col.nombre);
+      execute format(
+        'update public.google_health_conexiones set %I = now() where %I is null',
+        col.nombre, col.nombre);
+      execute format(
+        'alter table public.google_health_conexiones alter column %I set not null',
+        col.nombre);
+    end if;
+  end loop;
+end $$;
+
 -- Columnas del esquema anterior que la función actual no rellena: si
 -- existieran como NOT NULL sin defecto, el upsert de la conexión
 -- fallaría. Se les quita el NOT NULL solo si existen; no se borra
