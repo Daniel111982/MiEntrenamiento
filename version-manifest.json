@@ -1,9 +1,22 @@
 {
-  "appVersion": "2.72",
-  "swVersion": "dantal-v10.50",
+  "appVersion": "2.73",
+  "swVersion": "dantal-v10.51",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.73",
+      "swVersion": "dantal-v10.51",
+      "date": "2026-12-26",
+      "type": "fix",
+      "title": "La ficha de receta se lee entera, sin columnas estrechas",
+      "changes": [
+        "Enseñaste la ficha del batido de proteína con agua de coco y mango partida en columnas: el título repetido a la izquierda, la descripción en una columna estrecha, las etiquetas grandes a la derecha y los distintivos cortados fuera de pantalla.",
+        "La causa: la ficha reutilizaba la tarjeta del listado de recetas, que es una fila pensada para miniatura, título y acciones, así que cada bloque de la ficha se convertía en una columna. Afectaba a las 220 recetas del catálogo y también a las propias.",
+        "Ahora la ficha fluye en vertical a ancho completo: el nombre una sola vez y legible con su distintivo de calculado, estimado o incompleto al lado, la descripción sin repetir el título ni la preparación, y las etiquetas y clasificaciones envolviendo dentro de la pantalla.",
+        "El listado de recetas, las acciones de usar la receta y tus datos no cambian: solo se ordena cómo se muestra la ficha."
+      ]
+    },
     {
       "version": "2.72",
       "swVersion": "dantal-v10.50",

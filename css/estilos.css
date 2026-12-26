@@ -2054,3 +2054,23 @@ main { overflow-wrap: break-word; }
   .series td:last-child { width: 44px; }
   .ver-mas .btn { min-width: min(220px, 100%); }
 }
+
+/* ---------- 2.73: ficha de receta en bloque ----------
+   La ficha reutilizaba .receta-card, la celda densa del listado
+   (flex en fila para miniatura + título + acciones), y cada bloque
+   de la ficha se convertía en una columna estrecha con los
+   distintivos fuera de pantalla. La ficha tiene clase propia y
+   fluye en vertical a ancho completo; el listado no cambia. */
+.receta-ficha { display: block; min-width: 0; overflow-wrap: break-word; }
+.receta-ficha > * { max-width: 100%; min-width: 0; }
+.receta-ficha .receta-foto { margin-bottom: 12px; }
+.receta-ficha-cab { align-items: flex-start; }
+.receta-ficha-cab h2 { flex: 1 1 220px; min-width: 0; margin: 0; font-size: 1.12rem; line-height: 1.25; overflow-wrap: anywhere; }
+.receta-ficha-cab .receta-estado { flex: none; margin-top: 2px; }
+.receta-descripcion { margin: 8px 0 0; }
+.receta-ficha .receta-cats { margin-top: 10px; }
+.receta-ficha .receta-cats .chip { max-width: 100%; white-space: normal; text-align: center; overflow-wrap: anywhere; }
+.receta-ficha .dieta-badge { white-space: normal; overflow-wrap: anywhere; }
+.receta-ficha .receta-ing { grid-template-columns: minmax(0, 1fr) auto; }
+.receta-ficha .receta-ing > * { min-width: 0; overflow-wrap: anywhere; }
+.receta-ficha .receta-ing small { text-align: right; }

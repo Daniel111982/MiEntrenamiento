@@ -390,6 +390,26 @@ export function detectarCssLateral(css) {
   return hallazgos;
 }
 
+// Ficha de detalle montada sobre una clase de celda en fila: cada
+// bloque (título, descripción, etiquetas, distintivos) se convierte
+// en una columna estrecha y lo que no cabe sale de pantalla. Es lo
+// que pasó con la ficha de receta reutilizando .receta-card (2.73):
+// el detector CSS lateral no lo veía porque no hay anchos fijos, y
+// el DOM simulado no calcula layout. Se caza por estructura: el
+// contenedor de la ficha no puede ser flex en fila.
+export function detectarFichaEnFila(app, css) {
+  const hallazgos = [];
+  const m = app.match(/function nutricionReceta\(id\)[\s\S]*?<div class="tarjeta ([a-z-]+)">/);
+  if (!m) return ['ficha de receta: no se encuentra su contenedor'];
+  const clase = m[1];
+  for (const regla of css.matchAll(new RegExp('\\.' + clase + '\\s*\\{([^}]*)\\}', 'g'))) {
+    if (/display:\s*flex/.test(regla[1]) && !/flex-direction:\s*column/.test(regla[1])) {
+      hallazgos.push(`ficha de receta: .${clase} es flex en fila; sus bloques se parten en columnas estrechas en el móvil`);
+    }
+  }
+  return hallazgos;
+}
+
 const textoVisibleDe = html => html
   .replace(/<script[\s\S]*?<\/script>/g, ' ')
   .replace(/<style[\s\S]*?<\/style>/g, ' ')
@@ -1147,6 +1167,20 @@ async function principal() {
     afirmar(/\.nav\s*\{[^}]*position:\s*fixed[^}]*bottom:\s*0/.test(css), 'la barra inferior no está fija abajo');
     afirmar(/\.coach-fab\s*\{[^}]*bottom:\s*calc\((7[6-9]|8\d)px/.test(css), 'el botón del coach puede tapar la barra inferior');
     return 'toast sin toques · barra y coach en su sitio';
+  });
+
+  await prueba('ficha de receta en bloque, sin columnas estrechas (2.73)', () => {
+    const app = leer('js/app.js'); const css = leer('css/estilos.css');
+    afirmar(app.includes('<div class="tarjeta receta-ficha">'), 'la ficha no tiene clase propia');
+    afirmar((app.match(/tarjeta receta-card/g) || []).length === 1, 'receta-card debe quedar solo en el listado');
+    afirmar(/\.receta-ficha \{ display: block;/.test(css), 'la ficha no fluye en bloque');
+    afirmar(css.includes('.receta-ficha .receta-cats .chip { max-width: 100%; white-space: normal;'), 'etiquetas de la ficha sin envolver');
+    afirmar(css.includes('.receta-ficha .dieta-badge { white-space: normal;'), 'distintivos de la ficha sin envolver');
+    afirmar(app.includes('descripcionFichaReceta'), 'la descripción puede repetir título y preparación');
+    afirmarSin(detectarFichaEnFila(app, css), 'ficha de receta en fila');
+    const appAntes = 'function nutricionReceta(id) { return `<div class="tarjeta receta-card">`; }';
+    afirmar(detectarFichaEnFila(appAntes, css).length === 1, 'el detector no caza la ficha de la captura');
+    return 'ficha vertical · listado intacto · etiquetas y distintivos dentro';
   });
 
   // ---------- 4. Coach: límites en el código ----------

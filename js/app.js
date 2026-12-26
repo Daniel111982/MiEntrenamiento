@@ -90,7 +90,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.72'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.73'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -6339,6 +6339,23 @@ function actualizarCampoReceta(input) {
  actualizarResultadosRecetas(true);
 }
 
+// Descripción de la ficha sin repetir el título ni la preparación:
+// 210 recetas importadas traen «Nombre. Preparación: …» y eso ya se
+// lee en el título y en la lista de pasos. Solo se limpia al mostrar;
+// el dato guardado no se toca.
+function descripcionFichaReceta(r) {
+ let d = String(r?.descripcion || '').trim();
+ const nombre = String(r?.nombre || '').trim();
+ if (nombre && d.toLowerCase().startsWith(nombre.toLowerCase())) {
+ d = d.slice(nombre.length).replace(/^[\s.:;·-]+/, '').trim();
+ }
+ if ((r?.pasos || []).length) {
+ const i = d.search(/preparaci[oó]n\s*:/i);
+ if (i >= 0) d = d.slice(0, i).trim();
+ }
+ return d.toLowerCase() === nombre.toLowerCase() ? '' : d;
+}
+
 function nutricionReceta(id) {
  const r = recetaPorId(id);
  if (!r) return null;
@@ -6350,15 +6367,15 @@ function nutricionReceta(id) {
  const minutos = (Number(r.tiempoPrep) || 0) + (Number(r.tiempoCoccion) || 0);
  const fuente = r.fuente?.nombre || (propia ? 'Creada por ti' : 'Biblioteca DanTal');
  return pagina({
- titulo: esc(r.nombre), padre: 'nutricion/recetas',
+ titulo: 'Receta', padre: 'nutricion/recetas',
  sub: (r.comidas || []).map(c => COMIDAS[c]?.nombre).filter(Boolean).join(' · '),
  extra: `<button class="icono" data-a="recetaFav" data-id="${esc(r.id)}" title="Favorita">${ico('estrella', recetaEsFavorita(r.id) ? '' : 'ico-vacio')}</button>`,
  cuerpo: `
       ${segmentosNutre('recetas')}
-      <div class="tarjeta receta-card">
+      <div class="tarjeta receta-ficha">
         ${r.imagen ? `<img class="receta-foto" src="${esc(r.imagen)}" alt="" loading="lazy" decoding="async">` : ''}
-        <div class="fila"><h2>${icoDe(r.icono || 'comida')} ${esc(r.nombre)}</h2><span class="receta-estado ${estado}" title="${esc(aviso.titulo)}">${estado}</span></div>
-        ${r.descripcion ? `<p>${esc(r.descripcion)}</p>` : ''}
+        <div class="fila receta-ficha-cab"><h2>${icoDe(r.icono || 'comida')} ${esc(r.nombre)}</h2><span class="receta-estado ${estado}" title="${esc(aviso.titulo)}">${estado}</span></div>
+        ${descripcionFichaReceta(r) ? `<p class="receta-descripcion">${esc(descripcionFichaReceta(r))}</p>` : ''}
         ${(r.objetivos || []).length ? `<p class="tenue">Objetivos orientativos: ${esc(r.objetivos.join(', '))}${r.momentoEntrenamiento && r.momentoEntrenamiento !== 'indiferente' ? ` · Momento: ${esc(r.momentoEntrenamiento === 'pre' ? 'antes de entrenar' : 'después de entrenar')}` : ''}</p>` : ''}
         <div class="chips receta-cats">${categoriasFicha(r).map(c => `<span class="chip on">${esc(c)}</span>`).join('')}</div>
         <div class="receta-dietas ficha" id="recetaDietasFicha" aria-label="Clasificación dietética">
