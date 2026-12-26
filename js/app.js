@@ -11,7 +11,7 @@ import { CUERPO_REAL, ZONA_A_GRUPOS, NOMBRES_GRUPOS } from './cuerpo-real.js';
 import { aplicarAyudas, esconder as esconderAyuda } from './ayudas.js';
 import { volumenSesion, mejorSerie, recordAntes, recordsDeSesion, racha, volumenMuscular, recuperacion, volumenSemanas, recuperacionDiaria, historialCSV } from './stats.js';
 import { MARCA, logoDantal, isotipoCuadrado, cabeceraMarca } from './marca.js';
-import { COMIDAS, CATEGORIAS_ALIMENTO, ALIMENTOS, alimentoPorId, macrosDe, sumarMacros, buscarAlimentos, RECETAS, categoriasEnEspanol, resumenReceta, resumenRecetaPorRacion, estadoDatosReceta, sincronizarAlimentosGlobales, cargarCatalogoSupermercados, hayMicros, macrosEntrada, microsEntrada, detalleComercial, alergenosDe, ALERGENOS_UE } from './alimentos.js';
+import { COMIDAS, CATEGORIAS_ALIMENTO, ALIMENTOS, alimentoPorId, macrosDe, sumarMacros, buscarAlimentos, RECETAS, categoriasEnEspanol, resumenReceta, resumenRecetaPorRacion, estadoDatosReceta, sincronizarAlimentosGlobales, cargarCatalogoSupermercados, hayMicros, macrosEntrada, microsEntrada, detalleComercial, alergenosDe, ALERGENOS_UE, habitualesComida, entradasParaCopiar } from './alimentos.js';
 import { FILTROS_DIETA, clasificarReceta, recetaCumpleDieta, etiquetaDieta } from './dieta.js';
 import { generarInsightsDantal } from './ia.js';
 import {
@@ -86,7 +86,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.54'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.55'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1120,7 +1120,8 @@ const segmentosNutre = actual => `<nav class="segmentos cuatro" aria-label="Nutr
   `<a href="#${h}" class="${k === actual ? 'on' : ''}"${k === actual ? ' aria-current="true"' : ''}>${t}</a>`).join('')}<button type="button" class="${actual === 'mas' ? 'on' : ''}" data-a="nutreMas" aria-haspopup="dialog"${actual === 'mas' ? ' aria-current="true"' : ''}>Más</button></nav>`;
 const ACCESOS_PLAN_NUTRE = [['nutricion/menu', 'Menú semanal'], ['nutricion/planificador', 'Planificador'], ['nutricion/compra', 'Lista de la compra']];
 const accesosPlanNutre = actual => `<nav class="subnav accesos-plan" aria-label="Plan de Nutre">${ACCESOS_PLAN_NUTRE.map(([h, t]) =>
-  `<a href="#${h}" class="${h === actual ? 'on' : ''}"${h === actual ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+  `<a href="#${h}" class="${h === actual ? 'on' : ''}"${h === actual ? ' aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
+  <p class="tenue relato-plan">El <b>menú semanal</b> te propone recetas · el <b>planificador</b> es tu plan · la <b>lista de la compra</b> es una sola, la de tu plan.</p>`;
 function nutreMas() {
   const opciones = [
     ['nutricion/suplementos', ICONO_PASTILLA, 'Suplementos', 'Catálogo y tomas del día'],
@@ -1702,25 +1703,66 @@ function tiraSemana(lun = lunes(hoy()), interactiva = false) {
   }).join('')}</div>`;
 }
 
-function tarjetaSesion(cita, titulo) {
+function resumenCitaHTML(cita) {
   const s = estado.plan.sesiones[cita.sesion];
   const ejs = s.ejercicios.map(e => prescribir(e, cita.semana));
   const f = fase(cita.semana);
-  return `
-    <div class="hero">
-      <p class="eyebrow">${titulo}</p>
-      <h2>${esc(s.nombre)}</h2>
-      <div class="badges">
+  return `<div class="badges">
         <span class="badge">Semana ${f.semana} · ${f.nombre}</span>
         ${f.descarga ? '<span class="badge aviso-b">Descarga</span>' : ''}
         <span class="badge">⏱ ~${duracionEstimada(ejs)} min</span>
         <span class="badge">${ejs.length} ejercicios</span>
       </div>
-      <p class="musculos">${musculosDe(ejs).map(m => MUSCULOS[m]).join(' · ')}</p>
-      <div class="botones">
-        <button class="btn" data-a="empezar" data-cita="${cita.id}">▶ Empezar</button>
+      <p class="musculos">${musculosDe(ejs).map(m => MUSCULOS[m]).join(' · ')}</p>`;
+}
+function botonesCitaHTML(cita, etiquetaEmpezar) {
+  return `<div class="botones">
+        <button class="btn" data-a="empezar" data-cita="${cita.id}">▶ ${etiquetaEmpezar}</button>
         <button class="btn sec" data-a="acortar" data-cita="${cita.id}">Acortar</button>
         <a class="btn sec" href="#programa/sesion/${cita.sesion}">Ver</a>
+      </div>`;
+}
+function tarjetaSesion(cita, titulo) {
+  const s = estado.plan.sesiones[cita.sesion];
+  return `
+    <div class="hero">
+      <p class="eyebrow">${titulo}</p>
+      <h2>${esc(s.nombre)}</h2>
+      ${resumenCitaHTML(cita)}
+      ${botonesCitaHTML(cita, 'Empezar')}
+    </div>`;
+}
+
+// Fase I: bloque principal único de Hoy y Entrena · Hoy (antes copiado en
+// las dos pantallas). En descanso o con la sesión hecha hay UNA sola
+// tarjeta principal: el estado de hoy y, dentro, la próxima sesión como
+// información secundaria. El botón dice qué sesión empieza, para que no
+// parezca que «Empezar» es de hoy cuando es de otro día.
+function bloquePrincipalEntrena() {
+  if (estado.enCurso) {
+    const hechas = estado.enCurso.ejercicios.reduce((t, e) => t + e.series.filter(r => r.hecho).length, 0);
+    return `<div class="hero"><p class="eyebrow">Entrena · Sesión en curso</p><h2>${esc(estado.enCurso.nombre)}</h2>
+      <p>${hechas} series hechas</p>
+      <button class="btn" data-a="ir" data-v="sesion">Continuar entrenamiento</button></div>`;
+  }
+  const citaHoy = agenda().find(c => c.fecha === hoy());
+  const prox = proxima();
+  if (citaHoy && citaHoy.estado !== 'hecha') return tarjetaSesion(citaHoy, 'Entrena · Hoy');
+  if (!citaHoy && !prox) return `<div class="hero"><p class="eyebrow">Entrena · Ciclo terminado</p><h2>Has completado tu ciclo de ${SEMANAS_CICLO} semanas</h2>
+    <button class="btn" data-a="nuevoCiclo">Empezar un ciclo nuevo</button></div>`;
+  const titulo = citaHoy ? 'Sesión completada' : 'Día de descanso';
+  const texto = citaHoy ? 'Descansa y recupérate para la siguiente.' : 'La recuperación también es entrenamiento.';
+  if (!prox) return `<div class="hero"><p class="eyebrow">Entrena · Hoy</p><h2>${titulo}</h2><p>${texto}</p></div>`;
+  const s = estado.plan.sesiones[prox.sesion];
+  return `<div class="hero">
+      <p class="eyebrow">Entrena · Hoy</p>
+      <h2>${titulo}</h2>
+      <p>${texto}</p>
+      <div class="hero-proxima">
+        <p class="eyebrow">Próxima · ${fmtFecha(prox.fecha)}</p>
+        <h3>${esc(s.nombre)}</h3>
+        ${resumenCitaHTML(prox)}
+        ${botonesCitaHTML(prox, `Empezar ${esc(s.nombre)}`)}
       </div>
     </div>`;
 }
@@ -1756,26 +1798,8 @@ function inicio() {
   const beta = betaDeUsuario(usuarioActual());
   const betaUrgente = beta?.expira && !soyDueno() && diasRestantes(beta.expira, hoy()) <= 1 ? avisoBeta() : '';
 
-  if (estado.enCurso) {
-    const hechas = estado.enCurso.ejercicios.reduce((t, e) => t + e.series.filter(r => r.hecho).length, 0);
-    return `${cabecera}${betaUrgente}
-      <div class="hero"><p class="eyebrow">Entrena · Sesión en curso</p><h2>${esc(estado.enCurso.nombre)}</h2>
-      <p>${hechas} series hechas</p>
-      <button class="btn" data-a="ir" data-v="sesion">Continuar entrenamiento</button></div>
-      ${filasVerbosHoy()}
-      ${recomendacionCoachHoy()}`;
-  }
-
-  const citaHoy = agenda().find(c => c.fecha === hoy());
-  const prox = proxima();
   const perdidas = perdidasSemana();
-
-  let principal;
-  if (citaHoy && citaHoy.estado !== 'hecha') principal = tarjetaSesion(citaHoy, 'Entrena · Hoy');
-  else if (citaHoy) principal = `<div class="hero"><p class="eyebrow">Entrena · Hoy</p><h2>Sesión completada</h2><p>Descansa y recupérate para la siguiente.</p></div>${prox ? tarjetaSesion(prox, `Próxima · ${fmtFecha(prox.fecha)}`) : ''}`;
-  else if (prox) principal = `<div class="hero"><p class="eyebrow">Entrena · Hoy</p><h2>Día de descanso</h2><p>La recuperación también es entrenamiento.</p></div>${tarjetaSesion(prox, `Próxima · ${fmtFecha(prox.fecha)}`)}`;
-  else principal = `<div class="hero"><p class="eyebrow">Entrena · Ciclo terminado</p><h2>Has completado tu ciclo de ${SEMANAS_CICLO} semanas</h2>
-    <button class="btn" data-a="nuevoCiclo">Empezar un ciclo nuevo</button></div>`;
+  const principal = bloquePrincipalEntrena();
 
   return `
     ${cabecera}
@@ -1851,7 +1875,7 @@ function registroRapido() {
     ? ['sesion', 'Continuar entrenamiento', esc(estado.enCurso.nombre)]
     : ['programa', 'Entrenamiento', 'Tu sesión de hoy y tu programa'];
   const opciones = [
-    ['nutricion', 'Registrar comida', 'Diario de hoy'],
+    ['__comida', 'Registrar comida', 'Tus habituales y el registro de hoy'],
     ['seguimiento/medidas', 'Peso y medidas', 'Registra tu peso de hoy'],
     entreno,
     ['nutricion/hidratacion', 'Agua', 'Registra lo que has bebido'],
@@ -1859,7 +1883,7 @@ function registroRapido() {
   ];
   modal(`<h2 class="registro-tit"><span aria-hidden="true">✦</span> Registrar</h2>
     <div class="celdas registro-rapido">${opciones.map(([v, titulo, sub]) => `
-      <button class="celda" data-a="ir" data-v="${v}">
+      <button class="celda" data-a="${v === '__comida' ? 'registroComidaDirecto' : 'ir'}" data-v="${v}">
         <span class="celda-t"><b>${titulo}</b><small>${sub}</small></span>
         <span class="chev" aria-hidden="true">›</span>
       </button>`).join('')}
@@ -1919,21 +1943,7 @@ function programa() {
   if (!p) return bienvenida();
   const sem = semanaDe();
   const f = fase(sem);
-  let principal;
-  if (estado.enCurso) {
-    const hechas = estado.enCurso.ejercicios.reduce((t, e) => t + e.series.filter(r => r.hecho).length, 0);
-    principal = `<div class="hero"><p class="eyebrow">Entrena · Sesión en curso</p><h2>${esc(estado.enCurso.nombre)}</h2>
-      <p>${hechas} series hechas</p>
-      <button class="btn" data-a="ir" data-v="sesion">Continuar entrenamiento</button></div>`;
-  } else {
-    const citaHoy = agenda().find(c => c.fecha === hoy());
-    const prox = proxima();
-    if (citaHoy && citaHoy.estado !== 'hecha') principal = tarjetaSesion(citaHoy, 'Entrena · Hoy');
-    else if (citaHoy) principal = `<div class="hero"><p class="eyebrow">Entrena · Hoy</p><h2>Sesión completada</h2><p>Descansa y recupérate para la siguiente.</p></div>${prox ? tarjetaSesion(prox, `Próxima · ${fmtFecha(prox.fecha)}`) : ''}`;
-    else if (prox) principal = `<div class="hero"><p class="eyebrow">Entrena · Hoy</p><h2>Día de descanso</h2><p>La recuperación también es entrenamiento.</p></div>${tarjetaSesion(prox, `Próxima · ${fmtFecha(prox.fecha)}`)}`;
-    else principal = `<div class="hero"><p class="eyebrow">Entrena · Ciclo terminado</p><h2>Has completado tu ciclo de ${SEMANAS_CICLO} semanas</h2>
-      <button class="btn" data-a="nuevoCiclo">Empezar un ciclo nuevo</button></div>`;
-  }
+  const principal = bloquePrincipalEntrena();
   return pagina({
     titulo: 'Entrena',
     sub: `${OBJETIVOS[p.objetivo].nombre} · Semana ${sem} · ${f.nombre} · ${p.duracion} min`,
@@ -2043,8 +2053,9 @@ function programaSesiones() {
         ${barraCiclo(sem)}
         <p class="tenue">${f.descarga ? 'Semana de descarga: una serie menos y un 10 % menos de carga para recuperarte.' : TEXTO_FASE[f.nombre]}</p>
       </div>
-      <div class="tarjeta">
-        <div class="fila"><div><h2>Planificación adaptativa</h2>
+      <details class="tarjeta plegable">
+        <summary>Planificación adaptativa</summary>
+        <div class="fila"><div>
           <p class="tenue">¿No pudiste entrenar? Muevo las sesiones perdidas a huecos libres de los próximos días.</p></div>
           <button class="btn sec" data-a="reorganizar">Reorganizar semana</button></div>
         ${(() => {
@@ -2053,16 +2064,16 @@ function programaSesiones() {
             ? `<p class="tenue">Huecos libres esta semana: <b>${libres.map(h => DIAS[h.dia]).join(', ')}</b>. También ajusto cada sesión a tu material y al tiempo disponible.</p>`
             : '<p class="tenue">No tienes huecos libres esta semana con tus días habituales.</p>';
         })()}
-      </div>
+      </details>
       ${vistaCalendario()}
       <h2 class="sec-tit">Sesiones del programa</h2>
       ${estado.plan.sesiones.map((x, i) => x.oculta ? '' :
         tarjetaResumenSesion({ ...x, ejercicios: x.ejercicios.map(e => prescribir(e, sem)) }, `programa/sesion/${i}`)).join('')}
-      <h2 class="sec-tit">Frecuencia por músculo</h2>
-      <div class="tarjeta">
+      <details class="tarjeta plegable">
+        <summary>Frecuencia por músculo</summary>
         <p class="tenue">Días por semana que cada músculo es protagonista (${frecTxt(estado.perfil)}).</p>
         <div class="frec-grid">${Object.entries(frecuenciaReal()).map(([m, n]) => `<div><span>${MUSCULOS[m]}</span><b>${'●'.repeat(n)}<i>${'●'.repeat(Math.max(0, 3 - n))}</i></b><small>${n}×</small></div>`).join('')}</div>
-      </div>
+      </details>
       ${grupo('Tu semana',
         celda('programa/mias', ICONO_ESTRELLA, 'Mis sesiones', estado.misSesiones.length ? `${estado.misSesiones.length} guardadas` : 'Tus sesiones propias', 'azul') +
         celda('programa/carta', ICONO_LISTA, 'Crear sesión a la carta', 'Elige músculos, material y tiempo', 'azul') +
@@ -2319,19 +2330,28 @@ function panelCoach(pos) {
   }
   lista.push(...sugerenciasSesion(s, estado.perfil, ctx, { minutos }));
   const visibles = lista.filter(x => !ui.coachIgnorados.includes(x.id));
-  // Fase H: el panel lleva siempre el acceso a preguntar en contexto, en
-  // flujo (sin flotar sobre la tabla de series ni sobre el descanso).
+  // Fase I: la explicación y las sugerencias van plegadas tras la lista de
+  // ejercicios; el acceso a preguntar (fase H) va aparte y compacto, en
+  // flujo, sin tapar la tabla de series ni el descanso.
+  if (!expl && !visibles.length) return '';
+  return `<details class="coach-panel">
+    <summary class="coach-panel-t">Tu coach · explicación y sugerencias${visibles.length ? ` (${visibles.length})` : ''}</summary>
+    ${expl}
+    ${visibles.map(x => tarjetaSugerencia(x, { i: x.i ?? null })).join('')}
+  </details>`;
+}
+
+// Acceso compacto a preguntar en plena sesión (fase H), sin el panel entero
+// antes del ejercicio actual.
+function accesoCoachSesion(pos) {
+  const s = estado.enCurso;
+  if (!s) return '';
   const item = pos ? s.ejercicios[pos.i] : null;
   const conPeso = item && item.tipo !== 'tiempo' && porId[item.id]?.equipo?.length;
   const sugerencia = item
     ? (conPeso ? `¿Por qué este peso en ${nombreEj(item.id)}?` : `¿Por qué este objetivo en ${nombreEj(item.id)}?`)
     : '¿Cómo ha ido mi sesión?';
-  return `<div class="coach-panel">
-    <p class="coach-panel-t"><span aria-hidden="true">🧠</span> Tu coach</p>
-    ${expl}
-    ${visibles.map(x => tarjetaSugerencia(x, { i: x.i ?? null })).join('')}
-    ${accesoCoachHTML(sugerencia, item ? `Sobre ${nombreEj(item.id)}, sin salir de la sesión` : 'Sin salir de la sesión')}
-  </div>`;
+  return accesoCoachHTML(sugerencia, item ? `Sobre ${nombreEj(item.id)}, sin salir de la sesión` : 'Sin salir de la sesión');
 }
 
 // Aplica la acción de una sugerencia. Solo se ejecuta si el usuario la confirma.
@@ -2778,37 +2798,58 @@ function sesion() {
     <div class="progreso-ses"><i style="width:${total ? hechas / total * 100 : 0}%"></i></div>
     <p class="tenue centro">${hechas} de ${total} series${s.fase ? ` · Semana ${s.fase.semana} · ${s.fase.nombre}${s.fase.descarga ? ' (descarga)' : ''}` : ''}</p>
     ${s.pausado ? `<div class="alerta centro"><b>Sesión en pausa</b><br><button class="btn" data-a="pausa">Reanudar</button></div>
-      ${accesoCoachHTML('¿Cómo ha ido mi sesión hasta ahora?', 'Sin salir de la sesión en pausa')}` : ''}
-    ${!s.pausado ? panelCoach(pos) : ''}
+      ${accesoCoachHTML('¿Cómo ha ido mi sesión hasta ahora?', 'Sin salir de la sesión en pausa')}` : accesoCoachSesion(pos)}
     ${pos && !s.pausado && s.ejercicios[pos.i].series[pos.k].tabata ? guiado(pos) : ''}
-    ${!pos ? `<div class="hero"><h2>Todas las series hechas</h2><button class="btn" data-a="terminar">Terminar sesión</button></div>` : ''}
+    ${!pos ? '<p class="alerta centro"><b>Todas las series hechas.</b> Termina la sesión cuando quieras.</p>' : ''}
     <div class="fila"><h2>Ejercicios</h2><span class="tenue">Anterior · kilos · repeticiones</span></div>
     ${s.ejercicios.map((e, i) => {
       const ej = porId[e.id];
       const abierto = videoAbierto(ej);
-      return `
-      <div class="tarjeta ${pos?.i === i ? 'activo' : ''} ${e.series.every(r => r.hecho) ? 'completo' : ''}">
+      const hechasEj = e.series.filter(r => r.hecho).length;
+      const completo = hechasEj === e.series.length;
+      const cabecera = `
         <div class="fila">
           ${iconoEjercicio(ej)}
           <div><button class="enlace fuerte" data-a="detalle" data-id="${e.id}">${esc(nombreEj(e.id))}</button>
             ${e.metodo !== 'normal' ? `<span class="chip-mini alt">${METODOS[e.metodo].nombre}</span>` : ''}<br>
-            <span class="tenue">${e.series.filter(r => r.hecho).length}/${e.series.length} series · ${e.metodo === 'tabata' ? 'Tabata (intervalos)' : objetivoTxt(e)}</span>
-            ${tecnicaLinea(ej) ? `<br><span class="tenue tecnica-linea">${esc(tecnicaLinea(ej))}</span>` : ''}</div>
+            <span class="tenue">${completo ? '✓ ' : ''}${hechasEj}/${e.series.length} series · ${e.metodo === 'tabata' ? 'Tabata (intervalos)' : objetivoTxt(e)}</span>
+            ${tecnicaLinea(ej) ? `<br><span class="tenue tecnica-linea">${esc(tecnicaLinea(ej))}</span>` : ''}
+            ${hechasEj ? '<br><span class="tenue motivo-cambio">⇄ No se puede cambiar: ya hay series hechas</span>' : ''}</div>
           <div class="acciones">
-            ${pos && pos.i !== i && e.series.some(r => !r.hecho) ? `<button class="icono" title="Hacer este ejercicio ahora" data-a="irEj" data-i="${i}">▶</button>` : ''}
-            ${e.series.some(r => r.hecho) ? '' : `<button class="icono" title="Cambiar ejercicio" data-a="cambiarSes" data-i="${i}">⇄</button>`}
+            ${pos && pos.i !== i && e.series.some(r => !r.hecho) ? `<button class="icono" title="Hacer este ejercicio ahora" aria-label="Hacer este ejercicio ahora" data-a="irEj" data-i="${i}">▶</button>` : ''}
+            ${hechasEj
+              ? `<button class="icono" disabled title="No se puede cambiar: ya hay series hechas" aria-label="Cambiar ejercicio no disponible: ya hay series hechas">⇄</button>`
+              : `<button class="icono" title="Cambiar ejercicio" aria-label="Cambiar ejercicio" data-a="cambiarSes" data-i="${i}">⇄</button>`}
           </div>
-        </div>
+        </div>`;
+      const cuerpoEj = `
         ${abierto ? playerVideo(ej) : ''}
         ${pos?.i === i && sugerencia(e) ? `<p class="sugerencia">${esc(sugerencia(e).texto)}</p>` : ''}
         ${tablaSeries(e, i)}
-        ${e.tipo === 'tiempo' && e.series.some(r => !r.hecho) ? `<button class="btn sec" data-a="cronoSerie" data-s="${e.series.find(r => !r.hecho).objetivo}">Cronometrar ${e.series.find(r => !r.hecho).objetivo} s</button>` : ''}
+        ${e.tipo === 'tiempo' && e.series.some(r => !r.hecho) ? `<button class="btn sec" data-a="cronoSerie" data-s="${e.series.find(r => !r.hecho).objetivo}">Cronometrar ${e.series.find(r => !r.hecho).objetivo} s</button>` : ''}`;
+      // Completado: fila-resumen plegada (se puede desplegar para corregir).
+      if (completo && pos?.i !== i) return `
+      <details class="tarjeta completo ejercicio-resumen">
+        <summary><span class="fila resumen-fila">${iconoReal(ej)}<span class="celda-t"><b>${esc(nombreEj(e.id))}</b><small>✓ ${hechasEj}/${e.series.length} series · toca para ver o corregir</small></span><span class="chev" aria-hidden="true">›</span></span></summary>
+        ${cabecera}
+        ${cuerpoEj}
+      </details>`;
+      return `
+      <div class="tarjeta ${pos?.i === i ? 'activo' : ''} ${completo ? 'completo' : ''}">
+        ${cabecera}
+        ${cuerpoEj}
       </div>`;
     }).join('')}
-    <button class="btn" data-a="terminar">Terminar sesión</button>
-    <a class="btn sec" href="#sesion/ciencia">Entender esta sesión</a>
-    <button class="btn sec" data-a="pdfCurso">Resumen PDF</button>
-    <button class="btn peligro" data-a="descartar">Descartar sesión</button>
+    ${!s.pausado ? panelCoach(pos) : ''}
+    <details class="tarjeta plegable sesion-mas">
+      <summary>Más opciones de la sesión</summary>
+      <div class="botones">
+        <a class="btn sec" href="#sesion/ciencia">Entender esta sesión</a>
+        <button class="btn sec" data-a="pdfCurso">Resumen PDF</button>
+        <button class="btn peligro" data-a="descartar">Descartar sesión</button>
+      </div>
+    </details>
+    <div class="barra-terminar"><button class="btn" data-a="terminar">Terminar sesión</button></div>
   `;
 }
 
@@ -3134,16 +3175,22 @@ function notaPesoHTML(n, ult) {
 
 // Registro rápido: solo peso. No toca las demás medidas del mismo día.
 function formPesoRapidoHTML() {
-  return `<form id="formPeso" class="tarjeta" novalidate>
-    <div class="fila"><h2>⚖️ Peso rápido</h2><span class="tenue">Sin rellenar más campos</span></div>
-    <p class="tenue">Si ya hay un registro ese día, se conservan las medidas y la nota anteriores.</p>
+  const ult = ultimoPeso();
+  return `<form id="formPeso" class="tarjeta peso-rapido-card" novalidate>
+    <div class="fila"><h2>⚖️ Tu peso de hoy</h2>${ult ? `<span class="tenue">Último: ${fmtDec(ult.v)} kg · ${fmtCorta(ult.fecha)}</span>` : ''}</div>
     <div class="peso-rapido">
       <label class="campo">Peso (kg)<input type="number" name="peso" inputmode="decimal" step="0.1" min="20" max="400" placeholder="—" required></label>
-      <label class="campo">Fecha<input type="date" name="fecha" value="${hoy()}" max="${hoy()}" required></label>
-      <label class="campo">Hora (opcional)<input type="time" name="hora"></label>
-      <label class="campo">Nota (opcional)<input type="text" name="nota" maxlength="90" placeholder="En ayunas…"></label>
       <button class="btn" type="submit">Guardar peso</button>
     </div>
+    <details class="plegable-suave">
+      <summary>Otra fecha, hora o nota</summary>
+      <div class="peso-rapido">
+        <label class="campo">Fecha<input type="date" name="fecha" value="${hoy()}" max="${hoy()}" required></label>
+        <label class="campo">Hora (opcional)<input type="time" name="hora"></label>
+        <label class="campo">Nota (opcional)<input type="text" name="nota" maxlength="90" placeholder="En ayunas…"></label>
+      </div>
+      <p class="tenue">Si ya hay un registro ese día, se conservan las medidas y la nota anteriores.</p>
+    </details>
   </form>`;
 }
 
@@ -3163,6 +3210,7 @@ function segMedidas() {
     titulo: 'Peso y medidas', padre: 'seguimiento', sub: 'Evoluciona · Cuerpo',
     cuerpo: `
       ${cabeceraEvoluciona('cuerpo', 'seguimiento/medidas')}
+      ${formPesoRapidoHTML()}
       <div class="tiles cuatro">
         ${tile('⚖️', ultPeso ? fmtDec(ultPeso.v) : '—', 'kg · peso actual', 'verde')}
         ${tile('📉', ultGrasa ? `${fmtDec(ultGrasa.v)} %` : '—', 'grasa corporal', 'violeta')}
@@ -3174,7 +3222,6 @@ function segMedidas() {
         ${cambioPeso != null && cambio30 != null ? ' · ' : ''}
         ${cambio30 != null ? `<b>${fmtDeltaMedida(cambio30, 'peso')}</b> en los últimos 30 días` : ''}
       </p>` : ''}
-      ${formPesoRapidoHTML()}
       <div class="tarjeta">
         <div class="fila chart-cab">
           <h2>📈 Evolución</h2>
@@ -3191,11 +3238,10 @@ function segMedidas() {
         </div>
         <div id="graficaMedidas"></div>
       </div>
-      <form id="formMedida" class="tarjeta" novalidate>
-        <div class="fila">
-          <h2>${edit ? '✏️ Editar medición' : '➕ Nueva medición'}</h2>
-          ${edit ? '<button type="button" class="enlace" data-a="cancelarMedida">Cancelar</button>' : ''}
-        </div>
+      <details class="tarjeta plegable" ${edit ? 'open' : ''}>
+        <summary>${edit ? '✏️ Editar medición' : '➕ Medición completa (grasa, cintura, pecho…)'}</summary>
+      <form id="formMedida" novalidate>
+        ${edit ? '<div class="fila"><span></span><button type="button" class="enlace" data-a="cancelarMedida">Cancelar</button></div>' : ''}
         <p class="tenue">${edit ? `Editando el ${fmtCorta(edit.fecha)}.` : 'Rellena solo lo que hayas medido; los campos vacíos quedan como «sin dato», nunca como cero.'}</p>
         <div class="medida-grid">
           <label class="campo">Fecha<input type="date" name="fecha" value="${fechaForm}" max="${hoy()}" ${edit ? 'disabled' : ''} required></label>
@@ -3212,8 +3258,9 @@ function segMedidas() {
         <label class="campo">Nota (opcional)<input type="text" name="nota" maxlength="90" value="${esc(edit?.nota || '')}" placeholder="En ayunas, después de entrenar…"></label>
         <button class="btn" type="submit">${edit ? 'Guardar cambios' : 'Guardar medición'}</button>
       </form>
-      ${lista.length ? `<div class="tarjeta">
-        <div class="fila"><h2>🗂️ Historial</h2><span class="tenue">${lista.length} ${lista.length === 1 ? 'registro' : 'registros'}</span></div>
+      </details>
+      ${lista.length ? `<details class="tarjeta plegable">
+        <summary>🗂️ Historial de medidas (${lista.length} ${lista.length === 1 ? 'registro' : 'registros'})</summary>
         ${lista.map(m => `<div class="medida-item">
           <div class="fila"><b>${fmtCorta(m.fecha)}${m.hora ? ` · ${esc(m.hora)}` : ''}</b><div class="acciones">
             <button class="icono peq" data-a="editarMedida" data-f="${m.fecha}" title="Editar esta medición">✎</button>
@@ -3223,16 +3270,7 @@ function segMedidas() {
           ${Array.isArray(m.anomalias) && m.anomalias.length ? `<p class="tenue nota-medida"><span class="medida-chip alerta">⚠ Revisar</span> ${esc(m.anomalias.map(k => MEDIDAS_CAMPOS[k]?.nombre || k).join(', '))}. Puedes editar este registro para corregirlo.</p>` : ''}
           ${m.nota ? `<p class="tenue nota-medida">${esc(m.nota)}</p>` : ''}
         </div>`).join('')}
-      </div>` : ''}
-      <a class="tarjeta enlace-tarjeta" href="#seguimiento/evolucion">
-        <div class="fila"><div><h2>📊 Evolución corporal</h2><p class="tenue">Tendencias, medias semanales y comparación de periodos.</p></div><span class="chev">›</span></div>
-      </a>
-      <a class="tarjeta enlace-tarjeta" href="#seguimiento/nutricion">
-        <div class="fila"><div><h2>🍎 Calorías y proteína</h2><p class="tenue">Calcula tu gasto diario y la proteína, los hidratos y la grasa con tu peso actual.</p></div><span class="chev">›</span></div>
-      </a>
-      <a class="tarjeta enlace-tarjeta" href="#ajustes/salud">
-        <div class="fila"><div><h2>📥 Importar datos de salud</h2><p class="tenue">Trae tu peso y medidas desde otra app (CSV o JSON (archivos de datos de otra aplicación)).</p></div><span class="chev">›</span></div>
-      </a>
+      </details>` : ''}
       <p class="tenue">Consejo: mide siempre en las mismas condiciones (por la mañana, en ayunas y con la misma cinta) para que la tendencia sea fiable.</p>
     `,
   });
@@ -4356,8 +4394,6 @@ function bloqueMacrosHTML(consumo, metas, fecha, aguaMl = 0, aguaMeta = 0, conDa
       ${barraMacroNutre('Grasa', consumo.grasa, metas?.grasaG, 'grasa', vista, conDato)}
       ${barraMacroNutre('Fibra', consumo.fibra, metas?.fibraG, 'fibra', vista, conDato)}
     </div>
-    ${miniSemanaNutri(fecha, metas, consumo, conDato)}
-    <p class="tenue bloque-agua"><span class="ic azul">${ICONO_GOTA}</span> ${aguaMl || aguaMeta ? `${(aguaMl / 1000).toFixed(2)} L ${aguaMeta ? `de ${(aguaMeta / 1000).toFixed(1)} L` : 'registrados'}` : 'sin agua registrada'} · <a class="enlace" href="#nutricion/hidratacion">Registrar agua</a></p>
   </section>`;
 }
 // Comida sugerida según la hora para el registro rápido del Diario; el
@@ -4369,20 +4405,84 @@ const comidaSugerida = () => {
 function accesosRegistroNutre() {
   const c = comidaSugerida();
   return `<div class="accesos-registro">
-    <button class="btn" data-a="addAlimento" data-comida="${c}">＋ Registrar comida</button>
+    <button class="btn" data-a="anadirComida" data-comida="${c}">＋ Registrar comida</button>
     <a class="btn sec" href="#nutricion/escaner">${ICONO_ESCANER} Escanear</a>
     <button class="btn sec" data-a="fotoComidaAbrir" data-comida="${c}">${ICONO_CAMARA} Foto</button>
-    <button class="btn sec" data-a="addReceta" data-comida="${c}">Receta</button>
-  </div>`;
+  </div>
+  ${habitualesHTML(c)}`;
+}
+
+// Fase I: tus habituales de la franja, en 1 toque desde el Diario. Salen
+// de tu diario real (últimos 90 días, misma base que los frecuentes del
+// coach) con la última cantidad que registraste. Sin historial no se
+// inventa ninguno: la tira simplemente no aparece.
+function habitualesDe(clave) {
+  return habitualesComida(estado.comidas, clave, diaNutri())
+    .map(h => {
+      const nombre = h.tipo === 'receta'
+        ? (recetaPorId(h.id)?.nombre || RECETAS.find(r => r.id === h.id)?.nombre)
+        : alimentoPorId(h.id)?.nombre;
+      return nombre && !esAporteDesconocido(h.plantilla) ? { ...h, nombre, comida: clave } : null;
+    })
+    .filter(Boolean)
+    .slice(0, 4);
+}
+function habitualesHTML(clave) {
+  const lista = habitualesDe(clave);
+  (ui.habituales = ui.habituales || {})[clave] = lista;
+  if (!lista.length) return '';
+  return `<section class="habituales" aria-label="Tus habituales de ${COMIDAS[clave].nombre.toLowerCase()}">
+    <p class="habituales-t">Tus habituales de ${COMIDAS[clave].nombre.toLowerCase()} · 1 toque</p>
+    <div class="chips habituales-chips">${lista.map((h, i) => `
+      <button type="button" class="chip habitual" data-a="habitual" data-comida="${clave}" data-i="${i}"
+        aria-label="Añadir ${esc(h.nombre)} a ${COMIDAS[clave].nombre.toLowerCase()}">
+        ＋ ${esc(h.nombre)} <small>${h.tipo === 'receta' ? `${fmtDec(h.plantilla.racion || 1)} ración` : `${fmtNum(h.plantilla.gramos)} g`} · ${fmtNum(macrosEntrada(h.plantilla).kcal)} kcal</small>
+      </button>`).join('')}
+    </div>
+  </section>`;
+}
+
+// Hoja única de «Añadir» por comida: habituales en 1 toque, copiar de ayer
+// y las vías de siempre (buscar, receta, foto, escanear, suplemento).
+// Antes cada comida repetía 4 botones (16 en el Diario) más los 4 de arriba.
+function anadirComidaHoja(clave) {
+  ui.comidaSel = clave;
+  const lista = habitualesDe(clave);
+  (ui.habituales = ui.habituales || {})[clave] = lista;
+  const ayer = sumarDias(diaNutri(), -1);
+  const copiaComida = entradasParaCopiar(estado.comidas, ayer, clave)[clave] || [];
+  const copiaDia = entradasParaCopiar(estado.comidas, ayer);
+  const nDia = Object.values(copiaDia).reduce((t, l) => t + l.length, 0);
+  modal(`<h2>${COMIDAS[clave].icono} Añadir a ${COMIDAS[clave].nombre}</h2>
+    ${lista.length ? `<p class="habituales-t">Tus habituales · 1 toque, con tu última cantidad</p>
+    <div class="celdas">${lista.map((h, i) => `
+      <button class="celda" data-a="habitual" data-comida="${clave}" data-i="${i}">
+        <span class="celda-t"><b>${esc(h.nombre)}</b><small>${h.tipo === 'receta' ? `${fmtDec(h.plantilla.racion || 1)} ración` : `${fmtNum(h.plantilla.gramos)} g`} · ${fmtNum(macrosEntrada(h.plantilla).kcal)} kcal · ${h.veces} ${h.veces === 1 ? 'vez' : 'veces'} en 90 días</small></span>
+        <span class="chev" aria-hidden="true">＋</span>
+      </button>`).join('')}
+    </div>` : '<p class="tenue">Cuando registres comidas, aquí saldrán tus habituales para añadirlos en 1 toque.</p>'}
+    ${copiaComida.length || nDia ? `<div class="botones">
+      ${copiaComida.length ? `<button class="btn sec" data-a="copiarAyerComida" data-comida="${clave}">⧉ Copiar ${COMIDAS[clave].nombre.toLowerCase()} de ayer (${copiaComida.length})</button>` : ''}
+      ${nDia ? `<button class="btn sec" data-a="copiarAyerDia">⧉ Copiar todo el día de ayer (${nDia})</button>` : ''}
+    </div>` : ''}
+    <div class="celdas">
+      <button class="celda" data-a="addAlimento" data-comida="${clave}"><span class="celda-t"><b>Buscar alimento</b><small>Catálogo y marcas de supermercado</small></span><span class="chev" aria-hidden="true">›</span></button>
+      <button class="celda" data-a="addReceta" data-comida="${clave}"><span class="celda-t"><b>Receta</b><small>De tu biblioteca de recetas</small></span><span class="chev" aria-hidden="true">›</span></button>
+      <button class="celda" data-a="fotoComidaAbrir" data-comida="${clave}"><span class="celda-t"><b>Foto</b><small>Cámara Mágica: analiza tu plato</small></span><span class="chev" aria-hidden="true">›</span></button>
+      <a class="celda" href="#nutricion/escaner"><span class="celda-t"><b>Escanear</b><small>Código de barras con confirmación</small></span><span class="chev" aria-hidden="true">›</span></a>
+      <a class="celda" href="#nutricion/suplementos"><span class="celda-t"><b>Suplemento</b><small>Registra una toma</small></span><span class="chev" aria-hidden="true">›</span></a>
+    </div>`);
 }
 // Detalle fuera del flujo principal: reparto de energía, calorías por
 // comida y vitaminas y minerales, desplegable tras las comidas.
-function detalleDiaNutreHTML(consumo, comidas, fecha) {
+function detalleDiaNutreHTML(consumo, comidas, fecha, metas = null, aguaMl = 0, aguaMeta = 0, conDato = true) {
   const porComida = Object.entries(COMIDAS).map(([k, c]) => ({
     nombre: c.nombre, kcal: macrosComida(comidas[k] || []).kcal,
   }));
   return `<details class="tarjeta nutre-detalle">
-    <summary>Detalle del día: reparto, comidas y vitaminas y minerales</summary>
+    <summary>Detalle del día: semana, agua, reparto y vitaminas y minerales</summary>
+    ${miniSemanaNutri(fecha, metas, consumo, conDato)}
+    <p class="tenue bloque-agua"><span class="ic azul">${ICONO_GOTA}</span> ${aguaMl || aguaMeta ? `${(aguaMl / 1000).toFixed(2)} L ${aguaMeta ? `de ${(aguaMeta / 1000).toFixed(1)} L` : 'registrados'}` : 'sin agua registrada'} · <a class="enlace" href="#nutricion/hidratacion">Registrar agua</a></p>
     <h3>Reparto de energía</h3>
     ${donutMacros(consumo)}
     <h3>Calorías por comida</h3>
@@ -4417,7 +4517,7 @@ function nutricion() {
       </div>` : ''}
       <div class="fila"><h2>Comidas</h2><span><a class="enlace" href="#nutricion/informe">Informe</a> · <a class="enlace" href="#nutricion/ia">Coach de nutrición</a></span></div>
       ${Object.entries(COMIDAS).map(([k, c]) => bloqueComida(k, c, comidas[k] || [])).join('')}
-      ${detalleDiaNutreHTML(consumo, comidas, f)}
+      ${detalleDiaNutreHTML(consumo, comidas, f, metas, aguaMl, aguaMeta, conDato)}
     `,
   });
 }
@@ -4781,12 +4881,7 @@ function bloqueComida(clave, c, entradas) {
     <div class="fila"><h3>${c.nombre}</h3><span class="kcal-comida">${fmtNum(macros.kcal)} kcal</span></div>
     ${entradas.length ? miniMacros(macros) : ''}
     ${entradas.length ? entradas.map((en, idx) => itemComida(en, clave, idx)).join('') : '<p class="tenue">Sin registros todavía.</p>'}
-    <div class="botones">
-      <button class="btn sec" data-a="addAlimento" data-comida="${clave}">＋ Alimento</button>
-      <button class="btn sec" data-a="addReceta" data-comida="${clave}">Receta</button>
-      <button class="btn sec" data-a="fotoComidaAbrir" data-comida="${clave}">Foto</button>
-      <a class="btn sec" href="#nutricion/suplementos">Suplemento</a>
-    </div>
+    <button class="btn sec anadir-comida" data-a="anadirComida" data-comida="${clave}">＋ Añadir a ${c.nombre.toLowerCase()}</button>
   </div>`;
 }
 
@@ -5140,6 +5235,7 @@ function nutricionCompra() {
   const inicio = lunes(fecha);
   const fin = sumarDias(inicio, 6);
   const lista = listaCompraPlan(estado.planComidas, fecha, 7);
+  const listaMenu = estado.menu ? listaCompra(estado.menu) : [];
   const marcados = estado.compraMarcados || {};
   const comprados = lista.filter(i => marcados[i.id]).length;
   const texto = lista.map(i => `- [${marcados[i.id] ? 'x' : ' '}] ${i.gramos} g ${i.nombre}`).join('\n');
@@ -5150,7 +5246,7 @@ function nutricionCompra() {
     cuerpo: `
       ${segmentosNutre('plan')}${accesosPlanNutre('nutricion/compra')}
       <div class="tarjeta">
-        <div class="fila"><div><h2>🛒 De tu planificador</h2>
+        <div class="fila"><div><h2>🛒 Tu lista de la compra</h2>
           <p class="tenue">Ingredientes de las recetas y alimentos planificados del ${esc(fmtCorta(inicio))} al ${esc(fmtCorta(fin))}. Los ingredientes repetidos se suman en gramos. Marcar un producto se guarda en este dispositivo.</p></div>
           <a class="btn sec" href="#nutricion/planificador">🗓️ Ir al planificador</a></div>
         <div class="fila"><span class="chips">
@@ -5171,6 +5267,15 @@ function nutricionCompra() {
           <button class="btn sec" data-a="compraReiniciar" ${comprados ? '' : 'disabled'}>↺ Quitar marcas</button>
         </div>
       </div>
+      ${listaMenu.length ? `<details class="tarjeta plegable">
+        <summary>Ingredientes de tu menú semanal guardado (${listaMenu.length} alimentos)</summary>
+        <p class="tenue">El menú propone; tu lista oficial es la de arriba, la de tu planificador. Esto es solo la referencia de lo que usa el menú guardado, por si quieres añadir algo a tu plan.</p>
+        <ul class="lista-compra">${listaMenu.map(x => `<li><b>${fmtNum(x.gramos)} g</b> ${esc(x.nombre)} <small class="tenue">${esc(x.categoria || '')}</small></li>`).join('')}</ul>
+        <div class="botones">
+          <button class="btn sec" data-a="copiarCompra">📋 Copiar ingredientes del menú</button>
+          <button class="btn sec" data-a="descargarCompra">⬇️ Descargar</button>
+        </div>
+      </details>` : ''}
       <p class="tenue centro">Las cantidades salen de los ingredientes guardados en tu plan. Comprueba siempre el envase real: los valores son orientativos.</p>
     `,
   });
@@ -5988,8 +6093,12 @@ function segRecords() {
   }).filter(Boolean).sort((a, b) => b.v - a.v);
   return pagina({
     titulo: 'Récords', padre: 'seguimiento', sub: 'Evoluciona · Fuerza · Tu mejor marca en cada ejercicio',
-    cuerpo: cabeceraEvoluciona('fuerza', 'seguimiento/records') + (lista.length ? `<div class="celdas">${lista.map(r => celda(`ejercicio/${r.id}`, '🏆', esc(nombreEj(r.id)),
-      `${r.m.kg ? `${r.m.kg} kg × ${r.m.reps}` : `${r.m.reps} repeticiones`} · ${fmtCorta(r.fecha)}`, 'amarillo', r.m.kg ? `${r.v} kg` : `${r.v}`)).join('')}</div>
+    cuerpo: cabeceraEvoluciona('fuerza', 'seguimiento/records') + (lista.length ? `<div class="celdas">${lista.map(r => `
+      <button class="celda" data-a="recordGrafica" data-id="${r.id}" aria-label="Ver la gráfica de ${esc(nombreEj(r.id))}">
+        <span class="ic amarillo">🏆</span>
+        <span class="celda-t"><b>${esc(nombreEj(r.id))}</b><small>${r.m.kg ? `${r.m.kg} kg × ${r.m.reps}` : `${r.m.reps} repeticiones`} · ${fmtCorta(r.fecha)} · toca para ver su gráfica</small></span>
+        <span class="celda-v">${r.m.kg ? `${r.v} kg` : `${r.v}`}</span><span class="chev" aria-hidden="true">›</span>
+      </button>`).join('')}</div>
       <p class="tenue">Con carga, el récord es el peso máximo estimado de tu mejor serie. Sin carga, las repeticiones.</p>`
       : vacioMsg('🏆', 'Aún no hay récords', 'Tus mejores marcas aparecerán aquí según entrenes.')),
   });
@@ -6336,7 +6445,6 @@ function ejercicios() {
         ${Object.entries(MUSCULOS).map(([k, v]) => `<button class="chip ${ui.filtro === k && !ui.soloPropios && !ui.soloTG ? 'on' : ''}" data-a="filtro" data-m="${k}">${v}</button>`).join('')}
       </div>
       <div id="listaEj">${cuerpo}</div>
-      ${nPropios ? `<a class="tarjeta enlace-tarjeta" href="#ejercicios/mios"><div class="fila"><div><h2>Mis ejercicios</h2><p class="tenue">${nPropios} ${nPropios === 1 ? 'ejercicio propio' : 'ejercicios propios'}</p></div><span class="chev">›</span></div></a>` : ''}
     `,
   });
 }
@@ -6544,11 +6652,10 @@ function ajustes() {
   return pagina({
     titulo: 'Perfil', sub: 'Tu objetivo, tus conexiones y tus datos',
     cuerpo: `
-      <a class="tarjeta enlace-tarjeta perfil-card" href="#ajustes/perfil">
+      <div class="tarjeta perfil-card">
         ${avatarHTML(usuarioActual(), 'grande')}
         <span class="celda-t"><b>${esc(usuarioActual().nombre)} · ${o.nombre}</b><small>${p.nivel[0].toUpperCase() + p.nivel.slice(1)} · ${p.diasSemana.map(d => DIAS[d].slice(0, 3)).join(', ')} · ${frecTxt(p)} · ${p.duracion} min · ${p.lugar === 'gimnasio' ? 'Gimnasio' : 'Casa'}</small></span>
-        <span class="chev" aria-hidden="true">›</span>
-      </a>
+      </div>
       ${grupo('Objetivo y programa',
         celda('ajustes/perfil', ICONO_OBJETIVO, 'Objetivo y programa', 'Objetivo, días, frecuencia, duración, material y enfoque', 'verde') +
         (modoNube() ? '' : celda('usuarios', ICONO_PERSONA, 'Usuarios de este dispositivo', `Activo: ${esc(usuarioActual().nombre)}`, 'azul', usuarios.lista.length)))}
@@ -10625,7 +10732,8 @@ function nutricionMenu() {
       ${segmentosNutre('plan')}${accesosPlanNutre('nutricion/menu')}
       <div class="tarjeta">
         <div class="fila"><div><h2>🗓️ Tu semana</h2><p class="tenue">Recetas ajustadas a tus calorías. Cambia la receta, las cantidades o quita una comida: el menú y la compra se adaptan a ti.</p></div>
-          <button class="btn sec" data-a="menuGenerar">🔄 Otras recetas</button></div>
+          <span class="acciones"><button class="btn sec" data-a="menuGenerar">🔄 Otras recetas</button>
+          <button class="btn" data-a="menuGuardar">💾 Guardar este menú</button></span></div>
         <div class="fila"><span class="tenue">⭐ ${pref.favoritas.length} favoritas · 🚫 ${pref.excluidas.length} descartadas${personalizadas ? ` · ✏️ ${personalizadas} personalizadas` : ''}</span>
           <button class="enlace" data-a="menuPreferencias">Elegir mis recetas ›</button></div>
       </div>
@@ -10647,14 +10755,9 @@ function nutricionMenu() {
           }).join('')}
         </div>`).join('')}</div>
       <div class="tarjeta">
-        <div class="fila"><h2>🛒 Lista de la compra</h2><span class="tenue">${compra.length} alimentos</span></div>
-        ${compra.length ? `<ul class="lista-compra">${compra.map(x => `<li><b>${fmtNum(x.gramos)} g</b> ${esc(x.nombre)} <small class="tenue">${esc(x.categoria || '')}</small></li>`).join('')}</ul>`
-          : '<p class="tenue">Genera el menú para ver la lista.</p>'}
-        <div class="botones">
-          <button class="btn sec" data-a="copiarCompra">📋 Copiar lista</button>
-          <button class="btn sec" data-a="descargarCompra">⬇️ Descargar</button>
-          <button class="btn" data-a="menuGuardar">💾 Guardar este menú</button>
-        </div>
+        <div class="fila"><div><h2>🛒 Tu lista de la compra</h2>
+        <p class="tenue">Hay una sola lista: la de tu planificador${estado.menu ? ', con los ingredientes de este menú guardado plegados dentro' : ''}. ${compra.length ? `Este menú usa ${compra.length} alimentos.` : ''}${estado.menu ? '' : ' Guarda el menú y sus ingredientes aparecerán también en tu lista.'}</p></div>
+        <a class="btn sec" href="#nutricion/compra">Ir a mi lista</a></div>
       </div>
       <p class="tenue centro">El menú es una orientación, no un plan rígido. Ajusta las cantidades a tu hambre y a tu entrenamiento. Datos de alimentos: colaboradores de Open Food Facts (ODbL), comprueba la etiqueta.</p>
     `,
@@ -10934,6 +11037,7 @@ document.addEventListener('click', async ev => {
     }
     case 'verPolitica': modal(`<div class="politica">${politicaHTML()}</div><div class="botones"><button class="btn" data-a="cerrar">Cerrar</button></div>`); break;
     case 'registroRapido': registroRapido(); break;
+    case 'recordGrafica': ui.fuerzaSel = d.id; ir('seguimiento/rendimiento'); break;
     case 'nutreMas': nutreMas(); break;
     case 'nutriMacrosVista': ui.nutriVistaMacros = d.v === 'consumido' ? 'consumido' : 'restante'; render(); break;
     case 'equipamiento': {
@@ -11223,7 +11327,7 @@ document.addEventListener('click', async ev => {
       const id = d.a === 'cambiar' ? estado.plan.sesiones[i].ejercicios[Number(d.j)].id : estado.enCurso.ejercicios[i].id;
       const alt = alternativas(id, estado.perfil);
       modal(`<h2>Cambiar ${esc(nombreEj(id))}</h2><p class="tenue">Ejercicios equivalentes que trabajan los mismos músculos con tu material.</p>
-        ${alt.length ? alt.map(e => `<button class="tarjeta item" data-a="${d.a === 'cambiar' ? 'sustituir' : 'sustituirSes'}" data-i="${i}" data-j="${d.j ?? ''}" data-id="${e.id}"><b>${esc(e.nombre)}</b><br><span class="tenue">${equipoTxt(e)}${e.motivo ? ` · ⇄ ${esc(e.motivo)}` : ''}</span></button>`).join('')
+        ${alt.length ? `<div class="celdas">${alt.map(e => `<button class="celda" data-a="${d.a === 'cambiar' ? 'sustituir' : 'sustituirSes'}" data-i="${i}" data-j="${d.j ?? ''}" data-id="${e.id}">${iconoReal(e)}<span class="celda-t"><b>${esc(e.nombre)}</b><small>${equipoTxt(e)}${e.motivo ? ` · ⇄ ${esc(e.motivo)}` : ''}</small></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>`
           : '<p class="tenue">No hay alternativas con tu material.</p>'}`);
       break;
     }
@@ -11636,6 +11740,44 @@ document.addEventListener('click', async ev => {
     // ---- Nutrición: diario, alimentos, recetas y agua ----
     case 'cerrarUltimaEntrada': ui.ultimaEntrada = null; render(); break;
     case 'nutriDia': ui.diaNutri = sumarDias(diaNutri(), Number(d.d)); render(); break;
+    case 'anadirComida': anadirComidaHoja(d.comida); break;
+    case 'registroComidaDirecto': {
+      ui.diaNutri = hoy();
+      if (ruta() !== 'nutricion') ir('nutricion');
+      anadirComidaHoja(comidaSugerida());
+      break;
+    }
+    case 'habitual': {
+      const h = (ui.habituales?.[d.comida] || [])[Number(d.i)];
+      if (!h) break;
+      cerrarModal();
+      anadirEntrada(h.comida, JSON.parse(JSON.stringify(h.plantilla)));
+      toast(`${h.nombre} añadido a ${COMIDAS[h.comida].nombre.toLowerCase()}`);
+      break;
+    }
+    case 'copiarAyerComida': case 'copiarAyerDia': {
+      const fecha = diaNutri();
+      const ayer = sumarDias(fecha, -1);
+      const copia = d.a === 'copiarAyerComida'
+        ? entradasParaCopiar(estado.comidas, ayer, d.comida)
+        : entradasParaCopiar(estado.comidas, ayer);
+      const n = Object.values(copia).reduce((t, l) => t + l.length, 0);
+      if (!n) { toast('Ayer no hay nada que copiar'); break; }
+      const yaHay = Object.values(comidasDia(fecha)).some(l => Array.isArray(l) && l.length);
+      const aplicar = () => {
+        cerrarModal();
+        for (const [c, lista] of Object.entries(copia)) {
+          const dia = (estado.comidas[fecha] = estado.comidas[fecha] || {});
+          dia[c] = [...(dia[c] || []), ...lista];
+        }
+        guardarComidas();
+        toast(d.a === 'copiarAyerComida' ? `${COMIDAS[d.comida].nombre} de ayer copiado` : 'Día de ayer copiado');
+      };
+      if (yaHay) confirmar(`Se añadirán ${n} registros de ayer a lo que ya tienes en este día. No se borra nada.`,
+        { titulo: '¿Copiar de ayer?', ok: 'Copiar' }).then(ok => { if (ok) aplicar(); });
+      else aplicar();
+      break;
+    }
     case 'addAlimento': elegirAlimento(d.comida); break;
     case 'addReceta': elegirReceta(d.comida); break;
     case 'fotoComidaAbrir': abrirFotoComida({ comida: d.comida || '', fecha: diaNutri() }); break;

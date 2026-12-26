@@ -691,3 +691,53 @@ export function consumoNutrientes(entradas = []) {
     micros: sumarMicros(lista.map(microsEntrada)),
   };
 }
+
+// Fase I: habituales de una comida (franja) desde el diario real, para
+// registrar en 1 toque. Mismo criterio que los frecuentes del coach
+// (últimos 90 días), pero por franja y conservando la última entrada tal
+// cual se registró (gramos o ración) como plantilla. Solo alimentos y
+// recetas: una toma de suplemento no se clona (lleva su propia fecha e
+// identidad). Función pura: recibe el diario, no toca estado.
+const clonarEntrada = en => JSON.parse(JSON.stringify(en));
+export function habitualesComida(comidas, clave, fechaRef, limite = 6) {
+  const desde = (() => {
+    const d = new Date(`${fechaRef}T12:00:00`);
+    d.setDate(d.getDate() - 89);
+    return d.toISOString().slice(0, 10);
+  })();
+  const conteo = new Map();
+  for (const [fecha, dia] of Object.entries(comidas || {})) {
+    if (fecha < desde || fecha > fechaRef) continue;
+    for (const en of Array.isArray(dia?.[clave]) ? dia[clave] : []) {
+      if (!en?.id || en.suplementoId || en.tipo === 'suplemento') continue;
+      if (en.tipo !== 'receta' && !(Number(en.gramos) > 0)) continue;
+      const k = `${en.tipo || 'alimento'}:${en.id}`;
+      const x = conteo.get(k) || { id: en.id, tipo: en.tipo || 'alimento', veces: 0, ultimaFecha: '', plantilla: null };
+      x.veces++;
+      if (fecha >= x.ultimaFecha) { x.ultimaFecha = fecha; x.plantilla = clonarEntrada(en); }
+      conteo.set(k, x);
+    }
+  }
+  return [...conteo.values()]
+    .sort((a, b) => b.veces - a.veces || b.ultimaFecha.localeCompare(a.ultimaFecha))
+    .slice(0, limite);
+}
+
+// Fase I: entradas listas para copiar de un día a otro (una comida o el
+// día entero). Clones sin identidad de plan: copiar nunca arrastra marcas
+// de «ya pasado al diario» ni ids de entrada del planificador.
+export function entradasParaCopiar(comidas, fecha, clave = null) {
+  const dia = (comidas || {})[fecha] || {};
+  const claves = clave ? [clave] : Object.keys(COMIDAS);
+  const out = {};
+  for (const c of claves) {
+    const lista = (Array.isArray(dia[c]) ? dia[c] : []).map(en => {
+      const copia = clonarEntrada(en);
+      delete copia.entradaId;
+      delete copia.pasadoAlDiario;
+      return copia;
+    });
+    if (lista.length) out[c] = lista;
+  }
+  return out;
+}

@@ -1838,3 +1838,52 @@ button.enlace { display: inline-flex; align-items: center; min-height: 44px; }
 .reaceptar .tarjeta { text-align: left; }
 .reaceptar ul { margin: 8px 0 12px; padding-left: 20px; }
 .reaceptar li { margin: 6px 0; }
+
+/* ---------- Fase I: pantallas limpias ---------- */
+/* Hoy/Entrena: la próxima sesión vive dentro del único hero, separada. */
+.hero-proxima { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.28); }
+.hero-proxima h3 { margin: 2px 0 8px; font-size: 1.2rem; }
+/* Sesión: Terminar fijo abajo, sin competir con el descanso minimizado
+   (que va en la capa superior a 84 px) ni con la navegación (oculta). */
+.barra-terminar { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 4;
+  margin: 14px 0 0; padding: 10px; border-radius: 20px;
+  background: color-mix(in srgb, var(--tarjeta) 90%, transparent);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--borde); box-shadow: var(--sombra); }
+.barra-terminar .btn { width: 100%; margin: 0; min-height: 52px; }
+.ejercicio-resumen > summary { list-style: none; cursor: pointer; }
+.ejercicio-resumen > summary::-webkit-details-marker { display: none; }
+.ejercicio-resumen .resumen-fila { align-items: center; gap: 12px; }
+.ejercicio-resumen[open] > summary { margin-bottom: 10px; }
+.motivo-cambio { font-size: .8rem; }
+.sesion-mas .botones, .plegable .botones { margin-top: 10px; }
+details.coach-panel > summary { list-style: none; cursor: pointer; margin: 0; padding: 2px 0 8px; }
+details.coach-panel > summary::-webkit-details-marker { display: none; }
+details.coach-panel > summary::before { content: '▸ '; }
+details.coach-panel[open] > summary::before { content: '▾ '; }
+/* Plegables secundarios: una acción principal por pantalla. */
+details.plegable > summary { cursor: pointer; font-weight: 800; list-style: none; padding: 2px 0; }
+details.plegable > summary::-webkit-details-marker { display: none; }
+details.plegable > summary::before { content: '▸ '; color: var(--acento); }
+details.plegable[open] > summary::before { content: '▾ '; }
+details.plegable[open] > summary { margin-bottom: 10px; }
+.plegable-suave > summary { cursor: pointer; color: var(--acento); font-weight: 700; font-size: .9rem; list-style: none; padding: 8px 0 2px; }
+.plegable-suave > summary::-webkit-details-marker { display: none; }
+.plegable-suave > summary::before { content: '▸ '; }
+.plegable-suave[open] > summary::before { content: '▾ '; }
+/* Diario: habituales en 1 toque y un solo Añadir por comida. */
+.habituales { margin: 0 0 12px; }
+.habituales-t { margin: 0 0 8px; font-size: .82rem; font-weight: 800; color: var(--acento);
+  text-transform: uppercase; letter-spacing: .05em; }
+.habituales-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip.habitual { min-height: 44px; padding: 8px 14px; font-weight: 700; text-align: left; }
+.chip.habitual small { color: var(--tenue); font-weight: 600; font-variant-numeric: tabular-nums; }
+.anadir-comida { width: 100%; min-height: 48px; margin-top: 8px; }
+.relato-plan { margin: 0 0 12px; font-size: .9rem; }
+/* Cuerpo: peso rápido primero, solo peso. */
+.peso-rapido-card .peso-rapido { grid-template-columns: 1fr auto; align-items: end; }
+.peso-rapido-card .peso-rapido .btn { min-height: 52px; margin: 0; }
+@media (max-width: 360px) {
+  .peso-rapido-card .peso-rapido { grid-template-columns: 1fr; }
+  .chip.habitual { width: 100%; }
+}

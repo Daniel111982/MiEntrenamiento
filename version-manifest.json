@@ -1,9 +1,25 @@
 {
-  "appVersion": "2.54",
-  "swVersion": "dantal-v10.32",
+  "appVersion": "2.55",
+  "swVersion": "dantal-v10.33",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.55",
+      "swVersion": "dantal-v10.33",
+      "date": "2026-12-26",
+      "type": "feature",
+      "title": "Pantallas limpias: una acción principal por pantalla",
+      "changes": [
+        "Hoy y Entrena comparten el mismo bloque principal: en día de descanso o con la sesión hecha hay una sola tarjeta, con la próxima sesión dentro y el botón diciendo qué sesión empieza.",
+        "Registrar tu comida habitual en 1 toque desde el Diario: tus habituales de cada comida salen de tu diario real con tu última cantidad. La estrella abre directamente el registro y puedes copiar una comida o todo el día de ayer.",
+        "El Diario deja de repetir botones: un solo «Añadir» por comida con habituales, copiar de ayer, buscar, receta, foto, escanear y suplemento; la mini-semana y el agua viven en el detalle del día.",
+        "Sesión sin ruido: el ejercicio actual primero, la explicación y sugerencias de tu coach plegadas tras la lista (preguntar sigue a 1 toque), ejercicios completados como fila-resumen, «Terminar sesión» fijo abajo y cambiar ejercicio siempre visible con el motivo si ya hay series hechas. Las alternativas muestran su miniatura anatómica.",
+        "Nutre · Plan con un solo relato y una sola lista de la compra visible: la de tu planificador. Los ingredientes de tu menú semanal guardado quedan plegados dentro de esa misma pantalla.",
+        "Evoluciona · Cuerpo empieza por tu peso de hoy, solo peso; la medición completa y el historial van plegados y fuera las tarjetas que repetían la navegación. Cada récord lleva directo a su gráfica.",
+        "Entrena · Semana con planificación adaptativa y frecuencia por músculo plegadas; fuera la tarjeta duplicada de «Mis ejercicios» y el doble enlace de Perfil."
+      ]
+    },
     {
       "version": "2.54",
       "swVersion": "dantal-v10.32",
