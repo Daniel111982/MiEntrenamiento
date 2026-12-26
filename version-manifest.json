@@ -1,9 +1,23 @@
 {
-  "appVersion": "2.55",
-  "swVersion": "dantal-v10.33",
+  "appVersion": "2.56",
+  "swVersion": "dantal-v10.34",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.56",
+      "swVersion": "dantal-v10.34",
+      "date": "2026-12-26",
+      "type": "feature",
+      "title": "Arranque ligero: la app pinta primero y los catálogos llegan al abrir su pantalla",
+      "changes": [
+        "Actualizar ya no descarga 16,7 MiB: la precarga baja a 2,2 MiB con solo el núcleo de la app.",
+        "El catálogo de suplementos HSN, los alimentos naturales, las recetas y las imágenes anatómicas de los ejercicios se descargan solo al abrir su pantalla y quedan guardados en tu dispositivo para funcionar después sin conexión.",
+        "Hoy se abre sin esperar a ningún catálogo grande.",
+        "Si un catálogo aún no está descargado y no hay conexión, la pantalla lo dice claramente y sigue funcionando con lo que ya tienes en el dispositivo.",
+        "El catálogo HSN va partido en piezas y actualizado, incluida la descripción como «snack proteico»."
+      ]
+    },
     {
       "version": "2.55",
       "swVersion": "dantal-v10.33",

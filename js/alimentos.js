@@ -5,10 +5,7 @@
 // Los vitaminas y minerales declarados por Open Food Facts se definen en el escáner.
 // Se importa la constante (no la lógica) para tener una sola lista de claves.
 import { CLAVES_MICROS } from './escaner.js';
-import { ALIMENTOS_IMPORTADOS } from './alimentos-importados.js';
-import { ALIMENTOS_NATURALES } from './alimentos-naturales.js';
-import { RECETAS_IMPORTADAS } from './recetas-catalogo.js';
-import { RECETAS_BML } from './recetas-biomusclelab.js';
+import { crearCargaDiferida } from './carga-diferida.js';
 import { estadoCatalogoIDB, leerCatalogoIDB, guardarCatalogoIDB, leerLoteIDB,
   versionLoteIDB, guardarDetalleIDB } from './catalogo-idb.js';
 import { clasificarReceta } from './dieta.js';
@@ -121,16 +118,11 @@ export const ALIMENTOS = [
 // los globales del dueño y los del escáner se añaden después sin tocar esta base.
 export const ALIMENTOS_BASE = ALIMENTOS.map(a => ({ ...a }));
 
-// Alimentos verificados (USDA FoodData Central CC0 / Open Food Facts ODbL).
-// Sus nutrientes principales se calculan con las mismas funciones que los alimentos base.
-const IDS_BASE = new Set(ALIMENTOS_BASE.map(a => a.id));
-ALIMENTOS.push(...ALIMENTOS_IMPORTADOS.filter(a => a && a.id && !IDS_BASE.has(a.id)));
-
-// Alimentos naturales e ingredientes de USDA FoodData Central (CC0).
-// Se añaden después de la base y de los importados, sin sobrescribir ningún
-// registro existente: el identificador es la única clave de deduplicación.
-const IDS_YA = new Set(ALIMENTOS.map(a => a.id));
-ALIMENTOS.push(...ALIMENTOS_NATURALES.filter(a => a && a.id && !IDS_YA.has(a.id)));
+// Fase J (2.56): los catálogos grandes de alimentos (importados y
+// naturales, ~0,85 MB) y de recetas (~0,94 MB) ya no se parsean antes
+// de pintar Hoy. Se descargan al abrir Nutre/recetas/buscador y pueblan
+// ALIMENTOS y RECETAS en el sitio, sin duplicar ni perder contenido:
+// los 67 alimentos base siguen disponibles desde el arranque.
 
 // Catálogo de supermercados españoles (Open Food Facts, ODbL).
 // Se carga solo cuando el usuario abre el buscador de alimentos: así la app
@@ -413,8 +405,9 @@ export function buscarAlimentos(texto = '', categoria = '') {
   return resultados;
 }
 
-// Catálogo de recetas: se popula dinámicamente desde RECETAS_IMPORTADAS y RECETAS_BML
-// para obtener exactamente 220 recetas (3 UniTools + 210 nuevas + 7 BML activas).
+// Catálogo de recetas: se puebla al descargar los catálogos diferidos
+// (425 importadas + 7 BioMuscleLab activas = 432), mismo contenido que
+// antes de la fase J, solo que ya no se parsea al arrancar.
 export const RECETAS = [];
 
 // Recetas verificadas importadas (UniTools, CC BY-SA 4.0). Se normalizan
@@ -445,10 +438,38 @@ function normalizarRecetaImportada(r) {
   };
   return { ...normalizada, estado: estadoDeclaradoReceta(normalizada) };
 }
-RECETAS.push(...RECETAS_IMPORTADAS.map(normalizarRecetaImportada));
+const cargaCatalogos = crearCargaDiferida('alimentos y recetas', async () => {
+  const [importados, naturales] = await Promise.all([
+    import('./alimentos-importados.js'),
+    import('./alimentos-naturales.js'),
+  ]);
+  // Alimentos verificados (USDA FoodData Central CC0 / Open Food Facts
+  // ODbL) y naturales: se añaden sin sobrescribir ningún registro
+  // existente; el identificador es la única clave de deduplicación.
+  const ya = new Set(ALIMENTOS.map(a => a.id));
+  for (const lista of [importados.ALIMENTOS_IMPORTADOS, naturales.ALIMENTOS_NATURALES]) {
+    for (const a of lista || []) {
+      if (a && a.id && !ya.has(a.id)) { ALIMENTOS.push(a); ya.add(a.id); }
+    }
+  }
+  const [recetas, bml] = await Promise.all([
+    import('./recetas-catalogo.js'),
+    import('./recetas-biomusclelab.js'),
+  ]);
+  if (!RECETAS.length) {
+    RECETAS.push(...(recetas.RECETAS_IMPORTADAS || []).map(normalizarRecetaImportada));
+    // BioMuscleLab: recetas activas ya normalizadas.
+    RECETAS.push(...(bml.RECETAS_BML || []));
+  }
+});
 
-// BioMuscleLab recetas activas (ya normalizadas con comidas, icono, pasos, ingredientes)
-RECETAS.push(...RECETAS_BML);
+// Descarga (una vez) los catálogos de alimentos y recetas. Devuelve
+// true si están disponibles; false si no se pudieron descargar (sin
+// conexión y sin copia en caché): la pantalla lo dice con honestidad.
+export const cargarCatalogosAlimentos = () => cargaCatalogos.cargar();
+export const catalogosAlimentosListos = () => cargaCatalogos.listo();
+export const estadoCatalogosAlimentos = () => cargaCatalogos.estado();
+export const mensajeCatalogosSinDescargar = () => cargaCatalogos.mensajeError();
 
 // Categorías en español derivadas de los datos de cada receta. Solo clasifican:
 // no cambian ingredientes, cantidades ni valores nutricionales.

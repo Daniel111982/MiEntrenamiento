@@ -5,13 +5,13 @@ import {
   EQUIPAMIENTO, EQUIPAMIENTO_EXTRAS,
 } from './generador.js';
 import { pasosDibujo, guiaEjercicio } from './tecnica.js';
-import { medioOculto, medioLocal } from './verificacion-medios.js';
+import { medioOculto, medioLocal, cargarMediosLocales, mediosLocalesListos, estadoMediosLocales, mensajeMediosSinDescargar } from './verificacion-medios.js';
 import { urlGif, GIF_ATRIBUCION, GIF_URL } from './gifs.js';
 import { CUERPO_REAL, ZONA_A_GRUPOS, NOMBRES_GRUPOS } from './cuerpo-real.js';
 import { aplicarAyudas, esconder as esconderAyuda } from './ayudas.js';
 import { volumenSesion, mejorSerie, recordAntes, recordsDeSesion, racha, volumenMuscular, recuperacion, volumenSemanas, recuperacionDiaria, historialCSV } from './stats.js';
 import { MARCA, logoDantal, isotipoCuadrado, cabeceraMarca } from './marca.js';
-import { COMIDAS, CATEGORIAS_ALIMENTO, ALIMENTOS, alimentoPorId, macrosDe, sumarMacros, buscarAlimentos, RECETAS, categoriasEnEspanol, resumenReceta, resumenRecetaPorRacion, estadoDatosReceta, sincronizarAlimentosGlobales, cargarCatalogoSupermercados, hayMicros, macrosEntrada, microsEntrada, detalleComercial, alergenosDe, ALERGENOS_UE, habitualesComida, entradasParaCopiar } from './alimentos.js';
+import { COMIDAS, CATEGORIAS_ALIMENTO, ALIMENTOS, alimentoPorId, macrosDe, sumarMacros, buscarAlimentos, RECETAS, categoriasEnEspanol, resumenReceta, resumenRecetaPorRacion, estadoDatosReceta, sincronizarAlimentosGlobales, cargarCatalogoSupermercados, hayMicros, macrosEntrada, microsEntrada, detalleComercial, alergenosDe, ALERGENOS_UE, habitualesComida, entradasParaCopiar, cargarCatalogosAlimentos, catalogosAlimentosListos, estadoCatalogosAlimentos, mensajeCatalogosSinDescargar } from './alimentos.js';
 import { FILTROS_DIETA, clasificarReceta, recetaCumpleDieta, etiquetaDieta } from './dieta.js';
 import { generarInsightsDantal } from './ia.js';
 import {
@@ -86,7 +86,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.55'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.56'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -928,6 +928,48 @@ function pantallaReaceptar() {
   </div>`;
 }
 
+// Fase J (2.56): catálogos pesados fuera del arranque. Hoy pinta con el
+// núcleo; al abrir la pantalla que los necesita se descargan una vez,
+// quedan en la caché del service worker y la pantalla se re-renderiza
+// con el contenido completo. Si no están descargados y no hay conexión,
+// se avisa con honestidad en la propia pantalla.
+function catalogosDeRuta(r) {
+  const lista = [];
+  if (/^(nutricion|coach)/.test(r) || r === 'ajustes/admin/alimentos') {
+    lista.push({ cargar: cargarCatalogosAlimentos, listo: catalogosAlimentosListos, estado: estadoCatalogosAlimentos, mensaje: mensajeCatalogosSinDescargar });
+  }
+  if (/^(programa|sesion|ejercicios|ejercicio)/.test(r)) {
+    lista.push({ cargar: cargarMediosLocales, listo: mediosLocalesListos, estado: estadoMediosLocales, mensaje: mensajeMediosSinDescargar });
+  }
+  return lista;
+}
+const intentoCatalogo = new Map(); // catálogo -> ruta del último intento
+function asegurarCatalogos(r) {
+  for (const c of catalogosDeRuta(r)) {
+    if (c.listo() || c.estado() === 'cargando') continue;
+    // Sin conexión no se reintenta en cada render (bucle): un intento
+    // por llegada a la pantalla; al volver a entrar se prueba de nuevo.
+    if (c.estado() === 'error' && intentoCatalogo.get(c.cargar) === r) continue;
+    intentoCatalogo.set(c.cargar, r);
+    c.cargar().then(ok => {
+      // Solo re-renderizar si seguimos en una pantalla que lo usa y sin
+      // pisar lo que la persona esté escribiendo en un campo.
+      const activo = document.activeElement;
+      const escribiendo = activo && /^(INPUT|TEXTAREA|SELECT)$/.test(activo.tagName) && activo.value;
+      if (ok && !escribiendo && catalogosDeRuta(ruta()).length) render();
+      else if (!ok && catalogosDeRuta(ruta()).length) render();
+    });
+  }
+}
+function avisoCatalogosDiferidos(r) {
+  return catalogosDeRuta(r)
+    .filter(c => !c.listo())
+    .map(c => c.estado() === 'error'
+      ? `<p class="aviso" role="status">${esc(c.mensaje())}</p>`
+      : '<p class="tenue centro" role="status">Descargando el catálogo completo…</p>')
+    .join('');
+}
+
 function render() {
   if (arrancandoNube) {
     document.body.dataset.vista = 'login';
@@ -984,7 +1026,8 @@ function render() {
   if (html == null) { ir('hoy'); return; } // p. ej. una sesión o ejercicio que ya no existe
   document.body.dataset.vista = tab;
   const v = $('#vista');
-  v.innerHTML = html;
+  v.innerHTML = avisoCatalogosDiferidos(r) + html;
+  asegurarCatalogos(r);
   if (render.ultima !== r) {
     window.scrollTo(0, 0);
     v.classList.remove('entra'); void v.offsetWidth; v.classList.add('entra');
@@ -2531,6 +2574,9 @@ async function coachEnviar(texto) {
   // lo que escribió y puede volver a intentarlo al recuperar la conexión.
   guardarBorradorCoach(q);
   ui.coachChat.push({ rol: 'usuario', texto: q });
+  // Fase J: recetas y alimentos completos para responder de nutrición;
+  // si no están descargados y no hay conexión, responde con la base.
+  await cargarCatalogosAlimentos();
   const ctx = coachContexto();
   // La respuesta local se calcula una sola vez: sirve para decidir el
   // camino y como red de seguridad si la IA no puede responder.
@@ -4951,6 +4997,12 @@ function elegirAlimento(comida) {
     <div id="listaAlimentos">${listaAlimentosHTML()}</div>
     <p class="tenue centro">Incluye marcas de supermercado. Datos: colaboradores de Open Food Facts (ODbL). Comprueba la etiqueta.</p>`);
   setTimeout(() => $('#listaAlimentos')?.closest('.modal-cont')?.querySelector('input')?.focus(), 50);
+  // Fase J: el catálogo completo de alimentos se descarga al abrir el
+  // buscador (también desde la estrella en Hoy) y la lista se refresca.
+  cargarCatalogosAlimentos().then(ok => {
+    if (ok) refrescarListaAlimentos();
+    else { const aviso = $('#estadoCatalogo'); if (aviso) aviso.textContent = mensajeCatalogosSinDescargar(); }
+  });
   cargarCatalogoSupermercados().then(ok => {
     const aviso = $('#estadoCatalogo');
     if (aviso) aviso.textContent = ok

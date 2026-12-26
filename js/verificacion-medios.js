@@ -11,7 +11,7 @@
 // GIF sustituidos en la 2.43 por el correcto del MISMO repositorio,
 // verificado visualmente fotograma a fotograma (movimiento, implemento,
 // posición y apoyo). Antes -> ahora.
-import { MEDIOS_LOCALES_DATOS } from './medios-locales.js';
+import { crearCargaDiferida } from './carga-diferida.js';
 
 export const GIF_VERIFICADOS = {
   'sentadilla-peso': ['glutes/bodyweight-drop-jump-squat.gif', 'abs/potty-squat.gif', 'Sentadilla peso corporal brazos al frente, sin salto'],
@@ -150,8 +150,24 @@ export const MEDIOS_LOCALES = new Set([
   'bicicleta-estatica', 'salto-comba', 'ergometro-esqui',
 ]);
 
+// Fase J (2.56): las 456 imágenes anatómicas (2,25 MB en base64) ya no
+// se parsean antes de pintar Hoy. Se descargan al abrir Entrena,
+// Ejercicios o una ficha/sesión y quedan en la caché runtime del
+// service worker para verse después sin conexión. Hasta que llegan,
+// medioLocal devuelve null y la miniatura usa el GIF anatómico del
+// repositorio (nunca fondo azul ni monigote); en la ficha, paso 1 y
+// paso 2 se completan al terminar la descarga y re-renderizar.
+let datosMedios = null;
+const cargaMedios = crearCargaDiferida('imágenes de ejercicios', async () => {
+  const mod = await import('./medios-locales.js');
+  datosMedios = mod.MEDIOS_LOCALES_DATOS || {};
+});
+export const cargarMediosLocales = () => cargaMedios.cargar();
+export const mediosLocalesListos = () => cargaMedios.listo();
+export const estadoMediosLocales = () => cargaMedios.estado();
+export const mensajeMediosSinDescargar = () => cargaMedios.mensajeError();
 export const medioLocal = (id, cual) =>
-  MEDIOS_LOCALES.has(id) ? (MEDIOS_LOCALES_DATOS[`${id}-${cual}`] || null) : null;
+  (datosMedios && MEDIOS_LOCALES.has(id) ? (datosMedios[`${id}-${cual}`] || null) : null);
 
 export const medioOculto = (id, medio) =>
   Boolean(id && (medio === 'gif' ? GIF_OCULTOS[id] : medio === 'repdb' ? REPDB_OCULTOS[id] : false));

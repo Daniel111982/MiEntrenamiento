@@ -12,7 +12,7 @@
 // =====================================================================
 
 import { abrirCatalogoIDB } from './catalogo-idb.js';
-import HSN_CATALOGO from './hsn-catalogo.js';
+import { HSN_META, cargarCatalogoHSN, catalogoHSN, mensajeHSNSinDescargar } from './hsn-catalogo.js';
 import {
   ID_CONTROL_HSN, ID_CONTROL_SEMILLA, MODELO_NORMALIZACION_COMPONENTES,
   VERSION_MODELO, buscarSuplementos, normalizarSuplemento,
@@ -26,11 +26,16 @@ let importadoEnSesion = false;
 
 // La categoría HSN se expone solo en lectura: meterla en el registro
 // persistido cambiaría huella() y reescribiría las 3.512 fichas validadas.
-const CATEGORIAS_HSN = new Map(
-  [...(HSN_CATALOGO?.bases || []), ...(HSN_CATALOGO?.variantes || [])]
-    .filter(e => e?.id && e?.categoria)
-    .map(e => [e.id, e.categoria])
-);
+// Fase J: el mapa se construye cuando el catálogo diferido se descarga;
+// antes de eso la ficha se muestra sin categoría, sin inventarla.
+let CATEGORIAS_HSN = new Map();
+function construirCategoriasHSN(catalogo) {
+  CATEGORIAS_HSN = new Map(
+    [...(catalogo?.bases || []), ...(catalogo?.variantes || [])]
+      .filter(e => e?.id && e?.categoria)
+      .map(e => [e.id, e.categoria])
+  );
+}
 function enriquecerCategoria(sup) {
   if (!sup || sup.categoria) return sup;
   const categoria = CATEGORIAS_HSN.get(sup.id)
@@ -98,10 +103,12 @@ export async function inicializarSuplementos() {
       await terminar(alta);
       insertados = semillaSuplementos().length;
     }
-    await importarCatalogoHSN();
+    const informe = await importarCatalogoHSN();
     return {
-      ok: true, insertados,
-      motivo: insertados ? 'semilla inicializada y catálogo HSN verificado' : 'semilla ya inicializada; catálogo HSN verificado',
+      ok: informe?.ok !== false, insertados,
+      motivo: informe?.ok === false ? informe.motivo
+        : insertados ? 'semilla inicializada y catálogo HSN verificado' : 'semilla ya inicializada; catálogo HSN verificado',
+      hsnSinDescargar: informe?.ok === false,
     };
   } catch (e) {
     return { ok: false, insertados: 0, motivo: e?.message || 'No se pudo inicializar' };
@@ -119,7 +126,7 @@ export function importarCatalogoHSN({ forzar = false } = {}) {
   });
   if (!forzar && promesaImportacion) return promesaImportacion;
   promesaImportacion = ejecutarImportacionHSN({ forzar })
-    .then(informe => { importadoEnSesion = true; informeMemoria = informe; return informe; })
+    .then(informe => { if (informe?.ok !== false) { importadoEnSesion = true; informeMemoria = informe; } return informe; })
     .finally(() => { promesaImportacion = null; });
   return promesaImportacion;
 }
@@ -133,13 +140,27 @@ async function ejecutarImportacionHSN({ forzar }) {
   const previas = new Map(filas.map(f => [f?.id, f]).filter(([id]) => Boolean(id)));
   const controlPrevio = previas.get(ID_CONTROL_HSN);
   if (!forzar && controlPrevio?.estado === 'completo'
-    && controlPrevio.version === (HSN_CATALOGO?.version || 1)
+    && controlPrevio.version === HSN_META.version
     && controlPrevio.modeloNormalizacion === MODELO_NORMALIZACION_COMPONENTES
     && controlPrevio.informe) {
+    // Ya importado en este dispositivo: no se descarga el catálogo.
     importadoEnSesion = true;
     informeMemoria = { ...controlPrevio.informe, sinCambios: controlPrevio.informe.sinCambios || 0, desdeCache: true };
     return informeMemoria;
   }
+  // Fase J: el catálogo (10 piezas, ~11 MB) se descarga solo aquí, al
+  // abrir Suplementos o al pulsar «Actualizar catálogo HSN». Si no está
+  // descargado y no hay conexión, se dice y se sigue con lo que haya en
+  // IndexedDB (nunca se borra ni se inventa el catálogo).
+  if (!(await cargarCatalogoHSN())) {
+    return {
+      ok: false, sinDescargar: true, motivo: mensajeHSNSinDescargar(),
+      nuevos: 0, actualizados: 0, sinCambios: 0, descatalogados: 0,
+      version: HSN_META.version,
+    };
+  }
+  const HSN_CATALOGO = catalogoHSN();
+  construirCategoriasHSN(HSN_CATALOGO);
   const entradas = [...(HSN_CATALOGO?.bases || []), ...(HSN_CATALOGO?.variantes || [])];
   const idsNuevos = new Set(entradas.map(e => e?.id).filter(Boolean));
   const cambios = [];

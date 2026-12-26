@@ -1,23 +1,29 @@
 // Service worker: guarda la app en caché para que funcione sin conexión.
-// Una versión nueva se prepara COMPLETA antes de activarse. Si falla algún
-// archivo, se descarta la caché nueva y sigue vigente la anterior.
+// Fase J (2.56), caché por capas: se precarga solo el NÚCLEO (antes
+// 16,7 MiB atómicos en cada actualización; el catálogo HSN era el 65 %).
+// Los catálogos pesados (HSN en piezas, alimentos naturales, recetas,
+// imágenes anatómicas) se descargan al abrir su pantalla y quedan en la
+// caché runtime, que se CONSERVA entre versiones: lo ya usado sigue
+// funcionando sin conexión y actualizar ya no re-descarga todo.
+// El núcleo de una versión nueva se prepara completo antes de activarse.
+// Si falla algún archivo del núcleo, se descarta y sigue la anterior.
 // La activación no sustituye a la app que está en uso sin que la persona lo
 // acepte: se avisa a las ventanas y ellas piden skipWaiting al pulsar.
-const VERSION = 'dantal-v10.33';
+const VERSION = 'dantal-v10.34';
 const PREFIJO = 'dantal-';
+const RUNTIME = 'dantal-runtime-v1'; // catálogos diferidos ya descargados
 const ESPERA_RED = 1800; // ms: si la red tarda, se sirve la copia local
 const ARCHIVOS = [
   './', './index.html', './css/estilos.css', './manifest.webmanifest',
   './version-manifest.json',
-  './js/app.js', './js/ejercicios.js', './js/generador.js', './js/stats.js', './js/ayudas.js', './js/tecnica.js',
+  './js/app.js', './js/carga-diferida.js', './js/hsn-catalogo.js', './js/ejercicios.js', './js/generador.js', './js/stats.js', './js/ayudas.js', './js/tecnica.js',
   './js/marca.js', './js/alimentos.js', './js/technogym.js', './js/videos.js', './js/ia.js', './js/incidencias.js', './js/asistente.js', './js/salud.js', './js/ciencia.js',
   './js/gifs.js', './js/verificacion-medios.js', './js/cuerpo-real.js',
   './js/coach.js', './js/contexto-ia.js', './js/llm.js', './js/avatares.js', './js/carrera.js', './js/beta.js', './js/nube.js',
   './js/logros.js', './js/informe.js', './js/informe-nutricion.js', './js/menu.js', './js/escaner.js', './js/planificador.js', './js/rgpd.js', './js/graficos.js',
-  './js/plan-comidas.js', './js/alimentos-importados.js', './js/alimentos-naturales.js', './js/recetas-catalogo.js', './js/recetas-biomusclelab.js', './js/catalogo-idb.js', './js/dieta.js',
-  './js/suplementos.js', './js/suplementos-idb.js', './js/suplementos-ui.js', './js/escaner-identidad.js', './js/hsn-catalogo.js',
+  './js/plan-comidas.js', './js/catalogo-idb.js', './js/dieta.js',
+  './js/suplementos.js', './js/suplementos-idb.js', './js/suplementos-ui.js', './js/escaner-identidad.js', 
   './js/foto-comida.js', './js/calculadoras.js', './js/evolucion.js', './js/adaptacion.js',
-  './js/medios-locales.js',
   './icons/icono.svg', './icons/icono.ico', './icons/icono-192.png', './icons/icono-512.png',
   './icons/cuerpo-frente.webp', './icons/cuerpo-espalda.webp',
 ];
@@ -27,7 +33,7 @@ function avisar(mensaje) {
     .then(windows => windows.forEach(w => w.postMessage(mensaje)));
 }
 
-// Precarga atómica: solo se publica la versión si TODOS los archivos entran.
+// Precarga atómica del núcleo: solo se publica la versión si TODOS entran.
 async function prepararCache() {
   const c = await caches.open(VERSION);
   const resultados = await Promise.all(ARCHIVOS.map(async ruta => {
@@ -58,7 +64,7 @@ self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     const claves = await caches.keys();
     // Nunca toca cachés de otras apps ni datos ajenos a DanTal.
-    await Promise.all(claves.filter(k => k.startsWith(PREFIJO) && k !== VERSION).map(k => caches.delete(k)));
+    await Promise.all(claves.filter(k => k.startsWith(PREFIJO) && k !== VERSION && k !== RUNTIME).map(k => caches.delete(k)));
     await self.clients.claim();
     await avisar({ type: 'dantal:actualizado', version: VERSION });
   })());
@@ -79,22 +85,31 @@ async function conPlazo(peticion, ms) {
   }
 }
 
+// Catálogos diferidos: viven en la caché runtime, no en la del núcleo.
+const DIFERIDO = /\/(hsn\/parte-\d+|alimentos-naturales|alimentos-importados|recetas-catalogo|recetas-biomusclelab|medios-locales)\.js$/;
+
 async function responder(request) {
   const url = new URL(request.url);
   const clave = new Request(url.href, { method: 'GET' }); // sin ?v= para reutilizar la copia
+  const diferido = DIFERIDO.test(url.pathname);
   try {
     const res = await conPlazo(request, ESPERA_RED);
     if (res && res.ok && res.type === 'basic') {
       const copia = res.clone();
-      const c = await caches.open(VERSION);
+      const c = await caches.open(diferido ? RUNTIME : VERSION);
       await c.put(clave, copia);
     }
     return res;
   } catch {
-    // Red caída o lenta: se sirve lo guardado. Nunca un error de red como
-    // error de datos, y la navegación local sigue funcionando.
-    const c = await caches.open(VERSION);
-    const local = await c.match(clave, { ignoreSearch: true }) || await c.match('./index.html');
+    // Red caída o lenta: se sirve lo guardado (núcleo o catálogo ya
+    // descargado). Nunca un error de red como error de datos, y la
+    // navegación local sigue funcionando. Si el catálogo diferido aún
+    // no se descargó, la app recibe el 503 y lo dice con honestidad.
+    const nucleo = await caches.open(VERSION);
+    const runtime = await caches.open(RUNTIME);
+    const local = await nucleo.match(clave, { ignoreSearch: true })
+      || await runtime.match(clave, { ignoreSearch: true })
+      || (diferido ? null : await nucleo.match('./index.html'));
     return local || new Response('', { status: 503, statusText: 'DanTal sin conexión' });
   }
 }

@@ -158,7 +158,10 @@ function filtrosActuales() {
 }
 
 async function recargar() {
-  await inicializarSuplementos();
+  const inicio = await inicializarSuplementos();
+  // Fase J: si el catálogo HSN aún no está descargado y no hay conexión,
+  // se avisa con honestidad y se sigue con las fichas del dispositivo.
+  uiSup.avisoHSN = inicio?.hsnSinDescargar ? inicio.motivo : '';
   uiSup.todas = await listarSuplementos();
   // La lista principal muestra productos (bases). Las variantes propias se
   // consultan desde la ficha de su base, igual que las variantes HSN.
@@ -185,12 +188,13 @@ function pintar() {
   if (!listaEl) return;
   if (uiSup.cargando) { listaEl.innerHTML = '<p class="tenue centro">Cargando suplementos guardados en este dispositivo…</p>'; return; }
   if (uiSup.error) { listaEl.innerHTML = `<p class="aviso">${api.esc(uiSup.error)}</p>`; return; }
+  const avisoHSN = uiSup.avisoHSN ? `<p class="aviso">${api.esc(uiSup.avisoHSN)}</p>` : '';
   const filtradas = (uiSup.fnBuscar || (lista => lista))(uiSup.lista, uiSup.q, filtrosActuales());
   if (!filtradas.length) {
-    listaEl.innerHTML = `<p class="tenue centro">Sin resultados. Prueba otra búsqueda o registra un suplemento nuevo.</p>`;
+    listaEl.innerHTML = avisoHSN + `<p class="tenue centro">Sin resultados. Prueba otra búsqueda o registra un suplemento nuevo.</p>`;
     return;
   }
-  listaEl.innerHTML = filtradas.map(tarjeta).join('');
+  listaEl.innerHTML = avisoHSN + filtradas.map(tarjeta).join('');
 }
 
 function tarjeta(s) {
