@@ -3,7 +3,8 @@
 -- ---------------------------------------------------------------------
 -- Ejecutar en el SQL Editor de Supabase ANTES de desplegar la Edge
 -- Function `google-health`. Idempotente: se puede ejecutar más de una
--- vez sin romper nada.
+-- vez sin romper nada, y también alinea una instalación anterior con
+-- otro esquema (ajuste del 2026-12-26) sin borrar tablas ni datos.
 --
 -- Dos tablas privadas, sin acceso desde el cliente (ni anon ni
 -- authenticated): solo la Edge Function, con service_role, las toca.
@@ -27,6 +28,45 @@ create table if not exists public.google_health_conexiones (
   ultimo_error text,
   actualizado_en timestamptz not null default now()
 );
+
+-- Alineación de una instalación anterior (2026-12-26): en el proyecto
+-- ya existía google_health_conexiones con otro esquema (columnas
+-- access_token_cifrado, access_expira_en y scopes, de un intento
+-- anterior) y el «create table if not exists» no la tocó, así que le
+-- faltaban columnas que la función usa. Se añaden sin borrar nada:
+-- las tablas y columnas anteriores (google_health_estados,
+-- google_health_lecturas, access_token_cifrado, scopes, etc.) se
+-- conservan intactas, con sus datos si los hubiera.
+alter table public.google_health_conexiones
+  add column if not exists permisos text not null default '',
+  add column if not exists estado text not null default 'conectada',
+  add column if not exists conectado_en timestamptz not null default now(),
+  add column if not exists ultima_sincronizacion timestamptz,
+  add column if not exists ultimo_error text,
+  add column if not exists actualizado_en timestamptz not null default now();
+
+-- Columnas del esquema anterior que la función actual no rellena: si
+-- existieran como NOT NULL sin defecto, el upsert de la conexión
+-- fallaría. Se les quita el NOT NULL solo si existen; no se borra
+-- ninguna columna ni ningún dato.
+do $$
+declare
+  columna text;
+begin
+  foreach columna in array array['access_token_cifrado', 'access_expira_en', 'scopes'] loop
+    if exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public'
+        and table_name = 'google_health_conexiones'
+        and column_name = columna
+    ) then
+      execute format(
+        'alter table public.google_health_conexiones alter column %I drop not null',
+        columna
+      );
+    end if;
+  end loop;
+end $$;
 
 -- Estados OAuth en curso (conectar): hash del estado, verificador PKCE
 -- cifrado y retorno permitido. Caducan a los 10 minutos y se consumen
