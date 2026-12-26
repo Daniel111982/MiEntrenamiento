@@ -588,99 +588,99 @@ function observacionesDe(ctx) {
   const parciales = numero(alimentos.parciales) + numero(suplementos.parciales);
   const avisoIncompletos = sinDato + parciales
     ? {
-      icono: '⚠️',
+      icono: 'aviso',
       texto: `${sinDato + parciales} registro(s) con aporte nutricional desconocido o incompleto (${sinDato} sin dato, ${parciales} parciales). No se han contado como cero ni han falseado las medias.`,
     }
     : null;
   if (!utiles.length && !suplementos.diasRegistrados) {
     if (avisoIncompletos) return [avisoIncompletos];
-    return [{ icono: '📝', texto: `Todavía no has registrado comidas ni suplementos en este ${periodo.etiqueta.toLowerCase()}. Anota lo que tomes para ver tu informe.` }];
+    return [{ icono: 'nota', texto: `Todavía no has registrado comidas ni suplementos en este ${periodo.etiqueta.toLowerCase()}. Anota lo que tomes para ver tu informe.` }];
   }
   if (utiles.length) {
     out.push({
-      icono: '🗓️',
+      icono: 'calendario',
       texto: `${utiles.length} de ${periodo.dias} días con comidas registradas; las medias se calculan solo sobre esos días.`,
     });
   }
   const conRegistros = dias.filter(d => d.conRegistros && !d.futuro).length;
   if (conRegistros > utiles.length) {
     out.push({
-      icono: '❓',
+      icono: 'ayuda',
       texto: `${conRegistros - utiles.length} día(s) tienen registros cuyo contenido nutricional es desconocido: cuentan como consumo registrado, pero no como cero ni como dato válido.`,
     });
   }
   if (numero(metas.kcal)) {
     const dif = Math.round((medias.kcal - numero(metas.kcal)) * 10) / 10;
     out.push({
-      icono: '🔥',
+      icono: 'fuego',
       texto: `Media de ${f0(medias.kcal)} kcal/día de alimentos frente a ${f0(metas.kcal)} de objetivo (${conSigno0(dif)} kcal).`,
     });
   } else {
-    out.push({ icono: '🔥', texto: `Media de ${f0(medias.kcal)} kcal/día de alimentos registrados.` });
+    out.push({ icono: 'fuego', texto: `Media de ${f0(medias.kcal)} kcal/día de alimentos registrados.` });
   }
   if (numero(metas.protG)) {
     out.push({
-      icono: '🥩',
+      icono: 'proteina',
       texto: `Media de ${f1(medias.prot)} g de proteína de alimentos al día; objetivo ${f0(metas.protG)} g.`,
     });
   }
   if (numero(metas.fibraG)) {
     const pct = Math.round(medias.fibra / numero(metas.fibraG) * 100);
     out.push({
-      icono: '🌾',
+      icono: 'trigo',
       texto: `Media de ${f1(medias.fibra)} g de fibra al día (${pct} % de la referencia de ${f0(metas.fibraG)} g).`,
     });
     if (pct < 80) {
       out.push({
-        icono: '🥗',
+        icono: 'ensalada',
         texto: 'Para acercarte a la fibra, añade fruta, verdura o legumbres a alguna comida; no hace falta cambiar toda la dieta.',
       });
     }
   }
   if (numero(metas.aguaMl)) {
     out.push({
-      icono: '💧',
+      icono: 'gota',
       texto: `Media de ${f1(medias.vasos)} vasos al día (≈${f1(medias.aguaMl / 1000)} L); objetivo ${f1(numero(metas.aguaMl) / 1000)} L.`,
     });
   }
   if (comparacion.suficiente && comparacion.deltas.kcal != null) {
     out.push({
-      icono: comparacion.deltas.kcal >= 0 ? '📈' : '📉',
+      icono: comparacion.deltas.kcal >= 0 ? 'sube' : 'baja',
       texto: `Frente al ${periodo.etiqueta.toLowerCase()} anterior, ${conSigno0(comparacion.deltas.kcal)} kcal/día de alimentos y ${conSigno(comparacion.deltas.fibra)} g de fibra.`,
     });
   }
   const conDato = CLAVES_MICROS.filter(k => micros[k].dias > 0);
   out.push(conDato.length
     ? {
-      icono: '🧪',
+      icono: 'probeta',
       texto: `${conDato.length} vitaminas y minerales declarados en tus registros. Solo aparecen los que la etiqueta indicaba; DanTal no los estima.`,
     }
     : {
-      icono: '🧪',
+      icono: 'probeta',
       texto: 'Ningún producto registrado declara estos vitaminas y minerales. DanTal prefiere dejar el dato vacío antes que inventarlo.',
     });
   if (suplementos.diasRegistrados || suplementos.registros) {
     out.push({
-      icono: '💊',
+      icono: 'pastilla',
       texto: `${suplementos.registros} toma(s) en ${suplementos.diasRegistrados} día(s) con suplementos. Sus nutrientes aparecen separados de los alimentos; el combinado solo suma datos declarados.`,
     });
   }
   const incompletos = productos.filter(p => p.estado === 'incompleto');
   if (incompletos.length) {
     out.push({
-      icono: '🔎',
+      icono: 'buscar',
       texto: `${incompletos.length} producto(s) con información nutricional incompleta siguen contando como consumidos; falta composición o conversión, no consumo.`,
     });
   }
   if (componentes.conflictos) {
     out.push({
-      icono: '🧬',
+      icono: 'adn',
       texto: `${componentes.conflictos} registro(s) de componentes tenían alias con valores distintos. Se muestra una sola fila canónica; el alias con otro valor no se ha sumado dos veces.`,
     });
   }
   if (combinado.diasConDatos && combinado.diasConAmbos) {
     out.push({
-      icono: '🧾',
+      icono: 'recibo',
       texto: `${combinado.diasConAmbos} día(s) con alimentos y suplementos a la vez. Revisa que no sea la misma toma contada dos veces; los avisos de duplicidad se muestran en Nutrición.`,
     });
   }

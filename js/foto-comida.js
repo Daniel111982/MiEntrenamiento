@@ -1,23 +1,24 @@
 // Análisis nutricional de comidas por fotografía (FASE 8).
 //
 // Límites deliberados de este módulo:
-//  - La cámara solo se abre cuando la persona pulsa el botón. La imagen vive
-//    en memoria (blob + object URL) y se libera al descartar, cancelar,
-//    reemplazar, cerrar o guardar. Nunca se escribe en localStorage/IndexedDB.
-//  - El análisis con IA solo se ejecuta tras marcar la autorización. La imagen
-//    se envía como base64 ({ dataUrl }) al proveedor propio configurado
-//    y, solo si este falla, a la IA del servidor (coach-ia, modo visión). Este
-//    módulo NO simula un análisis, NO inventa alimentos ni cantidades y NO guarda
-//    la imagen. Si la IA falla o no está disponible, permite identificar los
-//    alimentos a mano sin perder el borrador.
-//  - Todos los cálculos salen de alimentos.js: macrosDe, macrosEntrada,
-//    microsEntrada, sumarMacros, sumarMicros y aporteNutricional (clasificación
-//    de lo declarado, sin calcular).
+// - La cámara solo se abre cuando la persona pulsa el botón. La imagen vive
+// en memoria (blob + object URL) y se libera al descartar, cancelar,
+// reemplazar, cerrar o guardar. Nunca se escribe en localStorage/IndexedDB.
+// - El análisis con IA solo se ejecuta tras marcar la autorización. La imagen
+// se envía como base64 ({ dataUrl }) al proveedor propio configurado
+// y, solo si este falla, a la IA del servidor (coach-ia, modo visión). Este
+// módulo NO simula un análisis, NO inventa alimentos ni cantidades y NO guarda
+// la imagen. Si la IA falla o no está disponible, permite identificar los
+// alimentos a mano sin perder el borrador.
+// - Todos los cálculos salen de alimentos.js: macrosDe, macrosEntrada,
+// microsEntrada, sumarMacros, sumarMicros y aporteNutricional (clasificación
+// de lo declarado, sin calcular).
 import {
   COMIDAS, alimentoPorId, buscarAlimentos, macrosDe, macrosEntrada,
   microsEntrada, sumarMacros, sumarMicros,
 } from './alimentos.js';
 import { aporteNutricional } from './informe-nutricion.js';
+import { ico } from './iconos.js';
 
 export const MAX_BYTES = 12 * 1024 * 1024;
 export const TIPOS_PERMITIDOS = ['image/jpeg', 'image/png', 'image/webp'];
@@ -355,7 +356,7 @@ function catalogoDatalist() {
 function filaHTML(ing, idx) {
   return `<div class="fc-ing" data-fc-ing data-i="${idx}">
     <div class="fila"><b>Ingrediente ${idx + 1}</b>
-      <button type="button" class="icono peq" data-fc-a="quitarIng" data-i="${idx}" title="Quitar este ingrediente">🗑️</button>
+      <button type="button" class="icono peq" data-fc-a="quitarIng" data-i="${idx}" title="Quitar este ingrediente">${ico('papelera')}</button>
     </div>
     <label>Alimento
       <input name="nombre" list="fcCatalogo" autocomplete="off" placeholder="Escribe para buscar en el catálogo" value="${esc(ing.nombre)}">
@@ -382,17 +383,17 @@ function filaHTML(ing, idx) {
 
 function renderPaso() {
   if (!ui || !api) return;
-  const error = ui.error ? `<p class="aviso">⚠️ ${esc(ui.error)}</p>` : '';
+  const error = ui.error ? `<p class="aviso">${ico('aviso')} ${esc(ui.error)}</p>` : '';
   const acciones = (extra = '') => `<div class="botones fc-acciones">${extra}</div>`;
 
   if (ui.paso === 'elegir') {
-    api.modal(`<h2>📸 Cámara mágica</h2>
+    api.modal(`<h2>${ico('camara')} Cámara mágica</h2>
       <p><b>Foto al plato y te estima las calorías</b> y los macros. Después revisas y corriges los alimentos y los gramos: nada se apunta en el Diario hasta que tú lo confirmas.</p>
       <p class="tenue">La imagen se procesa solo mientras dura el análisis: no se guarda en la app, no se sincroniza y se descarta al cancelar. La cámara se abre únicamente cuando pulsas el botón.</p>
       ${error}
       ${acciones(`
-        <button class="btn" data-fc-a="camara">📷 Abrir cámara</button>
-        <label class="btn sec" for="fcArchivo">🖼️ Elegir de la galería</label>
+        <button class="btn" data-fc-a="camara">${ico('camara')} Abrir cámara</button>
+        <label class="btn sec" for="fcArchivo">${ico('imagen')} Elegir de la galería</label>
         <button class="btn sec" data-fc-a="cancelar">Cancelar</button>`)}
       <input id="fcArchivo" class="fc-oculto" type="file" data-fc-archivo accept="image/jpeg,image/png,image/webp,image/*">
       <p class="tenue">JPG, PNG o WebP · máximo 12 MB · se reduce a 1400 px para conservar detalle sin almacenarla.</p>`);
@@ -400,11 +401,11 @@ function renderPaso() {
   }
 
   if (ui.paso === 'camara') {
-    api.modal(`<h2>📷 Tomar la foto</h2>
+    api.modal(`<h2> Tomar la foto</h2>
       <video id="fcVideo" class="fc-video" autoplay muted playsinline></video>
       ${error}
       ${acciones(`
-        <button class="btn" data-fc-a="capturar">📸 Capturar</button>
+        <button class="btn" data-fc-a="capturar"> Capturar</button>
         <button class="btn sec" data-fc-a="repetir">Repetir / elegir otra</button>
         <button class="btn sec" data-fc-a="cancelar">Cancelar</button>`)}`);
     return;
@@ -418,7 +419,7 @@ function renderPaso() {
       <label class="fc-consent"><input type="checkbox" data-fc-a="consentir"${ui.consentido ? ' checked' : ''}>
         Autorizo enviar esta imagen a un servicio externo de IA para analizarla.</label>
       <p class="tenue">El análisis con IA estima los alimentos visibles y los gramos; después podrás corregirlos. Los totales se calculan con el catálogo y el motor de la app, no con la estimación de la IA.</p>
-      ${enLinea ? '' : '<p class="aviso">⚠️ Sin conexión: el análisis con IA requiere red. Puedes identificar los alimentos a mano sin perder la foto todavía.</p>'}
+      ${enLinea ? '' : '<p class="aviso"> Sin conexión: el análisis con IA requiere red. Puedes identificar los alimentos a mano sin perder la foto todavía.</p>'}
       ${ui.consentido ? '' : '<p class="tenue">Sin marcar la autorización no se envía nada: el botón de analizar queda apagado y puedes registrar los alimentos a mano.</p>'}
       ${error}
       ${acciones(`
@@ -508,10 +509,10 @@ function actualizarTotales() {
   const microsHTML = Object.entries(totales.micros).filter(([, v]) => Number.isFinite(v))
     .map(([k, v]) => `<span class="fc-macro"><small>${esc(k)}</small><b>${fmtDec(v)}</b></span>`).join('');
   panel.innerHTML = `<h3>Totales calculados con el motor de la app</h3>
-    <div class="fc-totales">${macrosHTML}</div>
-    ${microsHTML ? `<div class="fc-totales fc-micros">${microsHTML}</div>` : ''}
-    ${totales.noDisponible.length ? `<p class="tenue">Datos no disponibles: ${esc(totales.noDisponible.join(', '))}. No se han contado como cero.</p>` : ''}
-    ${avisos.length ? `<p class="aviso">⚠️ ${avisos.map(esc).join(' ')}</p>` : ''}`;
+ <div class="fc-totales">${macrosHTML}</div>
+ ${microsHTML ? `<div class="fc-totales fc-micros">${microsHTML}</div>` : ''}
+ ${totales.noDisponible.length ? `<p class="tenue">Datos no disponibles: ${esc(totales.noDisponible.join(', '))}. No se han contado como cero.</p>` : ''}
+ ${avisos.length ? `<p class="aviso">${ico('aviso')} ${avisos.map(esc).join(' ')}</p>` : ''}`;
 }
 
 async function iniciarCamara() {

@@ -9,6 +9,7 @@
 import { macrosDe, alergenosDe, ALERGENOS_UE, ESTADOS_ALERGENO } from './alimentos.js';
 import { PASO_VER_MAS, ventanaVerMas, htmlVerMas } from './ver-mas.js';
 import { CLAVES_MICROS } from './escaner.js';
+import { ico, icoDe } from './iconos.js';
 import {
   CAMPOS_MACROS, ESTADOS_DATO, TIPOS_SUPLEMENTO, UNIDADES_CONVERSION,
   calcularToma, detectarDuplicados, entradaSuplemento,
@@ -72,7 +73,7 @@ function descriptorSup(s) {
   if (/\bbar\b/.test(n)) d.push('barrita');
   return d.length ? `En claro: ${[...new Set(d)].join(', ')}.` : '';
 }
-const ETIQUETA_ESTADO = { confirmado: '✅ Confirmado', estimado: '≈ Estimado', desconocido: '? Desconocido' };
+const ETIQUETA_ESTADO = { confirmado: 'Confirmado', estimado: '≈ Estimado', desconocido: '? Desconocido' };
 const uiSup = {
   q: '', tipo: '', estadoDato: '', soloFav: false,
   marca: '', linea: '', categoria: '', formato: '', sabor: '', soloHSN: false,
@@ -96,10 +97,10 @@ export function vistaSuplementos() {
   uiSup.cargando = true;
   queueMicrotask(() => { recargar().catch(() => { uiSup.error = 'No se pudo leer IndexedDB.'; pintar(); }); });
   return `<section id="suplementosRoot" class="sup-root">
-    <div id="supFiltros">${htmlFiltros()}</div>
-    <div id="supLista" class="sup-lista"><p class="tenue centro">Cargando suplementos guardados en este dispositivo…</p></div>
-    <p id="supInfo" class="tenue centro"></p>
-  </section>`;
+ <div id="supFiltros">${htmlFiltros()}</div>
+ <div id="supLista" class="sup-lista"><p class="tenue centro">Cargando suplementos guardados en este dispositivo…</p></div>
+ <p id="supInfo" class="tenue centro"></p>
+ </section>`;
 }
 
 function opcionesFiltro(valores, actual, todo = 'Todos') {
@@ -122,33 +123,33 @@ function valoresUnicos(clave, desdeVariantes = false) {
 function htmlFiltros() {
   const esc = api?.esc || (s => String(s ?? ''));
   return `<div class="tarjeta sup-filtros">
-    <div class="buscador"><span>🔍</span><input type="search" class="buscar" data-sup-buscar
-      placeholder="Nombre, marca, SKU o EAN" value="${esc(uiSup.q)}" aria-label="Buscar suplementos"></div>
-    <div class="chips scroll">
-      <button class="chip ${!uiSup.tipo ? 'on' : ''}" data-sup-a="supFiltroTipo" data-v="">Todos</button>
-      ${TIPOS_SUPLEMENTO.map(t => `<button class="chip ${uiSup.tipo === t.clave ? 'on' : ''}" data-sup-a="supFiltroTipo" data-v="${t.clave}">${esc(t.nombre)}</button>`).join('')}
-    </div>
-    <div class="sup-filtros-hsn">
-      <label class="campo">Marca<select data-sup-a="supFiltroMarca">${opcionesFiltro(valoresUnicos('marca'), uiSup.marca)}</select></label>
-      <label class="campo">Línea<select data-sup-a="supFiltroLinea">${opcionesFiltro(valoresUnicos('linea'), uiSup.linea)}</select></label>
-      <label class="campo">Categoría<select data-sup-a="supFiltroCategoria">${opcionesFiltro(valoresUnicos('categoria'), uiSup.categoria)}</select></label>
-      <label class="campo">Formato<select data-sup-a="supFiltroFormato">${opcionesFiltro(valoresUnicos('formato', true).concat(valoresUnicos('formato')).filter((v, i, a) => a.indexOf(v) === i), uiSup.formato)}</select></label>
-      <label class="campo">Sabor<select data-sup-a="supFiltroSabor">${opcionesFiltro(valoresUnicos('sabor', true), uiSup.sabor)}</select></label>
-    </div>
-    <div class="fila sup-filtros-estado">
-      <div class="chips">
-        ${ESTADOS_DATO.map(e => `<button class="chip ${uiSup.estadoDato === e ? 'on' : ''}" data-sup-a="supFiltroEstado" data-v="${e}">${esc(ETIQUETA_ESTADO[e])}</button>`).join('')}
-        <button class="chip ${uiSup.estadoDato === '' ? 'on' : ''}" data-sup-a="supFiltroEstado" data-v="">Cualquier estado</button>
-        <button class="chip ${uiSup.soloHSN ? 'on' : ''}" data-sup-a="supFiltroHSN">Catálogo HSN</button>
-      </div>
-      <label class="chip"><input type="checkbox" data-sup-a="supFiltroFav" ${uiSup.soloFav ? 'checked' : ''}> ⭐ Favoritos</label>
-    </div>
-    <div class="botones">
-      <button class="btn" data-sup-a="supNuevo">＋ Registrar suplemento</button>
-      <button class="btn sec" data-sup-a="supRestablecer">↺ Restablecer ejemplos</button>
-      <button class="btn sec" data-sup-a="supActualizarHSN">↻ Actualizar catálogo HSN</button>
-    </div>
-  </div>`;
+ <div class="buscador"><span>${ico('buscar')}</span><input type="search" class="buscar" data-sup-buscar
+ placeholder="Nombre, marca, SKU o EAN" value="${esc(uiSup.q)}" aria-label="Buscar suplementos"></div>
+ <div class="chips scroll">
+ <button class="chip ${!uiSup.tipo ? 'on' : ''}" data-sup-a="supFiltroTipo" data-v="">Todos</button>
+ ${TIPOS_SUPLEMENTO.map(t => `<button class="chip ${uiSup.tipo === t.clave ? 'on' : ''}" data-sup-a="supFiltroTipo" data-v="${t.clave}">${esc(t.nombre)}</button>`).join('')}
+ </div>
+ <div class="sup-filtros-hsn">
+ <label class="campo">Marca<select data-sup-a="supFiltroMarca">${opcionesFiltro(valoresUnicos('marca'), uiSup.marca)}</select></label>
+ <label class="campo">Línea<select data-sup-a="supFiltroLinea">${opcionesFiltro(valoresUnicos('linea'), uiSup.linea)}</select></label>
+ <label class="campo">Categoría<select data-sup-a="supFiltroCategoria">${opcionesFiltro(valoresUnicos('categoria'), uiSup.categoria)}</select></label>
+ <label class="campo">Formato<select data-sup-a="supFiltroFormato">${opcionesFiltro(valoresUnicos('formato', true).concat(valoresUnicos('formato')).filter((v, i, a) => a.indexOf(v) === i), uiSup.formato)}</select></label>
+ <label class="campo">Sabor<select data-sup-a="supFiltroSabor">${opcionesFiltro(valoresUnicos('sabor', true), uiSup.sabor)}</select></label>
+ </div>
+ <div class="fila sup-filtros-estado">
+ <div class="chips">
+ ${ESTADOS_DATO.map(e => `<button class="chip ${uiSup.estadoDato === e ? 'on' : ''}" data-sup-a="supFiltroEstado" data-v="${e}">${esc(ETIQUETA_ESTADO[e])}</button>`).join('')}
+ <button class="chip ${uiSup.estadoDato === '' ? 'on' : ''}" data-sup-a="supFiltroEstado" data-v="">Cualquier estado</button>
+ <button class="chip ${uiSup.soloHSN ? 'on' : ''}" data-sup-a="supFiltroHSN">Catálogo HSN</button>
+ </div>
+ <label class="chip"><input type="checkbox" data-sup-a="supFiltroFav" ${uiSup.soloFav ? 'checked' : ''}> ${ico('estrella')} Favoritos</label>
+ </div>
+ <div class="botones">
+ <button class="btn" data-sup-a="supNuevo">＋ Registrar suplemento</button>
+ <button class="btn sec" data-sup-a="supRestablecer">↺ Restablecer ejemplos</button>
+ <button class="btn sec" data-sup-a="supActualizarHSN">↻ Actualizar catálogo HSN</button>
+ </div>
+ </div>`;
 }
 
 function filtrosActuales() {
@@ -226,22 +227,22 @@ function tarjeta(s) {
     macros ? '' : 'sin composición declarada',
   ].filter(Boolean).join(' · ');
   return `<article class="tarjeta sup-tarjeta ${esHSN ? 'sup-tarjeta-hsn' : ''}">
-    <span class="ic violeta" aria-hidden="true">💊</span>
-    <span class="celda-t"><b>${esc(nombreClaroSup(s.nombre))}</b>
-      <small>${esc(sub)}</small></span>
-    <span class="badge sup-estado ${estado}">${esc(ETIQUETA_ESTADO[estado])}</span>
-    <span class="sup-acciones">
-      <button class="icono peq" data-sup-a="supFicha" data-id="${esc(s.id)}" title="Ficha" aria-label="Ficha de ${esc(nombreClaroSup(s.nombre))}">📋</button>
-      ${nVariantes > 0
+ <span class="ic violeta" aria-hidden="true">${ico('pastilla')}</span>
+ <span class="celda-t"><b>${esc(nombreClaroSup(s.nombre))}</b>
+ <small>${esc(sub)}</small></span>
+ <span class="badge sup-estado ${estado}">${esc(ETIQUETA_ESTADO[estado])}</span>
+ <span class="sup-acciones">
+ <button class="icono peq" data-sup-a="supFicha" data-id="${esc(s.id)}" title="Ficha" aria-label="Ficha de ${esc(nombreClaroSup(s.nombre))}">${ico('lista')}</button>
+ ${nVariantes > 0
     ? `<button class="btn peq" data-sup-a="supVariantesToma" data-id="${esc(s.id)}">＋ Tomar</button>`
     : `<button class="btn peq" data-sup-a="supToma" data-id="${esc(s.id)}">＋ Tomar</button>`}
-      <button class="icono peq" data-sup-a="supFav" data-id="${esc(s.id)}" title="Favorito" aria-label="Favorito">${s.favorito ? '⭐' : '☆'}</button>
-      ${s.esEjemplo
+ <button class="icono peq" data-sup-a="supFav" data-id="${esc(s.id)}" title="Favorito" aria-label="Favorito">${ico('estrella', s.favorito ? '' : 'ico-vacio')}</button>
+ ${s.esEjemplo
     ? `<button class="icono peq" data-sup-a="supDuplicar" data-id="${esc(s.id)}" title="Copiar como ficha propia" aria-label="Copiar como ficha propia">⧉</button>`
     : `<button class="icono peq" data-sup-a="supEditar" data-id="${esc(s.id)}" title="Editar" aria-label="Editar">✎</button>
-           <button class="icono peq" data-sup-a="supBorrar" data-id="${esc(s.id)}" title="Borrar" aria-label="Borrar">🗑️</button>`}
-    </span>
-  </article>`;
+ <button class="icono peq" data-sup-a="supBorrar" data-id="${esc(s.id)}" title="Borrar" aria-label="Borrar">${ico('papelera')}</button>`}
+ </span>
+ </article>`;
 }
 
 // ---------- Ficha ----------
@@ -280,15 +281,15 @@ function tablaMacros(s) {
   const racion = s.tamanoRacion?.gramos;
   const porRacion = racion ? macrosDe(s.macros100, racion) : null;
   return `<table class="tabla-sup"><thead><tr><th>Nutriente</th><th>Por 100 g</th>${porRacion ? `<th>Por ración (${api.fmtDec(racion)} g)</th>` : ''}</tr></thead><tbody>
-    ${keys.map(k => `<tr><td>${api.esc(etiquetaNutriente(k))}</td><td>${api.fmtDec(s.macros100[k])}</td>${porRacion ? `<td>${k in porRacion ? api.fmtDec(porRacion[k]) : '—'}</td>` : ''}</tr>`).join('')}
-  </tbody></table>`;
+ ${keys.map(k => `<tr><td>${api.esc(etiquetaNutriente(k))}</td><td>${api.fmtDec(s.macros100[k])}</td>${porRacion ? `<td>${k in porRacion ? api.fmtDec(porRacion[k]) : '—'}</td>` : ''}</tr>`).join('')}
+ </tbody></table>`;
 }
 function tablaMicros(s) {
   const keys = CLAVES_MICROS.filter(k => k in (s.micros100 || {}));
   if (!keys.length) return '<p class="tenue">Sin vitaminas ni minerales declarados en la ficha.</p>';
   return `<table class="tabla-sup"><thead><tr><th>Vitamina o mineral</th><th>Por 100 g</th><th>Unidad</th></tr></thead><tbody>
-    ${keys.map(k => `<tr><td>${api.esc(etiquetaNutriente(k))}</td><td>${api.fmtDec(s.micros100[k])}</td><td>${UNIDADES_MICRO[k] || ''}</td></tr>`).join('')}
-  </tbody></table>`;
+ ${keys.map(k => `<tr><td>${api.esc(etiquetaNutriente(k))}</td><td>${api.fmtDec(s.micros100[k])}</td><td>${UNIDADES_MICRO[k] || ''}</td></tr>`).join('')}
+ </tbody></table>`;
 }
 function bloqueAlergenos(s) {
   if (!s.alergenos14) return '<p class="tenue">Sin declaración de alérgenos en la ficha.</p>';
@@ -306,9 +307,9 @@ function htmlVariantes(s) {
   ];
   if (!entradas.length) return '';
   return `<h3>Variantes comerciales declaradas (${entradas.length})</h3>
-    <p class="tenue">Cada variante conserva su identidad y sus propios códigos. La composición no se comparte entre variantes salvo declaración explícita en su ficha.</p>
-    <div class="sup-variantes">
-      ${entradas.map(v => {
+ <p class="tenue">Cada variante conserva su identidad y sus propios códigos. La composición no se comparte entre variantes salvo declaración explícita en su ficha.</p>
+ <div class="sup-variantes">
+ ${entradas.map(v => {
     const id = esc(v.id || '');
     const datos = [
       v.sabor ? `Sabor: ${esc(v.sabor)}` : '',
@@ -322,16 +323,16 @@ function htmlVariantes(s) {
       v.disponibilidad ? esc(v.disponibilidad) : '',
     ].filter(Boolean).join(' · ');
     return `<div class="sup-variante">
-        <b>${esc(nombreClaroSup(v.nombreComercial || v.nombre || s.nombre))}</b>
-        <p class="tenue">${datos || 'Sin presentación declarada.'}</p>
-        <div class="botones">
-          ${id ? `<button class="btn sec" data-sup-a="supVerVariante" data-id="${id}">Ver ficha</button>
-          <button class="btn" data-sup-a="supToma" data-id="${id}">＋ Tomar</button>` : ''}
-          ${idsPropias.has(v.id) ? `<button class="icono peq" data-sup-a="supEditar" data-id="${id}" title="Editar variante">✎</button>` : ''}
-        </div>
-      </div>`;
+ <b>${esc(nombreClaroSup(v.nombreComercial || v.nombre || s.nombre))}</b>
+ <p class="tenue">${datos || 'Sin presentación declarada.'}</p>
+ <div class="botones">
+ ${id ? `<button class="btn sec" data-sup-a="supVerVariante" data-id="${id}">Ver ficha</button>
+ <button class="btn" data-sup-a="supToma" data-id="${id}">＋ Tomar</button>` : ''}
+ ${idsPropias.has(v.id) ? `<button class="icono peq" data-sup-a="supEditar" data-id="${id}" title="Editar variante">✎</button>` : ''}
+ </div>
+ </div>`;
   }).join('')}
-    </div>`;
+ </div>`;
 }
 
 function htmlIdentificadores(s) {
@@ -339,13 +340,13 @@ function htmlIdentificadores(s) {
   const ids = identificadoresProducto(s);
   if (!ids.length) return '<p class="tenue">Sin códigos declarados: no se han inventado identificadores.</p>';
   return `<table class="tabla-sup"><thead><tr><th>Código</th><th>Valor declarado</th><th>Comprobación</th><th>Origen</th></tr></thead><tbody>
-    ${ids.map(id => {
+ ${ids.map(id => {
     const estado = id.valido === null ? 'No aplica (código interno de la tienda)'
-      : id.valido ? `✅ ${esc(id.tipo)} · dígito de control correcto`
-        : `⚠️ ${esc(id.motivo || 'Formato no válido')}`;
+      : id.valido ? ` ${esc(id.tipo)} · dígito de control correcto`
+        : ` ${esc(id.motivo || 'Formato no válido')}`;
     return `<tr><td>${esc(id.clase)}</td><td>${esc(id.valor)}</td><td>${estado}</td><td>${esc(id.origen)}</td></tr>`;
   }).join('')}
-  </tbody></table>`;
+ </tbody></table>`;
 }
 
 function htmlFicha(s) {
@@ -355,43 +356,43 @@ function htmlFicha(s) {
   const trazasComponentes = s.trazabilidadComponentes || {};
   const base = esVarianteProducto(s) ? uiSup.todas.find(x => x.id === s.productoBaseId) : null;
   return `<div class="sup-ficha">
-    <h2>💊 ${esc(nombreClaroSup(s.nombre))}</h2>${descriptorSup(s) ? `<p class="tenue">${esc(descriptorSup(s))}</p>` : ''}
-    <p class="tenue">${s.origen === 'hsn-oficial' ? 'Catálogo oficial HSN' : (s.esEjemplo ? (s.origen === 'semilla-real-off' ? 'Ejemplo con datos reales verificables' : 'Ejemplo pendiente de ficha verificable') : 'Registro del usuario')} · ${esc(ETIQUETA_ESTADO[s.estado] || s.estado)}</p>
-    ${fila('Tipo de producto', { agrupacion: 'Pack de varios productos', 'alimento convencional': 'Alimento normal', 'otro producto nutricional': 'Otro producto de nutrición', 'preparado alimenticio': 'Preparado alimenticio' }[s.tipoProducto] || s.tipoProducto)}${fila('Línea', s.lineaNombre || s.linea)}${fila('Categoría', s.categoria)}
-    <h3>Producto base y variantes</h3>
-    ${base ? `<p>Variante de <button class="enlace" data-sup-a="supFicha" data-id="${esc(base.id)}">${esc(base.nombre)}</button></p>` : '<p class="tenue">Esta ficha es un producto base.</p>'}
-    ${fila('Nombre comercial', s.nombreComercial)}${fila('Descripción', s.descripcion)}
-    ${htmlVariantes(s)}
-    ${!s.esEjemplo && !base ? `<p><button class="btn sec" data-sup-a="supNuevaVariante" data-id="${esc(s.id)}">＋ Registrar variante de este producto</button></p>` : ''}
-    <h3>Códigos del producto</h3>
-    ${htmlIdentificadores(s)}
-    <h3>Identidad y presentación</h3>
-    ${fila('Marca', s.marca)}${fila('Tipo', TIPOS_SUPLEMENTO.find(t => t.clave === s.tipo)?.nombre || s.tipo)}${fila('Formato', s.formato || s.pesoDeclarado)}${fila('Presentación', s.presentacion || s.unidadesDeclaradas)}
-    ${fila('Sabor', s.sabor)}${fila('Unidad de venta', s.unidadVenta)}
-    ${fila('Cantidad del producto', s.cantidadProducto)}${fila('Fabricante', s.fabricante)}
-    ${fila('Precio verificado', s.precio != null ? `${api.fmtDec(s.precio)} ${s.moneda || ''}`.trim() : null)}
-    ${fila('Disponibilidad', s.disponibilidad)}
-    <h3>Dosis, ración y cantidad consumida</h3>
-    <p class="tenue">Son tres conceptos distintos. La dosis del fabricante nunca es una recomendación personalizada de DanTal.</p>
-    ${fila('Dosis declarada por el fabricante', s.dosisDeclarada?.texto || (s.dosisDeclarada?.estado === 'desconocido' ? 'Desconocida' : '—'))}
-    ${fila('Ración declarada en el envase', s.racionDeclaradaTexto)}
-    ${fila('Tamaño de ración', s.tamanoRacion ? `${api.fmtDec(s.tamanoRacion.gramos)} g (${s.tamanoRacion.base})` : null)}
-    ${fila('Servicios declarados', s.serviciosDeclarados)}
-    ${fila('Gramos por cápsula/comprimido', s.gramosPorUnidad)}${fila('Gramos por cucharada', s.gramosPorCucharada)}${fila('Densidad (g/ml)', s.densidadGml)}
-    <h3>Composición declarada</h3>
-    ${tablaMacros(s)}
-    ${s.conversionDeclarada ? `<p class="aviso">🔁 ${esc(s.conversionDeclarada.nota || 'Conversión registrada desde la ración declarada.')}</p>` : ''}
-    ${Object.keys(s.macrosRacionDeclarada || {}).length
+ <h2>${ico('pastilla')} ${esc(nombreClaroSup(s.nombre))}</h2>${descriptorSup(s) ? `<p class="tenue">${esc(descriptorSup(s))}</p>` : ''}
+ <p class="tenue">${s.origen === 'hsn-oficial' ? 'Catálogo oficial HSN' : (s.esEjemplo ? (s.origen === 'semilla-real-off' ? 'Ejemplo con datos reales verificables' : 'Ejemplo pendiente de ficha verificable') : 'Registro del usuario')} · ${esc(ETIQUETA_ESTADO[s.estado] || s.estado)}</p>
+ ${fila('Tipo de producto', { agrupacion: 'Pack de varios productos', 'alimento convencional': 'Alimento normal', 'otro producto nutricional': 'Otro producto de nutrición', 'preparado alimenticio': 'Preparado alimenticio' }[s.tipoProducto] || s.tipoProducto)}${fila('Línea', s.lineaNombre || s.linea)}${fila('Categoría', s.categoria)}
+ <h3>Producto base y variantes</h3>
+ ${base ? `<p>Variante de <button class="enlace" data-sup-a="supFicha" data-id="${esc(base.id)}">${esc(base.nombre)}</button></p>` : '<p class="tenue">Esta ficha es un producto base.</p>'}
+ ${fila('Nombre comercial', s.nombreComercial)}${fila('Descripción', s.descripcion)}
+ ${htmlVariantes(s)}
+ ${!s.esEjemplo && !base ? `<p><button class="btn sec" data-sup-a="supNuevaVariante" data-id="${esc(s.id)}">＋ Registrar variante de este producto</button></p>` : ''}
+ <h3>Códigos del producto</h3>
+ ${htmlIdentificadores(s)}
+ <h3>Identidad y presentación</h3>
+ ${fila('Marca', s.marca)}${fila('Tipo', TIPOS_SUPLEMENTO.find(t => t.clave === s.tipo)?.nombre || s.tipo)}${fila('Formato', s.formato || s.pesoDeclarado)}${fila('Presentación', s.presentacion || s.unidadesDeclaradas)}
+ ${fila('Sabor', s.sabor)}${fila('Unidad de venta', s.unidadVenta)}
+ ${fila('Cantidad del producto', s.cantidadProducto)}${fila('Fabricante', s.fabricante)}
+ ${fila('Precio verificado', s.precio != null ? `${api.fmtDec(s.precio)} ${s.moneda || ''}`.trim() : null)}
+ ${fila('Disponibilidad', s.disponibilidad)}
+ <h3>Dosis, ración y cantidad consumida</h3>
+ <p class="tenue">Son tres conceptos distintos. La dosis del fabricante nunca es una recomendación personalizada de DanTal.</p>
+ ${fila('Dosis declarada por el fabricante', s.dosisDeclarada?.texto || (s.dosisDeclarada?.estado === 'desconocido' ? 'Desconocida' : '—'))}
+ ${fila('Ración declarada en el envase', s.racionDeclaradaTexto)}
+ ${fila('Tamaño de ración', s.tamanoRacion ? `${api.fmtDec(s.tamanoRacion.gramos)} g (${s.tamanoRacion.base})` : null)}
+ ${fila('Servicios declarados', s.serviciosDeclarados)}
+ ${fila('Gramos por cápsula/comprimido', s.gramosPorUnidad)}${fila('Gramos por cucharada', s.gramosPorCucharada)}${fila('Densidad (g/ml)', s.densidadGml)}
+ <h3>Composición declarada</h3>
+ ${tablaMacros(s)}
+ ${s.conversionDeclarada ? `<p class="aviso">${ico('repetir')} ${esc(s.conversionDeclarada.nota || 'Conversión registrada desde la ración declarada.')}</p>` : ''}
+ ${Object.keys(s.macrosRacionDeclarada || {}).length
     ? `<details><summary>Tabla original por ración declarada</summary><table class="tabla-sup"><tbody>
-        ${Object.entries(s.macrosRacionDeclarada).map(([k, v]) => `<tr><td>${esc(etiquetaNutriente(k))}</td><td>${api.fmtDec(v)}</td></tr>`).join('')}
-      </tbody></table></details>`
+ ${Object.entries(s.macrosRacionDeclarada).map(([k, v]) => `<tr><td>${esc(etiquetaNutriente(k))}</td><td>${api.fmtDec(v)}</td></tr>`).join('')}
+ </tbody></table></details>`
     : ''}
-    ${tablaMicros(s)}
-    <h3>Ingredientes y alérgenos</h3>
-    <p>${s.ingredientes ? esc(s.ingredientes) : 'Sin ingredientes declarados en la ficha.'}</p>
-    ${bloqueAlergenos(s)}
-    <h3>Componentes específicos</h3>
-    ${componentes.length ? componentes.map(([k, c]) => {
+ ${tablaMicros(s)}
+ <h3>Ingredientes y alérgenos</h3>
+ <p>${s.ingredientes ? esc(s.ingredientes) : 'Sin ingredientes declarados en la ficha.'}</p>
+ ${bloqueAlergenos(s)}
+ <h3>Componentes específicos</h3>
+ ${componentes.length ? componentes.map(([k, c]) => {
       const alias = Array.isArray(s.componentesAlias?.[k]) ? s.componentesAlias[k] : [];
       const tc = trazasComponentes[k] || alias.map(a => trazasComponentes[a]).find(Boolean);
       const aviso = tc ? ` · ${tc.estado === 'no_verificable' ? 'origen no verificable' : (({ declarado_por_la_fuente: 'declarado por la fuente', sin_dato_verificable: 'sin dato verificable', no_verificable: 'origen no verificable' }[tc.estado] || tc.estado || 'sin origen registrado'))}` : '';
@@ -401,27 +402,27 @@ function htmlFicha(s) {
         titulo);
     }).join('')
     : '<p class="tenue">Ni cafeína, creatina ni otros componentes declarados con valor cuantitativo.</p>'}
-    <h3>De dónde sale cada dato</h3>
-    ${fila('Fuente', s.fuente)}${fila('URL', s.url)}${fila('Fecha de consulta', s.fechaConsulta)}${fila('Actualizado en la fuente', s.actualizadoOFF)}
-    <details><summary>Origen de cada dato (${trazas.length})</summary>
-      <table class="tabla-sup"><thead><tr><th>Campo</th><th>Estado</th><th>Fuente</th><th>Fecha</th></tr></thead><tbody>
-      ${trazas.map(([k, t]) => `<tr><td>${esc(etiquetaNutriente(k))}</td><td>${esc(t?.estado || '—')}</td><td>${esc(t?.fuente || '—')}</td><td>${esc(t?.fechaConsulta || '—')}</td></tr>`).join('')}
-      </tbody></table>
-    </details>
-    ${(s.pendienteVerificacion || []).length ? `<h3>Datos pendientes de verificar</h3><p class="sup-pendiente">${esc(s.pendienteVerificacion.map(etiquetaNutriente).join(', '))}. No se han rellenado con valores estimados.</p>` : ''}
-    <h3>Observaciones y advertencias</h3>
-    <p>${s.observaciones ? esc(s.observaciones) : 'Sin observaciones.'}</p>
-    ${(s.advertencias || []).map(a => `<p class="aviso">⚠️ ${esc(a)}</p>`).join('')}
-    ${(s.noDisponible || []).length ? `<p class="tenue">No disponible: ${esc(s.noDisponible.map(etiquetaNutriente).join(', '))}.</p>` : ''}
-  </div>`;
+ <h3>De dónde sale cada dato</h3>
+ ${fila('Fuente', s.fuente)}${fila('URL', s.url)}${fila('Fecha de consulta', s.fechaConsulta)}${fila('Actualizado en la fuente', s.actualizadoOFF)}
+ <details><summary>Origen de cada dato (${trazas.length})</summary>
+ <table class="tabla-sup"><thead><tr><th>Campo</th><th>Estado</th><th>Fuente</th><th>Fecha</th></tr></thead><tbody>
+ ${trazas.map(([k, t]) => `<tr><td>${esc(etiquetaNutriente(k))}</td><td>${esc(t?.estado || '—')}</td><td>${esc(t?.fuente || '—')}</td><td>${esc(t?.fechaConsulta || '—')}</td></tr>`).join('')}
+ </tbody></table>
+ </details>
+ ${(s.pendienteVerificacion || []).length ? `<h3>Datos pendientes de verificar</h3><p class="sup-pendiente">${esc(s.pendienteVerificacion.map(etiquetaNutriente).join(', '))}. No se han rellenado con valores estimados.</p>` : ''}
+ <h3>Observaciones y advertencias</h3>
+ <p>${s.observaciones ? esc(s.observaciones) : 'Sin observaciones.'}</p>
+ ${(s.advertencias || []).map(a => `<p class="aviso">${ico('aviso')} ${esc(a)}</p>`).join('')}
+ ${(s.noDisponible || []).length ? `<p class="tenue">No disponible: ${esc(s.noDisponible.map(etiquetaNutriente).join(', '))}.</p>` : ''}
+ </div>`;
 }
 
 export function abrirFichaSuplemento(id) {
   const s = uiSup.todas.find(x => x.id === id) || uiSup.lista.find(x => x.id === id);
   if (!s) return;
   api.modal(`<h2>Ficha de suplemento</h2>${htmlFicha(s)}
-    <div class="botones"><button class="btn sec" data-sup-a="supToma" data-id="${api.esc(s.id)}">＋ Añadir toma al diario</button>
-    <button class="btn" data-sup-a="supCerrar">Cerrar</button></div>`);
+ <div class="botones"><button class="btn sec" data-sup-a="supToma" data-id="${api.esc(s.id)}">＋ Añadir toma al diario</button>
+ <button class="btn" data-sup-a="supCerrar">Cerrar</button></div>`);
 }
 
 // ---------- Alta y edición ----------
@@ -442,84 +443,84 @@ function htmlFormSuplemento(s, modo = 'normal') {
   const titulo = modo === 'variante' ? `Registrar variante de ${esc(base.nombreBase || base.nombre || '')}`
     : edicion ? 'Editar ficha propia' : 'Registrar suplemento';
   return `<h2>${titulo}</h2>
-    <p class="tenue">Deja en blanco lo que no conozcas: DanTal no convierte un dato ausente en cero. El código de barras se comprueba por su dígito de control; el código interno es solo de la tienda.</p>
-    <form id="formSuplemento" data-id="${esc(edicion ? base.id : '')}"
-      data-modo="${esc(modo)}" data-base-id="${esc(base.productoBaseId || '')}">
-      <input type="hidden" name="productoBaseId" value="${esc(base.productoBaseId || '')}">
-      <input type="hidden" name="nombreBase" value="${esc(base.nombreBase || '')}">
-      <input type="hidden" name="esProductoBase" value="${esVarianteProducto(base) || modo === 'variante' ? 'false' : String(Boolean(base.esProductoBase || !edicion))}">
-      <h3>Identidad</h3>
-      ${campo('Nombre *', `<input name="nombre" required value="${esc(base.nombre || '')}" placeholder="Ej.: Creatina monohidrato — 300 g">`)}
-      ${campo('Nombre comercial', `<input name="nombreComercial" value="${esc(base.nombreComercial || '')}" placeholder="Denominación impresa en el envase">`)}
-      ${campo('Marca / fabricante', `<input name="marca" value="${esc(base.marca || '')}">`)}
-      ${campo('Categoría', `<input name="categoria" value="${esc(base.categoria || '')}">`)}
-      ${campo('Descripción', `<textarea name="descripcion" rows="2">${esc(base.descripcion || '')}</textarea>`)}
-      ${campo('Tipo', `<select name="tipo">${opciones([...TIPOS_SUPLEMENTO.map(t => [t.clave, t.nombre]), ['control', 'Control (no listar)']], base.tipo || 'otro')}</select>`)}
-      ${campo('Formato', `<input name="formato" value="${esc(base.formato || '')}" placeholder="polvo, cápsulas, bebida…">`)}
-      ${campo('Presentación', `<input name="presentacion" value="${esc(base.presentacion || '')}" placeholder="bote 300 g, 60 cápsulas…">`)}
-      ${campo('Cantidad del producto', `<input name="cantidadProducto" value="${esc(base.cantidadProducto || '')}">`)}
-      ${campo('Peso o volumen declarado', `<input name="pesoDeclarado" type="number" step="any" min="0" value="${esc(base.pesoDeclarado ?? '')}">`)}
-      ${campo('Unidades declaradas', `<input name="unidadesDeclaradas" value="${esc(base.unidadesDeclaradas || '')}" placeholder="60 cápsulas">`)}
-      ${campo('Unidad de venta', `<input name="unidadVenta" value="${esc(base.unidadVenta || '')}" placeholder="bote, blíster, sobres…">`)}
-      ${campo('Código de barras (EAN)', `<input name="ean" inputmode="numeric" value="${esc(base.ean || '')}" placeholder="13 dígitos con guiones opcionales">`)}
-      ${campo('Código de barras (GTIN)', `<input name="gtin" inputmode="numeric" value="${esc(base.gtin || '')}" placeholder="8, 12, 13 o 14 dígitos">`)}
-      ${campo('Código interno de la tienda', `<input name="skuOficial" value="${esc(base.skuOficial || '')}">`)}
-      ${campo('Fabricante', `<input name="fabricante" value="${esc(base.fabricante || '')}">`)}
-      <h3>Dosis declarada frente a ración</h3>
-      ${campo('Dosis declarada (valor)', `<input type="number" step="any" min="0" name="dosisValor" value="${esc(base.dosisDeclarada?.valor ?? '')}" placeholder="Solo si el fabricante la declara">`)}
-      ${campo('Unidad de la dosis', `<input name="dosisUnidad" value="${esc(base.dosisDeclarada?.unidad || '')}" placeholder="g, mg, cápsulas…">`)}
-      ${campo('Texto de la dosis declarada', `<input name="dosisTexto" value="${esc(base.dosisDeclarada?.texto || '')}">`)}
-      ${campo('Tamaño de ración (g)', `<input type="number" step="any" min="0" name="racionGramos" value="${esc(base.tamanoRacion?.gramos ?? '')}">`)}
-      ${campo('Base de la ración', `<input name="racionBase" value="${esc(base.tamanoRacion?.base || '')}" placeholder="30 g, 1 cápsula…">`)}
-      ${campo('Gramos por cápsula/comprimido', `<input type="number" step="any" min="0" name="gramosPorUnidad" value="${esc(base.gramosPorUnidad ?? '')}">`)}
-      ${campo('Gramos por cucharada', `<input type="number" step="any" min="0" name="gramosPorCucharada" value="${esc(base.gramosPorCucharada ?? '')}">`)}
-      ${campo('Densidad g/ml', `<input type="number" step="any" min="0" name="densidadGml" value="${esc(base.densidadGml ?? '')}">`)}
-      <h3>Nutrientes por 100 g</h3>
-      <div class="sup-campos">${CAMPOS_MACROS.map(k => campo(etiquetaNutriente(k), `<input type="number" step="any" min="0" name="mac_${k}" value="${esc(mac[k] ?? '')}">`)).join('')}</div>
-      <details><summary>Vitaminas y minerales por 100 g (${CLAVES_MICROS.length})</summary>
-        <div class="sup-campos">${CLAVES_MICROS.map(k => campo(`${etiquetaNutriente(k)} (${UNIDADES_MICRO[k] || ''})`, `<input type="number" step="any" min="0" name="mic_${k}" value="${esc(mic[k] ?? '')}">`)).join('')}</div>
-      </details>
-      <h3>Ingredientes y alérgenos (14 grupos)</h3>
-      ${campo('Ingredientes', `<textarea name="ingredientes" rows="3">${esc(base.ingredientes || '')}</textarea>`)}
-      <div class="sup-campos">${ALERGENOS_UE.map((a, i) => campo(a.nombre, `<select name="alerg_${i}">${opciones([
+ <p class="tenue">Deja en blanco lo que no conozcas: DanTal no convierte un dato ausente en cero. El código de barras se comprueba por su dígito de control; el código interno es solo de la tienda.</p>
+ <form id="formSuplemento" data-id="${esc(edicion ? base.id : '')}"
+ data-modo="${esc(modo)}" data-base-id="${esc(base.productoBaseId || '')}">
+ <input type="hidden" name="productoBaseId" value="${esc(base.productoBaseId || '')}">
+ <input type="hidden" name="nombreBase" value="${esc(base.nombreBase || '')}">
+ <input type="hidden" name="esProductoBase" value="${esVarianteProducto(base) || modo === 'variante' ? 'false' : String(Boolean(base.esProductoBase || !edicion))}">
+ <h3>Identidad</h3>
+ ${campo('Nombre *', `<input name="nombre" required value="${esc(base.nombre || '')}" placeholder="Ej.: Creatina monohidrato — 300 g">`)}
+ ${campo('Nombre comercial', `<input name="nombreComercial" value="${esc(base.nombreComercial || '')}" placeholder="Denominación impresa en el envase">`)}
+ ${campo('Marca / fabricante', `<input name="marca" value="${esc(base.marca || '')}">`)}
+ ${campo('Categoría', `<input name="categoria" value="${esc(base.categoria || '')}">`)}
+ ${campo('Descripción', `<textarea name="descripcion" rows="2">${esc(base.descripcion || '')}</textarea>`)}
+ ${campo('Tipo', `<select name="tipo">${opciones([...TIPOS_SUPLEMENTO.map(t => [t.clave, t.nombre]), ['control', 'Control (no listar)']], base.tipo || 'otro')}</select>`)}
+ ${campo('Formato', `<input name="formato" value="${esc(base.formato || '')}" placeholder="polvo, cápsulas, bebida…">`)}
+ ${campo('Presentación', `<input name="presentacion" value="${esc(base.presentacion || '')}" placeholder="bote 300 g, 60 cápsulas…">`)}
+ ${campo('Cantidad del producto', `<input name="cantidadProducto" value="${esc(base.cantidadProducto || '')}">`)}
+ ${campo('Peso o volumen declarado', `<input name="pesoDeclarado" type="number" step="any" min="0" value="${esc(base.pesoDeclarado ?? '')}">`)}
+ ${campo('Unidades declaradas', `<input name="unidadesDeclaradas" value="${esc(base.unidadesDeclaradas || '')}" placeholder="60 cápsulas">`)}
+ ${campo('Unidad de venta', `<input name="unidadVenta" value="${esc(base.unidadVenta || '')}" placeholder="bote, blíster, sobres…">`)}
+ ${campo('Código de barras (EAN)', `<input name="ean" inputmode="numeric" value="${esc(base.ean || '')}" placeholder="13 dígitos con guiones opcionales">`)}
+ ${campo('Código de barras (GTIN)', `<input name="gtin" inputmode="numeric" value="${esc(base.gtin || '')}" placeholder="8, 12, 13 o 14 dígitos">`)}
+ ${campo('Código interno de la tienda', `<input name="skuOficial" value="${esc(base.skuOficial || '')}">`)}
+ ${campo('Fabricante', `<input name="fabricante" value="${esc(base.fabricante || '')}">`)}
+ <h3>Dosis declarada frente a ración</h3>
+ ${campo('Dosis declarada (valor)', `<input type="number" step="any" min="0" name="dosisValor" value="${esc(base.dosisDeclarada?.valor ?? '')}" placeholder="Solo si el fabricante la declara">`)}
+ ${campo('Unidad de la dosis', `<input name="dosisUnidad" value="${esc(base.dosisDeclarada?.unidad || '')}" placeholder="g, mg, cápsulas…">`)}
+ ${campo('Texto de la dosis declarada', `<input name="dosisTexto" value="${esc(base.dosisDeclarada?.texto || '')}">`)}
+ ${campo('Tamaño de ración (g)', `<input type="number" step="any" min="0" name="racionGramos" value="${esc(base.tamanoRacion?.gramos ?? '')}">`)}
+ ${campo('Base de la ración', `<input name="racionBase" value="${esc(base.tamanoRacion?.base || '')}" placeholder="30 g, 1 cápsula…">`)}
+ ${campo('Gramos por cápsula/comprimido', `<input type="number" step="any" min="0" name="gramosPorUnidad" value="${esc(base.gramosPorUnidad ?? '')}">`)}
+ ${campo('Gramos por cucharada', `<input type="number" step="any" min="0" name="gramosPorCucharada" value="${esc(base.gramosPorCucharada ?? '')}">`)}
+ ${campo('Densidad g/ml', `<input type="number" step="any" min="0" name="densidadGml" value="${esc(base.densidadGml ?? '')}">`)}
+ <h3>Nutrientes por 100 g</h3>
+ <div class="sup-campos">${CAMPOS_MACROS.map(k => campo(etiquetaNutriente(k), `<input type="number" step="any" min="0" name="mac_${k}" value="${esc(mac[k] ?? '')}">`)).join('')}</div>
+ <details><summary>Vitaminas y minerales por 100 g (${CLAVES_MICROS.length})</summary>
+ <div class="sup-campos">${CLAVES_MICROS.map(k => campo(`${etiquetaNutriente(k)} (${UNIDADES_MICRO[k] || ''})`, `<input type="number" step="any" min="0" name="mic_${k}" value="${esc(mic[k] ?? '')}">`)).join('')}</div>
+ </details>
+ <h3>Ingredientes y alérgenos (14 grupos)</h3>
+ ${campo('Ingredientes', `<textarea name="ingredientes" rows="3">${esc(base.ingredientes || '')}</textarea>`)}
+ <div class="sup-campos">${ALERGENOS_UE.map((a, i) => campo(a.nombre, `<select name="alerg_${i}">${opciones([
     ['', 'Sin dato'], ['P', 'Contiene'], ['T', 'Trazas'], ['A', 'Ausencia declarada'], ['?', 'Desconocido'],
   ], (base.alergenos14 || '??????????????')[i] === '?' ? '' : (base.alergenos14 || '')[i])}</select>`)).join('')}</div>
-      <details ${entradasComponentes.length ? 'open' : ''}><summary>Componentes declarados (${entradasComponentes.length})</summary>
-        <p class="tenue">Se editan todos los componentes ya declarados. Las claves canónicas y sus alias se conservan; dejar el valor vacío elimina esa declaración.</p>
-        ${entradasComponentes.map(([k, c], i) => `<div class="fila sup-comp">
-          <input type="hidden" name="comp_${i}_clave" value="${esc(k)}">
-          <b>${esc(etiquetaComponente(k))}</b>
-          <input type="number" step="any" min="0" name="comp_${i}_valor" value="${esc(c?.valor ?? '')}" placeholder="valor">
-          <input name="comp_${i}_unidad" value="${esc(c?.unidad || '')}" placeholder="mg/g">
-          <select name="comp_${i}_base">${opciones([['100g', 'por 100 g'], ['racion', 'por ración']], c?.base || '100g')}</select>
-          <select name="comp_${i}_estado">${opciones(ESTADOS_DATO, c?.estado || 'confirmado')}</select>
-        </div>`).join('')}
-        ${restantes.map(([k, n]) => `<div class="fila sup-comp">
-          <input type="hidden" name="comp_${k}_clave" value="${esc(k)}">
-          <b>${n}</b>
-          <input type="number" step="any" min="0" name="comp_${k}_valor" placeholder="valor">
-          <input name="comp_${k}_unidad" placeholder="mg/g">
-          <select name="comp_${k}_base">${opciones([['100g', 'por 100 g'], ['racion', 'por ración']], '100g')}</select>
-          <select name="comp_${k}_estado">${opciones(ESTADOS_DATO, 'confirmado')}</select>
-        </div>`).join('')}
-        <div class="fila sup-comp"><b>Otro componente</b><input name="comp_otro_nombre" placeholder="nombre">
-          <input type="number" step="any" min="0" name="comp_otro_valor" placeholder="valor">
-          <input name="comp_otro_unidad" placeholder="unidad">
-          <select name="comp_otro_base">${opciones([['100g', 'por 100 g'], ['racion', 'por ración']], '100g')}</select>
-          <select name="comp_otro_estado">${opciones(ESTADOS_DATO, 'confirmado')}</select></div>
-      </details>
-      <h3>Procedencia y revisión</h3>
-      ${campo('Fuente', `<input name="fuente" value="${esc(base.fuente || '')}" placeholder="Etiqueta, fabricante, Open Food Facts…">`)}
-      ${campo('URL de procedencia', `<input type="url" name="url" value="${esc(base.url || '')}">`)}
-      ${campo('Fecha de consulta', `<input type="date" name="fechaConsulta" value="${esc(base.fechaConsulta || '')}">`)}
-      ${campo('Estado del dato', `<select name="estado">${opciones(ESTADOS_DATO, base.estado || 'desconocido')}</select>`)}
-      ${campo('Observaciones', `<textarea name="observaciones" rows="2">${esc(base.observaciones || '')}</textarea>`)}
-      ${campo('Advertencias de revisión', `<textarea name="advertencias" rows="2">${esc((base.advertencias || []).join('\n'))}</textarea>`)}
-      <div class="botones">
-        <button class="btn sec" type="button" data-sup-a="supCerrar">Cancelar</button>
-        <button class="btn" type="submit">${edicion ? 'Guardar cambios' : 'Guardar suplemento'}</button>
-      </div>
-    </form>`;
+ <details ${entradasComponentes.length ? 'open' : ''}><summary>Componentes declarados (${entradasComponentes.length})</summary>
+ <p class="tenue">Se editan todos los componentes ya declarados. Las claves canónicas y sus alias se conservan; dejar el valor vacío elimina esa declaración.</p>
+ ${entradasComponentes.map(([k, c], i) => `<div class="fila sup-comp">
+ <input type="hidden" name="comp_${i}_clave" value="${esc(k)}">
+ <b>${esc(etiquetaComponente(k))}</b>
+ <input type="number" step="any" min="0" name="comp_${i}_valor" value="${esc(c?.valor ?? '')}" placeholder="valor">
+ <input name="comp_${i}_unidad" value="${esc(c?.unidad || '')}" placeholder="mg/g">
+ <select name="comp_${i}_base">${opciones([['100g', 'por 100 g'], ['racion', 'por ración']], c?.base || '100g')}</select>
+ <select name="comp_${i}_estado">${opciones(ESTADOS_DATO, c?.estado || 'confirmado')}</select>
+ </div>`).join('')}
+ ${restantes.map(([k, n]) => `<div class="fila sup-comp">
+ <input type="hidden" name="comp_${k}_clave" value="${esc(k)}">
+ <b>${n}</b>
+ <input type="number" step="any" min="0" name="comp_${k}_valor" placeholder="valor">
+ <input name="comp_${k}_unidad" placeholder="mg/g">
+ <select name="comp_${k}_base">${opciones([['100g', 'por 100 g'], ['racion', 'por ración']], '100g')}</select>
+ <select name="comp_${k}_estado">${opciones(ESTADOS_DATO, 'confirmado')}</select>
+ </div>`).join('')}
+ <div class="fila sup-comp"><b>Otro componente</b><input name="comp_otro_nombre" placeholder="nombre">
+ <input type="number" step="any" min="0" name="comp_otro_valor" placeholder="valor">
+ <input name="comp_otro_unidad" placeholder="unidad">
+ <select name="comp_otro_base">${opciones([['100g', 'por 100 g'], ['racion', 'por ración']], '100g')}</select>
+ <select name="comp_otro_estado">${opciones(ESTADOS_DATO, 'confirmado')}</select></div>
+ </details>
+ <h3>Procedencia y revisión</h3>
+ ${campo('Fuente', `<input name="fuente" value="${esc(base.fuente || '')}" placeholder="Etiqueta, fabricante, Open Food Facts…">`)}
+ ${campo('URL de procedencia', `<input type="url" name="url" value="${esc(base.url || '')}">`)}
+ ${campo('Fecha de consulta', `<input type="date" name="fechaConsulta" value="${esc(base.fechaConsulta || '')}">`)}
+ ${campo('Estado del dato', `<select name="estado">${opciones(ESTADOS_DATO, base.estado || 'desconocido')}</select>`)}
+ ${campo('Observaciones', `<textarea name="observaciones" rows="2">${esc(base.observaciones || '')}</textarea>`)}
+ ${campo('Advertencias de revisión', `<textarea name="advertencias" rows="2">${esc((base.advertencias || []).join('\n'))}</textarea>`)}
+ <div class="botones">
+ <button class="btn sec" type="button" data-sup-a="supCerrar">Cancelar</button>
+ <button class="btn" type="submit">${edicion ? 'Guardar cambios' : 'Guardar suplemento'}</button>
+ </div>
+ </form>`;
 }
 
 // `borrador` permite abrir el alta desde el escáner con el único dato
@@ -630,31 +631,31 @@ export function abrirFormToma(id) {
   const hoy = api.hoy?.() || new Date().toISOString().slice(0, 10);
   const entrada = api.entradasDelDia?.(hoy) || [];
   const dup = detectarDuplicados(entrada);
-  api.modal(`<h2>💊 Añadir toma al diario</h2>
-    <p><b>${api.esc(s.nombre)}</b>${s.marca ? ` · ${api.esc(s.marca)}` : ''}</p>
-    ${dup.avisos.map(a => `<p class="aviso">⚠️ ${api.esc(a.texto)}</p>`).join('')}
-    <div class="sup-datos-toma">
-      ${fila('Cantidad del producto', s.cantidadProducto)}
-      ${fila('Dosis declarada por el fabricante', s.dosisDeclarada?.texto || 'Desconocida')}
-      ${fila('Tamaño de ración', s.tamanoRacion ? `${api.fmtDec(s.tamanoRacion.gramos)} g` : null)}
-      ${fila('Composición', Object.keys(s.macros100 || {}).length ? 'Declarada' : 'Desconocida')}
-      ${fila('Identificadores', identificadoresProducto(s).map(i => `${i.clase}: ${i.valor}`).join(' · ') || 'Sin códigos declarados')}
-      ${esVarianteProducto(s) ? fila('Producto base', uiSup.todas.find(x => x.id === s.productoBaseId)?.nombre || s.productoBaseId) : ''}
-    </div>
-    <form id="formTomaSuplemento" data-id="${api.esc(s.id)}">
-      ${campo('Comida', `<select name="comida">${opciones(Object.entries(api.COMIDAS || {}).map(([k, c]) => [k, `${c.icono} ${c.nombre}`]), 'comida')}</select>`)}
-      <div class="fila sup-toma-cantidad">
-        ${campo('Cantidad consumida', `<input type="number" step="any" min="0" name="cantidad" data-sup-cant value="${api.fmtDec(s.tamanoRacion?.gramos || 1)}" required>`)}
-        ${campo('Unidad', `<select name="unidad" data-sup-cant>${opciones(UNIDADES_CONVERSION.map(u => [u, u]), s.tamanoRacion ? 'g' : 'cápsula')}</select>`)}
-      </div>
-      ${campo('Fecha', `<input type="date" name="fecha" value="${hoy}" max="${hoy}" required>`)}
-      ${campo('Hora', `<input type="time" name="hora" value="${new Date().toTimeString().slice(0, 5)}">`)}
-      <div id="vistaTomaSuplemento" class="tarjeta"></div>
-      <div class="botones">
-        <button class="btn sec" type="button" data-sup-a="supCerrar">Cancelar</button>
-        <button class="btn" type="submit">＋ Añadir al diario</button>
-      </div>
-    </form>`);
+  api.modal(`<h2>${ico('pastilla')} Añadir toma al diario</h2>
+ <p><b>${api.esc(s.nombre)}</b>${s.marca ? ` · ${api.esc(s.marca)}` : ''}</p>
+ ${dup.avisos.map(a => `<p class="aviso">${ico('aviso')} ${api.esc(a.texto)}</p>`).join('')}
+ <div class="sup-datos-toma">
+ ${fila('Cantidad del producto', s.cantidadProducto)}
+ ${fila('Dosis declarada por el fabricante', s.dosisDeclarada?.texto || 'Desconocida')}
+ ${fila('Tamaño de ración', s.tamanoRacion ? `${api.fmtDec(s.tamanoRacion.gramos)} g` : null)}
+ ${fila('Composición', Object.keys(s.macros100 || {}).length ? 'Declarada' : 'Desconocida')}
+ ${fila('Identificadores', identificadoresProducto(s).map(i => `${i.clase}: ${i.valor}`).join(' · ') || 'Sin códigos declarados')}
+ ${esVarianteProducto(s) ? fila('Producto base', uiSup.todas.find(x => x.id === s.productoBaseId)?.nombre || s.productoBaseId) : ''}
+ </div>
+ <form id="formTomaSuplemento" data-id="${api.esc(s.id)}">
+ ${campo('Comida', `<select name="comida">${opciones(Object.entries(api.COMIDAS || {}).map(([k, c]) => [k, `${c.nombre}`]), 'comida')}</select>`)}
+ <div class="fila sup-toma-cantidad">
+ ${campo('Cantidad consumida', `<input type="number" step="any" min="0" name="cantidad" data-sup-cant value="${api.fmtDec(s.tamanoRacion?.gramos || 1)}" required>`)}
+ ${campo('Unidad', `<select name="unidad" data-sup-cant>${opciones(UNIDADES_CONVERSION.map(u => [u, u]), s.tamanoRacion ? 'g' : 'cápsula')}</select>`)}
+ </div>
+ ${campo('Fecha', `<input type="date" name="fecha" value="${hoy}" max="${hoy}" required>`)}
+ ${campo('Hora', `<input type="time" name="hora" value="${new Date().toTimeString().slice(0, 5)}">`)}
+ <div id="vistaTomaSuplemento" class="tarjeta"></div>
+ <div class="botones">
+ <button class="btn sec" type="button" data-sup-a="supCerrar">Cancelar</button>
+ <button class="btn" type="submit">＋ Añadir al diario</button>
+ </div>
+ </form>`);
   actualizarVistaToma();
 }
 
@@ -662,9 +663,9 @@ export function abrirSelectorVariantes(id) {
   const base = uiSup.todas.find(x => x.id === id) || uiSup.lista.find(x => x.id === id);
   if (!base) return;
   api.modal(`<h2>Variantes de ${api.esc(base.nombre)}</h2>
-    <p class="tenue">Selecciona la variante comercial exacta. DanTal no comparte la composición entre variantes sin verificación.</p>
-    ${htmlVariantes(base) || '<p class="tenue">Esta ficha no declara variantes.</p>'}
-    <div class="botones"><button class="btn sec" data-sup-a="supCerrar">Cerrar</button></div>`);
+ <p class="tenue">Selecciona la variante comercial exacta. DanTal no comparte la composición entre variantes sin verificación.</p>
+ ${htmlVariantes(base) || '<p class="tenue">Esta ficha no declara variantes.</p>'}
+ <div class="botones"><button class="btn sec" data-sup-a="supCerrar">Cerrar</button></div>`);
 }
 
 function actualizarVistaToma() {
@@ -681,10 +682,10 @@ function actualizarVistaToma() {
     ? `${fmt(c.macros.kcal)} kcal · ${fmt(c.macros.prot)} g proteína · ${fmt(c.macros.carbs)} g hidratos · ${fmt(c.macros.grasa)} g grasa`
     : 'Sin nutrientes calculados (composición desconocida)';
   vista.innerHTML = `<div class="fila"><b>${c.gramos != null ? `${fmt(c.gramos)} g` : 'Cantidad no convertible'}</b>
-      <span class="badge ${c.composicionDeclarada ? 'sup-ok' : 'sup-estado desconocido'}">${c.composicionDeclarada ? 'Composición declarada' : 'Composición desconocida'}</span></div>
-    <p>${api.esc(macrosTxt)}</p>
-    ${c.micros && Object.keys(c.micros).length ? `<p class="tenue">Micros: ${api.esc(Object.entries(c.micros).map(([k, v]) => `${k} ${fmt(v)}`).join(' · '))}</p>` : ''}
-    ${c.advertencias.map(a => `<p class="aviso">⚠️ ${api.esc(a)}</p>`).join('')}`;
+ <span class="badge ${c.composicionDeclarada ? 'sup-ok' : 'sup-estado desconocido'}">${c.composicionDeclarada ? 'Composición declarada' : 'Composición desconocida'}</span></div>
+ <p>${api.esc(macrosTxt)}</p>
+ ${c.micros && Object.keys(c.micros).length ? `<p class="tenue">Micros: ${api.esc(Object.entries(c.micros).map(([k, v]) => `${k} ${fmt(v)}`).join(' · '))}</p>` : ''}
+ ${c.advertencias.map(a => `<p class="aviso">${ico('aviso')} ${api.esc(a)}</p>`).join('')}`;
 }
 
 // ---------- Eventos ----------
@@ -715,11 +716,11 @@ function alClic(ev) {
       const s = uiSup.lista.find(x => x.id === id);
       if (!s) break;
       api.modal(`<h2>Copiar como ficha propia</h2><p class="tenue">Se creará una ficha editable con los mismos datos declarados. No modifica el ejemplo original.</p>
-        <form id="formSupDuplicar" data-id="${api.esc(id)}">
-          ${campo('Nombre', `<input name="nombre" value="${api.esc(`${s.nombre} (copia)`)}" required>`)}
-          <div class="botones"><button class="btn sec" type="button" data-sup-a="supCerrar">Cancelar</button>
-          <button class="btn" type="submit">Crear copia</button></div>
-        </form>`);
+ <form id="formSupDuplicar" data-id="${api.esc(id)}">
+ ${campo('Nombre', `<input name="nombre" value="${api.esc(`${s.nombre} (copia)`)}" required>`)}
+ <div class="botones"><button class="btn sec" type="button" data-sup-a="supCerrar">Cancelar</button>
+ <button class="btn" type="submit">Crear copia</button></div>
+ </form>`);
       break;
     }
     case 'supFav': alternarFavorito(id).then(() => recargar()); break;

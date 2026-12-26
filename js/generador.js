@@ -4,11 +4,11 @@ import { EJERCICIOS, EQUIPOS, TECNICA_VOCAB, porId } from './ejercicios.js';
 const NIVELES = ['principiante', 'intermedio', 'avanzado'];
 
 export const OBJETIVOS = {
-  musculo: { nombre: 'Ganar músculo', icono: '💪', series: 3, reps: [8, 12], descanso: 90, desc: 'Cantidad de trabajo moderada-alta (series × repeticiones × kilos).' },
-  recomp: { nombre: 'Ganar músculo y perder grasa', icono: '⚖️', series: 3, reps: [6, 10], descanso: 90, desc: 'Fuerza más un final intenso y corto.', finalizador: true },
-  fuerza: { nombre: 'Ganar fuerza', icono: '🏋️', series: 4, reps: [4, 6], descanso: 180, desc: 'Cargas altas y pocas repeticiones.' },
-  tonificar: { nombre: 'Verse más firme', icono: '✨', series: 3, reps: [12, 15], descanso: 60, desc: 'Muchas repeticiones y descansos cortos para ganar firmeza.' },
-  perder: { nombre: 'Perder grasa', icono: '🔥', series: 3, reps: [12, 15], descanso: 45, desc: 'Circuitos seguidos, con poco descanso, y un final intenso y corto.', finalizador: true },
+  musculo: { nombre: 'Ganar músculo', icono: 'musculo', series: 3, reps: [8, 12], descanso: 90, desc: 'Cantidad de trabajo moderada-alta (series × repeticiones × kilos).' },
+  recomp: { nombre: 'Ganar músculo y perder grasa', icono: 'bascula', series: 3, reps: [6, 10], descanso: 90, desc: 'Fuerza más un final intenso y corto.', finalizador: true },
+  fuerza: { nombre: 'Ganar fuerza', icono: 'pesas', series: 4, reps: [4, 6], descanso: 180, desc: 'Cargas altas y pocas repeticiones.' },
+  tonificar: { nombre: 'Verse más firme', icono: 'brillo', series: 3, reps: [12, 15], descanso: 60, desc: 'Muchas repeticiones y descansos cortos para ganar firmeza.' },
+  perder: { nombre: 'Perder grasa', icono: 'fuego', series: 3, reps: [12, 15], descanso: 45, desc: 'Circuitos seguidos, con poco descanso, y un final intenso y corto.', finalizador: true },
 };
 
 export const METODOS = {

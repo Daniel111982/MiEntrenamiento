@@ -7,14 +7,14 @@
 // devuelve candidatos para que la interfaz pida confirmación.
 //
 // Reglas:
-//  · El código se compara normalizado (espacios/guiones), tal como lo
-//    declaró cada ficha. Nunca se reescribe un identificador guardado.
-//  · El dígito de control se informa, pero no descarta una coincidencia:
-//    parte del catálogo HSN declarado tiene EAN no GS1 y no se va a inventar
-//    ni a corregir ningún código.
-//  · SKU no se trata como GTIN.
-//  · Varias coincidencias se devuelven todas: nunca se elige una al azar
-//    ni se fusionan fichas.
+// · El código se compara normalizado (espacios/guiones), tal como lo
+// declaró cada ficha. Nunca se reescribe un identificador guardado.
+// · El dígito de control se informa, pero no descarta una coincidencia:
+// parte del catálogo HSN declarado tiene EAN no GS1 y no se va a inventar
+// ni a corregir ningún código.
+// · SKU no se trata como GTIN.
+// · Varias coincidencias se devuelven todas: nunca se elige una al azar
+// ni se fusionan fichas.
 // =====================================================================
 
 import { normalizarGTIN, validarGTIN, esVarianteProducto } from './suplementos.js';
@@ -109,8 +109,8 @@ export async function identificarCodigo(raw, { soloCache = false, incluirRemoto 
   }
 
   // 2) Declaraciones de variante dentro de una ficha base. No se crea una
-  //    ficha nueva: se apunta a la variante real si existe, o a la base
-  //    cuando HSN solo publicó el resumen comercial.
+  // ficha nueva: se apunta a la variante real si existe, o a la base
+  // cuando HSN solo publicó el resumen comercial.
   for (const s of suplementos) {
     const resumen = Array.isArray(s.variantesResumen) ? s.variantesResumen : [];
     for (const v of resumen) {

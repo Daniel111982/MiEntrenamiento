@@ -26,42 +26,42 @@ const COMPATIBLES = {
 
 export const PROVEEDORES = {
   openai: {
-    nombre: 'OpenAI', icono: '🟢', tipo: 'compatible',
+    nombre: 'OpenAI', icono: 'info', tipo: 'compatible',
     claveUrl: 'https://platform.openai.com/api-keys',
     claveEjemplo: 'sk-…',
     modelos: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1-mini', 'gpt-4.1'],
     defecto: 'gpt-4o-mini',
   },
   gemini: {
-    nombre: 'Google Gemini', icono: '🔷', tipo: 'gemini',
+    nombre: 'Google Gemini', icono: 'info', tipo: 'gemini',
     claveUrl: 'https://aistudio.google.com/apikey',
     claveEjemplo: 'AIza…',
     modelos: ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-flash-latest'],
     defecto: 'gemini-3.5-flash',
   },
   anthropic: {
-    nombre: 'Anthropic Claude', icono: '🟠', tipo: 'anthropic',
+    nombre: 'Anthropic Claude', icono: 'info', tipo: 'anthropic',
     claveUrl: 'https://console.anthropic.com/settings/keys',
     claveEjemplo: 'sk-ant-…',
     modelos: ['claude-3-5-haiku-latest', 'claude-3-5-sonnet-latest', 'claude-3-7-sonnet-latest'],
     defecto: 'claude-3-5-haiku-latest',
   },
   groq: {
-    nombre: 'Groq', icono: '⚡', tipo: 'compatible',
+    nombre: 'Groq', icono: 'rayo', tipo: 'compatible',
     claveUrl: 'https://console.groq.com/keys',
     claveEjemplo: 'gsk_…',
     modelos: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'mixtral-8x7b-32768'],
     defecto: 'llama-3.3-70b-versatile',
   },
   openrouter: {
-    nombre: 'OpenRouter', icono: '🔀', tipo: 'compatible',
+    nombre: 'OpenRouter', icono: 'intercambio', tipo: 'compatible',
     claveUrl: 'https://openrouter.ai/keys',
     claveEjemplo: 'sk-or-…',
     modelos: ['openai/gpt-4o-mini', 'google/gemini-2.0-flash-001', 'anthropic/claude-3.5-haiku', 'meta-llama/llama-3.3-70b-instruct'],
     defecto: 'openai/gpt-4o-mini',
   },
   mistral: {
-    nombre: 'Mistral', icono: '🌬️', tipo: 'compatible',
+    nombre: 'Mistral', icono: 'viento', tipo: 'compatible',
     claveUrl: 'https://console.mistral.ai/api-keys',
     claveEjemplo: '…',
     modelos: ['mistral-small-latest', 'mistral-large-latest', 'open-mistral-nemo'],

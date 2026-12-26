@@ -1,3 +1,4 @@
+import { ico, icoDe } from './iconos.js';
 // Gráficos visuales del diario de DanTal: SVG puro, sin librerías ni red.
 // Todas las funciones devuelven HTML y no leen estado global.
 
@@ -160,11 +161,11 @@ export function sparklineKcal(valores = [], meta = 0, etiquetas = []) {
 // Tarjeta que aparece justo después de añadir una comida al diario.
 export function tarjetaEntrada(macros = {}, nombre = '', micros = {}) {
   const filas = [
-    ['🔥', 'Calorías', fmt(macros.kcal), 'kcal'],
-    ['🥩', 'Proteína', fmt1(macros.prot), 'g'],
-    ['🍚', 'Hidratos', fmt1(macros.carbs), 'g'],
-    ['🧈', 'Grasa', fmt1(macros.grasa), 'g'],
-    ['🌾', 'Fibra', fmt1(macros.fibra), 'g'],
+    ['fuego', 'Calorías', fmt(macros.kcal), 'kcal'],
+    ['proteina', 'Proteína', fmt1(macros.prot), 'g'],
+    ['arroz', 'Hidratos', fmt1(macros.carbs), 'g'],
+    ['mantequilla', 'Grasa', fmt1(macros.grasa), 'g'],
+    ['trigo', 'Fibra', fmt1(macros.fibra), 'g'],
   ];
   const extras = Object.keys(micros).length
     ? `<p class="tenue g-entrada-extra">Vitaminas y minerales declarados: ${Object.entries(micros)
@@ -174,7 +175,7 @@ export function tarjetaEntrada(macros = {}, nombre = '', micros = {}) {
     <div class="g-entrada-cab"><b>${esc(nombre || 'Comida registrada')}</b><small>Así se suma a tu día</small></div>
     <div class="g-entrada-cuerpo">
       ${donutMacros(macros, { tam: 108, grosor: 14 })}
-      <div class="g-entrada-datos">${filas.map(([icono, nombreFila, valor, unidad]) => `<div><span>${icono} ${nombreFila}</span><b>${valor} <small>${unidad}</small></b></div>`).join('')}</div>
+      <div class="g-entrada-datos">${filas.map(([icono, nombreFila, valor, unidad]) => `<div><span>${icoDe(icono)} ${nombreFila}</span><b>${valor} <small>${unidad}</small></b></div>`).join('')}</div>
     </div>
     ${extras}
   </div>`;
@@ -349,7 +350,7 @@ export function evolucionFuerza(puntos = [], { unidad = 'kg', nombre = '' } = {}
     </svg>
     <div class="stats mini">
       <div><b>${fmt(valores[valores.length - 1])}</b><span>actual · ${esc(unidad)}</span></div>
-      <div><b>🏆 ${fmt(max)}</b><span>récord</span></div>
+      <div><b>${ico('trofeo')} ${fmt(max)}</b><span>récord</span></div>
       <div><b>${serieMejor}</b><span>mejor serie</span></div>
     </div>
     <p class="tenue">${lista.length} ${lista.length === 1 ? 'sesión registrada' : 'sesiones registradas'}. ${unidad.includes('1RM') ? 'Con carga se estima el 1RM con la fórmula de Epley.' : ''}</p>

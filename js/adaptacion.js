@@ -26,7 +26,7 @@ export const DECISIONES = ['aceptada', 'rechazada', 'pospuesta'];
 export const TIPOS_RECORDATORIO = ['peso', 'medidas', 'objetivos', 'evolucion'];
 export const FRECUENCIAS_RECORDATORIO = { semanal: 7, quincenal: 14, mensual: 30 };
 export const ETIQUETAS_RECORDATORIO = {
-  peso: '⚖️ Peso', medidas: '📏 Medidas', objetivos: '🎯 Objetivos', evolucion: '📈 Evolución',
+  peso: 'Peso', medidas: 'Medidas', objetivos: 'Objetivos', evolucion: 'Evolución',
 };
 const UNIDADES = { kcal: 'kcal', protG: 'g', grasaG: 'g', carbsG: 'g', fibraG: 'g', aguaMl: 'ml' };
 const MOTIVOS_RECORDATORIO = {

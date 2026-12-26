@@ -13,11 +13,11 @@
 // catálogo necesarios para interpretar la consulta.
 //
 // Reglas de etiquetado usadas al serializar:
-//   DATO REAL     = lo que el usuario registró;
-//   CALCULADO     = media, delta o frecuencia derivada de esos registros;
-//   OBSERVACIÓN   = tendencia, sin implicar causalidad;
-//   RECOMENDACIÓN = orientación no médica;
-//   DESCONOCIDO   = dato ausente, que nunca se convierte en cero.
+// DATO REAL = lo que el usuario registró;
+// CALCULADO = media, delta o frecuencia derivada de esos registros;
+// OBSERVACIÓN = tendencia, sin implicar causalidad;
+// RECOMENDACIÓN = orientación no médica;
+// DESCONOCIDO = dato ausente, que nunca se convierte en cero.
 // =====================================================================
 import { OBJETIVOS, hoyIso, sumarDias } from './generador.js';
 import { informeNutricional } from './informe-nutricion.js';

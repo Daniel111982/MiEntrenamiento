@@ -284,7 +284,7 @@ export async function buscarSuplementosIDB(q, filtros, opciones = {}) {
   return buscarSuplementos(await listarSuplementos(opciones), q, filtros);
 }
 
-// Catálogo integrado: base ↔ variantes se resuelve por productoBaseId, sin
+// Catálogo integrado: base variantes se resuelve por productoBaseId, sin
 // duplicar el store ni volver a importar el catálogo HSN.
 export async function listarProductosBaseIDB(opciones = {}) {
   return productosBase(await listarSuplementos(opciones));

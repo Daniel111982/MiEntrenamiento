@@ -346,7 +346,7 @@ export function dibujoSVG(ej, { postura = null, clase = '' } = {}) {
   // Se dibuja primero la pierna lejana, luego el cuerpo y por último los brazos.
   const orden = [...d.seg].sort((x, y) => ({ lejos: 0, '': 1, brazo: 2 }[tono(...x)] - { lejos: 0, '': 1, brazo: 2 }[tono(...y)]));
   const lineas = orden.map(([a, b]) => `<line x1="${p[a][0]}" y1="${p[a][1]}" x2="${p[b][0]}" y2="${p[b][1]}" class="hueso ${tono(a, b)}">
-      ${anim('x1', a, 0)}${anim('y1', a, 1)}${anim('x2', b, 0)}${anim('y2', b, 1)}</line>`).join('');
+ ${anim('x1', a, 0)}${anim('y1', a, 1)}${anim('x2', b, 0)}${anim('y2', b, 1)}</line>`).join('');
   const cabeza = `<circle cx="${p.H[0]}" cy="${p.H[1]}" r="11" class="cabeza">${anim('cx', 'H', 0)}${anim('cy', 'H', 1)}</circle>`;
   const pesoEn = k => {
     if (!p[k]) return '';
@@ -356,7 +356,7 @@ export function dibujoSVG(ej, { postura = null, clase = '' } = {}) {
     return `<g>${g}<animateTransform attributeName="transform" type="translate" values="${d.A[k].join(' ')};${d.B[k].join(' ')};${d.A[k].join(' ')}" dur="${dur}" repeatCount="indefinite" keyTimes="0;0.5;1" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/></g>`;
   };
   return `<svg viewBox="0 0 200 200" class="dibujo ${clase}" role="img" aria-label="${postura ? (postura === 'A' ? 'Posición inicial' : 'Posición final') : 'Animación del movimiento'}">
-    ${props(d)}${lineas}${cabeza}${pesoEn('W')}${pesoEn('W2')}</svg>`;
+ ${props(d)}${lineas}${cabeza}${pesoEn('W')}${pesoEn('W2')}</svg>`;
 }
 
 // Textos de paso 1/paso 2 propios donde el texto genérico del patrón no

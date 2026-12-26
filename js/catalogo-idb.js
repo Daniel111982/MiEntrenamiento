@@ -2,11 +2,11 @@
 // catalogo-idb.js · Caché local del catálogo comercial en IndexedDB
 // ---------------------------------------------------------------------
 // Una sola base local (`mientrenamiento`) con cuatro almacenes:
-//   · catalogo: productos compactos, clave estable `id` (índice por `ean`).
-//   · detalle:  fichas extendidas, clave `ean`.
-//   · meta:     versión del catálogo y lotes de detalle ya descargados.
-//   · suplementos: entidad independiente, clave `id` (v2). No sustituye a
-//     los tres anteriores ni se sincroniza con Supabase.
+// · catalogo: productos compactos, clave estable `id` (índice por `ean`).
+// · detalle: fichas extendidas, clave `ean`.
+// · meta: versión del catálogo y lotes de detalle ya descargados.
+// · suplementos: entidad independiente, clave `id` (v2). No sustituye a
+// los tres anteriores ni se sincroniza con Supabase.
 //
 // Es una caché de solo lectura para la app: no sustituye a Supabase ni
 // guarda credenciales. Si IndexedDB no está disponible, alimentos.js sigue

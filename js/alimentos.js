@@ -11,10 +11,10 @@ import { estadoCatalogoIDB, leerCatalogoIDB, guardarCatalogoIDB, leerLoteIDB,
 import { clasificarReceta } from './dieta.js';
 
 export const COMIDAS = {
-  desayuno: { nombre: 'Desayuno', icono: '🌅', hora: '07:30' },
-  comida: { nombre: 'Comida', icono: '🍽️', hora: '13:30' },
-  snack: { nombre: 'Snack', icono: '🍎', hora: '17:30' },
-  cena: { nombre: 'Cena', icono: '🌙', hora: '20:30' },
+  desayuno: { nombre: 'Desayuno', icono: 'amanecer', hora: '07:30' },
+  comida: { nombre: 'Comida', icono: 'comida', hora: '13:30' },
+  snack: { nombre: 'Snack', icono: 'manzana', hora: '17:30' },
+  cena: { nombre: 'Cena', icono: 'luna', hora: '20:30' },
 };
 
 export const CATEGORIAS_ALIMENTO = {
@@ -435,7 +435,7 @@ function normalizarRecetaImportada(r) {
   const normalizada = {
     ...r,
     comidas: comidas.length ? comidas : ['comida', 'cena'],
-    icono: r.icono || '🍽️',
+    icono: r.icono || 'comida',
     pasos: Array.isArray(r.pasos) ? r.pasos : [],
     ingredientes: (r.ingredientes || []).filter(i => i && i.id && Number(i.gramos) > 0),
   };

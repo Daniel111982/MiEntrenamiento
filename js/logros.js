@@ -6,33 +6,33 @@ import { lunes, hoyIso, sumarDias } from './generador.js';
 // --- Catálogos -----------------------------------------------------------
 
 export const LOGROS = [
-  { id: 'primera', nombre: 'Primer entrenamiento', desc: 'Registra tu primera sesión en el historial.', icono: '🎬', meta: 1, unidad: 'sesiones' },
-  { id: 'sesiones25', nombre: '25 sesiones', desc: 'Completa 25 entrenamientos.', icono: '🏋️', meta: 25, unidad: 'sesiones' },
-  { id: 'racha4', nombre: 'Racha de un mes', desc: 'Entrena 4 semanas seguidas.', icono: '🔥', meta: 4, unidad: 'semanas' },
-  { id: 'racha12', nombre: 'Racha de tres meses', desc: 'Entrena 12 semanas seguidas.', icono: '🔥', meta: 12, unidad: 'semanas' },
-  { id: 'series100', nombre: '100 series', desc: 'Completa 100 series en el historial.', icono: '💪', meta: 100, unidad: 'series' },
-  { id: 'volumen', nombre: '100 toneladas', desc: 'Mueve 100.000 kg sumando peso por repeticiones.', icono: '🏋️‍♀️', meta: 100000, unidad: 'kg' },
-  { id: 'records', nombre: '10 récords', desc: 'Supera tu marca anterior en 10 ejercicios.', icono: '🏆', meta: 10, unidad: 'récords' },
-  { id: 'medidas', nombre: '10 medidas', desc: 'Anota peso o perímetros 10 veces.', icono: '📏', meta: 10, unidad: 'registros' },
-  { id: 'agua', nombre: '30 días hidratados', desc: 'Registra agua en 30 días distintos.', icono: '💧', meta: 30, unidad: 'días' },
-  { id: 'comidas', nombre: '30 días nutridos', desc: 'Registra comidas en 30 días distintos.', icono: '🥗', meta: 30, unidad: 'días' },
-  { id: 'variedad', nombre: '20 ejercicios', desc: 'Entrena 20 ejercicios distintos.', icono: '🧩', meta: 20, unidad: 'ejercicios' },
-  { id: 'madrugador', nombre: 'Madrugador', desc: 'Completa 10 sesiones antes de las 9:00.', icono: '🌅', meta: 10, unidad: 'sesiones' },
+  { id: 'primera', nombre: 'Primer entrenamiento', desc: 'Registra tu primera sesión en el historial.', icono: 'claqueta', meta: 1, unidad: 'sesiones' },
+  { id: 'sesiones25', nombre: '25 sesiones', desc: 'Completa 25 entrenamientos.', icono: 'pesas', meta: 25, unidad: 'sesiones' },
+  { id: 'racha4', nombre: 'Racha de un mes', desc: 'Entrena 4 semanas seguidas.', icono: 'fuego', meta: 4, unidad: 'semanas' },
+  { id: 'racha12', nombre: 'Racha de tres meses', desc: 'Entrena 12 semanas seguidas.', icono: 'fuego', meta: 12, unidad: 'semanas' },
+  { id: 'series100', nombre: '100 series', desc: 'Completa 100 series en el historial.', icono: 'musculo', meta: 100, unidad: 'series' },
+  { id: 'volumen', nombre: '100 toneladas', desc: 'Mueve 100.000 kg sumando peso por repeticiones.', icono: 'pesas', meta: 100000, unidad: 'kg' },
+  { id: 'records', nombre: '10 récords', desc: 'Supera tu marca anterior en 10 ejercicios.', icono: 'trofeo', meta: 10, unidad: 'récords' },
+  { id: 'medidas', nombre: '10 medidas', desc: 'Anota peso o perímetros 10 veces.', icono: 'regla', meta: 10, unidad: 'registros' },
+  { id: 'agua', nombre: '30 días hidratados', desc: 'Registra agua en 30 días distintos.', icono: 'gota', meta: 30, unidad: 'días' },
+  { id: 'comidas', nombre: '30 días nutridos', desc: 'Registra comidas en 30 días distintos.', icono: 'ensalada', meta: 30, unidad: 'días' },
+  { id: 'variedad', nombre: '20 ejercicios', desc: 'Entrena 20 ejercicios distintos.', icono: 'puzzle', meta: 20, unidad: 'ejercicios' },
+  { id: 'madrugador', nombre: 'Madrugador', desc: 'Completa 10 sesiones antes de las 9:00.', icono: 'amanecer', meta: 10, unidad: 'sesiones' },
 ];
 
 export const RETOS = [
-  { id: 'sesiones', titulo: 'Reto de sesiones', desc: 'Completa 8 sesiones este mes.', icono: '📅', meta: 8, unidad: 'sesiones' },
-  { id: 'series', titulo: 'Reto de series', desc: 'Completa 60 series este mes.', icono: '💪', meta: 60, unidad: 'series' },
-  { id: 'agua', titulo: 'Reto de hidratación', desc: 'Bebe 90 vasos de agua este mes.', icono: '💧', meta: 90, unidad: 'vasos' },
-  { id: 'comidas', titulo: 'Reto de comidas', desc: 'Registra comidas 20 días este mes.', icono: '🥗', meta: 20, unidad: 'días' },
-  { id: 'km', titulo: 'Reto de carrera', desc: 'Corre 20 km este mes.', icono: '🏃', meta: 20, unidad: 'km' },
-  { id: 'volumen', titulo: 'Reto de volumen', desc: 'Mueve 50.000 kg este mes.', icono: '🏋️', meta: 50000, unidad: 'kg' },
-  { id: 'variedad', titulo: 'Reto de variedad', desc: 'Prueba 8 ejercicios distintos este mes.', icono: '🧩', meta: 8, unidad: 'ejercicios' },
-  { id: 'semanas', titulo: 'Reto de constancia', desc: 'Entrena 4 semanas del mes.', icono: '🔥', meta: 4, unidad: 'semanas' },
-  { id: 'medidas', titulo: 'Reto de seguimiento', desc: 'Tómate 2 medidas este mes.', icono: '📏', meta: 2, unidad: 'medidas' },
-  { id: 'minutos', titulo: 'Reto de tiempo', desc: 'Entrena 600 minutos este mes.', icono: '⏱️', meta: 600, unidad: 'min' },
-  { id: 'madrugador', titulo: 'Reto madrugador', desc: 'Entrena 4 veces antes de las 9:00.', icono: '🌅', meta: 4, unidad: 'sesiones' },
-  { id: 'records', titulo: 'Reto de récords', desc: 'Bate 2 récords este mes.', icono: '🏆', meta: 2, unidad: 'récords' },
+  { id: 'sesiones', titulo: 'Reto de sesiones', desc: 'Completa 8 sesiones este mes.', icono: 'calendario', meta: 8, unidad: 'sesiones' },
+  { id: 'series', titulo: 'Reto de series', desc: 'Completa 60 series este mes.', icono: 'musculo', meta: 60, unidad: 'series' },
+  { id: 'agua', titulo: 'Reto de hidratación', desc: 'Bebe 90 vasos de agua este mes.', icono: 'gota', meta: 90, unidad: 'vasos' },
+  { id: 'comidas', titulo: 'Reto de comidas', desc: 'Registra comidas 20 días este mes.', icono: 'ensalada', meta: 20, unidad: 'días' },
+  { id: 'km', titulo: 'Reto de carrera', desc: 'Corre 20 km este mes.', icono: 'running', meta: 20, unidad: 'km' },
+  { id: 'volumen', titulo: 'Reto de volumen', desc: 'Mueve 50.000 kg este mes.', icono: 'pesas', meta: 50000, unidad: 'kg' },
+  { id: 'variedad', titulo: 'Reto de variedad', desc: 'Prueba 8 ejercicios distintos este mes.', icono: 'puzzle', meta: 8, unidad: 'ejercicios' },
+  { id: 'semanas', titulo: 'Reto de constancia', desc: 'Entrena 4 semanas del mes.', icono: 'fuego', meta: 4, unidad: 'semanas' },
+  { id: 'medidas', titulo: 'Reto de seguimiento', desc: 'Tómate 2 medidas este mes.', icono: 'regla', meta: 2, unidad: 'medidas' },
+  { id: 'minutos', titulo: 'Reto de tiempo', desc: 'Entrena 600 minutos este mes.', icono: 'reloj', meta: 600, unidad: 'min' },
+  { id: 'madrugador', titulo: 'Reto madrugador', desc: 'Entrena 4 veces antes de las 9:00.', icono: 'amanecer', meta: 4, unidad: 'sesiones' },
+  { id: 'records', titulo: 'Reto de récords', desc: 'Bate 2 récords este mes.', icono: 'trofeo', meta: 2, unidad: 'récords' },
 ];
 
 // --- Utilidades locales --------------------------------------------------
@@ -211,7 +211,7 @@ export function calcularLogros(estado, reto = null) {
     lista.push({
       id: `reto:${reto.id ?? 'mes'}`,
       nombre: reto.titulo ?? reto.nombre ?? 'Reto del mes',
-      desc: reto.desc ?? '', icono: reto.icono ?? '🎯',
+      desc: reto.desc ?? '', icono: reto.icono ?? 'objetivo',
       conseguido: p.completado, actual: p.actual, meta: p.meta,
       progreso: p.porcentaje, fecha: p.completado ? hoyIso() : null,
     });

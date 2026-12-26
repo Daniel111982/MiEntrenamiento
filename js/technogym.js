@@ -160,12 +160,12 @@ function cuerpoPerfil(postura) {
   const pie = A ? [120, 150] : [112, 150];
   const codo = A ? [96, 96] : [92, 88];
   return `
-    <g stroke="${TURQUESA}" stroke-width="6" stroke-linecap="round" fill="none" opacity=".95">
-      <path d="M${hombro[0]} ${hombro[1]} L${cadera[0]} ${cadera[1]}"/>
-      <path d="M${cadera[0]} ${cadera[1]} L${rodilla[0]} ${rodilla[1]} L${pie[0]} ${pie[1]}"/>
-      <path d="M${hombro[0]} ${hombro[1]} L${codo[0]} ${codo[1]}"/>
-    </g>
-    <circle cx="${cabeza[0]}" cy="${cabeza[1]}" r="11" fill="${TURQUESA}"/>`;
+ <g stroke="${TURQUESA}" stroke-width="6" stroke-linecap="round" fill="none" opacity=".95">
+ <path d="M${hombro[0]} ${hombro[1]} L${cadera[0]} ${cadera[1]}"/>
+ <path d="M${cadera[0]} ${cadera[1]} L${rodilla[0]} ${rodilla[1]} L${pie[0]} ${pie[1]}"/>
+ <path d="M${hombro[0]} ${hombro[1]} L${codo[0]} ${codo[1]}"/>
+ </g>
+ <circle cx="${cabeza[0]}" cy="${cabeza[1]}" r="11" fill="${TURQUESA}"/>`;
 }
 
 export function ilustracionTechnogymSVG(ej, { postura = 'A', ancho = 220 } = {}) {
@@ -179,34 +179,34 @@ export function ilustracionTechnogymSVG(ej, { postura = 'A', ancho = 220 } = {})
   const largo = 74;
   const extremo = [pivote[0] + Math.cos(rad) * largo, pivote[1] - Math.sin(rad) * largo];
   return `<svg class="tg-ilus" viewBox="0 0 200 170" width="${ancho}" role="img" aria-label="Máquina Technogym: ${ej?.nombre || ''}" style="max-width:100%">
-    <defs>
-      <linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="${GRIS}"/><stop offset="1" stop-color="${GRIS_OSCURO}"/>
-      </linearGradient>
-    </defs>
-    <!-- Chasis -->
-    <rect x="18" y="150" width="164" height="8" rx="4" fill="${GRIS_OSCURO}"/>
-    <rect x="24" y="30" width="12" height="122" rx="5" fill="url(#${id})"/>
-    <rect x="24" y="30" width="12" height="10" rx="4" fill="${AMBAR}"/>
-    <!-- Pila de placas -->
-    <g fill="url(#${id})">
-      <rect x="34" y="${carroY}" width="26" height="7" rx="2"/>
-      <rect x="34" y="${carroY + 9}" width="26" height="7" rx="2"/>
-      <rect x="34" y="${carroY + 18}" width="26" height="7" rx="2"/>
-    </g>
-    <!-- Asiento -->
-    <rect x="66" y="126" width="40" height="10" rx="5" fill="url(#${id})"/>
-    <rect x="80" y="136" width="10" height="14" rx="3" fill="${GRIS_OSCURO}"/>
-    <!-- Brazo de leva con leva (cam) -->
-    <line x1="${pivote[0]}" y1="${pivote[1]}" x2="${extremo[0].toFixed(1)}" y2="${extremo[1].toFixed(1)}" stroke="${GRIS}" stroke-width="8" stroke-linecap="round"/>
-    <circle cx="${pivote[0]}" cy="${pivote[1]}" r="9" fill="${AMBAR}"/>
-    <circle cx="${pivote[0]}" cy="${pivote[1]}" r="3.5" fill="${GRIS_OSCURO}"/>
-    <!-- Cuerpo -->
-    ${cuerpoPerfil(postura)}
-    <!-- Flecha de recorrido -->
-    <path d="M150 60 q16 18 0 40" stroke="${TURQUESA_LUM}" stroke-width="4" fill="none" marker-end="url(#${id}-a)"/>
-    <defs><marker id="${id}-a" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${TURQUESA_LUM}"/></marker></defs>
-  </svg>`;
+ <defs>
+ <linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+ <stop offset="0" stop-color="${GRIS}"/><stop offset="1" stop-color="${GRIS_OSCURO}"/>
+ </linearGradient>
+ </defs>
+ <!-- Chasis -->
+ <rect x="18" y="150" width="164" height="8" rx="4" fill="${GRIS_OSCURO}"/>
+ <rect x="24" y="30" width="12" height="122" rx="5" fill="url(#${id})"/>
+ <rect x="24" y="30" width="12" height="10" rx="4" fill="${AMBAR}"/>
+ <!-- Pila de placas -->
+ <g fill="url(#${id})">
+ <rect x="34" y="${carroY}" width="26" height="7" rx="2"/>
+ <rect x="34" y="${carroY + 9}" width="26" height="7" rx="2"/>
+ <rect x="34" y="${carroY + 18}" width="26" height="7" rx="2"/>
+ </g>
+ <!-- Asiento -->
+ <rect x="66" y="126" width="40" height="10" rx="5" fill="url(#${id})"/>
+ <rect x="80" y="136" width="10" height="14" rx="3" fill="${GRIS_OSCURO}"/>
+ <!-- Brazo de leva con leva (cam) -->
+ <line x1="${pivote[0]}" y1="${pivote[1]}" x2="${extremo[0].toFixed(1)}" y2="${extremo[1].toFixed(1)}" stroke="${GRIS}" stroke-width="8" stroke-linecap="round"/>
+ <circle cx="${pivote[0]}" cy="${pivote[1]}" r="9" fill="${AMBAR}"/>
+ <circle cx="${pivote[0]}" cy="${pivote[1]}" r="3.5" fill="${GRIS_OSCURO}"/>
+ <!-- Cuerpo -->
+ ${cuerpoPerfil(postura)}
+ <!-- Flecha de recorrido -->
+ <path d="M150 60 q16 18 0 40" stroke="${TURQUESA_LUM}" stroke-width="4" fill="none" marker-end="url(#${id}-a)"/>
+ <defs><marker id="${id}-a" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${TURQUESA_LUM}"/></marker></defs>
+ </svg>`;
 }
 
 // Hash sencillo y estable para generar ids únicos de degradado.

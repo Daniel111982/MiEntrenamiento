@@ -4,15 +4,15 @@
 // Antes este módulo firmaba códigos DTB en el cliente con una clave
 // interna. Como la clave viajaba en el código de la app, cualquiera
 // podía forjar un código local válido. Esa firma se ha retirado:
-//   · Ya no se generan códigos locales (generarCodigo rechaza).
-//   · Ya no se canjea ningún código en el cliente (leerCodigo rechaza
-//     siempre): los códigos nuevos son los de la beta nube, que se
-//     generan y se validan en el servidor (Supabase, ver nube.js:
-//     generarCodigoBetaNube / canjearBetaNube y el registro con código).
-//   · Quien ya tenía la beta local activada la conserva: su estado
-//     guardado (u.beta: etiqueta, inicio, expira) se sigue leyendo con
-//     estaCaducada / diasRestantes / estadoBetaLocal hasta su fecha de
-//     fin, sin revalidar el código con el que se activó.
+// · Ya no se generan códigos locales (generarCodigo rechaza).
+// · Ya no se canjea ningún código en el cliente (leerCodigo rechaza
+// siempre): los códigos nuevos son los de la beta nube, que se
+// generan y se validan en el servidor (Supabase, ver nube.js:
+// generarCodigoBetaNube / canjearBetaNube y el registro con código).
+// · Quien ya tenía la beta local activada la conserva: su estado
+// guardado (u.beta: etiqueta, inicio, expira) se sigue leyendo con
+// estaCaducada / diasRestantes / estadoBetaLocal hasta su fecha de
+// fin, sin revalidar el código con el que se activó.
 // =====================================================================
 
 // Los códigos locales ya no activan nada; solo queda la lectura del

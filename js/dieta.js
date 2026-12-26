@@ -23,9 +23,9 @@ export const ESTADOS_DIETA = Object.freeze({
 });
 
 export const FILTROS_DIETA = Object.freeze([
-  { clave: 'vegana', nombre: 'Vegana', icono: '🌱' },
-  { clave: 'sinGluten', nombre: 'Sin gluten', icono: '🌾' },
-  { clave: 'sinLactosa', nombre: 'Sin lactosa', icono: '🥛' },
+  { clave: 'vegana', nombre: 'Vegana', icono: 'brote' },
+  { clave: 'sinGluten', nombre: 'Sin gluten', icono: 'trigo' },
+  { clave: 'sinLactosa', nombre: 'Sin lactosa', icono: 'leche' },
 ]);
 
 const APTA = ESTADOS_DIETA.VERIFICADA;
@@ -36,78 +36,78 @@ const lista = s => new Set(s.trim().split(/\s+/).filter(Boolean));
 
 // Ingredientes con origen animal conocido por su id de catálogo.
 const ORIGEN_ANIMAL = lista(`
-  huevo clara-huevo atun-natural atun-aceite salmon merluza gambas
-  pollo-pechuga pavo-pechuga ternera-solomillo cerdo-lomo jamon-serrano
-  usda-bacon usda-cordero miel
-  leche-desnatada leche-entera leche-semidesnatada yogur-natural yogur-griego
-  queso-curado queso-batido requeson whey usda-nata usda-nata-agria
-  usda-mantequilla usda-feta usda-mozzarella usda-parmesano
+ huevo clara-huevo atun-natural atun-aceite salmon merluza gambas
+ pollo-pechuga pavo-pechuga ternera-solomillo cerdo-lomo jamon-serrano
+ usda-bacon usda-cordero miel
+ leche-desnatada leche-entera leche-semidesnatada yogur-natural yogur-griego
+ queso-curado queso-batido requeson whey usda-nata usda-nata-agria
+ usda-mantequilla usda-feta usda-mozzarella usda-parmesano
 `);
 
 // Alimentos vegetales simples y verificables. No entran aquí productos
 // compuestos sin composición declarada (salsas, hummus, mostaza preparada,
 // pan rallado, levadura comercial, chocolate, agua aromatizada).
 const VEGETAL_CONOCIDO = lista(`
-  aceite-oliva aceitunas aguacate almendras alubias arandanos avellanas
-  arroz-blanco arroz-integral avena batata bebida-almendra brocoli
-  calabacin cebolla champinones coliflor crema-cacahuete espinacas fresas
-  garbanzos guisantes kiwi lechuga lentejas maiz manzana naranja nueces
-  pan-blanco pan-integral pasta pasta-integral patata pimiento platano pina
-  quinoa semillas-chia seitan tempeh tofu tomate tortitas-arroz zanahoria
-  off-albahaca off-azucar-glas off-azucar-moreno off-canela off-coco
-  off-comino off-curcuma off-datiles off-jengibre off-lima off-limon
-  off-nuez-moscada off-oregano off-perejil off-pimenton off-sesamo
-  off-tomillo off-vainilla off-vinagre
-  usda-aceite-vegetal usda-ajo usda-apio usda-arroz-crudo usda-azucar
-  usda-berenjena usda-cacahuetes usda-cebolleta usda-chalota usda-col
-  usda-harina usda-harina-integral usda-kale usda-pasas usda-pepino
-  usda-pera usda-pinones usda-pasta-cruda usda-pure-tomate usda-rabanos
-  usda-remolacha usda-sal usda-salsa-tomate
+ aceite-oliva aceitunas aguacate almendras alubias arandanos avellanas
+ arroz-blanco arroz-integral avena batata bebida-almendra brocoli
+ calabacin cebolla champinones coliflor crema-cacahuete espinacas fresas
+ garbanzos guisantes kiwi lechuga lentejas maiz manzana naranja nueces
+ pan-blanco pan-integral pasta pasta-integral patata pimiento platano pina
+ quinoa semillas-chia seitan tempeh tofu tomate tortitas-arroz zanahoria
+ off-albahaca off-azucar-glas off-azucar-moreno off-canela off-coco
+ off-comino off-curcuma off-datiles off-jengibre off-lima off-limon
+ off-nuez-moscada off-oregano off-perejil off-pimenton off-sesamo
+ off-tomillo off-vainilla off-vinagre
+ usda-aceite-vegetal usda-ajo usda-apio usda-arroz-crudo usda-azucar
+ usda-berenjena usda-cacahuetes usda-cebolleta usda-chalota usda-col
+ usda-harina usda-harina-integral usda-kale usda-pasas usda-pepino
+ usda-pera usda-pinones usda-pasta-cruda usda-pure-tomate usda-rabanos
+ usda-remolacha usda-sal usda-salsa-tomate
 `);
 
 // Cereales, harinas y derivados que contienen gluten por su propia
 // identidad: no es una inferencia a partir del nombre de la receta.
 const CON_GLUTEN = lista(`
-  usda-harina usda-harina-integral usda-pasta-cruda pasta pasta-integral
-  pan-blanco pan-integral off-pan-rallado seitan trigo cebada centeno espelta
+ usda-harina usda-harina-integral usda-pasta-cruda pasta pasta-integral
+ pan-blanco pan-integral off-pan-rallado seitan trigo cebada centeno espelta
 `);
 
 // Naturalmente libres de gluten o con ficha simple verificada. Quedan fuera
 // la avena (trazabilidad de cross-contacto no verificada) y los compuestos
 // sin declaración de composición.
 const SIN_GLUTEN_CONOCIDO = lista(`
-  aceite-oliva aceitunas aguacate almendras alubias arandanos avellanas
-  arroz-blanco arroz-integral batata bebida-almendra brocoli calabacin
-  cebolla champinones coliflor crema-cacahuete espinacas fresas garbanzos
-  guisantes kiwi lechuga lentejas maiz manzana naranja nueces patata
-  pimiento platano pina quinoa semillas-chia tempeh tofu tomate
-  tortitas-arroz zanahoria
-  off-albahaca off-azucar-glas off-azucar-moreno off-canela off-coco
-  off-comino off-curcuma off-datiles off-jengibre off-lima off-limon
-  off-nuez-moscada off-oregano off-perejil off-pimenton off-sesamo
-  off-tomillo off-vainilla off-vinagre
-  usda-aceite-vegetal usda-ajo usda-apio usda-arroz-crudo usda-azucar
-  usda-berenjena usda-cacahuetes usda-cebolleta usda-chalota usda-col
-  usda-kale usda-pasas usda-pepino usda-pera usda-pinones
-  usda-pure-tomate usda-rabanos usda-remolacha usda-sal usda-salsa-tomate
-  huevo clara-huevo atun-natural atun-aceite salmon merluza gambas
-  pollo-pechuga pavo-pechuga ternera-solomillo cerdo-lomo jamon-serrano
-  usda-bacon usda-cordero miel
-  leche-desnatada leche-entera leche-semidesnatada yogur-natural yogur-griego
-  queso-curado queso-batido requeson whey usda-nata usda-nata-agria
-  usda-mantequilla usda-feta usda-mozzarella usda-parmesano
+ aceite-oliva aceitunas aguacate almendras alubias arandanos avellanas
+ arroz-blanco arroz-integral batata bebida-almendra brocoli calabacin
+ cebolla champinones coliflor crema-cacahuete espinacas fresas garbanzos
+ guisantes kiwi lechuga lentejas maiz manzana naranja nueces patata
+ pimiento platano pina quinoa semillas-chia tempeh tofu tomate
+ tortitas-arroz zanahoria
+ off-albahaca off-azucar-glas off-azucar-moreno off-canela off-coco
+ off-comino off-curcuma off-datiles off-jengibre off-lima off-limon
+ off-nuez-moscada off-oregano off-perejil off-pimenton off-sesamo
+ off-tomillo off-vainilla off-vinagre
+ usda-aceite-vegetal usda-ajo usda-apio usda-arroz-crudo usda-azucar
+ usda-berenjena usda-cacahuetes usda-cebolleta usda-chalota usda-col
+ usda-kale usda-pasas usda-pepino usda-pera usda-pinones
+ usda-pure-tomate usda-rabanos usda-remolacha usda-sal usda-salsa-tomate
+ huevo clara-huevo atun-natural atun-aceite salmon merluza gambas
+ pollo-pechuga pavo-pechuga ternera-solomillo cerdo-lomo jamon-serrano
+ usda-bacon usda-cordero miel
+ leche-desnatada leche-entera leche-semidesnatada yogur-natural yogur-griego
+ queso-curado queso-batido requeson whey usda-nata usda-nata-agria
+ usda-mantequilla usda-feta usda-mozzarella usda-parmesano
 `);
 
 // Lácteos con lactosa evidente: leche, yogur, nata, suero y requesón.
 const CON_LACTOSA = lista(`
-  leche-desnatada leche-entera leche-semidesnatada yogur-natural yogur-griego
-  queso-batido requeson whey usda-nata usda-nata-agria
+ leche-desnatada leche-entera leche-semidesnatada yogur-natural yogur-griego
+ queso-batido requeson whey usda-nata usda-nata-agria
 `);
 
 // Derivados lácteos que pueden tener poco lactosa, pero no lo declaran:
 // marcarlos como «sin lactosa» sería inventar una composición.
 const LACTOSA_SIN_DECLARAR = lista(`
-  queso-curado usda-feta usda-mozzarella usda-parmesano usda-mantequilla
+ queso-curado usda-feta usda-mozzarella usda-parmesano usda-mantequilla
 `);
 
 // Cualquier alimento no lácteo conocido es naturalmente libre de lactosa.
@@ -123,8 +123,8 @@ const RE_SIN_LACTOSA = /sin lactosa|lactose[- ]?free|lactosa\s*[<=:]\s*0|0\s*g d
 // Textos que obligan a dudar aunque el id parezca simple: son productos
 // compuestos cuya composición o trazabilidad no está declarada en el catálogo.
 const COMPUESTO_SIN_TRAZABILIDAD = lista(`
-  off-agua off-salsa-soja off-pan-rallado off-levadura usda-hummus
-  usda-mostaza chocolate-85 usda-salsa
+ off-agua off-salsa-soja off-pan-rallado off-levadura usda-hummus
+ usda-mostaza chocolate-85 usda-salsa
 `);
 
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

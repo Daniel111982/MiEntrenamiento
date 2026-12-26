@@ -34,32 +34,32 @@ export function isotipoDantal({ tam = 40, variante = 'color', clase = '' } = {})
   const [c1, c2, c3] = DEGRADADOS[variante] || DEGRADADOS.color;
   const id = uid();
   return `<svg class="marca-isotipo ${clase}" width="${tam}" height="${tam}" viewBox="0 0 100 100" role="img" aria-label="${MARCA.nombre}" aria-hidden="false">
-    <defs>
-      <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="${c1}"/>
-        <stop offset="0.65" stop-color="${c2}"/>
-        <stop offset="1" stop-color="${c3}"/>
-      </linearGradient>
-    </defs>
-    <path d="${ESTRELLA}" fill="url(#${id})"/>
-  </svg>`;
+ <defs>
+ <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">
+ <stop offset="0" stop-color="${c1}"/>
+ <stop offset="0.65" stop-color="${c2}"/>
+ <stop offset="1" stop-color="${c3}"/>
+ </linearGradient>
+ </defs>
+ <path d="${ESTRELLA}" fill="url(#${id})"/>
+ </svg>`;
 }
 
 // Isotipo sobre un cuadrado redondeado (para avatares, cabeceras…).
 export function isotipoCuadrado({ tam = 40, clase = '' } = {}) {
   const id = uid();
   return `<svg class="marca-isotipo ${clase}" width="${tam}" height="${tam}" viewBox="0 0 100 100" role="img" aria-label="${MARCA.nombre}">
-    <defs>
-      <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stop-color="#123C50"/>
-        <stop offset="0.65" stop-color="#087F91"/>
-        <stop offset="1" stop-color="#42C4C5"/>
-      </linearGradient>
-    </defs>
-    <rect width="100" height="100" rx="24" fill="url(#${id})"/>
-    <path d="${ESTRELLA}" fill="#FFFFFF" opacity="0.96" transform="translate(50 50) scale(0.62) translate(-50 -50)"/>
-    <path d="${ESTRELLA}" fill="#42C4C5" opacity="0.9" transform="translate(50 50) scale(0.3) translate(-50 -50)"/>
-  </svg>`;
+ <defs>
+ <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">
+ <stop offset="0" stop-color="#123C50"/>
+ <stop offset="0.65" stop-color="#087F91"/>
+ <stop offset="1" stop-color="#42C4C5"/>
+ </linearGradient>
+ </defs>
+ <rect width="100" height="100" rx="24" fill="url(#${id})"/>
+ <path d="${ESTRELLA}" fill="#FFFFFF" opacity="0.96" transform="translate(50 50) scale(0.62) translate(-50 -50)"/>
+ <path d="${ESTRELLA}" fill="#42C4C5" opacity="0.9" transform="translate(50 50) scale(0.3) translate(-50 -50)"/>
+ </svg>`;
 }
 
 export function logoDantal({ variante = 'claro', conEslogan = false, compacto = false } = {}) {
@@ -68,18 +68,18 @@ export function logoDantal({ variante = 'claro', conEslogan = false, compacto = 
     ? isotipoDantal({ tam, variante: 'color' })
     : isotipoDantal({ tam, variante });
   return `<span class="marca-logo ${variante} ${compacto ? 'compacto' : ''}">
-    ${iso}
-    <span class="marca-logo-t">
-      <b>${MARCA.nombre}</b>
-      ${conEslogan ? `<small>${MARCA.eslogan}</small>` : ''}
-    </span>
-  </span>`;
+ ${iso}
+ <span class="marca-logo-t">
+ <b>${MARCA.nombre}</b>
+ ${conEslogan ? `<small>${MARCA.eslogan}</small>` : ''}
+ </span>
+ </span>`;
 }
 
 // Cabecera de marca reutilizable (isotipo + nombre + frase opcional).
 export function cabeceraMarca({ compacto = false, conFrase = false } = {}) {
   return `<div class="marca-cabecera ${compacto ? 'compacto' : ''}">
-    ${logoDantal({ compacto, conEslogan: false })}
-    ${conFrase ? `<p class="frase-marca">${MARCA.frase}</p>` : ''}
-  </div>`;
+ ${logoDantal({ compacto, conEslogan: false })}
+ ${conFrase ? `<p class="frase-marca">${MARCA.frase}</p>` : ''}
+ </div>`;
 }

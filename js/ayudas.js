@@ -102,7 +102,7 @@ const TIPS = [
 const ZONAS = [
   ['.tira', 'Tu semana', '✓ sesión hecha · ● pendiente · ! perdida. El día de hoy va recuadrado. Toca un día para ver su sesión.'],
   ['.ciclo-card', 'Ciclo y fases', 'El programa dura 12 semanas en tres fases: acumulación (más repeticiones), intensificación (más carga) y realización (menos repeticiones, más descanso). Cada 4.ª semana es de descarga para recuperarte. La barra marca la semana en la que estás.'],
-  ['.semana-lista', 'Calendario', '▶ empezar · ⇆ mover a otro día libre · ＋ entrenar un día de descanso. Las sesiones no hechas de días pasados se marcan como perdidas. Usa ‹ › para cambiar de semana.'],
+  ['.semana-lista', 'Calendario', 'empezar · ⇆ mover a otro día libre · ＋ entrenar un día de descanso. Las sesiones no hechas de días pasados se marcan como perdidas. Usa ‹ › para cambiar de semana.'],
   ['.enlace-tarjeta:has(.cuerpo)', 'Recuperación muscular', 'Rojo: fatigado · amarillo: recuperándose · verde: listo. Se calcula con las series de cada músculo y las horas desde que lo entrenaste (36-72 h).'],
   ['.guiado', 'Modo guiado', 'Ajusta kilos y repeticiones con − / + (ya vienen con lo sugerido) y pulsa «Serie hecha». Empezará el descanso y verás qué viene después. «?» explica la técnica.'],
   ['.sugerencia', 'Carga sugerida', 'Se calcula con tu última sesión de este ejercicio: si completaste el rango, sube; si te quedaste corto, mantiene o baja. Tu valoración (fácil, bien o duro) también cuenta.'],

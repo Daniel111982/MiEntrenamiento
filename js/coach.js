@@ -17,6 +17,7 @@ import { guiaEjercicio } from './tecnica.js';
 import { alimentoPorId, macrosDe, RECETAS, resumenReceta, sumarMacros } from './alimentos.js';
 import { proponerComidasPlan } from './plan-comidas.js';
 import { resumenIntegralParaIA } from './contexto-ia.js';
+import { ico, icoDe } from './iconos.js';
 
 const n0 = v => Math.round(Number(v) || 0).toLocaleString('es-ES');
 const comidasTxt = n => Number(n) === 1 ? '1 comida anotada' : `${n0(n)} comidas anotadas`;
@@ -410,13 +411,13 @@ export function sugerenciaEnVivo(item, perfil = {}, ctx = null) {
     const segs = norm.map(r => Number(r.reps) || 0);
     const obj = item.repsMax || 30;
     if (segs.every(s => s >= obj)) return {
-      id: `tiempo-up:${item.id}:${hechas.length}`, icono: '⏫', titulo: 'Aguantas de sobra',
+      id: `tiempo-up:${item.id}:${hechas.length}`, icono: 'subir', titulo: 'Aguantas de sobra',
       texto: `Has llegado a ${obj} s en todas las series. La próxima vez apunta a ${obj + 5} s.`,
       motivo: 'Si completas el objetivo de tiempo en todas las series, el estímulo ya no crece: conviene añadir unos segundos.',
       label: 'Apuntar +5 s', accion: { tipo: 'objetivoTiempo', delta: 5 },
     };
     if (segs.every(s => s < obj - 5)) return {
-      id: `tiempo-down:${item.id}:${hechas.length}`, icono: '⏬', titulo: 'Vas justo de tiempo',
+      id: `tiempo-down:${item.id}:${hechas.length}`, icono: 'abajo', titulo: 'Vas justo de tiempo',
       texto: `Te has quedado por debajo de ${obj} s. Baja el objetivo a ${Math.max(10, obj - 5)} s para mantener la técnica.`,
       motivo: 'Mejor menos tiempo con buena postura que aguantar mal la posición.',
       label: 'Bajar a ' + Math.max(10, obj - 5) + ' s', accion: { tipo: 'objetivoTiempo', delta: -5 },
@@ -434,7 +435,7 @@ export function sugerenciaEnVivo(item, perfil = {}, ctx = null) {
   if (alcanzaMax && conPeso) {
     const inc = incremento(ej, valoracion);
     return {
-      id: `carga-up:${item.id}:${hechas.length}`, icono: '⏫', titulo: 'Vas sobrado: sube la carga',
+      id: `carga-up:${item.id}:${hechas.length}`, icono: 'subir', titulo: 'Vas sobrado: sube la carga',
       texto: `Has llegado a ${item.repsMax} repeticiones en todas las series. Suma ${inc} kg en las series que te quedan (${pend.length}).`,
       motivo: `Completar el tope del rango indica que el músculo ya tolera más. Subir ${inc} kg mantiene la sobrecarga progresiva.`,
       label: `Subir ${inc} kg`, accion: { tipo: 'carga', delta: inc },
@@ -443,7 +444,7 @@ export function sugerenciaEnVivo(item, perfil = {}, ctx = null) {
   if (bajoMin && conPeso) {
     const kg = Math.round(Math.max(...kgs) * 0.95 * 2) / 2;
     return {
-      id: `carga-down:${item.id}:${hechas.length}`, icono: '⏬', titulo: 'Te has quedado corto',
+      id: `carga-down:${item.id}:${hechas.length}`, icono: 'abajo', titulo: 'Te has quedado corto',
       texto: `Estás por debajo de ${item.repsMin} repeticiones. Baja un 5 % (a ~${kg} kg) para recuperar el rango.`,
       motivo: 'Si no llegas al mínimo de repeticiones, la carga es demasiado alta: bajar un poco recupera la calidad del estímulo.',
       label: `Bajar a ${kg} kg`, accion: { tipo: 'cargaFija', kg },
@@ -451,7 +452,7 @@ export function sugerenciaEnVivo(item, perfil = {}, ctx = null) {
   }
   if (caida) {
     return {
-      id: `descanso-up:${item.id}:${hechas.length}`, icono: '⏱', titulo: 'Se te está cayendo la fuerza',
+      id: `descanso-up:${item.id}:${hechas.length}`, icono: 'reloj', titulo: 'Se te está cayendo la fuerza',
       texto: `Has bajado ${reps[0] - reps[reps.length - 1]} repeticiones entre la primera y la última serie. Añade 15 s de descanso.`,
       motivo: 'Una caída grande de repeticiones suele indicar descanso insuficiente: con un poco más mantienes el rendimiento serie a serie.',
       label: '+15 s de descanso', accion: { tipo: 'descanso', delta: 15 },
@@ -459,7 +460,7 @@ export function sugerenciaEnVivo(item, perfil = {}, ctx = null) {
   }
   if (alcanzaMax && !conPeso) {
     return {
-      id: `reps-up:${item.id}:${hechas.length}`, icono: '➕', titulo: 'Añade dificultad',
+      id: `reps-up:${item.id}:${hechas.length}`, icono: 'mas', titulo: 'Añade dificultad',
       texto: `Has llegado a ${item.repsMax} repeticiones sin peso. Ralentiza la bajada o pasa a una variante más difícil.`,
       motivo: 'En ejercicios de peso corporal, la progresión se hace con el control del movimiento o una variante más exigente.',
       label: 'Entendido', accion: { tipo: 'nada' },
@@ -481,7 +482,7 @@ export function sugerenciasSesion(enCurso, perfil = {}, ctx = null, { minutos = 
   const finalizador = pendientes.find(e => e.final || e.metodo === 'tabata');
   if (finalizador && minutos != null && minutos > 75) {
     out.push({
-      id: 'skip-final', icono: '🏁', titulo: 'La sesión se alarga',
+      id: 'skip-final', icono: 'meta', titulo: 'La sesión se alarga',
       texto: `Llevas ${minutos} min. El bloque metabólico del final es lo primero que puedes quitar hoy sin perder lo importante.`,
       motivo: 'Los compuestos y accesorios ya han hecho el trabajo principal. Si el tiempo aprieta, el final intenso es prescindible.',
       label: 'Quitar el final intenso', accion: { tipo: 'saltarFinal' },
@@ -495,7 +496,7 @@ export function sugerenciasSesion(enCurso, perfil = {}, ctx = null, { minutos = 
   });
   if (conCaida.length >= 2) {
     out.push({
-      id: 'fatiga', icono: '😮‍💨', titulo: 'Hoy acumulas fatiga',
+      id: 'fatiga', icono: 'descanso', titulo: 'Hoy acumulas fatiga',
       texto: 'Varias series te están bajando el rendimiento. Prioriza los ejercicios que quedan y no fuerces el fallo.',
       motivo: 'Cuando el rendimiento cae en varios ejercicios a la vez, suele ser fatiga acumulada. Mantener la técnica vale más que una serie extra.',
       label: 'Vale', accion: { tipo: 'nada' },
@@ -507,7 +508,7 @@ export function sugerenciasSesion(enCurso, perfil = {}, ctx = null, { minutos = 
     const musSesion = [...new Set(ejs.map(e => porId[e.id]?.musculos[0]).filter(Boolean))];
     const cansados = musSesion.filter(m => ctx.recuperacion[m]?.pct < 60);
     if (cansados.length) out.push({
-      id: `rec-${cansados.join('-')}`, icono: '💤', titulo: 'Músculo aún cargado',
+      id: `rec-${cansados.join('-')}`, icono: 'descanso', titulo: 'Músculo aún cargado',
       texto: `${nombresMus(cansados)} ${cansados.length === 1 ? 'viene' : 'vienen'} de entrenar hace poco. Baja una serie o un poco el peso en esos ejercicios.`,
       motivo: 'Entrenar un músculo que no se ha recuperado del todo reduce la calidad de la sesión y puede acumular fatiga.',
       label: 'Entendido', accion: { tipo: 'nada' },
@@ -527,7 +528,7 @@ export function sugerenciasSemana(ctx) {
   // Poca adherencia: mejor menos días bien hechos que muchos a medias.
   if (ctx.adherencia.total >= 4 && ctx.adherencia.pct < 60) {
     out.push({
-      id: 'adherencia', icono: '🗓️', titulo: 'Te está costando cumplir',
+      id: 'adherencia', icono: 'calendario', titulo: 'Te está costando cumplir',
       texto: `Has completado ${ctx.adherencia.hechas} de ${ctx.adherencia.total} sesiones previstas (${ctx.adherencia.pct} %). Puede que hayas elegido demasiados días.`,
       motivo: 'La adherencia es el factor que más influye en el resultado. Es mejor bajar un día y cumplirlo que mantener una rutina que no cabe en tu semana.',
       label: 'Ajustar mi perfil', accion: { tipo: 'perfil' },
@@ -538,7 +539,7 @@ export function sugerenciasSemana(ctx) {
   const volAlto = Object.values(ctx.volumenMuscular || {}).some(v => v >= 22);
   if (volAlto && ctx.fatigados.length >= 3) {
     out.push({
-      id: 'descarga', icono: '🌙', titulo: 'Mucho volumen y poca recuperación',
+      id: 'descarga', icono: 'luna', titulo: 'Mucho volumen y poca recuperación',
       texto: `Llevas ${n0(ctx.volumenSemana)} kg esta semana y tienes ${ctx.fatigados.length} músculos aún cargados. Considera una semana más ligera.`,
       motivo: 'Cuando el volumen semanal es muy alto y la recuperación no llega, bajar el volumen una semana permite volver más fuerte (descarga).',
       label: 'Entendido', accion: { tipo: 'nada' },
@@ -548,7 +549,7 @@ export function sugerenciasSemana(ctx) {
   // Buen progreso: reforzar lo que funciona.
   if (ctx.adherencia.total >= 3 && ctx.adherencia.pct >= 80 && ctx.racha >= 2) {
     out.push({
-      id: 'buen-progreso', icono: '🔥', titulo: 'Vas muy bien',
+      id: 'buen-progreso', icono: 'fuego', titulo: 'Vas muy bien',
       texto: `${ctx.adherencia.pct} % de adherencia y ${ctx.racha} semanas seguidas. Mantén el plan: las cargas suben solas cuando completas el rango.`,
       motivo: 'La constancia es lo que hace subir las cargas y el volumen. Con esta adherencia, no hace falta cambiar nada.',
       label: 'Vale', accion: { tipo: 'nada' },
@@ -560,7 +561,7 @@ export function sugerenciasSemana(ctx) {
     const hace = ctx.cambioPeso30;
     if (ctx.objetivo.nombre === 'Ganar músculo' && hace != null && hace <= 0) {
       out.push({
-        id: 'peso-estancado', icono: '🍽️', titulo: 'El peso no sube',
+        id: 'peso-estancado', icono: 'comida', titulo: 'El peso no sube',
         texto: 'Para ganar músculo necesitas energía extra. Tu peso no ha subido en 30 días: prueba a añadir 150-200 kcal al día.',
         motivo: 'Sin comer más de lo que gastas, el cuerpo no tiene material para construir músculo aunque entrenes bien. Es una estimación, ajústala según tu evolución.',
         label: 'Ver mis objetivos', accion: { tipo: 'nutricion' },
@@ -603,10 +604,10 @@ export function comidaSiguiente(hora = new Date().getHours()) {
   return 'cena';
 }
 const NUTRIENTES_COACH = [
-  { k: 'prot', meta: 'protG', nombre: 'proteína', uni: 'g', umbral: 5, icono: '🥩' },
-  { k: 'carbs', meta: 'carbsG', nombre: 'hidratos', uni: 'g', umbral: 15, icono: '🍚' },
-  { k: 'grasa', meta: 'grasaG', nombre: 'grasa', uni: 'g', umbral: 3, icono: '🥑' },
-  { k: 'fibra', meta: 'fibraG', nombre: 'fibra', uni: 'g', umbral: 2, icono: '🌾' },
+  { k: 'prot', meta: 'protG', nombre: 'proteína', uni: 'g', umbral: 5, icono: 'proteina' },
+  { k: 'carbs', meta: 'carbsG', nombre: 'hidratos', uni: 'g', umbral: 15, icono: 'arroz' },
+  { k: 'grasa', meta: 'grasaG', nombre: 'grasa', uni: 'g', umbral: 3, icono: 'aguacate' },
+  { k: 'fibra', meta: 'fibraG', nombre: 'fibra', uni: 'g', umbral: 2, icono: 'trigo' },
 ];
 const numC = v => Number.isFinite(Number(v)) ? Number(v) : 0;
 
@@ -628,7 +629,7 @@ function datosNutri(ctx) {
 // Si no hay registro o no hay meta, no se devuelve ningún déficit.
 function huecosNutri(d) {
   if (!d.hoy.registrado || !numC(d.metas.kcal)) return [];
-  const todos = [{ k: 'kcal', meta: 'kcal', nombre: 'calorías', uni: 'kcal', umbral: 120, icono: '🔥' }, ...NUTRIENTES_COACH];
+  const todos = [{ k: 'kcal', meta: 'kcal', nombre: 'calorías', uni: 'kcal', umbral: 120, icono: 'fuego' }, ...NUTRIENTES_COACH];
   return todos.map(x => {
     const meta = numC(d.metas[x.meta]);
     const cons = numC(d.hoy[x.k]);
@@ -731,7 +732,7 @@ function responderNutricion(pregunta, ctx, tipo) {
         : 'sin comidas planificadas'} para ${esc(fecha)}. Lo planificado NO está en el diario.</p>
         <p><b>Estimación:</b> ${metas}. Opciones para ${esc(COMIDA_NOMBRES[comida] || comida)} con recetas de la app: sus nutrientes están calculados desde los ingredientes${favoritasSet.size ? '; priorizo tus favoritas' : ''}.</p>
         ${propuestas.length ? propuestas.map(p => `<div class="coach-sug" data-sug="${esc(p.id)}">
-          <span class="cs-ic">${p.icono}</span>
+          <span class="cs-ic">${icoDe(p.icono)}</span>
           <div class="cs-t"><b>${esc(p.titulo)}</b><p>${esc(p.texto)}</p>
             <details class="cs-por"><summary>¿Por qué?</summary><p>${esc(p.motivo)}</p></details></div>
           <div class="cs-acc">
@@ -1162,7 +1163,7 @@ function responderLocal(pregunta, ctx) {
       ${nombres.length ? `<ul class="ciencia-puntos">${nombres.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}
       <ul class="ciencia-puntos">
         <li>Desde la sesión, pulsa <b>⇄</b> en el ejercicio para ver y aplicar las alternativas.</li>
-        <li>Si una máquina está ocupada, pulsa <b>▶</b> para hacer otro ejercicio antes.</li>
+        <li>Si una máquina está ocupada, pulsa <b>${ico('play')}</b> para hacer otro ejercicio antes.</li>
       </ul>
       <p class="tenue">Las alternativas se filtran por el equipamiento de «Tu gimnasio» y tu material del cuestionario.</p>`,
     }, [
@@ -1354,7 +1355,7 @@ function responderLocal(pregunta, ctx) {
       html: `<p>Lo más exigente va primero. Los <b>compuestos</b> (sentadilla, press, remo…) mueven más músculo y peso, así que se hacen cuando el sistema nervioso está fresco: así haces más repeticiones y con mejor técnica.</p>
       <p>Después van los <b>accesorios de aislamiento</b>, luego el <b>abdomen y el tronco</b> y, si toca, un <b>final intenso y corto</b>. Los ejercicios que marcas como prioritarios suben al principio a propósito.</p>
       <p class="tenue">En la <b>pirámide ascendente</b> empiezas ligero y subes: una o dos series de aproximación y series de trabajo cada vez más pesadas con menos repeticiones.</p>
-      <p class="tenue">Lo tienes detallado en <a href="#sesion/ciencia">🧠 Entender tu sesión</a>.</p>`,
+      <p class="tenue">Lo tienes detallado en <a href="#sesion/ciencia">${ico('cerebro')} Entender tu sesión</a>.</p>`,
     };
   }
 

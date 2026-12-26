@@ -41,7 +41,7 @@ export function htmlVerMas({ mostrando = 0, total = 0, paso = 1, accion = '',
     ? `<button type="button" class="btn sec" ${atributo}="${accion}">Ver más (quedan ${quedan})</button>`
     : '';
   return `<div class="ver-mas">
-    <p class="tenue centro" aria-live="polite">Mostrando ${mostrando} de ${total}${sustantivo}</p>
-    ${boton}
-  </div>`;
+ <p class="tenue centro" aria-live="polite">Mostrando ${mostrando} de ${total}${sustantivo}</p>
+ ${boton}
+ </div>`;
 }

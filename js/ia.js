@@ -68,12 +68,12 @@ export function generarInsightsDantal(estado = {}, objetivosNutri = {}, consumoH
   // --- Datos reales ---
   if (ctx.real.sesiones === 0) {
     out.push({
-      tipo: 'Dato real', icono: '🚀', titulo: 'Empieza tu registro',
+      tipo: 'Dato real', icono: 'cohete', titulo: 'Empieza tu registro',
       texto: 'Aún no hay sesiones guardadas. En cuanto completes la primera, verás aquí tu evolución y tus avisos personalizados.',
     });
   } else {
     out.push({
-      tipo: 'Dato real', icono: '🏋️', titulo: `${real.sesionesSemana} ${real.sesionesSemana === 1 ? 'sesión' : 'sesiones'} esta semana`,
+      tipo: 'Dato real', icono: 'pesas', titulo: `${real.sesionesSemana} ${real.sesionesSemana === 1 ? 'sesión' : 'sesiones'} esta semana`,
       texto: real.volumenSemana
         ? `Has movido ${n0(real.volumenSemana)} kg en total. Racha de ${real.racha} ${real.racha === 1 ? 'semana' : 'semanas'} seguidas.`
         : `Llevas ${real.racha} ${real.racha === 1 ? 'semana' : 'semanas'} seguidas entrenando.`,
@@ -83,19 +83,19 @@ export function generarInsightsDantal(estado = {}, objetivosNutri = {}, consumoH
   if (real.pesoActual && real.cambioPeso30 != null) {
     const s = real.cambioPeso30 > 0 ? '+' : '−';
     out.push({
-      tipo: 'Dato real', icono: '⚖️', titulo: 'Tu peso de los últimos 30 días',
+      tipo: 'Dato real', icono: 'bascula', titulo: 'Tu peso de los últimos 30 días',
       texto: `Peso actual ${real.pesoActual.v} kg (${s}${Math.abs(real.cambioPeso30)} kg en 30 días).`,
     });
   }
 
   if (real.musculosFatigados.length) {
     out.push({
-      tipo: 'Estimación', icono: '💤', titulo: 'Músculos aún recuperándose',
+      tipo: 'Estimación', icono: 'descanso', titulo: 'Músculos aún recuperándose',
       texto: `Todavía cargados: ${real.musculosFatigados.slice(0, 4).join(', ')}. Deja 24-48 h antes de volver a trabajarlos con intensidad.`,
     });
   } else if (real.sesiones > 0) {
     out.push({
-      tipo: 'Estimación', icono: '✅', titulo: 'Listo para entrenar',
+      tipo: 'Estimación', icono: 'hecho', titulo: 'Listo para entrenar',
       texto: 'Tus músculos están recuperados. Buen momento para una sesión exigente.',
     });
   }
@@ -103,13 +103,13 @@ export function generarInsightsDantal(estado = {}, objetivosNutri = {}, consumoH
   // --- Estimaciones ---
   if (estimacion.kcal) {
     out.push({
-      tipo: 'Estimación', icono: '🔥', titulo: 'Tu objetivo energético',
+      tipo: 'Estimación', icono: 'fuego', titulo: 'Tu objetivo energético',
       texto: `Gasto total estimado ${n0(estimacion.tdee)} kcal/día. Objetivo ${n0(estimacion.kcal)} kcal con ${estimacion.protG} g de proteína.`,
     });
   }
   if (estimacion.aguaMl) {
     out.push({
-      tipo: 'Estimación', icono: '💧', titulo: 'Hidratación recomendada',
+      tipo: 'Estimación', icono: 'gota', titulo: 'Hidratación recomendada',
       texto: `Unos ${(estimacion.aguaMl / 1000).toFixed(1)} L de líquidos al día, incluida el agua de los alimentos y el extra por entrenar.`,
     });
   }
@@ -118,7 +118,7 @@ export function generarInsightsDantal(estado = {}, objetivosNutri = {}, consumoH
     const llevas = Math.round(consumoHoy.fibra);
     const falta = Math.max(0, Math.round(estimacion.fibraG - consumoHoy.fibra));
     out.push({
-      tipo: 'Dato real', icono: '🌾', titulo: 'Fibra registrada hoy',
+      tipo: 'Dato real', icono: 'trigo', titulo: 'Fibra registrada hoy',
       texto: falta
         ? `Llevas ${llevas} g de ${estimacion.fibraG} g orientativos. Te faltan ${falta} g; fruta, verdura, legumbres y cereales integrales ayudan.`
         : `Has registrado ${llevas} g de fibra y cubres la referencia orientativa de ${estimacion.fibraG} g.`,
@@ -129,7 +129,7 @@ export function generarInsightsDantal(estado = {}, objetivosNutri = {}, consumoH
     const restante = Math.round((estimacion.kcal || 0) - (consumoHoy.kcal || 0));
     const protRest = Math.round((estimacion.protG || 0) - (consumoHoy.prot || 0));
     out.push({
-      tipo: 'Dato real', icono: '🍽️', titulo: 'Hoy llevas registrado',
+      tipo: 'Dato real', icono: 'comida', titulo: 'Hoy llevas registrado',
       texto: restante > 0
         ? `Te quedan ~${n0(restante)} kcal y ${protRest > 0 ? `${protRest} g de proteína` : 'proteína cubierta'}.`
         : `Has superado el objetivo en ~${n0(-restante)} kcal. Ajusta la próxima comida.`,

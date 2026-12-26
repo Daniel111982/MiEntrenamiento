@@ -277,7 +277,7 @@ export function proponerComidasPlan({ recetas = [], metas = {}, consumo = {}, co
 
   return ordenadas.map(({ receta, macros, puntos }) => ({
     id: `plan-${receta.id}`,
-    icono: receta.icono || '🍽️',
+    icono: receta.icono || 'comida',
     titulo: receta.nombre,
     texto: `${Math.round(macros.kcal)} kcal · ${Math.round(macros.prot)} g proteína · ${Math.round(macros.fibra)} g fibra por ración.`,
     motivo: hayDeficit

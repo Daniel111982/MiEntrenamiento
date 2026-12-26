@@ -16,7 +16,7 @@
   --verde: #1f9d76;
   --naranja: #e07a2f;
   --peligro: #d64545;
-  --violeta: #7c6bd8;
+  --violeta: #2a6b7a; /* antes violeta decorativo; ahora petróleo/turquesa (fase L) */
   --sobre-acento: #ffffff;
   --cuerpo: #cfe0e4;
   --cuerpo-base: #e4eef0;
@@ -42,7 +42,7 @@
 :root[data-tema="oscuro"] {
   --fondo: #0b1e27; --fondo2: #0f2833; --tarjeta: #12303b; --tarjeta2: #173a47; --borde: #21485a;
   --texto: #eaf4f6; --tenue: #8fb0ba;
-  --acento: #2fb3c4; --acento2: #5fd3d4; --amarillo: #f4b446; --verde: #43c79a; --naranja: #f0954a; --peligro: #f07a7a; --violeta: #a99bf0;
+  --acento: #2fb3c4; --acento2: #5fd3d4; --amarillo: #f4b446; --verde: #43c79a; --naranja: #f0954a; --peligro: #f07a7a; --violeta: #7fb3b8;
   --sobre-acento: #05242b; --cuerpo: #1e4653; --cuerpo-base: #153742;
   --seg-on: #eaf4f6; --aviso-texto: #f4b446; --exito: #43c79a;
   --macro-prot: #2fb3c4; --macro-carbs: #5fd3d4; --macro-grasa: #9fc6cf; --macro-fibra: #7fb3b8;
@@ -52,7 +52,7 @@
   :root[data-tema="sistema"], :root:not([data-tema]) {
     --fondo: #0b1e27; --fondo2: #0f2833; --tarjeta: #12303b; --tarjeta2: #173a47; --borde: #21485a;
     --texto: #eaf4f6; --tenue: #8fb0ba;
-    --acento: #2fb3c4; --acento2: #5fd3d4; --amarillo: #f4b446; --verde: #43c79a; --naranja: #f0954a; --peligro: #f07a7a; --violeta: #a99bf0;
+    --acento: #2fb3c4; --acento2: #5fd3d4; --amarillo: #f4b446; --verde: #43c79a; --naranja: #f0954a; --peligro: #f07a7a; --violeta: #7fb3b8;
     --sobre-acento: #05242b; --cuerpo: #1e4653; --cuerpo-base: #153742;
     --seg-on: #eaf4f6; --aviso-texto: #f4b446; --exito: #43c79a;
     --macro-prot: #2fb3c4; --macro-carbs: #5fd3d4; --macro-grasa: #9fc6cf; --macro-fibra: #7fb3b8;
@@ -124,9 +124,9 @@ button.tarjeta { cursor: pointer; }
 
 .hero { position: relative; overflow: hidden; border-radius: 26px; padding: 20px; margin: 0 0 14px; color: #fff; box-shadow: var(--sombra); background: var(--grad); }
 .hero::after { content: "✦"; position: absolute; right: -14px; top: -44px; font-size: 138px; line-height: 1; color: rgba(255, 255, 255, .13); pointer-events: none; }
-.hero.ok { background: linear-gradient(135deg, #15803d, #0f766e); }
-.hero.descanso-h { background: linear-gradient(135deg, #4338ca, #7c3aed); }
-.hero.violeta { background: linear-gradient(135deg, #6d28d9, #db2777); }
+.hero.ok { background: var(--grad); }
+.hero.descanso-h { background: linear-gradient(135deg, #0c232f, #123c50); }
+.hero.violeta { background: var(--grad); }
 .hero .eyebrow { color: rgba(255, 255, 255, .85); }
 .hero h2 { font-size: 1.55rem; margin-bottom: 10px; }
 .hero p { margin: 4px 0 0; }
@@ -151,7 +151,7 @@ button.tarjeta { cursor: pointer; }
 
 /* ---------- Botones ---------- */
 .btn { display: block; width: 100%; padding: 14px 18px; margin: 10px 0 0; border: 0; border-radius: var(--radio-s);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--acento) 86%, #fff), var(--acento)); color: var(--sobre-acento);
+  background: var(--grad); color: #fff;
   font: 700 1rem var(--fuente); letter-spacing: .01em; cursor: pointer; text-align: center; text-decoration: none;
   box-shadow: 0 1px 2px rgba(16, 42, 55, .18), 0 8px 18px -10px color-mix(in srgb, var(--acento) 75%, transparent);
   transition: transform .12s ease, box-shadow .12s ease, filter .12s ease, background .12s ease, border-color .12s ease; }
@@ -163,7 +163,7 @@ button.tarjeta { cursor: pointer; }
 .btn.sec:hover { background: var(--tarjeta2); border-color: color-mix(in srgb, var(--acento) 35%, var(--borde)); filter: none; }
 .btn.peligro { background: transparent; color: var(--peligro); border: 1px solid color-mix(in srgb, var(--peligro) 45%, transparent); box-shadow: none; }
 .btn.peligro:hover { background: color-mix(in srgb, var(--peligro) 10%, transparent); filter: none; }
-.btn.rojo { background: linear-gradient(180deg, color-mix(in srgb, var(--peligro) 86%, #fff), var(--peligro)); color: var(--sobre-acento); }
+.btn.rojo { background: #c23333; color: #fff; }
 .btn:disabled { opacity: .45; cursor: default; box-shadow: none; filter: none; transform: none; }
 .icono { background: var(--tarjeta2); border: 1px solid var(--borde); color: var(--texto); border-radius: 12px; min-width: 40px; height: 40px; cursor: pointer; font-size: 1rem; padding: 0 10px; transition: background .12s, border-color .12s; }
 .icono:hover { background: var(--tarjeta); border-color: color-mix(in srgb, var(--acento) 40%, var(--borde)); }
@@ -409,7 +409,7 @@ textarea { resize: vertical; min-height: 68px; }
 .bienvenida h1 { margin: 6px 0 4px; }
 .logo { font-size: 2.8rem; width: 84px; height: 84px; margin: 0 auto 8px; border-radius: 28px; display: grid; place-items: center; background: var(--grad); box-shadow: var(--sombra); }
 .pasos-barra { height: 6px; background: var(--borde); border-radius: 99px; overflow: hidden; margin: 18px 0 6px; }
-.pasos-barra i { display: block; height: 100%; background: linear-gradient(90deg, var(--acento2), var(--acento)); transition: width .3s; }
+.pasos-barra i { display: block; height: 100%; background: var(--acento); transition: width .3s; }
 .asistente fieldset { display: none; }
 .asistente fieldset.on { display: block; animation: entrar .25s ease-out; }
 .asistente legend { font-size: 1.45rem; letter-spacing: -.02em; margin: 14px 0 6px; }
@@ -424,7 +424,7 @@ body[data-vista=sesion] main { padding-bottom: 40px; }
 .cab-sesion .icono { white-space: nowrap; }
 .crono { font-variant-numeric: tabular-nums; color: var(--tenue); }
 .progreso-ses { height: 6px; background: color-mix(in srgb, var(--texto) 10%, transparent); border-radius: 99px; overflow: hidden; }
-.progreso-ses i { display: block; height: 100%; background: linear-gradient(90deg, var(--acento2), var(--acento)); transition: width .3s; }
+.progreso-ses i { display: block; height: 100%; background: var(--acento); transition: width .3s; }
 .guiado { background: var(--tarjeta); border: 1px solid color-mix(in srgb, var(--acento) 60%, var(--borde)); border-radius: 26px; padding: 20px; margin: 12px 0 18px; box-shadow: var(--sombra); }
 .guiado h2 { font-size: 1.5rem; margin: 4px 0; }
 .guiado .eyebrow { margin: 0; }
@@ -566,8 +566,8 @@ dialog.descanso::backdrop { background: rgba(5, 26, 34, .45); backdrop-filter: n
 
 /* ---------- Tabata ---------- */
 .tabata { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; text-align: center; padding: 30px; }
-.tabata.trabajo { background: linear-gradient(160deg, #dc2626, #ea580c); }
-.tabata.pausa { background: linear-gradient(160deg, #0e7490, #1d4ed8); }
+.tabata.trabajo { background: var(--peligro); }
+.tabata.pausa { background: var(--acento); }
 .tabata b { font-size: 8rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .tabata p { font-size: 1.4rem; font-weight: 800; margin: 10px 0; }
 .tabata .btn { max-width: 240px; color: #fff; border-color: rgba(255, 255, 255, .5); background: transparent; }
@@ -776,8 +776,8 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .macro-barra b { text-align: right; font-variant-numeric: tabular-nums; }
 .macro-barra.p-prot .macro-pista i { background: var(--acento); }
 .macro-barra.p-carbs .macro-pista i { background: var(--acento2); }
-.macro-barra.p-grasa .macro-pista i { background: var(--amarillo); }
-.macro-barra.p-fibra .macro-pista i { background: var(--violeta); }
+.macro-barra.p-grasa .macro-pista i { background: var(--macro-grasa); }
+.macro-barra.p-fibra .macro-pista i { background: var(--macro-fibra); }
 
 /* Mis objetivos: valores que el usuario fija y objetivos que DanTal usa. */
 .objetivos-manuales { margin: 14px 0 4px; padding-top: 14px; border-top: 1px solid var(--borde); }
@@ -820,7 +820,7 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .fecha-diario-fila { margin: 0 0 10px; }
 .fecha-diario { flex: 1; margin: 0; }
 .fecha-diario input { margin-top: 4px; padding: 10px; }
-.macro-barra.p-kcal .macro-pista i { background: var(--naranja); }
+.macro-barra.p-kcal .macro-pista i { background: var(--acento); }
 .resumen-agua { margin: 10px 0 0; }
 @media (max-width: 480px) {
   .resumen-diario { position: static; }
@@ -846,7 +846,7 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .g-comida { display: grid; grid-template-columns: 92px 1fr 58px; gap: 8px; align-items: center; font-size: .78rem; }
 .g-comida-n { color: var(--tenue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g-comida-pista { height: 10px; border-radius: 99px; background: color-mix(in srgb, var(--texto) 8%, transparent); overflow: hidden; }
-.g-comida-pista i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--acento), var(--acento2)); transition: width .3s; }
+.g-comida-pista i { display: block; height: 100%; border-radius: 99px; background: var(--acento); transition: width .3s; }
 .g-comida b { text-align: right; font-variant-numeric: tabular-nums; }
 .g-spark { margin-top: 4px; }
 .g-spark svg { display: block; overflow: visible; }
@@ -1191,7 +1191,7 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .coach-expl { margin: 0 0 10px; }
 .coach-expl > summary { cursor: pointer; font-size: .84rem; font-weight: 700; color: var(--acento); list-style: none; }
 .coach-expl > summary::-webkit-details-marker { display: none; }
-.coach-expl > summary::before { content: '🧠 '; }
+.coach-expl > summary::before { content: '✦ '; }
 .coach-expl .ciencia-puntos { margin: 8px 0 0; padding-left: 18px; }
 .coach-expl .ciencia-puntos li { font-size: .86rem; margin-bottom: 6px; }
 
@@ -1931,3 +1931,60 @@ tr.tipo-descendente .tipo-serie, tr.tipo-fallo .tipo-serie { border-color: var(-
 /* Ejercicios: grupos por músculo plegables */
 .grupo-ej > summary { cursor: pointer; font-weight: 800; min-height: 44px; display: flex; align-items: center; padding: 4px 2px; }
 .grupo-ej .celdas { margin-bottom: 4px; }
+
+/* ---------- 2.59 · Fase L: sistema visual único ---------- */
+/* Iconos lineales (js/iconos.js): mismo trazo que la navegación, color del
+   contexto y nunca única información (el texto acompaña siempre). */
+.ico-svg { width: 1.15em; height: 1.15em; flex: none; vertical-align: -.22em; display: inline-block; }
+.ico-svg.ico-vacio { opacity: .38; }
+.ic .ico-svg, .ic-ej .ico-svg { width: 22px; height: 22px; color: var(--acento); }
+.tile .ic .ico-svg { width: 19px; height: 19px; }
+.vacio-ic .ico-svg { width: 38px; height: 38px; color: var(--acento); }
+.op-ic .ico-svg { width: 30px; height: 30px; color: var(--acento); }
+.cs-ic .ico-svg, .ins-ic .ico-svg, .conclusion-ic .ico-svg, .receta-cat-icono .ico-svg { width: 22px; height: 22px; color: var(--acento); }
+.receta-mini-ic .ico-svg { width: 26px; height: 26px; }
+.btn .ico-svg, .chip .ico-svg, .badge .ico-svg, h2 .ico-svg, h3 .ico-svg { color: inherit; }
+.play .ico-svg { width: 26px; height: 26px; }
+.tg-badge .ico-svg { width: 14px; height: 14px; vertical-align: -.15em; }
+.obj-ic .ico-svg { width: 20px; height: 20px; color: var(--acento); vertical-align: middle; }
+.estudio-ic .ico-svg { width: 20px; height: 20px; color: var(--acento); }
+/* Paleta petróleo/turquesa sin arcoíris: las clases de color históricas se
+   quedan como nombres, pero pintan tonos de la marca; amarillo y rojo solo
+   con significado (aviso y peligro), siempre con texto. */
+.ic.verde { background: color-mix(in srgb, var(--acento) 18%, transparent); }
+.ic.violeta { background: color-mix(in srgb, var(--petroleo) 14%, transparent); }
+.ic.naranja { background: color-mix(in srgb, var(--acento2) 22%, transparent); }
+.ic.amarillo { background: color-mix(in srgb, var(--amarillo) 20%, transparent); }
+.ic.amarillo .ico-svg { color: var(--aviso-texto); }
+.ic.rojo { background: color-mix(in srgb, var(--peligro) 16%, transparent); }
+.ic.rojo .ico-svg { color: var(--peligro); }
+.receta-cat-card { background: var(--tarjeta); }
+/* Degradado de marca solo en lo importante: logo, hero, estrella central,
+   logros y acción principal. La acción principal usa la mitad oscura del
+   degradado para que el texto blanco contraste (WCAG) en ambos temas. */
+.btn { background: linear-gradient(135deg, #123c50, #087f91); color: #fff; }
+.btn.sec, .btn.peligro { background: var(--tarjeta); color: var(--texto); }
+.btn.peligro { background: transparent; color: var(--peligro); }
+.hero .btn { background: #fff; color: #123c50; }
+.hero .btn.sec { background: rgba(255, 255, 255, .16); color: #fff; }
+/* Números tabulares en toda la app: las cifras no bailan al actualizarse. */
+body { font-variant-numeric: tabular-nums; }
+/* Táctil de 44 px en todo el conjunto. */
+.btn, .btn.peq { min-height: 44px; }
+.icono { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; }
+.icono.peq { min-width: 44px; min-height: 44px; }
+.atras { width: 44px; height: 44px; }
+.cerrar-x { width: 44px; height: 44px; }
+.info { width: 44px; height: 44px; margin: -11px 0 -11px 2px; }
+.chip { min-height: 44px; }
+.dia { min-height: 56px; }
+.enlace { min-height: 44px; display: inline-flex; align-items: center; }
+.enlace.bloque, .enlace.centro { display: flex; justify-content: center; }
+.racha { min-height: 44px; display: inline-flex; align-items: center; }
+.estado-conexion { min-height: 32px; display: inline-flex; align-items: center; }
+details > summary { min-height: 44px; display: flex; align-items: center; }
+input[type=number], input[type=text], input[type=search], input[type=date], input[type=time],
+input[type=password], input[type=email], input[type=url], select { min-height: 44px; }
+.interruptor { min-height: 44px; }
+.celda { min-height: 56px; }
+.subnav a, .segmentos a { min-height: 44px; }

@@ -9,8 +9,8 @@ export const CLAVE_INCIDENCIAS = 'mientrenamiento:incidencias';
 
 // Qué es: una idea o un problema.
 export const TIPOS_INCIDENCIA = {
-  idea: { nombre: 'Idea', icono: '💡' },
-  problema: { nombre: 'Problema', icono: '⚠️' },
+  idea: { nombre: 'Idea', icono: 'bombilla' },
+  problema: { nombre: 'Problema', icono: 'aviso' },
 };
 
 // Sobre qué trata el mensaje.
@@ -25,12 +25,12 @@ export const CATEGORIAS_INCIDENCIA = {
 
 // Estado de cada mensaje dentro de la bandeja del dueño.
 export const ESTADOS_INCIDENCIA = {
-  nueva: { nombre: 'Nueva', icono: '🆕' },
-  leida: { nombre: 'Leída', icono: '👀' },
-  escalada: { nombre: 'Pide permiso', icono: '🙋' },
-  resuelta: { nombre: 'Resuelta', icono: '✨' },
-  hecha: { nombre: 'Hecha', icono: '✅' },
-  archivada: { nombre: 'Archivada', icono: '📦' },
+  nueva: { nombre: 'Nueva', icono: 'nuevo' },
+  leida: { nombre: 'Leída', icono: 'ojo' },
+  escalada: { nombre: 'Pide permiso', icono: 'mano' },
+  resuelta: { nombre: 'Resuelta', icono: 'brillo' },
+  hecha: { nombre: 'Hecha', icono: 'hecho' },
+  archivada: { nombre: 'Archivada', icono: 'caja' },
 };
 
 export function cargarIncidencias() {

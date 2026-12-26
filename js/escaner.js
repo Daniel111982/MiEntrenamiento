@@ -1,3 +1,4 @@
+import { ico } from './iconos.js';
 // =====================================================================
 // Escáner de códigos de barras para la pantalla de nutrición.
 // Privacidad: solo se envía el código leído a Open Food Facts.
@@ -53,16 +54,16 @@ function crearOverlayCamara() {
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', 'Escáner de códigos de barras');
   el.innerHTML = `
-    <video class="esc-cam-video" autoplay muted playsinline webkit-playsinline></video>
-    <div class="esc-cam-capa">
-      <p class="esc-cam-titulo">📷 Escanear código de barras</p>
-      <div class="esc-cam-guia" aria-hidden="true"><span></span></div>
-      <p class="esc-cam-estado" data-esc-estado>Acerca el código y encuádralo dentro del marco.</p>
-      <div class="esc-cam-botones">
-        <button type="button" class="esc-cam-btn" data-esc-cancelar>Cancelar</button>
-        <button type="button" class="esc-cam-btn sec" data-esc-manual>Escribir a mano</button>
-      </div>
-    </div>`;
+ <video class="esc-cam-video" autoplay muted playsinline webkit-playsinline></video>
+ <div class="esc-cam-capa">
+ <p class="esc-cam-titulo">${ico('camara')} Escanear código de barras</p>
+ <div class="esc-cam-guia" aria-hidden="true"><span></span></div>
+ <p class="esc-cam-estado" data-esc-estado>Acerca el código y encuádralo dentro del marco.</p>
+ <div class="esc-cam-botones">
+ <button type="button" class="esc-cam-btn" data-esc-cancelar>Cancelar</button>
+ <button type="button" class="esc-cam-btn sec" data-esc-manual>Escribir a mano</button>
+ </div>
+ </div>`;
   return el;
 }
 

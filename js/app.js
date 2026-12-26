@@ -77,6 +77,7 @@ import {
   CAMPOS_META, ETIQUETAS_META, propuestaNutricionInicial, aplicarObjetivosNutricion,
 } from './calculadoras.js';
 import { validarMedicion, mediasPorPeriodo, conHuecos, resumenEvolucion } from './evolucion.js';
+import { ico, icoDe } from './iconos.js';
 import {
   analizarEvolucion, crearPropuesta, decidir, yaRegistrada, proximosRecordatorios,
   contextoParaCoach, TIPOS_RECORDATORIO, FRECUENCIAS_RECORDATORIO, ETIQUETAS_RECORDATORIO, DECISIONES,
@@ -87,7 +88,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.58'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.59'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -597,10 +598,10 @@ function avisoBeta() {
   if (d < 0 || d > DIAS_AVISO_BETA) return '';
   const cuando = d === 0 ? 'Hoy es tu último día' : d === 1 ? 'Te queda 1 día' : `Te quedan ${d} días`;
   return `<div class="alerta beta-aviso">
-    <b>🎟️ Tu acceso de prueba termina pronto</b>
-    <p>${cuando} de acceso (hasta el ${fmtDia(b.expira)}). Cuando acabe, la cuenta se bloqueará y podrás reactivarla con un código nuevo. Tus datos no se borran.</p>
-    <div class="botones"><button class="btn sec" data-a="exportar">⬇️ Descargar mi copia</button></div>
-  </div>`;
+ <b>${ico('entrada')} Tu acceso de prueba termina pronto</b>
+ <p>${cuando} de acceso (hasta el ${fmtDia(b.expira)}). Cuando acabe, la cuenta se bloqueará y podrás reactivarla con un código nuevo. Tus datos no se borran.</p>
+ <div class="botones"><button class="btn sec" data-a="exportar">${ico('descargar')} Descargar mi copia</button></div>
+ </div>`;
 }
 
 // Borrador del chat: se guarda SOLO en esta pestaña , nunca
@@ -694,7 +695,7 @@ async function cambiarUsuario(id, { entrar: entrarYa = false } = {}) {
   // de permitir subidas: la lectura anterior era de otra cuenta.
   if (cuentaNubeActiva(id)) {
     sincronizarDatosNube().then(r => {
-      if (r === 'bajado') { render(); toast('Datos actualizados desde la nube ☁️'); }
+      if (r === 'bajado') { render(); toast('Datos actualizados desde la nube'); }
       else if (r === 'conflicto') toast('Hay un conflicto entre este dispositivo y la nube: revísalo en Perfil → Tus datos.', { ms: 9000 });
     });
   }
@@ -933,7 +934,7 @@ function pantallaReaceptar() {
     </div>
     <p class="tenue">Si no la aceptas, no podrás seguir usando la app, pero sí salir con tus datos:</p>
     <div class="botones">
-      <button class="btn sec" data-a="exportar">⬇️ Descargar mi copia</button>
+      <button class="btn sec" data-a="exportar">${ico('descargar')} Descargar mi copia</button>
       ${modoNube() ? '<button class="btn sec" data-a="cerrarSesion">Cerrar sesión</button>' : ''}
       <button class="btn rojo" data-a="borrarCuenta">Borrar mi cuenta y mis datos</button>
     </div>
@@ -1110,38 +1111,38 @@ function pagina({ titulo, padre = null, sub = '', extra = '', cuerpo }) {
     ${cuerpo}`;
 }
 const celda = (href, icono, titulo, sub = '', color = 'azul', valor = '') =>
-  `<a class="celda" href="#${href}"><span class="ic ${color}">${icono}</span>
+  `<a class="celda" href="#${href}"><span class="ic ${color}">${icoDe(icono)}</span>
     <span class="celda-t"><b>${titulo}</b>${sub ? `<small>${sub}</small>` : ''}</span>
     ${valor !== '' ? `<span class="celda-v">${valor}</span>` : ''}<span class="chev">›</span></a>`;
 const grupo = (titulo, html, clase = '') => `<section class="grupo ${clase}">${titulo ? `<h3>${titulo}</h3>` : ''}<div class="celdas">${html}</div></section>`;
-const tile = (icono, valor, texto, color = 'azul') => `<div class="tile"><span class="ic ${color}">${icono}</span><b>${valor}</b><small>${texto}</small></div>`;
+const tile = (icono, valor, texto, color = 'azul') => `<div class="tile"><span class="ic ${color}">${icoDe(icono)}</span><b>${valor}</b><small>${texto}</small></div>`;
 const fmtNum = n => Math.round(n).toLocaleString('es-ES');
 const ICONO_PATRON = {
-  sentadilla: '🦵', bisagra: '🍑', zancada: '🚶', empuje_h: '🫸', empuje_v: '⬆️', tiron_h: '🚣', tiron_v: '🧗',
-  cuadriceps_aisl: '🦵', femoral: '🦵', gemelo: '🦶', pecho_aisl: '💪', hombro_lat: '🤷', hombro_post: '🎯',
-  biceps: '💪', triceps: '💪', core: '🧱', metabolico: '🔥', antebrazo: '✊', gluteos_aisl: '🍑',
+  sentadilla: 'pierna', bisagra: 'gluteo', zancada: 'caminar', empuje_h: 'musculo', empuje_v: 'subir', tiron_h: 'pesas', tiron_v: 'escalar',
+  cuadriceps_aisl: 'pierna', femoral: 'pierna', gemelo: 'pasos', pecho_aisl: 'musculo', hombro_lat: 'musculo', hombro_post: 'objetivo',
+  biceps: 'musculo', triceps: 'musculo', core: 'objetivo', metabolico: 'fuego', antebrazo: 'musculo', gluteos_aisl: 'gluteo',
 };
 // Miniatura real del ejercicio (2.45): siempre anatómica, el fotograma
 // final de su propio GIF o su imagen anatómica propia; nunca fondo azul.
-// El emoji queda solo para ejercicios propios sin medio.
+// El icono lineal del patrón queda solo para ejercicios propios sin medio.
 const iconoReal = e => {
-  const emoji = ICONO_PATRON[e?.patron] || '🏋️';
+  const emoji = ICONO_PATRON[e?.patron] || 'pesas';
   const gif = urlGif(e?.id);
   const src = medioLocal(e?.id, 'fin') || gif;
-  // Sin medio real correcto (ejercicio propio sin foto), emoji del patrón:
+  // Sin medio real correcto (ejercicio propio sin foto), icono del patrón:
   // nunca un dibujo esquemático ni la imagen de otro ejercicio.
-  if (!src) return `<span class="ic azul">${emoji}</span>`;
+  if (!src) return `<span class="ic azul">${icoDe(emoji)}</span>`;
   const fallback = gif && src !== gif ? esc(gif) : '';
   return `<span class="ic-foto" data-icono="${emoji}" data-fallback="${fallback}"><img class="ic-foto-img" src="${esc(src)}" alt="" loading="lazy" decoding="async"></span>`;
 };
 
-// Celda de lista con miniatura real en vez de emoji.
+// Celda de lista con miniatura real en vez de icono.
 const celdaReal = (href, e, titulo, sub = '', valor = '') =>
   `<a class="celda" href="#${href}">${iconoReal(e)}
     <span class="celda-t"><b>${titulo}</b>${sub ? `<small>${sub}</small>` : ''}</span>
     ${valor !== '' ? `<span class="celda-v">${valor}</span>` : ''}<span class="chev">›</span></a>`;
 
-const vacioMsg = (icono, titulo, texto, boton = '') => `<div class="vacio"><div class="vacio-ic" aria-hidden="true">${icono}</div><h2>${titulo}</h2><p class="tenue">${texto}</p>${boton}</div>`;
+const vacioMsg = (icono, titulo, texto, boton = '') => `<div class="vacio"><div class="vacio-ic" aria-hidden="true">${icoDe(icono)}</div><h2>${titulo}</h2><p class="tenue">${texto}</p>${boton}</div>`;
 const subnav = (items, actual) => `<nav class="subnav">${items.map(([h, t]) => `<a href="#${h}" class="${h === actual ? 'on' : ''}">${t}</a>`).join('')}</nav>`;
 // Rediseño fase 2: Entrena es una sola sección con tres segmentos. Las
 // rutas hash no cambian: Hoy es `programa`, Semana es `programa/sesiones`
@@ -1192,7 +1193,7 @@ function nutreMas() {
   modal(`<h2 class="registro-tit">Nutre · Más</h2>
     <div class="celdas registro-rapido">${opciones.map(([v, icono, titulo, sub]) => `
       <button class="celda" data-a="ir" data-v="${v}">
-        <span class="ic azul">${icono}</span>
+        <span class="ic azul">${icoDe(icono)}</span>
         <span class="celda-t"><b>${titulo}</b><small>${sub}</small></span>
         <span class="chev" aria-hidden="true">›</span>
       </button>`).join('')}
@@ -1305,7 +1306,7 @@ function microsDia(fecha = diaNutri()) {
 function tarjetaMicros(micros) {
   const datos = MICROS_REF.filter(m => m.k in (micros || {}));
   return `<div class="tarjeta tarjeta-micros">
-    <h2>🧪 Vitaminas y minerales declarados</h2>
+    <h2>${ico('probeta')} Vitaminas y minerales declarados</h2>
     ${datos.length
       ? datos.map(m => `<div class="micro-fila">
           <div class="fila"><span>${m.nombre}</span><b>${fmtDec(micros[m.k])} ${m.uni} <small>de ~${m.ref} ${m.uni}</small></b></div>
@@ -1784,14 +1785,14 @@ function resumenCitaHTML(cita) {
   return `<div class="badges">
         <span class="badge">Semana ${f.semana} · ${f.nombre}</span>
         ${f.descarga ? '<span class="badge aviso-b">Descarga</span>' : ''}
-        <span class="badge">⏱ ~${duracionEstimada(ejs)} min</span>
+        <span class="badge">${ico('reloj')} ~${duracionEstimada(ejs)} min</span>
         <span class="badge">${ejs.length} ejercicios</span>
       </div>
       <p class="musculos">${musculosDe(ejs).map(m => MUSCULOS[m]).join(' · ')}</p>`;
 }
 function botonesCitaHTML(cita, etiquetaEmpezar) {
   return `<div class="botones">
-        <button class="btn" data-a="empezar" data-cita="${cita.id}">▶ ${etiquetaEmpezar}</button>
+        <button class="btn" data-a="empezar" data-cita="${cita.id}">${ico('play')} ${etiquetaEmpezar}</button>
         <button class="btn sec" data-a="acortar" data-cita="${cita.id}">Acortar</button>
         <a class="btn sec" href="#programa/sesion/${cita.sesion}">Ver</a>
       </div>`;
@@ -1854,7 +1855,7 @@ const filaVerbo = (href, icono, verbo, texto, progreso = null) => `
     ${progreso
       ? `<span class="verbo-rosco">${roscoProgreso({ valor: progreso.valor, meta: progreso.meta,
           tam: 52, grosor: 6, centro: progreso.centro, aria: progreso.aria })}</span>`
-      : `<span class="verbo-ic" aria-hidden="true">${icono}</span>`}
+      : `<span class="verbo-ic" aria-hidden="true">${icoDe(icono)}</span>`}
     <span class="verbo-t"><b>${verbo}</b><small>${texto}</small></span>
     <span class="chev" aria-hidden="true">›</span>
   </a>`;
@@ -2068,7 +2069,7 @@ function vistaCalendario() {
         </div>
         <div class="acciones">
           ${c && est !== 'hecha' ? `
-            <button class="icono" title="Empezar" data-a="empezar" data-cita="${c.id}">▶</button>
+            <button class="icono" title="Empezar" data-a="empezar" data-cita="${c.id}">${ico('play')}</button>
             <button class="icono" title="Mover a otro día" data-a="mover" data-cita="${c.id}">⇆</button>` : ''}
           ${!c && fecha >= hoy() ? `<button class="icono" title="Entrenar este día" data-a="anadirDia" data-f="${fecha}">＋</button>` : ''}
         </div>
@@ -2101,7 +2102,7 @@ function listaEjercicios(ejs, { editable = false, i = null } = {}) {
         ${e.metodo === 'tabata' ? '' : editable ? restControl(e, i, j) : `<span class="tenue"> · descanso ${e.descanso} s</span>`}
       </div>
       ${editable ? `<div class="acciones">
-        <button class="icono" title="Método de intensificación" data-a="metodo" data-i="${i}" data-j="${j}">⚡</button>
+        <button class="icono" title="Método de intensificación" data-a="metodo" data-i="${i}" data-j="${j}">${ico('rayo')}</button>
         <button class="icono" title="Cambiar ejercicio" data-a="cambiar" data-i="${i}" data-j="${j}">⇄</button>
       </div>` : ''}
       ${abierto ? playerVideo(ej) : ''}
@@ -2112,7 +2113,7 @@ function listaEjercicios(ejs, { editable = false, i = null } = {}) {
 function tarjetaResumenSesion(s, href, extra = '') {
   return `<a class="tarjeta enlace-tarjeta ses-card" href="#${href}">
     <div class="fila"><h2>${esc(s.nombre)}</h2><span class="chev">›</span></div>
-    <div class="badges"><span class="badge">⏱ ~${duracionEstimada(s.ejercicios)} min</span><span class="badge">${s.ejercicios.length} ejercicios</span>${extra}</div>
+    <div class="badges"><span class="badge">${ico('reloj')} ~${duracionEstimada(s.ejercicios)} min</span><span class="badge">${s.ejercicios.length} ejercicios</span>${extra}</div>
     <p class="musculos">${musculosDe(s.ejercicios).map(m => MUSCULOS[m]).join(' · ')}</p>
   </a>`;
 }
@@ -2181,14 +2182,14 @@ function programaSesion(i) {
     cuerpo: `
       ${segmentosEntrena('semana')}
       <div class="hero compacto">
-        <div class="badges"><span class="badge">Semana ${sem} · ${fase(sem).nombre}</span><span class="badge">⏱ ~${duracionEstimada(ejs)} min</span><span class="badge">${ejs.length} ejercicios</span></div>
+        <div class="badges"><span class="badge">Semana ${sem} · ${fase(sem).nombre}</span><span class="badge">${ico('reloj')} ~${duracionEstimada(ejs)} min</span><span class="badge">${ejs.length} ejercicios</span></div>
         <div class="hero-cuerpo">${cuerpoSVG(Object.fromEntries(musc.map(m => [m, '#fff'])), { mini: true })}</div>
         <div class="botones">
-          <button class="btn" data-a="adelantar" data-i="${i}" ${estado.enCurso ? 'disabled' : ''}>▶ Hacer ahora</button>
+          <button class="btn" data-a="adelantar" data-i="${i}" ${estado.enCurso ? 'disabled' : ''}>${ico('play')} Hacer ahora</button>
           <button class="btn sec" data-a="pdfPlan" data-i="${i}">PDF</button>
         </div>
       </div>
-      <div class="fila"><h2>Ejercicios</h2><span class="tenue">⚡ método · ⇄ cambiar</span></div>
+      <div class="fila"><h2>Ejercicios</h2><span class="tenue">${ico('rayo')} método · ⇄ cambiar</span></div>
       <div class="tarjeta">${listaEjercicios(ejs, { editable: true, i })}</div>
       ${tarjetaCiencia(`programa/sesion/${i}`)}
     `,
@@ -2220,10 +2221,10 @@ function programaMia(i) {
     cuerpo: `
       ${segmentosEntrena('semana')}
       <div class="hero compacto">
-        <div class="badges"><span class="badge">Sesión propia</span><span class="badge">⏱ ~${duracionEstimada(s.ejercicios)} min</span><span class="badge">${s.ejercicios.length} ejercicios</span></div>
+        <div class="badges"><span class="badge">Sesión propia</span><span class="badge">${ico('reloj')} ~${duracionEstimada(s.ejercicios)} min</span><span class="badge">${s.ejercicios.length} ejercicios</span></div>
         <div class="hero-cuerpo">${cuerpoSVG(Object.fromEntries(musculosDe(s.ejercicios).map(m => [m, '#fff'])), { mini: true })}</div>
         <div class="botones">
-          <button class="btn" data-a="empezarMia" data-i="${i}" ${estado.enCurso ? 'disabled' : ''}>▶ Empezar</button>
+          <button class="btn" data-a="empezarMia" data-i="${i}" ${estado.enCurso ? 'disabled' : ''}>${ico('play')} Empezar</button>
           <button class="btn sec" data-a="pdfMia" data-i="${i}">PDF</button>
         </div>
       </div>
@@ -2381,7 +2382,7 @@ const soloTexto = html => String(html || '').replace(/<[^>]+>/g, ' ').replace(/\
 function tarjetaSugerencia(sug, { i = null } = {}) {
   const conAccion = sug.accion && sug.accion.tipo && sug.accion.tipo !== 'nada';
   return `<div class="coach-sug" data-sug="${esc(sug.id)}">
-    <span class="cs-ic">${sug.icono}</span>
+    <span class="cs-ic">${icoDe(sug.icono)}</span>
     <div class="cs-t">
       <b>${esc(sug.titulo)}</b>
       <p>${esc(sug.texto)}</p>
@@ -2602,7 +2603,7 @@ function enlacesCoachValidos(enlaces) {
 function burbujaChat(m) {
   if (m.rol === 'usuario') return `<div class="chat-b usuario"><p>${esc(m.texto)}</p></div>`;
   let cuerpo;
-  if (m.error) cuerpo = `<p class="chat-error">⚠️ ${esc(m.texto)}</p>`;
+  if (m.error) cuerpo = `<p class="chat-error">${ico('aviso')} ${esc(m.texto)}</p>`;
   else if (m.html) cuerpo = m.html;
   else cuerpo = markdownSeguro(m.texto);
   const enlaces = enlacesCoachValidos(m.enlaces);
@@ -2731,12 +2732,12 @@ function periodoCoachHTML(integral) {
 function faltantesCoachHTML(integral) {
   const falt = Array.isArray(integral?.faltantes) ? integral.faltantes : [];
   if (!falt.length) return '';
-  return `<p class="coach-faltantes">⚠ <b>Datos que faltan:</b> ${esc(falt.join('; '))}. Sin ellos no saco conclusiones.</p>`;
+  return `<p class="coach-faltantes">${ico('aviso')} <b>Datos que faltan:</b> ${esc(falt.join('; '))}. Sin ellos no saco conclusiones.</p>`;
 }
 
 function avisoCoachOffline(motor) {
   if (motor.tipo === 'local' || navigator.onLine !== false) return '';
-  return `<p class="aviso-coach-offline" role="status">⚠ Sin conexión: la IA no puede generar una respuesta nueva. Puedes consultar el historial y seguir escribiendo; tu texto se conserva al recuperar la red.</p>`;
+  return `<p class="aviso-coach-offline" role="status">${ico('aviso')} Sin conexión: la IA no puede generar una respuesta nueva. Puedes consultar el historial y seguir escribiendo; tu texto se conserva al recuperar la red.</p>`;
 }
 
 function coach() {
@@ -2751,13 +2752,13 @@ function coach() {
   const cta = motor.tipo !== 'local' ? ''
     : !haySesionNube()
       ? `<a class="tarjeta enlace-tarjeta coach-cta" href="#login">
-        <span class="celda-t"><b>Entra en tu cuenta para usar la IA incluida ✨</b><small>Sin claves ni configuración: responde desde el servidor de DanTal.</small></span><span class="chev">›</span></a>`
+        <span class="celda-t"><b>Entra en tu cuenta para usar la IA incluida ${ico('brillo')}</b><small>Sin claves ni configuración: responde desde el servidor de DanTal.</small></span><span class="chev">›</span></a>`
       : `<a class="tarjeta enlace-tarjeta coach-cta" href="#ajustes/coach">
         <span class="celda-t"><b>¿Quieres conversar con un IA externa?</b><small>Conecta tu clave de OpenAI, Gemini o Claude. Es opcional.</small></span><span class="chev">›</span></a>`;
   return pagina({
     titulo: 'Tu coach',
     sub,
-    extra: `<button class="icono" data-a="ir" data-v="ajustes/coach" title="Configuración de tu coach con IA" aria-label="Configuración de tu coach con IA">⚙️</button>`,
+    extra: `<button class="icono" data-a="ir" data-v="ajustes/coach" title="Configuración de tu coach con IA" aria-label="Configuración de tu coach con IA">${ico('ajustes')}</button>`,
     cuerpo: `
       ${ui.coachOrigen ? `<a class="coach-volver" href="#${esc(ui.coachOrigen)}"><span aria-hidden="true">‹</span> Volver a donde estabas</a>` : ''}
       ${avisoCoachOffline(motor)}
@@ -2773,7 +2774,7 @@ function coach() {
       </form>
       ${chips.length ? `<div class="chips coach-chips">${chips.map(q => `<button class="chip" data-a="coachPreg" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
       ${semana.length ? `<h2 class="coach-h">Sugerencias para tu semana</h2>${semana.map(x => tarjetaSugerencia(x)).join('')}` : ''}
-      ${ui.coachChat.length ? '<button class="enlace centro bloque" data-a="coachLimpiar">🗑 Empezar una conversación nueva</button>' : ''}
+      ${ui.coachChat.length ? '<button class="enlace centro bloque" data-a="coachLimpiar">' + ico('papelera') + ' Empezar una conversación nueva</button>' : ''}
       ${cta}
       <p class="tenue">DanTal no es un servicio médico. Ante cualquier duda de salud, consulta con un profesional.</p>
     `,
@@ -2794,7 +2795,7 @@ function ajCoach() {
         <span class="chev" aria-hidden="true">›</span>
       </a>
       <div class="tarjeta">
-        <h2>🧠 Cómo funciona</h2>
+        <h2>${ico('cerebro')} Cómo funciona</h2>
         <p>Tu coach de DanTal <b>ya funciona sin configurar nada</b>: te explica el cuánto y el porqué y adapta tus cargas con reglas basadas en tus datos.</p>
         <p>Para <b>conversar en lenguaje natural</b>, tu coach prueba estas vías en este orden:</p>
         <ol class="ciencia-puntos">
@@ -2805,11 +2806,11 @@ function ajCoach() {
         <p class="tenue">Si no hay cuenta o el servidor falla, el chat lo dice y responde con la respuesta sin conexión. En cualquier caso, nada cambia en tu programa sin tu permiso.</p>
       </div>
       <form id="formCoachIA" class="tarjeta">
-        <h2>🔑 Tu clave de acceso de tu proveedor de IA (API)</h2>
+        <h2>${ico('llave')} Tu clave de acceso de tu proveedor de IA (API)</h2>
         <label class="campo">Proveedor
           <select name="proveedor">
             <option value="">— Sin clave (usa la IA de DanTal o la respuesta sin conexión) —</option>
-            ${Object.entries(PROVEEDORES).map(([k, p]) => `<option value="${k}" ${cfg.proveedor === k ? 'selected' : ''}>${p.icono} ${esc(p.nombre)}</option>`).join('')}
+            ${Object.entries(PROVEEDORES).map(([k, p]) => `<option value="${k}" ${cfg.proveedor === k ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('')}
           </select>
         </label>
         <label class="campo">Clave de acceso (API)
@@ -2828,7 +2829,7 @@ function ajCoach() {
           ${cfg.proveedor && cfg.clave ? '<button class="btn sec" type="button" data-a="coachIAProbar">Probar conexión</button>' : ''}
           ${cfg.proveedor ? '<button class="btn peligro" type="button" data-a="coachIABorrar">Quitar la clave</button>' : ''}
         </div>
-        ${ok ? `<p class="aviso-ia ${ok.ok ? 'ok' : 'mal'}">${ok.ok ? '✅ Funciona: el modelo ha respondido.' : `⚠️ ${esc(ok.error)}`}</p>` : ''}
+        ${ok ? `<p class="aviso-ia ${ok.ok ? 'ok' : 'mal'}">${ok.ok ? `${ico('hecho')} Funciona: el modelo ha respondido.` : `${ico('aviso')} ${esc(ok.error)}`}</p>` : ''}
       </form>
       <p class="tenue">Tu clave se guarda <b>solo en este navegador</b>. No forma parte de tus datos, no se exporta y no se comparte. Si la usas, tus preguntas van directamente al proveedor que elijas y puede tener coste. Sin clave, la IA de DanTal usa una clave única guardada como secreto en el servidor: nunca aparece en la app ni en tu dispositivo.</p>
       <p class="tenue">Estado actual: <b>${motor.tipo === 'clave' ? `IA conectada (${esc(motor.nombre)})` : motor.tipo === 'servidor' ? 'IA de DanTal · servidor' : 'respuesta sin conexión'}</b>.</p>
@@ -2854,17 +2855,17 @@ function programaCarta() {
         <label class="campo">Nombre<input type="search" name="nombre" value="${esc(prev?.nombre || 'Mi sesión')}" maxlength="40"></label>
         <fieldset><legend>¿Qué quieres trabajar?</legend><div class="chips">${Object.entries(MUSCULOS).map(([k, v]) => `<label class="chip"><input type="checkbox" name="musculos" value="${k}" ${prev?.musculos?.includes(k) ? 'checked' : ''}>${v}</label>`).join('')}</div></fieldset>
         <fieldset><legend>¿Dónde?</legend><div class="chips">
-          <label class="chip"><input type="radio" name="lugar" value="gimnasio" ${p.lugar === 'gimnasio' ? 'checked' : ''}>🏢 Gimnasio</label>
-          <label class="chip"><input type="radio" name="lugar" value="casa" ${p.lugar === 'casa' ? 'checked' : ''}>🏠 Casa (mi material)</label>
-          <label class="chip"><input type="radio" name="lugar" value="corporal">🤸 Sin material</label>
+          <label class="chip"><input type="radio" name="lugar" value="gimnasio" ${p.lugar === 'gimnasio' ? 'checked' : ''}>${ico('edificio')} Gimnasio</label>
+          <label class="chip"><input type="radio" name="lugar" value="casa" ${p.lugar === 'casa' ? 'checked' : ''}>${ico('casa')} Casa (mi material)</label>
+          <label class="chip"><input type="radio" name="lugar" value="corporal">${ico('musculo')} Sin material</label>
         </div></fieldset>
         <fieldset><legend>¿Cuánto tiempo tienes?</legend><div class="chips">${[20, 30, 45, 60, 75].map(d => `<label class="chip"><input type="radio" name="duracion" value="${d}" ${d === 45 ? 'checked' : ''}>${d} min</label>`).join('')}</div></fieldset>
-        <button class="btn" type="submit">✨ Generar sesión</button>
+        <button class="btn" type="submit">${ico('brillo')} Generar sesión</button>
       </form>
       ${prev ? `<section id="cartaPrev">
-        <div class="fila"><h2>${esc(prev.nombre)}</h2><span class="badge">⏱ ~${duracionEstimada(prev.ejercicios)} min</span></div>
+        <div class="fila"><h2>${esc(prev.nombre)}</h2><span class="badge">${ico('reloj')} ~${duracionEstimada(prev.ejercicios)} min</span></div>
         <div class="tarjeta">${listaEjercicios(prev.ejercicios)}</div>
-        <div class="botones"><button class="btn" data-a="empezarCarta">▶ Empezar ahora</button><button class="btn sec" data-a="guardarCarta">⭐ Guardar</button></div>
+        <div class="botones"><button class="btn" data-a="empezarCarta">${ico('play')} Empezar ahora</button><button class="btn sec" data-a="guardarCarta">${ico('estrella')} Guardar</button></div>
       </section>` : ''}
     `,
   });
@@ -2896,7 +2897,7 @@ function sesion() {
     <header class="cab-sesion">
       <button class="icono" data-a="salirSesion" title="Salir (la sesión queda guardada)">‹ Salir</button>
       <div class="centro"><b>${esc(s.nombre)}</b><br><span id="crono" class="crono"></span></div>
-      <button class="icono" data-a="pausa" title="${s.pausado ? 'Reanudar' : 'Pausar'}">${s.pausado ? '▶' : '❚❚'}</button>
+      <button class="icono" data-a="pausa" title="${s.pausado ? 'Reanudar' : 'Pausar'}">${ico(s.pausado ? 'play' : 'pausa')}</button>
     </header>
     <div class="progreso-ses"><i style="width:${total ? hechas / total * 100 : 0}%"></i></div>
     <p class="tenue centro">${hechas} de ${total} series${s.fase ? ` · Semana ${s.fase.semana} · ${s.fase.nombre}${s.fase.descarga ? ' (descarga)' : ''}` : ''}</p>
@@ -2919,7 +2920,7 @@ function sesion() {
             ${tecnicaLinea(ej) ? `<br><span class="tenue tecnica-linea">${esc(tecnicaLinea(ej))}</span>` : ''}
             ${hechasEj ? '<br><span class="tenue motivo-cambio">⇄ No se puede cambiar: ya hay series hechas</span>' : ''}</div>
           <div class="acciones">
-            ${pos && pos.i !== i && e.series.some(r => !r.hecho) ? `<button class="icono" title="Hacer este ejercicio ahora" aria-label="Hacer este ejercicio ahora" data-a="irEj" data-i="${i}">▶</button>` : ''}
+            ${pos && pos.i !== i && e.series.some(r => !r.hecho) ? `<button class="icono" title="Hacer este ejercicio ahora" aria-label="Hacer este ejercicio ahora" data-a="irEj" data-i="${i}">${ico('play')}</button>` : ''}
             ${hechasEj
               ? `<button class="icono" disabled title="No se puede cambiar: ya hay series hechas" aria-label="Cambiar ejercicio no disponible: ya hay series hechas">⇄</button>`
               : `<button class="icono" title="Cambiar ejercicio" aria-label="Cambiar ejercicio" data-a="cambiarSes" data-i="${i}">⇄</button>`}
@@ -3005,7 +3006,7 @@ function tablaSeries(e, i) {
         <td><button class="check" data-a="hecho" data-i="${i}" data-k="${k}" aria-pressed="${r.hecho ? 'true' : 'false'}" aria-label="Serie ${k + 1} ${r.hecho ? 'hecha' : 'sin hacer'}">${r.hecho ? '✓' : ''}</button></td>
       </tr>`).join('')}</tbody>
   </table>
-  ${sug ? `<p class="tenue sugerencia-serie">🤖 ${esc(sug.texto)}${sug.kg ? ` · objetivo ${sug.kg} kg` : ''}</p>` : (!ult && !tiempo ? '<p class="tenue sugerencia-serie">Sin historial de este ejercicio: elige una carga que te deje 2 repeticiones en reserva.</p>' : '')}
+  ${sug ? `<p class="tenue sugerencia-serie">${ico('robot')} ${esc(sug.texto)}${sug.kg ? ` · objetivo ${sug.kg} kg` : ''}</p>` : (!ult && !tiempo ? '<p class="tenue sugerencia-serie">Sin historial de este ejercicio: elige una carga que te deje 2 repeticiones en reserva.</p>' : '')}
   <div class="fila series-acciones"><button class="enlace" data-a="serie" data-i="${i}" data-d="1">+ Serie</button>
   ${tiempo ? '' : `<button class="enlace" data-a="calentamiento" data-i="${i}">+ Calentamiento</button>`}
   ${e.series.length > 1 ? `<button class="enlace" data-a="serie" data-i="${i}" data-d="-1">− Serie</button>` : ''}</div>
@@ -3024,7 +3025,7 @@ function guiado({ i, k }) {
       <p class="eyebrow">Tabata (intervalos cortos) · ${esc(ej.nombre)}</p>
       <h2>8 rondas · 20 s trabajo / 10 s descanso</h2>
       <p class="tenue">${esc(ej.desc)}</p>
-      <button class="btn grande" data-a="tabata" data-i="${i}" data-k="${k}">▶ Empezar los intervalos</button>
+      <button class="btn grande" data-a="tabata" data-i="${i}" data-k="${k}">${ico('play')} Empezar los intervalos</button>
     </div>`;
   }
   // Los campos vienen ya rellenos con lo sugerido: si lo haces tal cual, basta con pulsar «Serie hecha».
@@ -3040,12 +3041,12 @@ function guiado({ i, k }) {
     </div>
     <h2>${esc(ej.nombre)}</h2>
     <p class="tenue">Objetivo: <b>${tiempo ? `${r.objetivo} s` : r.objetivo === 'fallo' ? 'al fallo (hasta no poder hacer otra)' : `${r.objetivo} repeticiones`}</b>${!tiempo && !ej.equipo.length ? ' · peso corporal' : ''}${ult ? ` · la última vez: <b>${ult.kg ? `${ult.kg} kg × ${ult.reps}` : `${ult.reps}`}</b>` : ''}</p>
-    ${sug && k === 0 ? `<p class="sugerencia">🤖 ${esc(sug.texto)}</p>` : ''}
+    ${sug && k === 0 ? `<p class="sugerencia">${ico('robot')} ${esc(sug.texto)}</p>` : ''}
     <div class="entradas">
       ${tiempo || !ej.equipo.length ? '' : stepper('kg', kgVal, paso, i, k, 'decimal')}
       ${stepper(tiempo ? 'segundos' : 'repeticiones', repsVal, tiempo ? 5 : 1, i, k, 'numeric', 'reps')}
     </div>
-    ${tiempo ? `<button class="btn sec" data-a="cronoSerie" data-s="${r.objetivo}">⏱ Cronometrar ${r.objetivo} s</button>` : ''}
+    ${tiempo ? `<button class="btn sec" data-a="cronoSerie" data-s="${r.objetivo}">${ico('reloj')} Cronometrar ${r.objetivo} s</button>` : ''}
     <button class="btn grande" data-a="hecho" data-i="${i}" data-k="${k}">✓ Serie hecha</button>
     ${sig ? `<p class="tenue centro siguiente">Después: ${esc(sig)}</p>` : ''}
     ${estado.enCurso.ejercicios.length - i > 1 ? `<button class="enlace centro bloque" data-a="saltarEj" data-i="${i}">Hacer este ejercicio más tarde</button>` : ''}
@@ -3058,7 +3059,7 @@ function stepper(etiqueta, valor, paso, i, k, modo, campo = 'kg') {
     <div>
       <button type="button" data-a="paso" data-i="${i}" data-k="${k}" data-c="${campo}" data-d="${-paso}" aria-label="Restar ${paso} ${etiqueta}">−</button>
       <input type="number" inputmode="${modo}" step="${campo === 'kg' ? 0.5 : 1}" min="0" value="${valor}" placeholder="0" data-a="dato" data-i="${i}" data-k="${k}" data-c="${campo}" aria-label="${etiqueta}" enterkeyhint="done">
-      <button type="button" data-a="paso" data-i="${i}" data-k="${k}" data-c="${campo}" data-d="${paso}" aria-label="Sumar ${paso} ${etiqueta}">+</button>
+      <button type="button" data-a="paso" data-i="${i}" data-k="${k}" data-c="${campo}" data-d="${paso}" aria-label="Sumar ${paso} ${etiqueta} + ">+</button>
     </div>
   </div>`;
 }
@@ -3113,7 +3114,7 @@ function seguimiento() {
   const lectura = inf.recomendaciones[0]?.texto || inf.avances[0]?.texto || '';
   const tarjeta = (href, icono, etiqueta, c, extra = '') => `
     <a class="conclusion${c.vacia ? ' vacia' : ''}" href="#${href}">
-      <span class="conclusion-ic" aria-hidden="true">${icono}</span>
+      <span class="conclusion-ic" aria-hidden="true">${icoDe(icono)}</span>
       <span class="conclusion-t"><small>${etiqueta}</small><b>${esc(c.valor)}</b><span>${esc(c.detalle)}</span>${extra}</span>
       <span class="chev" aria-hidden="true">›</span>
     </a>`;
@@ -3165,25 +3166,25 @@ function segRendimiento() {
     titulo: 'Rendimiento', padre: 'seguimiento', sub: 'Evoluciona · Fuerza',
     cuerpo: `${cabeceraEvoluciona('fuerza', 'seguimiento/rendimiento')}
       <div class="tiles cuatro">
-        ${tile('📦', media == null ? '—' : fmtNum(media), 'kg/semana (media)', 'verde')}
-        ${tile('🏋️', sesiones8, 'sesiones · 8 semanas', 'azul')}
-        ${tile('💤', recActual == null ? '—' : `${recActual}%`, 'recuperación media', 'violeta')}
-        ${tile('🔥', racha(hist), 'semanas seguidas', 'naranja')}
+        ${tile('caja', media == null ? '—' : fmtNum(media), 'kg/semana (media)', 'verde')}
+        ${tile('pesas', sesiones8, 'sesiones · 8 semanas', 'azul')}
+        ${tile('descanso', recActual == null ? '—' : `${recActual}%`, 'recuperación media', 'violeta')}
+        ${tile('fuego', racha(hist), 'semanas seguidas', 'naranja')}
       </div>
       <div class="tarjeta">
-        <div class="fila"><h2>📦 Volumen semanal</h2>${activas.length ? `<span class="chip-mini alt">${activas.length} semanas activas</span>` : ''}</div>
+        <div class="fila"><h2>${ico('caja')} Volumen semanal</h2>${activas.length ? `<span class="chip-mini alt">${activas.length} semanas activas</span>` : ''}</div>
         ${barrasVolumen(semanas, { media: true })}
         <p class="tenue">Suma de kg × repeticiones de cada sesión. Las barras punteadas son semanas sin sesiones registradas, no un cero medido.</p>
       </div>
       <div class="tarjeta">
-        <div class="fila"><h2>💤 Recuperación estimada</h2><span class="chip-mini">14 días</span></div>
+        <div class="fila"><h2>${ico('descanso')} Recuperación estimada</h2><span class="chip-mini">14 días</span></div>
         ${lineaRecuperacion(dias)}
         <p class="tenue">Media de los músculos calculada con las series y las horas desde cada sesión. 100 % significa que no queda fatiga estimada en las últimas 96 h; no es una medida médica.</p>
       </div>
       ${ids.length ? `<div class="tarjeta">
-        <div class="fila"><h2>💪 Evolución de fuerza</h2>${selector}</div>
+        <div class="fila"><h2>${ico('musculo')} Evolución de fuerza</h2>${selector}</div>
         <div id="graficaFuerza"></div>
-      </div>` : `<div class="tarjeta">${vacioMsg('📈', 'Sin datos de fuerza', 'Completa una sesión para ver cómo sube tu mejor serie.', '<a class="btn" href="#hoy">Ir a Hoy</a>')}</div>`}
+      </div>` : `<div class="tarjeta">${vacioMsg('sube', 'Sin datos de fuerza', 'Completa una sesión para ver cómo sube tu mejor serie.', '<a class="btn" href="#hoy">Ir a Hoy</a>')}</div>`}
       <p class="tenue centro">Los gráficos usan solo lo que has registrado. Si borras una sesión, sus barras y puntos desaparecen.</p>
     `,
   });
@@ -3204,11 +3205,11 @@ function segActividad() {
         ${calendarioMes()}
       </div>
       <div class="tiles">
-        ${tile('🏋️', delMes.length, 'sesiones este mes', 'azul')}
-        ${tile('⏱', delMes.length ? fmtNum(delMes.reduce((t, { h }) => t + h.duracion, 0) / 60) : '—', 'minutos', 'violeta')}
-        ${tile('📦', delMes.length ? fmtNum(delMes.reduce((t, { h }) => t + volumenSesion(h), 0)) : '—', 'kg movidos', 'verde')}
+        ${tile('pesas', delMes.length, 'sesiones este mes', 'azul')}
+        ${tile('reloj', delMes.length ? fmtNum(delMes.reduce((t, { h }) => t + h.duracion, 0) / 60) : '—', 'minutos', 'violeta')}
+        ${tile('caja', delMes.length ? fmtNum(delMes.reduce((t, { h }) => t + volumenSesion(h), 0)) : '—', 'kg movidos', 'verde')}
       </div>
-      ${delMes.length ? `<div class="celdas">${delMes.reverse().map(({ h, i }) => celda(`historial/${i}`, '🏋️', esc(h.nombre), `${fmtCorta(h.fecha)} · ${Math.round(h.duracion / 60)} min`, 'azul', `${fmtNum(volumenSesion(h))} kg`)).join('')}</div>`
+      ${delMes.length ? `<div class="celdas">${delMes.reverse().map(({ h, i }) => celda(`historial/${i}`, 'pesas', esc(h.nombre), `${fmtCorta(h.fecha)} · ${Math.round(h.duracion / 60)} min`, 'azul', `${fmtNum(volumenSesion(h))} kg`)).join('')}</div>`
         : '<p class="tenue centro">No hay sesiones este mes.</p>'}
     `,
   });
@@ -3331,7 +3332,7 @@ function notaPesoHTML(n, ult) {
 function formPesoRapidoHTML() {
   const ult = ultimoPeso();
   return `<form id="formPeso" class="tarjeta peso-rapido-card" novalidate>
-    <div class="fila"><h2>⚖️ Tu peso de hoy</h2>${ult ? `<span class="tenue">Último: ${fmtDec(ult.v)} kg · ${fmtCorta(ult.fecha)}</span>` : ''}</div>
+    <div class="fila"><h2>${ico('bascula')} Tu peso de hoy</h2>${ult ? `<span class="tenue">Último: ${fmtDec(ult.v)} kg · ${fmtCorta(ult.fecha)}</span>` : ''}</div>
     <div class="peso-rapido">
       <label class="campo">Peso (kg)<input type="number" name="peso" inputmode="decimal" step="0.1" min="20" max="400" placeholder="—" required></label>
       <button class="btn" type="submit">Guardar peso</button>
@@ -3366,10 +3367,10 @@ function segMedidas() {
       ${cabeceraEvoluciona('cuerpo', 'seguimiento/medidas')}
       ${formPesoRapidoHTML()}
       <div class="tiles cuatro">
-        ${tile('⚖️', ultPeso ? fmtDec(ultPeso.v) : '—', 'kg · peso actual', 'verde')}
-        ${tile('📉', ultGrasa ? `${fmtDec(ultGrasa.v)} %` : '—', 'grasa corporal', 'violeta')}
-        ${tile('📏', ultCintura ? `${fmtDec(ultCintura.v)} cm` : '—', 'cintura', 'azul')}
-        ${tile('🗓️', lista.length, lista.length === 1 ? 'registro' : 'registros', 'amarillo')}
+        ${tile('bascula', ultPeso ? fmtDec(ultPeso.v) : '—', 'kg · peso actual', 'verde')}
+        ${tile('baja', ultGrasa ? `${fmtDec(ultGrasa.v)} %` : '—', 'grasa corporal', 'violeta')}
+        ${tile('regla', ultCintura ? `${fmtDec(ultCintura.v)} cm` : '—', 'cintura', 'azul')}
+        ${tile('calendario', lista.length, lista.length === 1 ? 'registro' : 'registros', 'amarillo')}
       </div>
       ${cambioPeso != null || cambio30 != null ? `<p class="tenue centro">
         ${cambioPeso != null ? `Peso: <b>${fmtDeltaMedida(cambioPeso, 'peso')}</b> desde el primer registro` : ''}
@@ -3378,7 +3379,7 @@ function segMedidas() {
       </p>` : ''}
       <div class="tarjeta">
         <div class="fila chart-cab">
-          <h2>📈 Evolución</h2>
+          <h2>${ico('sube')} Evolución</h2>
           <div class="acciones">
             <select class="sel-mini" data-a="periodoMedida" aria-label="Periodo de la gráfica">
               <option value="todo" ${ui.periodoMedida === 'todo' ? 'selected' : ''}>Todo</option>
@@ -3393,7 +3394,7 @@ function segMedidas() {
         <div id="graficaMedidas"></div>
       </div>
       <details class="tarjeta plegable" ${edit ? 'open' : ''}>
-        <summary>${edit ? '✏️ Editar medición' : '➕ Medición completa (grasa, cintura, pecho…)'}</summary>
+        <summary>${edit ? `${ico('lapiz')} Editar medición` : `${ico('mas')} Medición completa (grasa, cintura, pecho…)`}</summary>
       <form id="formMedida" novalidate>
         ${edit ? '<div class="fila"><span></span><button type="button" class="enlace" data-a="cancelarMedida">Cancelar</button></div>' : ''}
         <p class="tenue">${edit ? `Editando el ${fmtCorta(edit.fecha)}.` : 'Rellena solo lo que hayas medido; los campos vacíos quedan como «sin dato», nunca como cero.'}</p>
@@ -3414,14 +3415,14 @@ function segMedidas() {
       </form>
       </details>
       ${lista.length ? `<details class="tarjeta plegable">
-        <summary>🗂️ Historial de medidas (${lista.length} ${lista.length === 1 ? 'registro' : 'registros'})</summary>
+        <summary>${ico('carpeta')} Historial de medidas (${lista.length} ${lista.length === 1 ? 'registro' : 'registros'})</summary>
         ${lista.map(m => `<div class="medida-item">
           <div class="fila"><b>${fmtCorta(m.fecha)}${m.hora ? ` · ${esc(m.hora)}` : ''}</b><div class="acciones">
             <button class="icono peq" data-a="editarMedida" data-f="${m.fecha}" title="Editar esta medición">✎</button>
-            <button class="icono peq" data-a="borrarMedida" data-f="${m.fecha}" title="Borrar esta medición">🗑️</button>
+            <button class="icono peq" data-a="borrarMedida" data-f="${m.fecha}" title="Borrar esta medición">${ico('papelera')}</button>
           </div></div>
           <div class="series-chips">${Object.entries(MEDIDAS_CAMPOS).filter(([k]) => m[k] != null && m[k] !== '').map(([k, c]) => `<span><small>${c.nombre}</small>${fmtDec(m[k])} ${c.unidad}${m.origen?.[k] === 'estimado' ? '<i class="medida-chip estimado">estimado</i>' : ''}</span>`).join('')}</div>
-          ${Array.isArray(m.anomalias) && m.anomalias.length ? `<p class="tenue nota-medida"><span class="medida-chip alerta">⚠ Revisar</span> ${esc(m.anomalias.map(k => MEDIDAS_CAMPOS[k]?.nombre || k).join(', '))}. Puedes editar este registro para corregirlo.</p>` : ''}
+          ${Array.isArray(m.anomalias) && m.anomalias.length ? `<p class="tenue nota-medida"><span class="medida-chip alerta">${ico('aviso')} Revisar</span> ${esc(m.anomalias.map(k => MEDIDAS_CAMPOS[k]?.nombre || k).join(', '))}. Puedes editar este registro para corregirlo.</p>` : ''}
           ${m.nota ? `<p class="tenue nota-medida">${esc(m.nota)}</p>` : ''}
         </div>`).join('')}
       </details>` : ''}
@@ -3461,14 +3462,14 @@ function segEvolucion() {
     cuerpo: `
       ${cabeceraEvoluciona('cuerpo', 'seguimiento/evolucion')}
       <div class="tiles cuatro">
-        ${tile('⚖️', resumen.ultimoPeso ? fmtDec(resumen.ultimoPeso.v) : '—', 'kg · último peso', 'verde')}
-        ${tile('📅', resumen.mediaSemanal ? fmtDec(resumen.mediaSemanal.v) : '—', 'kg · media semanal', 'azul')}
-        ${tile('📈', tendTexto, tend.disponible ? tend.direccion : 'sin tendencia', tend.direccion === 'subiendo' ? 'naranja' : 'violeta')}
-        ${tile('🔁', compPeso.deltaMedia != null ? fmtDeltaMedida(compPeso.deltaMedia, 'peso') : '—', 'vs semana anterior', 'amarillo')}
+        ${tile('bascula', resumen.ultimoPeso ? fmtDec(resumen.ultimoPeso.v) : '—', 'kg · último peso', 'verde')}
+        ${tile('calendario', resumen.mediaSemanal ? fmtDec(resumen.mediaSemanal.v) : '—', 'kg · media semanal', 'azul')}
+        ${tile('sube', tendTexto, tend.disponible ? tend.direccion : 'sin tendencia', tend.direccion === 'subiendo' ? 'naranja' : 'violeta')}
+        ${tile('repetir', compPeso.deltaMedia != null ? fmtDeltaMedida(compPeso.deltaMedia, 'peso') : '—', 'vs semana anterior', 'amarillo')}
       </div>
       <div class="tarjeta">
         <div class="fila chart-cab">
-          <h2>📈 ${meta.nombre}</h2>
+          <h2>${ico('sube')} ${meta.nombre}</h2>
           <div class="acciones">
             <select class="sel-mini" data-a="periodoMedida" aria-label="Periodo de la gráfica">
               <option value="todo" ${ui.periodoMedida === 'todo' ? 'selected' : ''}>Todo</option>
@@ -3483,7 +3484,7 @@ function segEvolucion() {
         <div id="graficaEvolucion"></div>
       </div>
       <div class="tarjeta">
-        <h2>🔁 Comparación de periodos</h2>
+        <h2>${ico('repetir')} Comparación de periodos</h2>
         <p class="tenue">Media de esta semana natural frente a la anterior. Solo se comparan datos registrados.</p>
         ${filasComp.length ? barrasComparacion(filasComp) + Object.entries(resumen.comparaciones)
           .filter(([k, c]) => MEDIDAS_CAMPOS[k] && c.deltaMedia != null)
@@ -3491,25 +3492,25 @@ function segEvolucion() {
           : `<p class="tenue">${compPeso.motivo || 'Necesitas al menos dos registros en cada periodo para comparar.'}</p>`}
       </div>
       <div class="tarjeta">
-        <h2>🗓️ Medias</h2>
+        <h2>${ico('calendario')} Medias</h2>
         <h3>Semanales</h3>${mediaHTML('semanal', semanales)}
         <h3>Mensuales</h3>${mediaHTML('mensual', mensuales)}
       </div>
       <div class="tarjeta">
-        <h2>📌 Últimas medidas</h2>
+        <h2>${ico('pin')} Últimas medidas</h2>
         ${Object.entries(resumen.ultimasMedidas).map(([k, u]) => `<div class="nutri-linea">
           <span>${MEDIDAS_CAMPOS[k]?.nombre || k} · ${fmtCorta(u.fecha)}${u.origen === 'estimado' ? ' · estimado' : ''}</span>
           <b>${fmtDec(u.v)} ${MEDIDAS_CAMPOS[k]?.unidad || ''}${u.cambio != null ? ` (${fmtDeltaMedida(u.cambio, k)})` : ''}</b>
         </div>`).join('') || '<p class="tenue">Aún no hay medidas registradas.</p>'}
       </div>
       <div class="tarjeta">
-        <h2>📋 ${meta.nombre} por fechas</h2>
+        <h2>${ico('lista')} ${meta.nombre} por fechas</h2>
         ${tablaPuntos
           ? `<table class="evo-tabla"><thead><tr><th>Fecha</th><th>Valor</th><th>Origen</th></tr></thead><tbody>${tablaPuntos}</tbody></table>`
           : '<p class="tenue">Aún no hay registros de este dato.</p>'}
       </div>
       <a class="tarjeta enlace-tarjeta" href="#seguimiento/medidas">
-        <div class="fila"><div><h2>➕ Registrar una medición</h2><p class="tenue">Añade o corrige un registro sin borrar el historial.</p></div><span class="chev">›</span></div>
+        <div class="fila"><div><h2>${ico('mas')} Registrar una medición</h2><p class="tenue">Añade o corrige un registro sin borrar el historial.</p></div><span class="chev">›</span></div>
       </a>
     `,
   });
@@ -3549,23 +3550,23 @@ function segPasos() {
     titulo: 'Actividad diaria', padre: 'seguimiento', sub: 'Evoluciona · Cuerpo · Pasos, distancia y calorías, día a día',
     cuerpo: `${cabeceraEvoluciona('cuerpo', 'seguimiento/pasos')}
       <div class="tiles cuatro">
-        ${tile('👟', hoyD && hoyD.pasos != null ? fmtNum(hoyD.pasos) : '—', 'pasos hoy', 'azul')}
-        ${tile('📊', media ? fmtNum(media) : '—', 'media 7 días', 'violeta')}
-        ${tile('🏅', mejor ? fmtNum(mejor) : '—', 'mejor día', 'amarillo')}
-        ${tile('🗓️', lista.length, lista.length === 1 ? 'día registrado' : 'días registrados', 'verde')}
+        ${tile('pasos', hoyD && hoyD.pasos != null ? fmtNum(hoyD.pasos) : '—', 'pasos hoy', 'azul')}
+        ${tile('grafico', media ? fmtNum(media) : '—', 'media 7 días', 'violeta')}
+        ${tile('medalla', mejor ? fmtNum(mejor) : '—', 'mejor día', 'amarillo')}
+        ${tile('calendario', lista.length, lista.length === 1 ? 'día registrado' : 'días registrados', 'verde')}
       </div>
       <div class="tarjeta">
-        <div class="fila"><h2>📈 Últimos 14 días</h2><span class="tenue">${total ? `${fmtNum(total)} pasos en total` : ''}</span></div>
+        <div class="fila"><h2>${ico('sube')} Últimos 14 días</h2><span class="tenue">${total ? `${fmtNum(total)} pasos en total` : ''}</span></div>
         <div id="graficaPasos"></div>
       </div>
       ${estado.saludUrl ? `<div class="tarjeta">
-        <div class="fila"><div><h2>🔁 Sincronización automática</h2><p class="tenue">${estado.saludSync ? `Última vez: ${fmtFechaHora(estado.saludSync)}` : 'Todavía no se ha sincronizado'}</p></div>
-        <button class="btn sec" data-a="syncSalud">🔄 Sincronizar</button></div>
+        <div class="fila"><div><h2>${ico('repetir')} Sincronización automática</h2><p class="tenue">${estado.saludSync ? `Última vez: ${fmtFechaHora(estado.saludSync)}` : 'Todavía no se ha sincronizado'}</p></div>
+        <button class="btn sec" data-a="syncSalud">${ico('sincronizar')} Sincronizar</button></div>
       </div>` : `<a class="tarjeta enlace-tarjeta" href="#ajustes/salud">
-        <div class="fila"><div><h2>🔁 Traer los pasos desde otra app</h2><p class="tenue">Conecta una hoja de Google y DanTal los leerá solo.</p></div><span class="chev">›</span></div>
+        <div class="fila"><div><h2>${ico('repetir')} Traer los pasos desde otra app</h2><p class="tenue">Conecta una hoja de Google y DanTal los leerá solo.</p></div><span class="chev">›</span></div>
       </a>`}
       <form id="formPasos" class="tarjeta" novalidate>
-        <div class="fila"><h2>${edit ? '✏️ Editar día' : '➕ Añadir día'}</h2>${edit ? '<button type="button" class="enlace" data-a="cancelarPaso">Cancelar</button>' : ''}</div>
+        <div class="fila"><h2>${edit ? `${ico('lapiz')} Editar día` : `${ico('mas')} Añadir día`}</h2>${edit ? '<button type="button" class="enlace" data-a="cancelarPaso">Cancelar</button>' : ''}</div>
         <p class="tenue">${edit ? `Editando el ${fmtCorta(edit.fecha)}.` : 'Anota lo que te marque el reloj o el móvil. Solo hacen falta los pasos.'}</p>
         <label class="campo">Fecha<input type="date" name="fecha" value="${edit?.fecha || hoyF}" max="${hoyF}" ${edit ? 'disabled' : ''} required></label>
         <div class="medida-grid">
@@ -3575,16 +3576,16 @@ function segPasos() {
         <button class="btn" type="submit">${edit ? 'Guardar cambios' : 'Guardar día'}</button>
       </form>
       ${recientes.length ? `<div class="tarjeta">
-        <div class="fila"><h2>🗂️ Días registrados</h2><span class="tenue">${lista.length} en total</span></div>
+        <div class="fila"><h2>${ico('carpeta')} Días registrados</h2><span class="tenue">${lista.length} en total</span></div>
         ${recientes.map(d => `<div class="medida-item">
           <div class="fila"><b>${fmtCorta(d.fecha)}</b><div class="acciones">
             <button class="icono peq" data-a="editarPaso" data-f="${d.fecha}" title="Editar este día">✎</button>
-            <button class="icono peq" data-a="borrarPaso" data-f="${d.fecha}" title="Borrar este día">🗑️</button>
+            <button class="icono peq" data-a="borrarPaso" data-f="${d.fecha}" title="Borrar este día">${ico('papelera')}</button>
           </div></div>
           <div class="series-chips">${Object.entries(ACTIVIDAD_CAMPOS).filter(([k]) => d[k] != null && d[k] !== '').map(([k, c]) => `<span><small>${c.nombre}</small>${fmtActividad(k, d[k])} ${c.unidad}</span>`).join('')}</div>
         </div>`).join('')}
       </div>` : ''}
-      <p class="tenue">🔒 Estos datos se guardan solo en tu dispositivo. Una web no puede leer Google Health directamente, así que los pasos se traen importando un archivo o conectando una hoja publicada.</p>
+      <p class="tenue">${ico('candado')} Estos datos se guardan solo en tu dispositivo. Una web no puede leer Google Health directamente, así que los pasos se traen importando un archivo o conectando una hoja publicada.</p>
     `,
   });
 }
@@ -3877,7 +3878,7 @@ function formNutricionHTML() {
       </select></label>
     </div>
     <div class="nutri-grid">
-      <label class="chip"><input type="hidden" name="adaptativoPresente" value="1"><input type="checkbox" name="adaptativo" data-a="nutricion" ${n.adaptativo !== false ? 'checked' : ''}> 🔁 Ajustar según mi evolución</label>
+      <label class="chip"><input type="hidden" name="adaptativoPresente" value="1"><input type="checkbox" name="adaptativo" data-a="nutricion" ${n.adaptativo !== false ? 'checked' : ''}> ${ico('repetir')} Ajustar según mi evolución</label>
       <label class="campo">Objetivo fijo (kcal, opcional)<input type="number" name="kcalManual" inputmode="numeric" min="1200" max="5000" step="50" value="${n.kcalManual || ''}" placeholder="—" data-a="nutricion"></label>
     </div>
     <p class="tenue" id="nutriPesoNota">${notaPesoHTML(n, ult)}</p>
@@ -3891,7 +3892,7 @@ function segNutricion() {
     cuerpo: `${cabeceraEvoluciona('cuerpo', 'seguimiento/nutricion')}
       ${formNutricionHTML()}
       <div id="nutriResultados"></div>
-      <div class="botones"><a class="btn sec" href="#seguimiento/medidas">⚖️ Registrar mi peso</a></div>
+      <div class="botones"><a class="btn sec" href="#seguimiento/medidas">${ico('bascula')} Registrar mi peso</a></div>
       <p class="tenue">Es una estimación, no consejo médico. DanTal ajusta el objetivo hasta 200 kcal según tu peso y tus registros; también puedes fijar tu propio número.</p>
     `,
   });
@@ -3917,13 +3918,13 @@ function actualizarNutricion() {
   const exceso = protG * 4 + grasaG * 9 > kcal;
   cont.innerHTML = `
     <div class="tiles cuatro">
-      ${tile('🔥', fmtNum(kcal), 'kcal al día', 'naranja')}
-      ${tile('🥩', `${protG} g`, 'proteína', 'verde')}
-      ${tile('⚖️', `${fmtDec(m.peso)} kg`, 'peso usado', 'azul')}
-      ${tile('📊', imc.toFixed(1), imcCat.toLowerCase(), 'violeta')}
+      ${tile('fuego', fmtNum(kcal), 'kcal al día', 'naranja')}
+      ${tile('proteina', `${protG} g`, 'proteína', 'verde')}
+      ${tile('bascula', `${fmtDec(m.peso)} kg`, 'peso usado', 'azul')}
+      ${tile('grafico', imc.toFixed(1), imcCat.toLowerCase(), 'violeta')}
     </div>
     <div class="tarjeta">
-      <h2>🔥 Cómo sale el número</h2>
+      <h2>${ico('fuego')} Cómo sale el número</h2>
       <div class="nutri-linea"><span>Gasto en reposo (lo que gastas sin moverte)</span><b>${fmtNum(bmr)} kcal</b></div>
       <div class="nutri-linea"><span>Gasto total · ${act.nombre}</span><b>${fmtNum(tdee)} kcal</b></div>
       <div class="nutri-linea"><span>${obj.nombre}${obj.factor ? ` (${signo}${Math.abs(Math.round(obj.factor * 100))} %)` : ''}</span><b>${fmtNum(m.kcalBase)} kcal</b></div>
@@ -3932,7 +3933,7 @@ function actualizarNutricion() {
       <p class="tenue">${obj.desc}${obj.factor ? `<br>${obj.factor < 0 ? 'Comer menos de lo que gastas' : 'Comer más de lo que gastas'} de ${fmtNum(diferencia)} kcal al día sobre tu gasto.` : ''}</p>
     </div>
     <div class="tarjeta" id="nutriAdapt">
-      <h2>🔁 Calorías adaptativas</h2>
+      <h2>${ico('repetir')} Calorías adaptativas</h2>
       ${m.modo === 'manual'
         ? `<p class="tenue">Estás usando un objetivo fijo de <b>${fmtNum(kcal)} kcal</b>. Para volver al ajuste automático, deja vacío el campo «Objetivo fijo».</p>`
         : m.modo === 'base'
@@ -3944,11 +3945,11 @@ function actualizarNutricion() {
       <p class="tenue">Es una orientación, no un diagnóstico. El ajuste es como máximo de 200 kcal y nunca sustituye el consejo de un profesional.</p>
     </div>
     <div class="tarjeta">
-      <h2>🍽️ Reparto diario</h2>
+      <h2>${ico('comida')} Reparto diario</h2>
       <div class="tiles">
-        <div class="tile"><span class="ic verde">🥩</span><b>${protG} g</b><small>proteína · ${obj.prot[0]}–${obj.prot[1]} g/kg</small></div>
-        <div class="tile"><span class="ic amarillo">🥑</span><b>${grasaG} g</b><small>grasas · 25 % de las kcal</small></div>
-        <div class="tile"><span class="ic azul">🍚</span><b>${carbsG} g</b><small>carbohidratos · el resto</small></div>
+        <div class="tile"><span class="ic verde">${ico('proteina')}</span><b>${protG} g</b><small>proteína · ${obj.prot[0]}–${obj.prot[1]} g/kg</small></div>
+        <div class="tile"><span class="ic amarillo">${ico('aguacate')}</span><b>${grasaG} g</b><small>grasas · 25 % de las kcal</small></div>
+        <div class="tile"><span class="ic azul">${ico('arroz')}</span><b>${carbsG} g</b><small>carbohidratos · el resto</small></div>
       </div>
       <div class="nutri-linea"><span>Rango de proteína</span><b>${protMin}–${protMax} g</b></div>
       <div class="nutri-linea"><span>Fibra orientativa</span><b>${fibraG} g</b></div>
@@ -3959,7 +3960,7 @@ function actualizarNutricion() {
       ${explicacionCambiosHTML(m.objetivos?.cambios)}
     </div>
     <div class="tarjeta">
-      <h2>⚖️ Índice de masa corporal (IMC)</h2>
+      <h2>${ico('bascula')} Índice de masa corporal (IMC)</h2>
       <p><b>${imc.toFixed(1)}</b> · ${imcCat}</p>
       <p class="tenue">Es la relación entre tu peso y tu altura, y solo sirve como referencia: no distingue masa muscular de grasa. Para valorar tu composición, usa también el peso, la cintura y las fotos.</p>
     </div>
@@ -3971,7 +3972,7 @@ function actualizarNutricion() {
 // Todo se guarda DENTRO de estado.nutricion.objetivos; no hay otro modelo.
 // ---------------------------------------------------------------------
 const ORIGEN_TXT = { calculado: 'Automático', manual: 'Manual', aceptado: 'Aceptado' };
-const META_ICONOS = { kcal: '🔥', protG: '🥩', grasaG: '🥑', carbsG: '🍚', fibraG: '🌾', aguaMl: '💧' };
+const META_ICONOS = { kcal: 'fuego', protG: 'proteina', grasaG: 'aguacate', carbsG: 'arroz', fibraG: 'trigo', aguaMl: 'gota' };
 const META_CONFIG = {
   kcal: { unidad: 'kcal', min: 800, max: 6000, step: 50 },
   protG: { unidad: 'g', min: 0, max: 500, step: 1 },
@@ -4047,7 +4048,7 @@ function propuestaPendienteHTML() {
   if (!p) return '';
   if (!p.ok) {
     return `<div class="tarjeta" id="propuestaInicial">
-      <h2>🧾 Propuesta inicial pendiente</h2>
+      <h2>${ico('recibo')} Propuesta inicial pendiente</h2>
       <p class="tenue">No se han podido calcular todos los valores: falta <b>${esc(p.faltan.join(', '))}</b>.</p>
       ${avisosHTML(p.avisos)}
       <p class="tenue">Puedes completar los datos arriba y recalcular cuando quieras. Mientras tanto, la app sigue usando tus objetivos anteriores.</p>
@@ -4057,7 +4058,7 @@ function propuestaPendienteHTML() {
   }
   const v = p.aplicadas.valores;
   return `<div class="tarjeta" id="propuestaInicial">
-    <h2>🧾 Propuesta inicial para revisar</h2>
+    <h2>${ico('recibo')} Propuesta inicial para revisar</h2>
     <p class="tenue">Gasto en reposo <b>${fmtNum(p.propuesta.tmb)}</b> kcal · gasto total diario <b>${fmtNum(p.propuesta.tdee)}</b> kcal · mantenimiento <b>${fmtNum(p.propuesta.mantenimiento)}</b> kcal. El objetivo se ajusta según ${esc(OBJETIVOS_NUTRI[estado.nutricion?.objetivo]?.nombre.toLowerCase() || 'tu objetivo')}.</p>
     ${metaTilesHTML(v, p.aplicadas.origen)}
     ${explicacionCambiosHTML(p.aplicadas.cambios)}
@@ -4076,7 +4077,7 @@ function formObjetivosHTML() {
   const valores = m?.objetivos?.valores || {};
   const origen = m?.objetivos?.origen || {};
   return `<form id="formObjetivos" class="tarjeta" novalidate>
-    <h2>🎯 Mis objetivos diarios</h2>
+    <h2>${ico('objetivo')} Mis objetivos diarios</h2>
     <p class="tenue">Escribe solo lo que quieres fijar a mano. Deja un campo vacío para usar el cálculo automático del perfil. Cada valor muestra si es <b>automático</b>, <b>manual</b> o <b>aceptado</b>.</p>
     <div class="nutri-grid">
       ${CAMPOS_META.map(campo => {
@@ -4384,15 +4385,15 @@ function contextoNutricionalCoach() {
   // que falte nada: solo se pide el dato.
   const sugerencias = [];
   if (!metas) {
-    sugerencias.push({ icono: '🎯', titulo: 'Faltan datos para comparar', texto: 'Declara sexo, edad, altura, peso y actividad en Objetivos para calcular metas estimadas.', motivo: 'Sin esos datos no hay una referencia fiable.' });
+    sugerencias.push({ icono: 'objetivo', titulo: 'Faltan datos para comparar', texto: 'Declara sexo, edad, altura, peso y actividad en Objetivos para calcular metas estimadas.', motivo: 'Sin esos datos no hay una referencia fiable.' });
   } else if (!registradoHoy) {
-    sugerencias.push({ icono: '📝', titulo: 'Hoy aún sin registros', texto: 'No puedo decir qué te falta hoy: un día sin anotaciones no es consumo cero.', motivo: 'Las comparaciones se hacen solo con entradas reales del diario.' });
+    sugerencias.push({ icono: 'nota', titulo: 'Hoy aún sin registros', texto: 'No puedo decir qué te falta hoy: un día sin anotaciones no es consumo cero.', motivo: 'Las comparaciones se hacen solo con entradas reales del diario.' });
   } else {
     const huecos = [
-      ['prot', 'protG', 'proteína', 'g', 5, '🥩'],
-      ['carbs', 'carbsG', 'hidratos', 'g', 15, '🍚'],
-      ['grasa', 'grasaG', 'grasa', 'g', 3, '🥑'],
-      ['fibra', 'fibraG', 'fibra', 'g', 2, '🌾'],
+      ['prot', 'protG', 'proteína', 'g', 5, 'proteina'],
+      ['carbs', 'carbsG', 'hidratos', 'g', 15, 'arroz'],
+      ['grasa', 'grasaG', 'grasa', 'g', 3, 'aguacate'],
+      ['fibra', 'fibraG', 'fibra', 'g', 2, 'trigo'],
     ];
     for (const [k, mk, nombre, uni, umbral, icono] of huecos) {
       const falta = red(Number(metas[mk]) - Number(consumo[k] || 0));
@@ -4403,7 +4404,7 @@ function contextoNutricionalCoach() {
       });
     }
     if (!sugerencias.length) sugerencias.push({
-      icono: '✅', titulo: 'Sin déficit claro hoy', texto: 'Con lo registrado no aparece un hueco destacable respecto a las metas estimadas.', motivo: 'No invento carencias cuando la diferencia no es clara.',
+      icono: 'hecho', titulo: 'Sin déficit claro hoy', texto: 'Con lo registrado no aparece un hueco destacable respecto a las metas estimadas.', motivo: 'No invento carencias cuando la diferencia no es clara.',
     });
   }
 
@@ -4627,7 +4628,7 @@ function anadirComidaHoja(clave) {
   const copiaComida = entradasParaCopiar(estado.comidas, ayer, clave)[clave] || [];
   const copiaDia = entradasParaCopiar(estado.comidas, ayer);
   const nDia = Object.values(copiaDia).reduce((t, l) => t + l.length, 0);
-  modal(`<h2>${COMIDAS[clave].icono} Añadir a ${COMIDAS[clave].nombre}</h2>
+  modal(`<h2>${icoDe(COMIDAS[clave].icono)} Añadir a ${COMIDAS[clave].nombre}</h2>
     ${lista.length ? `<p class="habituales-t">Tus habituales · 1 toque, con tu última cantidad</p>
     <div class="celdas">${lista.map((h, i) => `
       <button class="celda" data-a="habitual" data-comida="${clave}" data-i="${i}">
@@ -4674,7 +4675,7 @@ function tipoDiaHTML(fecha, metas) {
   const social = tipo === 'social';
   const ajuste = metas?.ajusteDia || 0;
   return `<div class="fila tipo-dia">
-    <span class="tenue">${tipo === 'entrenamiento' ? '🏋️' : tipo === 'social' ? '🎉' : '🛋️'} ${TIPOS_DIA[tipo]}${metas?.objetivosDiaActivos ? (ajuste ? ` · ajuste <b>${ajuste > 0 ? '+' : ''}${fmtNum(ajuste)} kcal</b>` : ' · sin ajuste') : ''}</span>
+    <span class="tenue">${tipo === 'entrenamiento' ? 'pesas' : tipo === 'social' ? 'fiesta' : 'sofa'} ${TIPOS_DIA[tipo]}${metas?.objetivosDiaActivos ? (ajuste ? ` · ajuste <b>${ajuste > 0 ? '+' : ''}${fmtNum(ajuste)} kcal</b>` : ' · sin ajuste') : ''}</span>
     <span>${metas?.objetivosDiaActivos ? '' : '<a class="enlace" href="#nutricion/objetivos">Objetivos por tipo de día</a> · '}
     <button class="enlace" data-a="diaSocial" data-f="${fecha}">${social ? 'Quitar día social' : 'Marcar día social'}</button></span>
   </div>`;
@@ -4691,7 +4692,7 @@ function revisionSemanalHTML() {
   const dias = ultimo ? Math.floor((new Date(hoy()) - new Date(String(ultimo).slice(0, 10))) / 864e5) : null;
   if (dias != null && dias < 7) return '';
   return `<div class="tarjeta revision-semanal">
-    <h2>🧠 Revisión semanal</h2>
+    <h2>${ico('cerebro')} Revisión semanal</h2>
     <p class="tenue">${ultimo ? `Tu último análisis fue hace ${dias} días.` : 'Todavía no has hecho ningún análisis de tu evolución.'}
     Si quieres, DanTal mira tu peso, tu ingesta registrada y tus sesiones y te propone un ajuste gradual de objetivos. Nada cambia sin que lo aceptes.</p>
     <div class="botones"><button class="btn sec" data-a="adaptAnalizar">Analizar mi evolución</button>
@@ -4717,7 +4718,7 @@ function queComerHTML(fecha, metas, consumo) {
   (ui.habituales = ui.habituales || {})[clave] = habitualesDe(clave);
   const indice = h => (ui.habituales[clave] || []).findIndex(x => x.id === h.id && x.tipo === h.tipo);
   return `<div class="tarjeta que-comer">
-    <h2>🍽️ Qué comer con lo que te queda</h2>
+    <h2>${ico('comida')} Qué comer con lo que te queda</h2>
     <p class="tenue">Te quedan <b>${fmtNum(restante)} kcal</b>${protRestante > 0 ? ` y <b>${fmtNum(protRestante)} g de proteína</b>` : ''}. De tus habituales de ${COMIDAS[clave].nombre.toLowerCase()}, estos caben:</p>
     <div class="chips habituales-chips">${lista.map(h => `
       <button type="button" class="chip habitual" data-a="habitual" data-comida="${clave}" data-i="${indice(h)}"
@@ -4748,8 +4749,8 @@ function nutricion() {
       ${queComerHTML(f, metas, consumo)}
       ${revisionSemanalHTML()}
       ${accesoCoachHTML('¿Qué me falta hoy y qué puedo cenar?', 'Sobre tu diario de hoy, sin salir de Nutre')}
-      ${duplicidad.avisos.map(a => `<p class="aviso">⚠️ ${esc(a.texto)}</p>`).join('')}
-      ${avisoDato ? `<p class="aviso">⚠️ ${avisoDato}</p>` : entradasHoy.some(esSuplemento) ? '<p class="tenue">Las tomas de suplementos se identifican como «Suplemento». Las que no declaran composición no añaden cifras al resumen: se mantienen como dato desconocido.</p>' : ''}
+      ${duplicidad.avisos.map(a => `<p class="aviso">${ico('aviso')} ${esc(a.texto)}</p>`).join('')}
+      ${avisoDato ? `<p class="aviso">${ico('aviso')} ${avisoDato}</p>` : entradasHoy.some(esSuplemento) ? '<p class="tenue">Las tomas de suplementos se identifican como «Suplemento». Las que no declaran composición no añaden cifras al resumen: se mantienen como dato desconocido.</p>' : ''}
       ${ui.ultimaEntrada?.fecha === f ? `<div class="ultima-entrada entrance">
         <button class="icono peq cerrar-ultima" data-a="cerrarUltimaEntrada" title="Cerrar">✕</button>
         ${tarjetaEntrada(ui.ultimaEntrada.macros, ui.ultimaEntrada.nombre, ui.ultimaEntrada.micros)}
@@ -4834,7 +4835,7 @@ function actualizarVistaTomaEscaneo() {
       · ${composicion ? 'Composición declarada' : 'Composición desconocida'}</p>
     ${c.macros ? `<p>${fmtNum(c.macros.kcal)} kcal · ${fmtDec(c.macros.prot)} g proteína · ${fmtDec(c.macros.carbs)} g hidratos · ${fmtDec(c.macros.grasa)} g grasa</p>` : ''}
     ${componentes.length ? `<p class="tenue">${componentes.map(([k, v]) => `${esc(k)}: ${fmtDec(v.valor)} ${esc(v.unidad || '')}`).join(' · ')}</p>` : ''}
-    ${c.advertencias.map(a => `<p class="aviso">⚠️ ${esc(a)}</p>`).join('')}`;
+    ${c.advertencias.map(a => `<p class="aviso">${ico('aviso')} ${esc(a)}</p>`).join('')}`;
 }
 
 function nutricionSuplementos() {
@@ -4983,7 +4984,7 @@ function nutricionInforme() {
     cuerpo: `
       ${segmentosNutre('mas')}
       <div class="tarjeta">
-        <div class="fila"><h2>🗓️ Periodo</h2><span class="badge">${esc(per.etiqueta || 'Semanal')}</span></div>
+        <div class="fila"><h2>${ico('calendario')} Periodo</h2><span class="badge">${esc(per.etiqueta || 'Semanal')}</span></div>
         <div class="chips">
           ${PERIODOS_INFORME_NUTRI.map(([k, n]) => `<button class="chip ${rango.tipo === k ? 'on' : ''}" data-a="informeNutriPeriodo" data-m="${k}">${n}</button>`).join('')}
         </div>
@@ -5001,34 +5002,34 @@ function nutricionInforme() {
     : 'Todavía no hay registros en el periodo anterior para comparar.'}</p>
       </div>
       ${!inf.diasRegistrados && !inf.alimentos.diasConRegistros && !supInf.diasConRegistros
-    ? vacioMsg('🍎', 'Aún sin registros', 'Anota comidas o tomas de suplementos en el Diario para ver este informe.')
+    ? vacioMsg('manzana', 'Aún sin registros', 'Anota comidas o tomas de suplementos en el Diario para ver este informe.')
     : ''}
       ${!inf.diasRegistrados && (inf.alimentos.diasConRegistros || supInf.diasConRegistros)
     ? '<p class="aviso">Hay registros, pero su contenido nutricional es desconocido: cuentan como consumo, no como cero ni como dato válido.</p>' : ''}
       <div class="tiles">
-        ${tile('🗓️', `${inf.diasRegistrados}/${per.dias || '—'}`, 'días con datos', 'azul')}
-        ${tile('❓', `${inf.diasConRegistros || 0}`, 'días con registros', 'violeta')}
-        ${tile('🔥', inf.diasRegistrados ? fmtNum(inf.medias.kcal) : '—', metas ? `media de ${fmtNum(metas.kcal)} kcal` : 'kcal de media', 'naranja')}
-        ${tile('🥩', inf.diasRegistrados ? `${fmtDec(inf.medias.prot)} g` : '—', metas ? `de ${metas.protG} g de proteína` : 'proteína media', 'verde')}
-        ${tile('🌾', inf.diasRegistrados ? `${fmtDec(inf.medias.fibra)} g` : '—', metas ? `de ${metas.fibraG} g de fibra` : 'fibra media', 'verde')}
-        ${tile('💧', inf.diasRegistrados ? fmtDec(inf.medias.vasos) : '—', metas ? `vasos/día de ${fmtDec(metas.aguaMl / VASO_ML)}` : 'vasos/día', 'azul')}
+        ${tile('calendario', `${inf.diasRegistrados}/${per.dias || '—'}`, 'días con datos', 'azul')}
+        ${tile('ayuda', `${inf.diasConRegistros || 0}`, 'días con registros', 'violeta')}
+        ${tile('fuego', inf.diasRegistrados ? fmtNum(inf.medias.kcal) : '—', metas ? `media de ${fmtNum(metas.kcal)} kcal` : 'kcal de media', 'naranja')}
+        ${tile('proteina', inf.diasRegistrados ? `${fmtDec(inf.medias.prot)} g` : '—', metas ? `de ${metas.protG} g de proteína` : 'proteína media', 'verde')}
+        ${tile('trigo', inf.diasRegistrados ? `${fmtDec(inf.medias.fibra)} g` : '—', metas ? `de ${metas.fibraG} g de fibra` : 'fibra media', 'verde')}
+        ${tile('gota', inf.diasRegistrados ? fmtDec(inf.medias.vasos) : '—', metas ? `vasos/día de ${fmtDec(metas.aguaMl / VASO_ML)}` : 'vasos/día', 'azul')}
       </div>
       <div class="tarjeta">
-        <div class="fila"><h2>🎯 Objetivo</h2><span class="badge">${esc(metas?.modo || 'sin calcular')}</span></div>
+        <div class="fila"><h2>${ico('objetivo')} Objetivo</h2><span class="badge">${esc(metas?.modo || 'sin calcular')}</span></div>
         ${metas ? `<div class="tiles">
-          ${tile('🔥', `${fmtNum(metas.kcal)} kcal`, 'energía diaria', 'naranja')}
-          ${tile('🥩', `${metas.protG} g`, 'proteína', 'verde')}
-          ${tile('🌾', `${metas.carbsG} g`, 'hidratos', 'amarillo')}
-          ${tile('🧈', `${metas.grasaG} g`, 'grasa', 'naranja')}
-          ${tile('🌾', `${metas.fibraG} g`, 'fibra', 'verde')}
-          ${tile('💧', `${fmtDec(metas.aguaMl / 1000)} L`, 'agua', 'azul')}
+          ${tile('fuego', `${fmtNum(metas.kcal)} kcal`, 'energía diaria', 'naranja')}
+          ${tile('proteina', `${metas.protG} g`, 'proteína', 'verde')}
+          ${tile('trigo', `${metas.carbsG} g`, 'hidratos', 'amarillo')}
+          ${tile('mantequilla', `${metas.grasaG} g`, 'grasa', 'naranja')}
+          ${tile('trigo', `${metas.fibraG} g`, 'fibra', 'verde')}
+          ${tile('gota', `${fmtDec(metas.aguaMl / 1000)} L`, 'agua', 'azul')}
         </div>
         <p class="tenue">Objetivo nutricional: <b>${esc(objetivoNombre)}</b> · modo ${esc(metas.modo)}. Las metas son orientativas y se calculan con tus datos del perfil.</p>`
     : `<p class="tenue">Aún no hay objetivos calculados: falta declarar ${esc(datosNutricionFaltantes().join(', ') || 'datos del perfil')}.</p>`}
         <p><a class="btn sec" href="#nutricion/objetivos">Editar objetivos</a></p>
       </div>
       <div class="tarjeta">
-        <div class="fila"><h2>🔥 Evolución de calorías</h2><span class="badge">Datos reales</span></div>
+        <div class="fila"><h2>${ico('fuego')} Evolución de calorías</h2><span class="badge">Datos reales</span></div>
         ${per.tipo === 'semanal' && inf.dias.length === 7
     ? barrasSemana(inf.dias, metas?.kcal)
     : sparklineKcal(inf.evolucion.map(d => d.kcal), metas?.kcal, etiquetas)}
@@ -5043,7 +5044,7 @@ function nutricionInforme() {
         </details>
       </div>
       <div class="tarjeta">
-        <h2>🥗 Reparto medio de proteína, hidratos y grasa</h2>
+        <h2>${ico('ensalada')} Reparto medio de proteína, hidratos y grasa</h2>
         ${inf.diasRegistrados ? donutMacros(inf.medias) : '<p class="tenue">Sin días con datos en este periodo: no hay reparto que mostrar.</p>'}
         ${metas ? `<div class="roscos-macros">
           ${roscoMacroNutre('Proteína', inf.medias.prot, metas.protG, 'prot', Boolean(inf.diasRegistrados))}
@@ -5055,7 +5056,7 @@ function nutricionInforme() {
         : '<p class="tenue">Configura tus objetivos para comparar con tus metas.</p>'}
       </div>
       <div class="tarjeta">
-        <h2>📊 Comparativa con el ${esc((per.etiqueta || 'periodo').toLowerCase())} anterior</h2>
+        <h2>${ico('grafico')} Comparativa con el ${esc((per.etiqueta || 'periodo').toLowerCase())} anterior</h2>
         ${comparacion.suficiente && comparacion.deltas?.kcal != null
     ? barrasComparacion(filas)
     : `<p class="tenue">${comparacion.disponible
@@ -5063,7 +5064,7 @@ function nutricionInforme() {
       : 'Todavía no hay registros en el periodo anterior. Cuando los anotes, podrás comparar.'}</p>`}
       </div>
       <div class="tarjeta tarjeta-micros">
-        <h2>🧪 Vitaminas y minerales declarados</h2>
+        <h2>${ico('probeta')} Vitaminas y minerales declarados</h2>
         <h3>De alimentos</h3>
         ${microDatos.length
     ? microDatos.map(m => {
@@ -5084,19 +5085,19 @@ function nutricionInforme() {
         <p class="tenue">Medias calculadas solo sobre los días que declararon el dato, incluido un 0 declarado. Los bloques no se suman entre sí porque la etiqueta puede expresar unidades distintas.</p>
       </div>
       <div class="tarjeta sup-informe">
-        <div class="fila"><h2>💊 Suplementos (aparte)</h2><span class="badge">${supInf.diasRegistrados || 0}/${per.dias || '—'} días</span></div>
+        <div class="fila"><h2>${ico('pastilla')} Suplementos (aparte)</h2><span class="badge">${supInf.diasRegistrados || 0}/${per.dias || '—'} días</span></div>
         <p class="tenue">Sus nutrientes NO se han mezclado con los de los alimentos ni con tus objetivos. Una toma sin composición sigue siendo una toma registrada: no se cuenta como cero.</p>
         <div class="tiles">
-          ${tile('🔥', supInf.diasRegistrados ? fmtNum(supInf.medias?.kcal || 0) : '—', 'kcal/día de suplementos', 'naranja')}
-          ${tile('🥩', supInf.diasRegistrados ? `${fmtDec(supInf.medias?.prot || 0)} g` : '—', 'proteína/día', 'verde')}
-          ${tile('💊', `${supInf.registros || 0}`, 'tomas registradas', 'azul')}
+          ${tile('fuego', supInf.diasRegistrados ? fmtNum(supInf.medias?.kcal || 0) : '—', 'kcal/día de suplementos', 'naranja')}
+          ${tile('proteina', supInf.diasRegistrados ? `${fmtDec(supInf.medias?.prot || 0)} g` : '—', 'proteína/día', 'verde')}
+          ${tile('pastilla', `${supInf.registros || 0}`, 'tomas registradas', 'azul')}
           ${tile('?', `${supInf.sinDato || 0}`, 'sin composición declarada', 'violeta')}
         </div>
         <h3>Productos consumidos</h3>
         ${tablaProductosInforme(inf.productos || [])}
       </div>
       <div class="tarjeta">
-        <h2>🧬 Componentes declarados de suplementos</h2>
+        <h2>${ico('adn')} Componentes declarados de suplementos</h2>
         <h3>Consumidos en el periodo</h3>
         ${tablaComponentesInforme(compInf.filas || [])}
         <h3>Declaración original de las fichas</h3>
@@ -5104,17 +5105,17 @@ function nutricionInforme() {
         <p class="tenue">Los aminoácidos se muestran una sola vez con su clave canónica. Las claves originales (componentesAlias) aparecen como procedencia; un alias con valor distinto no se suma dos veces.</p>
       </div>
       <div class="tarjeta">
-        <h2>🧾 Total combinado</h2>
+        <h2>${ico('recibo')} Total combinado</h2>
         <p class="tenue">${esc(combInf.nota || 'Solo datos declarados y comparables.')}</p>
         ${combInf.diasConDatos ? `<p><b>${fmtNum(combInf.medias?.kcal || 0)} kcal/día</b> · ${fmtDec(combInf.medias?.prot || 0)} g proteína · ${fmtDec(combInf.medias?.carbs || 0)} g hidratos · ${fmtDec(combInf.medias?.grasa || 0)} g grasa · ${fmtDec(combInf.medias?.fibra || 0)} g fibra</p>` : '<p><b>—</b> <span class="tenue">sin días con datos en este periodo</span></p>'}
         <p class="tenue">Calculado sobre ${combInf.diasConDatos || 0} día(s) con datos; ${combInf.diasConAmbos || 0} con alimentos y suplementos a la vez. Cafeína, creatina, aminoácidos y otros componentes no entran en esta suma.</p>
       </div>
-      <div class="tarjeta"><h2>📝 Lo que dice tu registro</h2>
-        ${inf.observaciones.map(o => `<div class="fila informe-linea"><span>${o.icono || '•'} ${esc(o.texto)}</span></div>`).join('')}
+      <div class="tarjeta"><h2>${ico('nota')} Lo que dice tu registro</h2>
+        ${inf.observaciones.map(o => `<div class="fila informe-linea"><span>${icoDe(o.icono || 'info')} ${esc(o.texto)}</span></div>`).join('')}
       </div>
       <div class="botones">
-        <button class="btn sec" data-a="copiarInformeNutri">📋 Copiar informe</button>
-        <button class="btn sec" data-a="descargarInformeNutri">⬇️ Descargar</button>
+        <button class="btn sec" data-a="copiarInformeNutri">${ico('lista')} Copiar informe</button>
+        <button class="btn sec" data-a="descargarInformeNutri">${ico('descargar')} Descargar</button>
       </div>
       <p class="tenue centro">El informe usa solo lo que has anotado y se queda en tu dispositivo. No es consejo médico.</p>
     `,
@@ -5147,7 +5148,7 @@ function itemComida(en, clave, idx) {
     ? `${en.cantidadConsumida ?? '—'} ${en.unidad || ''}${en.gramos != null ? ` · ${fmtDec(en.gramos)} g` : ' · sin conversión declarada'}`
     : esReceta ? `${fmtDec(en.racion || 1)} ${Number(en.racion || 1) === 1 ? 'ración' : 'raciones'}` : `${en.gramos} g`;
   const etiquetas = esSup
-    ? `<span class="badge sup-estado ${en.estadoComposicion || 'desconocido'}">💊 Suplemento</span>
+    ? `<span class="badge sup-estado ${en.estadoComposicion || 'desconocido'}">${ico('pastilla')} Suplemento</span>
        ${etiquetaDato ? `<span class="badge sup-estado desconocido">${etiquetaDato}</span>` : ''}
        ${en.procedencia?.esEjemplo ? '<span class="badge">Ejemplo</span>' : ''}`
     : etiquetaDato ? `<span class="badge sup-estado desconocido">${etiquetaDato}</span>` : '';
@@ -5159,7 +5160,7 @@ function itemComida(en, clave, idx) {
     <div class="acciones">
       <button class="icono peq" data-a="moverComida" data-comida="${clave}" data-i="${idx}" title="Mover a otra comida">⇄</button>
       <button class="icono peq" data-a="editCantidad" data-comida="${clave}" data-i="${idx}" title="Cambiar cantidad">✎</button>
-      <button class="icono peq" data-a="quitarComida" data-comida="${clave}" data-i="${idx}" title="Quitar">🗑️</button>
+      <button class="icono peq" data-a="quitarComida" data-comida="${clave}" data-i="${idx}" title="Quitar">${ico('papelera')}</button>
     </div>
   </div>`;
 }
@@ -5173,7 +5174,7 @@ function listaAlimentosHTML() {
   const corte = ui.nutriQ && lista.length >= 80
     ? '<p class="tenue centro">La búsqueda se corta en los 80 primeros resultados: afina la palabra o la marca para ver otros.</p>' : '';
   return v.mostradas.map(a => `<button class="celda" data-a="ponerAlimento" data-id="${a.id}">
-    <span class="ic ${a.supermercado ? 'azul' : 'verde'}">${a.supermercado ? '🛒' : '🍽️'}</span>
+    <span class="ic ${a.supermercado ? 'azul' : 'verde'}">${a.supermercado ? 'carrito' : 'comida'}</span>
     <span class="celda-t"><b>${esc(a.nombre)}</b>${a.marca ? ` <small class="tenue">(${esc(a.marca)})</small>` : ''}
       <small>${a.cantidad ? `${esc(a.cantidad)} · ` : ''}${a.porcion} g · ${fmtNum(a.kcal * a.porcion / 100)} kcal · ${fmtNum(a.prot * a.porcion / 100)} g proteína</small></span>
     <span class="chev">＋</span></button>`).join('')
@@ -5195,8 +5196,8 @@ function elegirAlimento(comida) {
   ui.nutriQ = '';
   ui.nutriCat = '';
   ui.alimentosVisibles = PASO_VER_MAS.alimentos;
-  modal(`<h2>${COMIDAS[comida].icono} Añadir a ${COMIDAS[comida].nombre}</h2>
-    <div class="buscador"><span>🔍</span><input type="search" placeholder="Buscar alimento o marca (Lidl, Dia…)" data-a="nutriBuscar" class="buscar" aria-label="Buscar alimento"></div>
+  modal(`<h2>${icoDe(COMIDAS[comida].icono)} Añadir a ${COMIDAS[comida].nombre}</h2>
+    <div class="buscador"><span>${ico('buscar')}</span><input type="search" placeholder="Buscar alimento o marca (Lidl, Dia…)" data-a="nutriBuscar" class="buscar" aria-label="Buscar alimento"></div>
     <div class="chips scroll">
       <button class="chip ${!ui.nutriCat ? 'on' : ''}" data-a="nutriCat" data-m="">Todos</button>
       ${Object.entries(CATEGORIAS_ALIMENTO).map(([k, v]) => `<button class="chip ${ui.nutriCat === k ? 'on' : ''}" data-a="nutriCat" data-m="${k}">${v}</button>`).join('')}
@@ -5256,7 +5257,7 @@ function tablaNutricionFicha(a, det) {
   }).join('');
   if (!filas) return '';
   return `<div class="ficha-bloque">
-    <h3>📊 Información nutricional</h3>
+    <h3>${ico('grafico')} Información nutricional</h3>
     <table class="tabla-nutri">
       <thead><tr><th>Nutriente</th><th>por 100 g o 100 ml</th>
       ${rac ? `<th>por ración<br><small>${esc(rac.base)}</small></th>` : ''}</tr></thead>
@@ -5275,14 +5276,14 @@ function bloqueAlergenos(a) {
     presente: 'presente', trazas: 'trazas',
     ausencia_declarada: 'ausencia', desconocido: 'desconocido',
   };
-  const iconos = { presente: '⚠️', trazas: '🔶', ausencia_declarada: '✅', desconocido: '❔' };
+  const iconos = { presente: 'aviso', trazas: 'info', ausencia_declarada: 'hecho', desconocido: 'ayuda' };
   const presentes = lista.filter(x => x.estado.clave === 'presente').length;
   const trazas = lista.filter(x => x.estado.clave === 'trazas').length;
   return `<div class="ficha-bloque">
-    <h3>🚨 Alérgenos (14 de declaración obligatoria UE)</h3>
+    <h3>${ico('alarma')} Alérgenos (14 de declaración obligatoria UE)</h3>
     <div class="alergenos-grid">
       ${lista.map(x => `<span class="alergeno ${clases[x.estado.clave]}">
-        <b>${iconos[x.estado.clave]} ${esc(x.nombre)}</b>
+        <b>${icoDe(iconos[x.estado.clave])} ${esc(x.nombre)}</b>
         <small>${x.estado.texto}</small></span>`).join('')}
     </div>
     <p class="tenue">${presentes || trazas
@@ -5306,11 +5307,11 @@ function fichaComercialHTML(a, det) {
     ? `<p class="ficha-aditivos"><b>Aditivos:</b> ${det.aditivos.map(x => `<span class="aditivo">${esc(x)}</span>`).join(' ')}</p>`
     : '';
   const ingredientes = det?.ingredientes
-    ? `<div class="ficha-bloque"><h3>🥣 Ingredientes</h3>
+    ? `<div class="ficha-bloque"><h3>${ico('cuenco')} Ingredientes</h3>
         <p class="ficha-ingredientes">${esc(det.ingredientes)}</p>${aditivos}</div>`
     : (det?.aditivos?.length
-      ? `<div class="ficha-bloque"><h3>🥣 Aditivos</h3>${aditivos}</div>`
-      : `<div class="ficha-bloque"><h3>🥣 Ingredientes</h3>
+      ? `<div class="ficha-bloque"><h3>${ico('cuenco')} Aditivos</h3>${aditivos}</div>`
+      : `<div class="ficha-bloque"><h3>${ico('cuenco')} Ingredientes</h3>
           <p class="tenue">La fuente no publica la lista de ingredientes de este producto.
           Eso no significa que no los tenga.</p></div>`);
   const fuente = det
@@ -5318,13 +5319,13 @@ function fichaComercialHTML(a, det) {
        ${det.actualizadoOFF ? `· última edición en la fuente ${esc(det.actualizadoOFF)}` : ''}
        · <a href="${esc(det.url)}" target="_blank" rel="noopener">ver ficha original</a>.
        Comprueba siempre la etiqueta del envase.</p>`
-    : `<p class="tenue ficha-fuente">Sin ficha detallada en Open Food Facts. Comprueba siempre la etiqueta.</p>`;
-  const avisoRevision = Array.isArray(a.revisar) && a.revisar.length
-    ? `<div class="ficha-revision"><b>Revisar en la etiqueta:</b> ${a.revisar.map(x => `<span>${esc(x)}</span>`).join(' ')}
+ : `<p class="tenue ficha-fuente">Sin ficha detallada en Open Food Facts. Comprueba siempre la etiqueta.</p>`;
+ const avisoRevision = Array.isArray(a.revisar) && a.revisar.length
+ ? `<div class="ficha-revision"><b>Revisar en la etiqueta:</b> ${a.revisar.map(x => `<span>${esc(x)}</span>`).join(' ')}
         La fuente declara valores contradictorios o fuera de rango. Se han conservado o
         reconciliado solo con otros datos de la propia ficha.</div>`
-    : '';
-  return `${datos.length ? `<p class="ficha-datos">${datos.join(' · ')}</p>` : ''}
+ : '';
+ return `${datos.length ? `<p class="ficha-datos">${datos.join(' · ')}</p>` : ''}
     ${avisoRevision}
     ${tablaNutricionFicha(a, det)}
     ${bloqueAlergenos(a)}
@@ -5334,18 +5335,18 @@ function fichaComercialHTML(a, det) {
 
 // Paso intermedio del diario: elegir gramos y ver sus nutrientes antes de guardar.
 function cantidadAlimento(id) {
-  const a = alimentoPorId(id);
-  if (!a) return;
-  const porcion = Number(a.porcion) || 100;
-  const macros = macrosDe(a, porcion);
-  const comercial = !!a.supermercado;
-  const etiquetaCantidad = comercial ? 'Cantidad inicial' : 'Ración habitual';
-  modal(`<h2>${comercial ? '🛒' : '🍽️'} ${esc(a.nombre)}</h2>
+ const a = alimentoPorId(id);
+ if (!a) return;
+ const porcion = Number(a.porcion) || 100;
+ const macros = macrosDe(a, porcion);
+ const comercial = !!a.supermercado;
+ const etiquetaCantidad = comercial ? 'Cantidad inicial' : 'Ración habitual';
+ modal(`<h2>${comercial ? 'carrito' : 'comida'} ${esc(a.nombre)}</h2>
     <p class="tenue">${a.marca ? `${esc(a.marca)} · ` : ''}${etiquetaCantidad}: ${porcion} g. ${comercial ? 'Cámbiala si vas a tomar otra cantidad.' : 'Cambia la cantidad si vas a tomar otra.'}</p>
     <form id="formAlimento" data-id="${esc(a.id)}">
       <label class="campo">Comida
         <select name="comida" aria-label="Comida del alimento">
-          ${Object.entries(COMIDAS).map(([k, c]) => `<option value="${k}" ${k === ui.comidaSel ? 'selected' : ''}>${c.icono} ${c.nombre}</option>`).join('')}
+          ${Object.entries(COMIDAS).map(([k, c]) => `<option value="${k}" ${k === ui.comidaSel ? 'selected' : ''}>${c.nombre}</option>`).join('')}
         </select>
       </label>
       <label class="campo">Gramos<input type="number" name="gramos" data-a="cantidadAlimento" inputmode="numeric" step="1" min="1" value="${porcion}" required></label>
@@ -5356,30 +5357,30 @@ function cantidadAlimento(id) {
       </div>
     </form>
     ${comercial ? '<div id="fichaComercial" class="ficha-comercial"><p class="tenue centro">Cargando ingredientes, alérgenos y ración declarada…</p></div>' : ''}`);
-  setTimeout(() => $('#formAlimento input')?.focus(), 50);
-  if (comercial) {
-    detalleComercial(a).then(det => {
-      const cont = $('#fichaComercial');
-      if (cont) cont.innerHTML = fichaComercialHTML(a, det);
-    });
-  }
+ setTimeout(() => $('#formAlimento input')?.focus(), 50);
+ if (comercial) {
+ detalleComercial(a).then(det => {
+ const cont = $('#fichaComercial');
+ if (cont) cont.innerHTML = fichaComercialHTML(a, det);
+ });
+ }
 }
 
 function listaElegirRecetaHTML() {
-  const v = ventanaVerMas(RECETAS, ui.recetaModalVisibles, PASO_VER_MAS.recetas);
-  return `<div class="celdas">${v.mostradas.map(r => {
+ const v = ventanaVerMas(RECETAS, ui.recetaModalVisibles, PASO_VER_MAS.recetas);
+ return `<div class="celdas">${v.mostradas.map(r => {
       const t = resumenRecetaPorRacion(r).total;
       return `<button class="celda" data-a="ponerReceta" data-id="${r.id}">
-        <span class="ic naranja">${r.icono || '🍽️'}</span>
-        <span class="celda-t"><b>${esc(r.nombre)}</b><small>${fmtNum(t.kcal)} kcal · ${Math.round(t.prot)} g proteína</small></span>
-        <span class="chev">＋</span></button>`;
+ <span class="ic naranja">${icoDe(r.icono || 'comida')}</span>
+ <span class="celda-t"><b>${esc(r.nombre)}</b><small>${fmtNum(t.kcal)} kcal · ${Math.round(t.prot)} g proteína</small></span>
+ <span class="chev">＋</span></button>`;
     }).join('')}</div>`
-    + htmlVerMas({ ...v, paso: PASO_VER_MAS.recetas, accion: 'recetaModalVerMas', sustantivo: ' recetas' });
+ + htmlVerMas({ ...v, paso: PASO_VER_MAS.recetas, accion: 'recetaModalVerMas', sustantivo: ' recetas' });
 }
 function elegirReceta(comida) {
-  ui.comidaSel = comida;
-  ui.recetaModalVisibles = PASO_VER_MAS.recetas;
-  modal(`<h2>${COMIDAS[comida].icono} Recetas para ${COMIDAS[comida].nombre}</h2>
+ ui.comidaSel = comida;
+ ui.recetaModalVisibles = PASO_VER_MAS.recetas;
+ modal(`<h2>${icoDe(COMIDAS[comida].icono)} Recetas para ${COMIDAS[comida].nombre}</h2>
     <div id="listaElegirReceta">${listaElegirRecetaHTML()}</div>`);
 }
 
@@ -5390,9 +5391,9 @@ function elegirReceta(comida) {
 // Las recetas propias se derivan en lectura: así responden a los mismos filtros
 // por comida y categoría que la biblioteca, sin modificar lo guardado.
 const todasRecetas = () => [
-  ...(Array.isArray(estado.recetasPropias) ? estado.recetasPropias : [])
-    .map(r => ({ ...r, categorias: categoriasEnEspanol(r), dieta: clasificarReceta(r, alimentoPorId) })),
-  ...RECETAS,
+ ...(Array.isArray(estado.recetasPropias) ? estado.recetasPropias : [])
+ .map(r => ({ ...r, categorias: categoriasEnEspanol(r), dieta: clasificarReceta(r, alimentoPorId) })),
+ ...RECETAS,
 ];
 const recetaPorId = id => todasRecetas().find(r => r.id === id) || null;
 const recetaEsPropia = id => (estado.recetasPropias || []).some(r => r.id === id);
@@ -5401,76 +5402,76 @@ const recetaEsFavorita = id => (estado.recetasFavoritas || []).includes(id);
 // clasifican con la misma regla, incluidos los nutrientes desconocidos.
 const recetaEstado = r => estadoDatosReceta(r);
 function recetaMacros(r) {
-  try { return resumenRecetaPorRacion(r).total; } catch { return ceroMacros(); }
+ try { return resumenRecetaPorRacion(r).total; } catch { return ceroMacros(); }
 }
 const estadoRecetaTexto = estado => ({
-  calculado: {
-    titulo: 'Calculado con los ingredientes y alimentos verificados de la app',
-    aviso: '✅ Valores calculados a partir de los gramos de cada ingrediente y de la tabla de alimentos verificados (USDA / Open Food Facts).',
-  },
-  estimado: {
-    titulo: 'Estimado: puede diferir del producto real',
-    aviso: '⚠️ Valores estimados: la fuente no declara suficientes cantidades o alimentos. Tómalos como orientación, nunca como un dato exacto.',
-  },
-  incompleto: {
-    titulo: 'Información incompleta: hay nutrientes desconocidos',
-    aviso: '⛔ Información incompleta: falta algún alimento de referencia o la fuente no declaró nutrientes de algún ingrediente. Los valores pueden quedar por debajo de los reales; lo desconocido nunca se cuenta como cero.',
-  },
+ calculado: {
+ titulo: 'Calculado con los ingredientes y alimentos verificados de la app',
+ aviso: 'Valores calculados a partir de los gramos de cada ingrediente y de la tabla de alimentos verificados (USDA / Open Food Facts).',
+ },
+ estimado: {
+ titulo: 'Estimado: puede diferir del producto real',
+ aviso: 'Valores estimados: la fuente no declara suficientes cantidades o alimentos. Tómalos como orientación, nunca como un dato exacto.',
+ },
+ incompleto: {
+ titulo: 'Información incompleta: hay nutrientes desconocidos',
+ aviso: 'Información incompleta: falta algún alimento de referencia o la fuente no declaró nutrientes de algún ingrediente. Los valores pueden quedar por debajo de los reales; lo desconocido nunca se cuenta como cero.',
+ },
 }[estado] || { titulo: '', aviso: '' });
 const CATS_FICHA = ['desayunos', 'comidas', 'snacks', 'antes de entrenar', 'después de entrenar', 'cenas', 'ensaladas', 'platos de cuchara', 'carnes', 'pescados', 'vegetarianas'];
 function categoriasFicha(r) {
-  const todas = (r?.categorias || []).filter(c => !/^[A-Z]{2}$/.test(String(c)));
-  const destacadas = todas.filter(c => CATS_FICHA.includes(String(c).toLowerCase()));
-  return [...destacadas, ...todas.filter(c => !destacadas.includes(c))].slice(0, 12);
+ const todas = (r?.categorias || []).filter(c => !/^[A-Z]{2}$/.test(String(c)));
+ const destacadas = todas.filter(c => CATS_FICHA.includes(String(c).toLowerCase()));
+ return [...destacadas, ...todas.filter(c => !destacadas.includes(c))].slice(0, 12);
 }
 const racionesFicha = r => Math.max(1, Number(r?.raciones) || 1);
 function racionesElegidas(r) {
-  const n = Number(ui.recetaRaciones?.[r?.id]);
-  // La ficha muestra una ración real por defecto, aunque la receta rinda más.
-  return Number.isFinite(n) && n >= 0.25 ? Math.min(24, n) : 1;
+ const n = Number(ui.recetaRaciones?.[r?.id]);
+ // La ficha muestra una ración real por defecto, aunque la receta rinda más.
+ return Number.isFinite(n) && n >= 0.25 ? Math.min(24, n) : 1;
 }
 const pctObjetivo = (valor, objetivo) => objetivo > 0 ? Math.round(valor / objetivo * 100) : null;
 
 function nutricionPlanificador() {
-  const metas = metasNutricion() || {};
-  // metasNutricion usa sufijos G; los nutrientes principales de alimentos.js no. Normalizo
-  // aquí para comparar siempre contra los objetivos reales del usuario.
-  const objetivos = {
-    kcal: metas.kcal ?? null, prot: metas.protG ?? null, carbs: metas.carbsG ?? null,
-    grasa: metas.grasaG ?? null, fibra: metas.fibraG ?? null,
-  };
-  const metaTxt = v => v == null ? '—' : fmtNum(v);
-  const fSel = ui.planFecha && /^\d{4}-\d{2}-\d{2}$/.test(ui.planFecha) ? ui.planFecha : diaNutri();
-  const plan = estado.planComidas || {};
-  const semana = semanaDelPlan(plan, fSel, estado.comidas);
-  const dia = diaDelPlan(plan, fSel);
-  const tot = macrosDiaPlan(dia);
-  const hayPlan = Object.values(dia.comidas || {}).some(l => l?.length);
-  const rel = compararConObjetivos(tot, objetivos);
-  const consumo = estado.comidas?.[fSel]
-    ? macrosComidaPlan(Object.values(estado.comidas[fSel]).flat()) : null;
-  const pKcal = pctObjetivo(tot.kcal, objetivos.kcal);
-  return pagina({
-    titulo: 'Planificador', padre: 'nutricion/menu', sub: 'Nutre · Plan',
-    sub: 'Organiza tu semana. El diario solo cambia cuando tú lo confirmes.',
-    cuerpo: `
+ const metas = metasNutricion() || {};
+ // metasNutricion usa sufijos G; los nutrientes principales de alimentos.js no. Normalizo
+ // aquí para comparar siempre contra los objetivos reales del usuario.
+ const objetivos = {
+ kcal: metas.kcal ?? null, prot: metas.protG ?? null, carbs: metas.carbsG ?? null,
+ grasa: metas.grasaG ?? null, fibra: metas.fibraG ?? null,
+ };
+ const metaTxt = v => v == null ? '—' : fmtNum(v);
+ const fSel = ui.planFecha && /^\d{4}-\d{2}-\d{2}$/.test(ui.planFecha) ? ui.planFecha : diaNutri();
+ const plan = estado.planComidas || {};
+ const semana = semanaDelPlan(plan, fSel, estado.comidas);
+ const dia = diaDelPlan(plan, fSel);
+ const tot = macrosDiaPlan(dia);
+ const hayPlan = Object.values(dia.comidas || {}).some(l => l?.length);
+ const rel = compararConObjetivos(tot, objetivos);
+ const consumo = estado.comidas?.[fSel]
+ ? macrosComidaPlan(Object.values(estado.comidas[fSel]).flat()) : null;
+ const pKcal = pctObjetivo(tot.kcal, objetivos.kcal);
+ return pagina({
+ titulo: 'Planificador', padre: 'nutricion/menu', sub: 'Nutre · Plan',
+ sub: 'Organiza tu semana. El diario solo cambia cuando tú lo confirmes.',
+ cuerpo: `
       ${segmentosNutre('plan')}${accesosPlanNutre('nutricion/planificador')}
       ${accesoCoachHTML('¿Cómo completo mi plan de comidas de esta semana?', 'Sobre tu planificador, sin salir de Nutre')}
       <div class="tarjeta">
-        <div class="fila plan-cab"><h2>🗓️ Tu semana</h2><span class="chips">
+        <div class="fila plan-cab"><h2>${ico('calendario')} Tu semana</h2><span class="chips">
           <button class="chip" data-a="planSemana" data-d="-7">‹ Semana</button>
           <button class="chip" data-a="planHoy">Hoy</button>
           <button class="chip" data-a="planSemana" data-d="7">Semana ›</button>
-          <a class="chip" href="#nutricion/compra">🛒 Lista de la compra</a>
+          <a class="chip" href="#nutricion/compra">${ico('carrito')} Lista de la compra</a>
         </span></div>
         <div class="plan-semana">${semana.map(s => `
-          <button class="plan-dia ${s.fecha === fSel ? 'on' : ''} ${s.fecha === hoy() ? 'hoy' : ''} ${!Object.values(s.comidas).some(l => l.length) ? 'vacio' : ''}"
-            data-a="planDia" data-f="${s.fecha}" aria-label="${DIAS[s.indice]} ${fmtCorta(s.fecha)}">
-            <b>${DIAS[s.indice]}</b>
-            <small>${deIso(s.fecha).getDate()}/${deIso(s.fecha).getMonth() + 1}</small>
-            <small>${Object.values(s.comidas || {}).some(l => l?.length) ? `${fmtNum(s.macros.kcal)} kcal` : '— kcal'}</small>
-            <div class="plan-mini"><i style="width:${Math.min(100, pctObjetivo(s.macros.kcal, objetivos.kcal) || 0)}%"></i></div>
-          </button>`).join('')}</div>
+ <button class="plan-dia ${s.fecha === fSel ? 'on' : ''} ${s.fecha === hoy() ? 'hoy' : ''} ${!Object.values(s.comidas).some(l => l.length) ? 'vacio' : ''}"
+ data-a="planDia" data-f="${s.fecha}" aria-label="${DIAS[s.indice]} ${fmtCorta(s.fecha)}">
+ <b>${DIAS[s.indice]}</b>
+ <small>${deIso(s.fecha).getDate()}/${deIso(s.fecha).getMonth() + 1}</small>
+ <small>${Object.values(s.comidas || {}).some(l => l?.length) ? `${fmtNum(s.macros.kcal)} kcal` : '— kcal'}</small>
+ <div class="plan-mini"><i style="width:${Math.min(100, pctObjetivo(s.macros.kcal, objetivos.kcal) || 0)}%"></i></div>
+ </button>`).join('')}</div>
         <p class="tenue">${consumo
           ? `Ya registrado en el diario este día: ${fmtNum(consumo.kcal)} kcal. `
           : 'Sin registros en el diario este día. '}Lo planificado no se añade automáticamente.</p>
@@ -5479,7 +5480,7 @@ function nutricionPlanificador() {
         <div class="fila plan-cab"><h2 style="text-transform:capitalize">${esc(fmtFecha(fSel))}</h2>
           <span class="chips">
             <button class="chip" data-a="planCopiarDia" data-f="${fSel}">⧉ Copiar día</button>
-            <button class="chip" data-a="planCoach">🤖 Pedir propuestas</button>
+            <button class="chip" data-a="planCoach">${ico('robot')} Pedir propuestas</button>
           </span></div>
         <div class="plan-totales">
           <span class="${pKcal != null && pKcal > 105 ? 'over' : ''}"><b>${hayPlan ? fmtNum(tot.kcal) : '—'}</b> / ${metaTxt(objetivos.kcal)} kcal · ${pKcal == null ? '—' : pKcal + ' %'}</span>
@@ -5493,28 +5494,28 @@ function nutricionPlanificador() {
       ${COMIDA_KEYS.map(c => planComidaHTML(c, dia, fSel)).join('')}
       <p class="tenue centro">Los valores salen de los alimentos verificados de la app (USDA FoodData Central, CC0, y Open Food Facts, ODbL). No es consejo médico.</p>
     `,
-  });
+ });
 }
 
 function nutricionCompra() {
-  const fecha = ui.planFecha && /^\d{4}-\d{2}-\d{2}$/.test(ui.planFecha) ? ui.planFecha : diaNutri();
-  const inicio = lunes(fecha);
-  const fin = sumarDias(inicio, 6);
-  const lista = listaCompraPlan(estado.planComidas, fecha, 7);
-  const listaMenu = estado.menu ? listaCompra(estado.menu) : [];
-  const marcados = estado.compraMarcados || {};
-  const comprados = lista.filter(i => marcados[i.id]).length;
-  const texto = lista.map(i => `- [${marcados[i.id] ? 'x' : ' '}] ${i.gramos} g ${i.nombre}`).join('\n');
-  ui.compraTexto = texto;
-  return pagina({
-    titulo: 'Lista de la compra', padre: 'nutricion/menu', sub: 'Nutre · Plan',
-    sub: `Semana del ${fmtCorta(inicio)} al ${fmtCorta(fin)} · ${lista.length ? `${comprados}/${lista.length} comprados` : 'sin ingredientes'}`,
-    cuerpo: `
+ const fecha = ui.planFecha && /^\d{4}-\d{2}-\d{2}$/.test(ui.planFecha) ? ui.planFecha : diaNutri();
+ const inicio = lunes(fecha);
+ const fin = sumarDias(inicio, 6);
+ const lista = listaCompraPlan(estado.planComidas, fecha, 7);
+ const listaMenu = estado.menu ? listaCompra(estado.menu) : [];
+ const marcados = estado.compraMarcados || {};
+ const comprados = lista.filter(i => marcados[i.id]).length;
+ const texto = lista.map(i => `- [${marcados[i.id] ? 'x' : ' '}] ${i.gramos} g ${i.nombre}`).join('\n');
+ ui.compraTexto = texto;
+ return pagina({
+ titulo: 'Lista de la compra', padre: 'nutricion/menu', sub: 'Nutre · Plan',
+ sub: `Semana del ${fmtCorta(inicio)} al ${fmtCorta(fin)} · ${lista.length ? `${comprados}/${lista.length} comprados` : 'sin ingredientes'}`,
+ cuerpo: `
       ${segmentosNutre('plan')}${accesosPlanNutre('nutricion/compra')}
       <div class="tarjeta">
-        <div class="fila"><div><h2>🛒 Tu lista de la compra</h2>
+        <div class="fila"><div><h2>${ico('carrito')} Tu lista de la compra</h2>
           <p class="tenue">Ingredientes de las recetas y alimentos planificados del ${esc(fmtCorta(inicio))} al ${esc(fmtCorta(fin))}. Los ingredientes repetidos se suman en gramos. Marcar un producto se guarda en este dispositivo.</p></div>
-          <a class="btn sec" href="#nutricion/planificador">🗓️ Ir al planificador</a></div>
+          <a class="btn sec" href="#nutricion/planificador">${ico('calendario')} Ir al planificador</a></div>
         <div class="fila"><span class="chips">
           <button class="chip" data-a="planSemana" data-d="-7">‹ Semana</button>
           <button class="chip" data-a="planHoy">Hoy</button>
@@ -5523,50 +5524,50 @@ function nutricionCompra() {
       </div>
       <div class="tarjeta">
         ${lista.length ? `<ul class="lista-compra-plan">${lista.map(i => `
-          <li class="${marcados[i.id] ? 'comprado' : ''}">
-            <label><input type="checkbox" data-a="compraMarcar" data-id="${esc(i.id)}" ${marcados[i.id] ? 'checked' : ''}>
-              <span><b>${i.gramos} g</b> ${esc(i.nombre)} <small class="tenue">${esc(i.categoria)}</small></span></label>
-          </li>`).join('')}</ul>` : vacioMsg('🛒', 'Sin compra todavía', 'Añade recetas o alimentos al planificador para generar la lista.')}
+ <li class="${marcados[i.id] ? 'comprado' : ''}">
+ <label><input type="checkbox" data-a="compraMarcar" data-id="${esc(i.id)}" ${marcados[i.id] ? 'checked' : ''}>
+ <span><b>${i.gramos} g</b> ${esc(i.nombre)} <small class="tenue">${esc(i.categoria)}</small></span></label>
+ </li>`).join('')}</ul>` : vacioMsg('carrito', 'Sin compra todavía', 'Añade recetas o alimentos al planificador para generar la lista.')}
         <div class="botones">
-          <button class="btn sec" data-a="copiarCompraPlan" ${lista.length ? '' : 'disabled'}>📋 Copiar lista</button>
-          <button class="btn sec" data-a="descargarCompraPlan" ${lista.length ? '' : 'disabled'}>⬇️ Descargar</button>
+          <button class="btn sec" data-a="copiarCompraPlan" ${lista.length ? '' : 'disabled'}>${ico('lista')} Copiar lista</button>
+          <button class="btn sec" data-a="descargarCompraPlan" ${lista.length ? '' : 'disabled'}>${ico('descargar')} Descargar</button>
           <button class="btn sec" data-a="compraReiniciar" ${comprados ? '' : 'disabled'}>↺ Quitar marcas</button>
         </div>
       </div>
       ${listaMenu.length ? `<details class="tarjeta plegable">
-        <summary>Ingredientes de tu menú semanal guardado (${listaMenu.length} alimentos)</summary>
-        <p class="tenue">El menú propone; tu lista oficial es la de arriba, la de tu planificador. Esto es solo la referencia de lo que usa el menú guardado, por si quieres añadir algo a tu plan.</p>
-        <ul class="lista-compra">${listaMenu.map(x => `<li><b>${fmtNum(x.gramos)} g</b> ${esc(x.nombre)} <small class="tenue">${esc(x.categoria || '')}</small></li>`).join('')}</ul>
-        <div class="botones">
-          <button class="btn sec" data-a="copiarCompra">📋 Copiar ingredientes del menú</button>
-          <button class="btn sec" data-a="descargarCompra">⬇️ Descargar</button>
-        </div>
-      </details>` : ''}
+ <summary>Ingredientes de tu menú semanal guardado (${listaMenu.length} alimentos)</summary>
+ <p class="tenue">El menú propone; tu lista oficial es la de arriba, la de tu planificador. Esto es solo la referencia de lo que usa el menú guardado, por si quieres añadir algo a tu plan.</p>
+ <ul class="lista-compra">${listaMenu.map(x => `<li><b>${fmtNum(x.gramos)} g</b> ${esc(x.nombre)} <small class="tenue">${esc(x.categoria || '')}</small></li>`).join('')}</ul>
+ <div class="botones">
+ <button class="btn sec" data-a="copiarCompra">${ico('lista')} Copiar ingredientes del menú</button>
+ <button class="btn sec" data-a="descargarCompra">${ico('descargar')} Descargar</button>
+ </div>
+ </details>` : ''}
       <p class="tenue centro">Las cantidades salen de los ingredientes guardados en tu plan. Comprueba siempre el envase real: los valores son orientativos.</p>
     `,
-  });
+ });
 }
 
 function planComidaHTML(clave, dia, fecha) {
-  const info = COMIDAS[clave];
-  const entradas = dia.comidas[clave] || [];
-  const m = macrosComidaPlan(entradas);
-  const pendientes = entradas.filter(e => !e.pasadoAlDiario);
-  return `<section class="tarjeta plan-comida">
-    <div class="fila"><h3>${info.icono} ${info.nombre}</h3>
+ const info = COMIDAS[clave];
+ const entradas = dia.comidas[clave] || [];
+ const m = macrosComidaPlan(entradas);
+ const pendientes = entradas.filter(e => !e.pasadoAlDiario);
+ return `<section class="tarjeta plan-comida">
+    <div class="fila"><h3>${icoDe(info.icono)} ${info.nombre}</h3>
       <span class="plan-kcal">${entradas.length ? `${fmtNum(m.kcal)} kcal · ${Math.round(m.prot)} g P · ${Math.round(m.carbs)} g C · ${Math.round(m.grasa)} g G · ${Math.round(m.fibra)} g fibra` : '—'}</span></div>
     ${entradas.length ? entradas.map(e => {
       const em = macrosEntrada(e);
       return `<div class="plan-entrada">
-        <div class="pe-t"><b>${esc(e.nombre)}</b><small>${e.tipo === 'alimento'
-          ? `${e.gramos} g` : `${fmtDec(e.racion || 1)} ración(es)`}${e.pasadoAlDiario ? ' · ✅ ya en el diario' : ''}${e.estado === 'estimado' ? ' · estimado' : ''}</small></div>
-        <div class="pe-m">${fmtNum(em.kcal)} kcal<br>${Math.round(em.prot)} g P</div>
-        <div class="acciones">
-          <button class="icono peq" data-a="planEditar" data-f="${fecha}" data-c="${clave}" data-e="${e.entradaId}" title="Modificar cantidad">⚖️</button>
-          <button class="icono peq" data-a="planCopiarComida" data-f="${fecha}" data-c="${clave}" title="Copiar comida">⧉</button>
-          <button class="icono peq" data-a="planQuitar" data-f="${fecha}" data-c="${clave}" data-e="${e.entradaId}" title="Eliminar">🗑</button>
-        </div>
-      </div>`;
+ <div class="pe-t"><b>${esc(e.nombre)}</b><small>${e.tipo === 'alimento'
+          ? `${e.gramos} g` : `${fmtDec(e.racion || 1)} ración(es)`}${e.pasadoAlDiario ? '· ya en el diario' : ''}${e.estado === 'estimado' ? ' · estimado' : ''}</small></div>
+ <div class="pe-m">${fmtNum(em.kcal)} kcal<br>${Math.round(em.prot)} g P</div>
+ <div class="acciones">
+ <button class="icono peq" data-a="planEditar" data-f="${fecha}" data-c="${clave}" data-e="${e.entradaId}" title="Modificar cantidad">${ico('bascula')}</button>
+ <button class="icono peq" data-a="planCopiarComida" data-f="${fecha}" data-c="${clave}" title="Copiar comida">⧉</button>
+ <button class="icono peq" data-a="planQuitar" data-f="${fecha}" data-c="${clave}" data-e="${e.entradaId}" title="Eliminar">${ico('papelera')}</button>
+ </div>
+ </div>`;
     }).join('') : '<p class="plan-vacio">Sin alimentos planificados en esta comida.</p>'}
     <div class="botones">
       <button class="btn sec peq" data-a="planAddAlimento" data-f="${fecha}" data-c="${clave}">＋ Alimento</button>
@@ -5578,29 +5579,29 @@ function planComidaHTML(clave, dia, fecha) {
 }
 
 function planAddAlimento(fecha, comida) {
-  const q = (ui.planBusca || '').trim().toLowerCase();
-  const todos = q ? buscarAlimentos(q) : ALIMENTOS;
-  const lista = todos.slice(0, 60);
-  modal(`<h2>${COMIDAS[comida].icono} Añadir alimento</h2>
+ const q = (ui.planBusca || '').trim().toLowerCase();
+ const todos = q ? buscarAlimentos(q) : ALIMENTOS;
+ const lista = todos.slice(0, 60);
+ modal(`<h2>${icoDe(COMIDAS[comida].icono)} Añadir alimento</h2>
     <form id="formPlanBuscar" data-f="${fecha}" data-c="${comida}" class="plan-select">
       <label class="campo">Buscar<input name="q" value="${esc(ui.planBusca || '')}" placeholder="Nombre del alimento"></label>
       <button class="btn sec" type="submit">Buscar</button>
     </form>
     <div class="celdas">${lista.map(a => `<button class="celda" data-a="planPonerAlimento" data-f="${fecha}" data-c="${comida}" data-id="${a.id}">
-      <span class="ic verde">🥗</span>
-      <span class="celda-t"><b>${esc(a.nombre)}</b><small>${fmtNum(a.kcal)} kcal/100 g · ración ${a.porcion || 100} g${a.fuente ? ' · ' + esc(a.fuente) : ''}</small></span>
-      <span class="chev">＋</span></button>`).join('') || '<p class="tenue">Sin resultados.</p>'}</div>
+ <span class="ic verde">${ico('ensalada')}</span>
+ <span class="celda-t"><b>${esc(a.nombre)}</b><small>${fmtNum(a.kcal)} kcal/100 g · ración ${a.porcion || 100} g${a.fuente ? ' · ' + esc(a.fuente) : ''}</small></span>
+ <span class="chev">＋</span></button>`).join('') || '<p class="tenue">Sin resultados.</p>'}</div>
     ${todos.length > lista.length ? `<p class="tenue centro">Mostrando ${lista.length} de ${todos.length} alimentos: busca por nombre para afinar.</p>` : ''}`);
 }
 
 function planAddReceta(fecha, comida) {
-  const q = (ui.planBusca || '').trim().toLowerCase();
-  const todas = todasRecetas().filter(r => !q
-    || String(r.nombre).toLowerCase().includes(q)
-    || (r.ingredientes || []).some(i => String(i.nombre || '').toLowerCase().includes(q)))
-    .filter(r => !(r.comidas || []).length || r.comidas.includes(comida));
-  const lista = todas.slice(0, 80);
-  modal(`<h2>${COMIDAS[comida].icono} Añadir receta</h2>
+ const q = (ui.planBusca || '').trim().toLowerCase();
+ const todas = todasRecetas().filter(r => !q
+ || String(r.nombre).toLowerCase().includes(q)
+ || (r.ingredientes || []).some(i => String(i.nombre || '').toLowerCase().includes(q)))
+ .filter(r => !(r.comidas || []).length || r.comidas.includes(comida));
+ const lista = todas.slice(0, 80);
+ modal(`<h2>${icoDe(COMIDAS[comida].icono)} Añadir receta</h2>
     <form id="formPlanBuscar" data-f="${fecha}" data-c="${comida}" class="plan-select">
       <label class="campo">Buscar<input name="q" value="${esc(ui.planBusca || '')}" placeholder="Nombre o ingrediente"></label>
       <button class="btn sec" type="submit">Buscar</button>
@@ -5608,27 +5609,27 @@ function planAddReceta(fecha, comida) {
     <div class="celdas">${lista.map(r => {
       const t = recetaMacros(r);
       return `<button class="celda" data-a="planPonerReceta" data-f="${fecha}" data-c="${comida}" data-id="${esc(r.id)}">
-        ${r.imagen ? `<img class="mini-producto" src="${esc(r.imagen)}" alt="" loading="lazy">` : `<span class="ic naranja">${r.icono || '🍽️'}</span>`}
-        <span class="celda-t"><b>${esc(r.nombre)}</b><small>${fmtNum(t.kcal)} kcal · ${Math.round(t.prot)} g proteína · ${recetaEstado(r)}</small></span>
-        <span class="chev">＋</span></button>`;
+ ${r.imagen ? `<img class="mini-producto" src="${esc(r.imagen)}" alt="" loading="lazy">` : `<span class="ic naranja">${icoDe(r.icono || 'comida')}</span>`}
+ <span class="celda-t"><b>${esc(r.nombre)}</b><small>${fmtNum(t.kcal)} kcal · ${Math.round(t.prot)} g proteína · ${recetaEstado(r)}</small></span>
+ <span class="chev">＋</span></button>`;
     }).join('') || '<p class="tenue">No hay recetas para esta comida con ese filtro.</p>'}</div>
     ${todas.length > lista.length ? `<p class="tenue centro">Mostrando ${lista.length} de ${todas.length} recetas: busca por nombre o ingrediente para afinar.</p>` : ''}`);
 }
 
 function planEditar(fecha, comida, entradaId) {
-  const entrada = diaDelPlan(estado.planComidas, fecha).comidas[comida]
-    .find(e => e.entradaId === entradaId);
-  if (!entrada) return;
-  const esAli = entrada.tipo === 'alimento';
-  modal(`<h2>⚖️ ${esc(entrada.nombre)}</h2>
+ const entrada = diaDelPlan(estado.planComidas, fecha).comidas[comida]
+ .find(e => e.entradaId === entradaId);
+ if (!entrada) return;
+ const esAli = entrada.tipo === 'alimento';
+ modal(`<h2>${ico('bascula')} ${esc(entrada.nombre)}</h2>
     <form id="formPlanEditar" data-f="${fecha}" data-c="${comida}" data-e="${entradaId}" data-tipo="${entrada.tipo}">
       ${esAli
         ? `<label class="campo">Gramos<input type="number" name="gramos" min="1" max="5000" step="1" value="${Number(entrada.gramos) || 100}" required></label>`
         : `<label class="campo">Raciones<input type="number" name="racion" min="0.25" max="24" step="0.25" value="${Number(entrada.racion) || 1}" required></label>
-           <p class="tenue">1 ración es una ración real de la receta (${Math.max(1, Number(entrada.racionesReceta) || 1)} en total). Los gramos siguientes son los de la receta completa; ajusta las raciones para cambiar el consumo.</p>
-           <h3>Ingredientes de la receta completa (gramos)</h3>
-           ${(entrada.ingredientes || []).map((i, idx) => `<label class="campo">${esc(i.nombre || i.id)}
-             <input type="number" name="g${idx}" min="1" max="5000" step="1" value="${Number(i.gramos) || 1}" required></label>`).join('')}`}
+ <p class="tenue">1 ración es una ración real de la receta (${Math.max(1, Number(entrada.racionesReceta) || 1)} en total). Los gramos siguientes son los de la receta completa; ajusta las raciones para cambiar el consumo.</p>
+ <h3>Ingredientes de la receta completa (gramos)</h3>
+ ${(entrada.ingredientes || []).map((i, idx) => `<label class="campo">${esc(i.nombre || i.id)}
+ <input type="number" name="g${idx}" min="1" max="5000" step="1" value="${Number(i.gramos) || 1}" required></label>`).join('')}`}
       <div class="botones">
         <button class="btn sec" type="button" data-a="planEscalar" data-factor="0.75">−25 %</button>
         <button class="btn sec" type="button" data-a="planEscalar" data-factor="1.25">+25 %</button>
@@ -5639,13 +5640,13 @@ function planEditar(fecha, comida, entradaId) {
 }
 
 function planElegirDestino(id, tipo) {
-  const receta = recetaPorId(id);
-  const raciones = receta ? racionesElegidas(receta) : 1;
-  modal(`<h2>🗓️ Añadir al planificador</h2>
+ const receta = recetaPorId(id);
+ const raciones = receta ? racionesElegidas(receta) : 1;
+ modal(`<h2>${ico('calendario')} Añadir al planificador</h2>
     <form id="formPlanDestino" data-id="${esc(id)}" data-tipo="${tipo}" class="plan-select">
       <label class="campo">Fecha<input type="date" name="fecha" value="${ui.planFecha || diaNutri()}" required></label>
       <label class="campo">Comida<select name="comida">${COMIDA_KEYS.map(c =>
-        `<option value="${c}" ${c === 'cena' ? 'selected' : ''}>${COMIDAS[c].icono} ${COMIDAS[c].nombre}</option>`).join('')}</select></label>
+        `<option value="${c}" ${c === 'cena' ? 'selected' : ''}>${COMIDAS[c].nombre}</option>`).join('')}</select></label>
       ${tipo === 'receta' ? `<label class="campo">Raciones<input type="number" name="raciones" min="0.25" max="24" step="0.25" inputmode="decimal" value="${fmtDec(raciones)}" required></label>` : ''}
       <div class="botones" style="width:100%"><button class="btn sec" type="button" data-a="cerrar">Cancelar</button>
         <button class="btn" type="submit">Añadir al plan</button></div>
@@ -5653,206 +5654,206 @@ function planElegirDestino(id, tipo) {
 }
 
 function planCopiarModal(fecha, comida, tipo) {
-  modal(`<h2>⧉ Copiar ${tipo === 'dia' ? 'día' : COMIDAS[comida].nombre.toLowerCase()}</h2>
+ modal(`<h2>⧉ Copiar ${tipo === 'dia' ? 'día' : COMIDAS[comida].nombre.toLowerCase()}</h2>
     <p class="tenue">Se copiarán las entradas a otra fecha sin borrar el original.</p>
     <form id="formPlanCopiar" data-f="${fecha}" data-c="${comida || ''}" data-tipo="${tipo}" class="plan-select">
       <label class="campo">Fecha destino<input type="date" name="fecha" value="${fecha}" required></label>
       ${tipo === 'comida' ? `<label class="campo">Comida destino<select name="comida">${COMIDA_KEYS.map(c =>
-        `<option value="${c}" ${c === comida ? 'selected' : ''}>${COMIDAS[c].icono} ${COMIDAS[c].nombre}</option>`).join('')}</select></label>` : ''}
+        `<option value="${c}" ${c === comida ? 'selected' : ''}>${COMIDAS[c].nombre}</option>`).join('')}</select></label>` : ''}
       <div class="botones" style="width:100%"><button class="btn sec" type="button" data-a="cerrar">Cancelar</button>
         <button class="btn" type="submit">Copiar</button></div>
     </form>`);
 }
 
 function planConfirmarDiario(fecha, comida) {
-  const dia = diaDelPlan(estado.planComidas, fecha);
-  const pendientes = (dia.comidas[comida] || []).filter(e => !e.pasadoAlDiario);
-  if (!pendientes.length) { toast('No hay nada pendiente en esta comida.'); return; }
-  modal(`<h2>✅ Pasar al diario</h2>
+ const dia = diaDelPlan(estado.planComidas, fecha);
+ const pendientes = (dia.comidas[comida] || []).filter(e => !e.pasadoAlDiario);
+ if (!pendientes.length) { toast('No hay nada pendiente en esta comida.'); return; }
+ modal(`<h2>${ico('hecho')} Pasar al diario</h2>
     <p class="tenue">Se añadirán ${pendientes.length} entradas al ${esc(fmtFecha(fecha))} en ${COMIDAS[comida].nombre.toLowerCase()}. Si ya están en el diario no se duplicarán.</p>
     ${pendientes.map(e => `<div class="plan-entrada"><div class="pe-t"><b>${esc(e.nombre)}</b>
-      <small>${e.tipo === 'alimento' ? `${e.gramos} g` : `${fmtDec(e.racion || 1)} ración(es)`}</small></div>
-      <div class="pe-m">${fmtNum(macrosEntrada(e).kcal)} kcal</div></div>`).join('')}
+ <small>${e.tipo === 'alimento' ? `${e.gramos} g` : `${fmtDec(e.racion || 1)} ración(es)`}</small></div>
+ <div class="pe-m">${fmtNum(macrosEntrada(e).kcal)} kcal</div></div>`).join('')}
     <div class="botones"><button class="btn sec" data-a="cerrar">Cancelar</button>
       <button class="btn" data-a="planPasarConfirm" data-f="${fecha}" data-c="${comida}">Confirmar</button></div>`);
 }
 
 function planPedirCoach() {
-  const fecha = ui.planFecha || diaNutri();
-  const metas = metasNutricion() || {};
-  const m = macrosDiaPlan(diaDelPlan(estado.planComidas, fecha));
-  const objetivoTxt = metas.kcal != null
-    ? `Objetivo: ${fmtNum(metas.kcal)} kcal y ${Math.round(metas.protG)} g de proteína.`
-    : 'Todavía no tengo objetivo calculado porque faltan datos de mi perfil: no inventes unas kcal para mí.';
-  const q = `Propón opciones reales para completar mi plan del ${fecha}. ${objetivoTxt} Ya tengo planificadas ${fmtNum(m.kcal)} kcal y ${Math.round(m.prot)} g de proteína. Usa solo mis recetas y alimentos disponibles y mis preferencias. Quiero revisar las propuestas antes de añadirlas al plan.`;
-  ui.planPregunta = q;
-  // Fase H: las propuestas llegan en la hoja en contexto, sin sacar a
-  // Daniel del planificador (antes navegaba a tu entrenador nutricional).
-  abrirCoachHoja();
-  coachEnviar(q);
+ const fecha = ui.planFecha || diaNutri();
+ const metas = metasNutricion() || {};
+ const m = macrosDiaPlan(diaDelPlan(estado.planComidas, fecha));
+ const objetivoTxt = metas.kcal != null
+ ? `Objetivo: ${fmtNum(metas.kcal)} kcal y ${Math.round(metas.protG)} g de proteína.`
+ : 'Todavía no tengo objetivo calculado porque faltan datos de mi perfil: no inventes unas kcal para mí.';
+ const q = `Propón opciones reales para completar mi plan del ${fecha}. ${objetivoTxt} Ya tengo planificadas ${fmtNum(m.kcal)} kcal y ${Math.round(m.prot)} g de proteína. Usa solo mis recetas y alimentos disponibles y mis preferencias. Quiero revisar las propuestas antes de añadirlas al plan.`;
+ ui.planPregunta = q;
+ // Fase H: las propuestas llegan en la hoja en contexto, sin sacar a
+ // Daniel del planificador (antes navegaba a tu entrenador nutricional).
+ abrirCoachHoja();
+ coachEnviar(q);
 }
 
 // Navegación principal de Recetas: seis categorías reales visibles al entrar.
 const RECETA_CATEGORIAS = [
-  { id: 'desayunos', nombre: 'DESAYUNOS', titulo: 'Desayunos', icono: '🌅', comidas: ['desayuno'], cats: ['desayunos'] },
-  { id: 'comidas', nombre: 'COMIDAS', titulo: 'Comidas', icono: '🍽️', comidas: ['comida'], cats: ['comidas'] },
-  { id: 'meriendas', nombre: 'SNACKS', titulo: 'Snacks', icono: '🍎', comidas: ['snack'], cats: ['meriendas', 'snacks'] },
-  { id: 'antes de entrenar', nombre: 'PREENTRENO', titulo: 'Antes de entrenar', icono: '⚡', cats: ['antes de entrenar'] },
-  { id: 'después de entrenar', nombre: 'POSTENTRENO', titulo: 'Después de entrenar', icono: '💪', cats: ['después de entrenar'] },
-  { id: 'cenas', nombre: 'CENAS', titulo: 'Cenas', icono: '🌙', comidas: ['cena'], cats: ['cenas'] },
+ { id: 'desayunos', nombre: 'DESAYUNOS', titulo: 'Desayunos', icono: '', comidas: ['desayuno'], cats: ['desayunos'] },
+ { id: 'comidas', nombre: 'COMIDAS', titulo: 'Comidas', icono: '', comidas: ['comida'], cats: ['comidas'] },
+ { id: 'meriendas', nombre: 'SNACKS', titulo: 'Snacks', icono: '', comidas: ['snack'], cats: ['meriendas', 'snacks'] },
+ { id: 'antes de entrenar', nombre: 'PREENTRENO', titulo: 'Antes de entrenar', icono: '', cats: ['antes de entrenar'] },
+ { id: 'después de entrenar', nombre: 'POSTENTRENO', titulo: 'Después de entrenar', icono: '', cats: ['después de entrenar'] },
+ { id: 'cenas', nombre: 'CENAS', titulo: 'Cenas', icono: '', comidas: ['cena'], cats: ['cenas'] },
 ];
 const normBuscar = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const categoriaRecetaPorId = id => RECETA_CATEGORIAS.find(c => c.id === id) || null;
 
 function recetaEnCategoria(r, id) {
-  const cat = categoriaRecetaPorId(id);
-  if (!cat) return true;
-  const comidas = (r?.comidas || []).map(normBuscar);
-  const cats = (r?.categorias || []).map(normBuscar);
-  return (cat.comidas || []).some(c => comidas.includes(normBuscar(c)))
-    || (cat.cats || []).some(c => cats.includes(normBuscar(c)));
+ const cat = categoriaRecetaPorId(id);
+ if (!cat) return true;
+ const comidas = (r?.comidas || []).map(normBuscar);
+ const cats = (r?.categorias || []).map(normBuscar);
+ return (cat.comidas || []).some(c => comidas.includes(normBuscar(c)))
+ || (cat.cats || []).some(c => cats.includes(normBuscar(c)));
 }
 
 function textoIngredientesReceta(r) {
-  const partes = [];
-  for (const i of (r?.ingredientes || [])) {
-    const a = i?.id ? alimentoPorId(i.id) : null;
-    partes.push(i?.nombre, i?.id, a?.nombre, a?.cat, a ? CATEGORIAS_ALIMENTO[a.cat] : '');
-  }
-  return normBuscar(partes.filter(Boolean).join(' '));
+ const partes = [];
+ for (const i of (r?.ingredientes || [])) {
+ const a = i?.id ? alimentoPorId(i.id) : null;
+ partes.push(i?.nombre, i?.id, a?.nombre, a?.cat, a ? CATEGORIAS_ALIMENTO[a.cat] : '');
+ }
+ return normBuscar(partes.filter(Boolean).join(' '));
 }
 
 function textoBusquedaReceta(r) {
-  return normBuscar([
-    r?.nombre, r?.descripcion, r?.nota, r?.fuente?.nombre,
-    ...(r?.categorias || []), ...(r?.pasos || []), textoIngredientesReceta(r),
-  ].filter(Boolean).join(' '));
+ return normBuscar([
+ r?.nombre, r?.descripcion, r?.nota, r?.fuente?.nombre,
+ ...(r?.categorias || []), ...(r?.pasos || []), textoIngredientesReceta(r),
+ ].filter(Boolean).join(' '));
 }
 
 function recetaFiltrosActivos() {
-  const out = [];
-  if (ui.recetaBusca) out.push(`Buscar: ${ui.recetaBusca}`);
-  if (ui.recetaSoloFavoritas) out.push('Favoritas');
-  if (ui.recetaSoloPropias) out.push('Mis recetas');
-  if (ui.recetaTipo) out.push(COMIDAS[ui.recetaTipo]?.nombre || ui.recetaTipo);
-  if (ui.recetaCategoria) out.push(`Categoría: ${ui.recetaCategoria}`);
-  if (ui.recetaIng) out.push(`Ingrediente: ${ui.recetaIng}`);
-  if (ui.recetaKcalMax) out.push(`≤ ${ui.recetaKcalMax} kcal`);
-  if (ui.recetaProtMin) out.push(`≥ ${ui.recetaProtMin} g proteína`);
-  if (ui.recetaTiempoMax) out.push(`≤ ${ui.recetaTiempoMax} min`);
-  const rapidos = { calculadas: 'Calculadas', proteicas: 'Altas en proteína', rapidas: 'Rápidas ≤ 20 min', adelantadas: 'Preparables antes' };
-  if (ui.recetaFiltro) out.push(rápidos[ui.recetaFiltro] || ui.recetaFiltro);
-  for (const f of FILTROS_DIETA) if ((ui.recetaDietas || []).includes(f.clave)) out.push(f.nombre);
-  return out;
+ const out = [];
+ if (ui.recetaBusca) out.push(`Buscar: ${ui.recetaBusca}`);
+ if (ui.recetaSoloFavoritas) out.push('Favoritas');
+ if (ui.recetaSoloPropias) out.push('Mis recetas');
+ if (ui.recetaTipo) out.push(COMIDAS[ui.recetaTipo]?.nombre || ui.recetaTipo);
+ if (ui.recetaCategoria) out.push(`Categoría: ${ui.recetaCategoria}`);
+ if (ui.recetaIng) out.push(`Ingrediente: ${ui.recetaIng}`);
+ if (ui.recetaKcalMax) out.push(`≤ ${ui.recetaKcalMax} kcal`);
+ if (ui.recetaProtMin) out.push(`≥ ${ui.recetaProtMin} g proteína`);
+ if (ui.recetaTiempoMax) out.push(`≤ ${ui.recetaTiempoMax} min`);
+ const rapidos = { calculadas: 'Calculadas', proteicas: 'Altas en proteína', rapidas: 'Rápidas ≤ 20 min', adelantadas: 'Preparables antes' };
+ if (ui.recetaFiltro) out.push(rápidos[ui.recetaFiltro] || ui.recetaFiltro);
+ for (const f of FILTROS_DIETA) if ((ui.recetaDietas || []).includes(f.clave)) out.push(f.nombre);
+ return out;
 }
 
 function resumenFiltrosHTML(lista) {
-  const activos = recetaFiltrosActivos();
-  const cat = categoriaRecetaPorId(ui.recetaCategoriaActual);
-  return `<b>${activos.length ? activos.map(a => esc(a)).join(' · ') : 'Sin filtros activos'}</b>
+ const activos = recetaFiltrosActivos();
+ const cat = categoriaRecetaPorId(ui.recetaCategoriaActual);
+ return `<b>${activos.length ? activos.map(a => esc(a)).join(' · ') : 'Sin filtros activos'}</b>
     <span>${lista.length} receta${lista.length === 1 ? '' : 's'}${cat ? ` en ${esc(cat.titulo)}` : ''}</span>`;
 }
 
 function recetasFiltradas() {
-  const q = normBuscar(ui.recetaBusca);
-  const ing = normBuscar(ui.recetaIng);
-  const kcalMax = Number(ui.recetaKcalMax);
-  const protMin = Number(ui.recetaProtMin);
-  const tiempoMax = Number(ui.recetaTiempoMax);
-  let lista = todasRecetas();
-  if (ui.recetaSoloFavoritas) lista = lista.filter(r => recetaEsFavorita(r.id));
-  if (ui.recetaSoloPropias) lista = lista.filter(r => recetaEsPropia(r.id));
-  if (ui.recetaCategoriaActual) lista = lista.filter(r => recetaEnCategoria(r, ui.recetaCategoriaActual));
-  if (ui.recetaTipo) lista = lista.filter(r => (r.comidas || []).includes(ui.recetaTipo));
-  if (ui.recetaCategoria) {
-    const cat = normBuscar(ui.recetaCategoria);
-    lista = lista.filter(r => (r.categorias || []).some(c => normBuscar(c).includes(cat))
-      || (r.comidas || []).some(c => normBuscar(COMIDAS[c]?.nombre || '').includes(cat)));
-  }
-  if (q) lista = lista.filter(r => textoBusquedaReceta(r).includes(q));
-  if (ing) lista = lista.filter(r => textoIngredientesReceta(r).includes(ing));
-  if (Number.isFinite(kcalMax) && kcalMax > 0) lista = lista.filter(r => recetaMacros(r).kcal <= kcalMax);
-  if (Number.isFinite(protMin) && protMin > 0) lista = lista.filter(r => recetaMacros(r).prot >= protMin);
-  if (Number.isFinite(tiempoMax) && tiempoMax > 0) lista = lista.filter(r => {
-    const t = (Number(r.tiempoPrep) || 0) + (Number(r.tiempoCoccion) || 0);
-    return t > 0 && t <= tiempoMax;
-  });
-  if (ui.recetaFiltro === 'calculadas') lista = lista.filter(r => recetaEstado(r) === 'calculado');
-  if (ui.recetaFiltro === 'proteicas') lista = lista.filter(r => recetaMacros(r).prot >= 25);
-  if (ui.recetaFiltro === 'rapidas') lista = lista.filter(r => {
-    const t = (Number(r.tiempoPrep) || 0) + (Number(r.tiempoCoccion) || 0);
-    return t > 0 && t <= 20;
-  });
-  if (ui.recetaFiltro === 'adelantadas') lista = lista.filter(r => (r.categorias || []).some(c => /prep|anticip|make/i.test(String(c))));
-  // Los filtros dietéticos se aplican con AND: solo pasan las recetas cuyas
-  // clasificaciones implicadas están verificadas. Lo desconocido nunca es «apta».
-  for (const { clave } of FILTROS_DIETA) {
-    if ((ui.recetaDietas || []).includes(clave)) lista = lista.filter(r => recetaCumpleDieta(r, clave));
-  }
-  return lista;
+ const q = normBuscar(ui.recetaBusca);
+ const ing = normBuscar(ui.recetaIng);
+ const kcalMax = Number(ui.recetaKcalMax);
+ const protMin = Number(ui.recetaProtMin);
+ const tiempoMax = Number(ui.recetaTiempoMax);
+ let lista = todasRecetas();
+ if (ui.recetaSoloFavoritas) lista = lista.filter(r => recetaEsFavorita(r.id));
+ if (ui.recetaSoloPropias) lista = lista.filter(r => recetaEsPropia(r.id));
+ if (ui.recetaCategoriaActual) lista = lista.filter(r => recetaEnCategoria(r, ui.recetaCategoriaActual));
+ if (ui.recetaTipo) lista = lista.filter(r => (r.comidas || []).includes(ui.recetaTipo));
+ if (ui.recetaCategoria) {
+ const cat = normBuscar(ui.recetaCategoria);
+ lista = lista.filter(r => (r.categorias || []).some(c => normBuscar(c).includes(cat))
+ || (r.comidas || []).some(c => normBuscar(COMIDAS[c]?.nombre || '').includes(cat)));
+ }
+ if (q) lista = lista.filter(r => textoBusquedaReceta(r).includes(q));
+ if (ing) lista = lista.filter(r => textoIngredientesReceta(r).includes(ing));
+ if (Number.isFinite(kcalMax) && kcalMax > 0) lista = lista.filter(r => recetaMacros(r).kcal <= kcalMax);
+ if (Number.isFinite(protMin) && protMin > 0) lista = lista.filter(r => recetaMacros(r).prot >= protMin);
+ if (Number.isFinite(tiempoMax) && tiempoMax > 0) lista = lista.filter(r => {
+ const t = (Number(r.tiempoPrep) || 0) + (Number(r.tiempoCoccion) || 0);
+ return t > 0 && t <= tiempoMax;
+ });
+ if (ui.recetaFiltro === 'calculadas') lista = lista.filter(r => recetaEstado(r) === 'calculado');
+ if (ui.recetaFiltro === 'proteicas') lista = lista.filter(r => recetaMacros(r).prot >= 25);
+ if (ui.recetaFiltro === 'rapidas') lista = lista.filter(r => {
+ const t = (Number(r.tiempoPrep) || 0) + (Number(r.tiempoCoccion) || 0);
+ return t > 0 && t <= 20;
+ });
+ if (ui.recetaFiltro === 'adelantadas') lista = lista.filter(r => (r.categorias || []).some(c => /prep|anticip|make/i.test(String(c))));
+ // Los filtros dietéticos se aplican con AND: solo pasan las recetas cuyas
+ // clasificaciones implicadas están verificadas. Lo desconocido nunca es «apta».
+ for (const { clave } of FILTROS_DIETA) {
+ if ((ui.recetaDietas || []).includes(clave)) lista = lista.filter(r => recetaCumpleDieta(r, clave));
+ }
+ return lista;
 }
 
 function recetaCardHTML(r) {
-  const estado = recetaEstado(r);
-  const t = recetaMacros(r);
-  const dietas = FILTROS_DIETA.filter(f => recetaCumpleDieta(r, f.clave));
-  // Celda densa (2.58): miniatura cuadrada pequeña o icono, nombre y una
-  // línea de macros por ración. La foto grande y el detalle viven en la
-  // ficha (un toque); favorita y editar siguen en la celda.
-  return `<div class="tarjeta receta-card">
+ const estado = recetaEstado(r);
+ const t = recetaMacros(r);
+ const dietas = FILTROS_DIETA.filter(f => recetaCumpleDieta(r, f.clave));
+ // Celda densa (2.58): miniatura cuadrada pequeña o icono, nombre y una
+ // línea de macros por ración. La foto grande y el detalle viven en la
+ // ficha (un toque); favorita y editar siguen en la celda.
+ return `<div class="tarjeta receta-card">
     <a class="receta-titulo" href="#nutricion/receta/${encodeURIComponent(r.id)}">
       ${r.imagen
         ? `<img class="receta-mini" src="${esc(r.imagen)}" alt="" loading="lazy" decoding="async">`
-        : `<span class="ic naranja receta-mini-ic" aria-hidden="true">${r.icono || '🍽️'}</span>`}
+        : `<span class="ic naranja receta-mini-ic" aria-hidden="true">${icoDe(r.icono || 'comida')}</span>`}
       <span class="celda-t"><b>${esc(r.nombre)}</b>
         <small>${fmtNum(t.kcal)} kcal · ${Math.round(t.prot)} g P · ${Math.round(t.carbs)} g C · ${Math.round(t.grasa)} g G por ración${(r.comidas || []).length ? ` · ${(r.comidas || []).map(c => COMIDAS[c]?.nombre).filter(Boolean).join(' · ')}` : ''}</small>
-        ${dietas.length ? `<span class="receta-dietas">${dietas.map(f => `<span class="dieta-badge verificada" title="Verificada: ${esc(f.nombre.toLowerCase())}">${f.icono} ${f.nombre}</span>`).join('')}</span>` : ''}
+        ${dietas.length ? `<span class="receta-dietas">${dietas.map(f => `<span class="dieta-badge verificada" title="Verificada: ${esc(f.nombre.toLowerCase())}">${icoDe(f.icono)} ${f.nombre}</span>`).join('')}</span>` : ''}
       </span>
       <span class="receta-estado ${estado}" title="${estadoRecetaTexto(estado).titulo}">${estado}</span>
     </a>
-    <span class="receta-acciones"><button class="icono peq" data-a="recetaFav" data-id="${esc(r.id)}" title="Favorita" aria-label="Favorita">${recetaEsFavorita(r.id) ? '⭐' : '☆'}</button>
+    <span class="receta-acciones"><button class="icono peq" data-a="recetaFav" data-id="${esc(r.id)}" title="Favorita" aria-label="Favorita">${ico('estrella', recetaEsFavorita(r.id) ? '' : 'ico-vacio')}</button>
       ${recetaEsPropia(r.id) ? `<a class="enlace" href="#nutricion/receta/${encodeURIComponent(r.id)}/editar">Editar</a>` : ''}</span>
   </div>`;
 }
 
 function recetasResultadosHTML(lista) {
-  const v = ventanaVerMas(lista, ui.recetasVisibles, PASO_VER_MAS.recetas);
-  return `<div class="receta-grid">${v.mostradas.map(recetaCardHTML).join('')
-    || vacioMsg('🔎', 'Sin recetas', 'Prueba con otra búsqueda, cambia de categoría o limpia los filtros.')}</div>
+ const v = ventanaVerMas(lista, ui.recetasVisibles, PASO_VER_MAS.recetas);
+ return `<div class="receta-grid">${v.mostradas.map(recetaCardHTML).join('')
+    || vacioMsg('buscar', 'Sin recetas', 'Prueba con otra búsqueda, cambia de categoría o limpia los filtros.')}</div>
     ${htmlVerMas({ ...v, paso: PASO_VER_MAS.recetas, accion: 'recetasVerMas', sustantivo: ' recetas' })}`;
 }
 
 function botonFiltrosHTML() {
-  const n = recetaFiltrosActivos().length;
-  return `<button class="btn sec peq receta-boton-filtros" data-a="recetaPanelAbrir" aria-label="Abrir filtros" title="Abrir filtros">⚙️ Filtros${n ? ` <span id="recetaFiltrosNumero" class="receta-filtros-num">${n}</span>` : ''}</button>`;
+ const n = recetaFiltrosActivos().length;
+ return `<button class="btn sec peq receta-boton-filtros" data-a="recetaPanelAbrir" aria-label="Abrir filtros" title="Abrir filtros">${ico('ajustes')} Filtros${n ? ` <span id="recetaFiltrosNumero" class="receta-filtros-num">${n}</span>` : ''}</button>`;
 }
 
 function buscadorRecetasHTML() {
-  return `<label class="campo receta-buscar-principal">
-    <span>🔎 Buscar por nombre, ingrediente, tipo de alimento o descripción</span>
+ return `<label class="campo receta-buscar-principal">
+    <span>${ico('buscar')} Buscar por nombre, ingrediente, tipo de alimento o descripción</span>
     <input type="search" id="recetaBuscar" data-a="recetaBuscar" value="${esc(ui.recetaBusca || '')}" placeholder="pollo, arroz, tomate…" autocomplete="off">
   </label>`;
 }
 
 function recetaPanelFiltrosHTML() {
-  const cats = [...new Set(todasRecetas().flatMap(r => r.categorias || []))]
-    .filter(c => !/^[A-Z]{2}$/.test(String(c)))
-    .sort((a, b) => String(a).localeCompare(String(b), 'es')).slice(0, 60);
-  return `
+ const cats = [...new Set(todasRecetas().flatMap(r => r.categorias || []))]
+ .filter(c => !/^[A-Z]{2}$/.test(String(c)))
+ .sort((a, b) => String(a).localeCompare(String(b), 'es')).slice(0, 60);
+ return `
     <div class="receta-filtros-fondo" data-a="recetaPanelCerrar" aria-hidden="true"></div>
     <aside class="receta-filtros-panel" role="dialog" aria-label="Filtros de recetas" aria-hidden="true">
-      <div class="fila"><h2>⚙️ Filtros</h2><button class="icono peq" data-a="recetaPanelCerrar" aria-label="Cerrar filtros">✕</button></div>
+      <div class="fila"><h2>${ico('ajustes')} Filtros</h2><button class="icono peq" data-a="recetaPanelCerrar" aria-label="Cerrar filtros">✕</button></div>
       <p class="tenue">Se aplican al escribir o al pulsar una opción. No hace falta guardar.</p>
       <h3>Dieta verificada</h3>
       <div class="receta-filtros dieta" role="group" aria-label="Filtros dietéticos">
         ${FILTROS_DIETA.map(f => {
           const on = (ui.recetaDietas || []).includes(f.clave);
-          return `<button type="button" class="chip ${on ? 'on' : ''}" data-a="recetaDieta" data-v="${f.clave}" aria-pressed="${on}" title="Mostrar solo recetas verificadas como ${esc(f.nombre.toLowerCase())}">${f.icono} ${f.nombre}</button>`;
+          return `<button type="button" class="chip ${on ? 'on' : ''}" data-a="recetaDieta" data-v="${f.clave}" aria-pressed="${on}" title="Mostrar solo recetas verificadas como ${esc(f.nombre.toLowerCase())}">${icoDe(f.icono)} ${f.nombre}</button>`;
         }).join('')}
       </div>
       <h3>Comida y categoría</h3>
       <label class="campo">Tipo de comida<select data-a="recetaCampo" data-c="tipo"><option value="">Todas</option>${COMIDA_KEYS.map(c =>
-        `<option value="${c}" ${ui.recetaTipo === c ? 'selected' : ''}>${COMIDAS[c].icono} ${COMIDAS[c].nombre}</option>`).join('')}</select></label>
+        `<option value="${c}" ${ui.recetaTipo === c ? 'selected' : ''}>${COMIDAS[c].nombre}</option>`).join('')}</select></label>
       <label class="campo">Categoría avanzada<select data-a="recetaCampo" data-c="cat"><option value="">Todas</option>${cats.map(c =>
         `<option value="${esc(c)}" ${ui.recetaCategoria === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></label>
       <h3>Ingredientes y valores</h3>
@@ -5864,8 +5865,8 @@ function recetaPanelFiltrosHTML() {
       <div class="receta-filtros">
         ${[['', 'Todas'], ['calculadas', 'Calculadas'], ['proteicas', 'Altas en proteína'], ['rapidas', 'Rápidas ≤ 20 min'], ['adelantadas', 'Preparables antes']]
           .map(([v, t]) => `<button class="chip ${ui.recetaFiltro === v ? 'on' : ''}" data-a="recetaFiltro" data-v="${v}">${t}</button>`).join('')}
-        <button class="chip ${ui.recetaSoloFavoritas ? 'on' : ''}" data-a="recetaFavFiltro">⭐ Favoritas</button>
-        <button class="chip ${ui.recetaSoloPropias ? 'on' : ''}" data-a="recetaPropiasFiltro">✍️ Mis recetas</button>
+        <button class="chip ${ui.recetaSoloFavoritas ? 'on' : ''}" data-a="recetaFavFiltro">${ico('estrella')} Favoritas</button>
+        <button class="chip ${ui.recetaSoloPropias ? 'on' : ''}" data-a="recetaPropiasFiltro">${ico('lapiz')} Mis recetas</button>
       </div>
       <div class="botones">
         <button class="btn sec" data-a="recetaLimpiarFiltros">Limpiar filtros</button>
@@ -5877,10 +5878,10 @@ function recetaPanelFiltrosHTML() {
 const AVISO_RECETAS = '<p class="tenue aviso-recetas">Nutrientes principales <b>por ración</b>. Las etiquetas distinguen lo <b>calculado</b>, lo <b>estimado</b> y la <b>información incompleta</b>: lo desconocido nunca se cuenta como cero. Los filtros dietéticos solo incluyen recetas <b>verificadas</b>; una clasificación <b>desconocida</b> nunca se muestra como apta. Recetas importadas de UniTools (CC BY-SA 4.0) y propuestas de BioMuscleLab documentadas, adaptadas con alimentos verificados de USDA FoodData Central (CC0) y Open Food Facts (ODbL). Las propuestas BML con cantidades o ingredientes pendientes no se publican como recetas completas.</p>';
 
 function recetasInicioHTML() {
-  const todas = todasRecetas();
-  const lista = recetasFiltradas();
-  const hayResultados = Boolean(ui.recetaBusca || recetaFiltrosActivos().length);
-  return `
+ const todas = todasRecetas();
+ const lista = recetasFiltradas();
+ const hayResultados = Boolean(ui.recetaBusca || recetaFiltrosActivos().length);
+ return `
     ${segmentosNutre('recetas')}
     <div class="tarjeta receta-portada">
       <div class="fila">
@@ -5893,8 +5894,8 @@ function recetasInicioHTML() {
     <div class="receta-cats-grid">${RECETA_CATEGORIAS.map(c => {
       const n = todas.filter(r => recetaEnCategoria(r, c.id)).length;
       return `<button class="receta-cat-card" data-a="recetaCategoriaIr" data-v="${c.id}" aria-label="Abrir ${esc(c.titulo)}">
-        <span class="receta-cat-icono">${c.icono}</span><b>${c.nombre}</b><small>${n} coincidencia${n === 1 ? '' : 's'}</small>
-      </button>`;
+ <span class="receta-cat-icono">${icoDe(c.icono)}</span><b>${c.nombre}</b><small>${n} coincidencia${n === 1 ? '' : 's'}</small>
+ </button>`;
     }).join('')}</div>
     <p class="tenue centro aviso-contadores-recetas">${todas.length} recetas únicas. Una receta puede aparecer en varias categorías; las tarjetas suman ${RECETA_CATEGORIAS.reduce((t, c) => t + todas.filter(r => recetaEnCategoria(r, c.id)).length, 0)} asignaciones</p>
     <div id="recetaResultados">${hayResultados ? recetasResultadosHTML(lista) : ''}</div>
@@ -5902,17 +5903,17 @@ function recetasInicioHTML() {
 }
 
 function recetasCategoriaHTML(cat) {
-  const lista = recetasFiltradas();
-  return `
+ const lista = recetasFiltradas();
+ return `
     ${segmentosNutre('recetas')}
     <div class="tarjeta receta-portada">
       <div class="fila">
         <button class="btn sec peq" data-a="recetaCategoriaIr" data-v="">‹ Todas las categorías</button>
-        <h2 class="receta-cat-activa">${cat.icono} ${esc(cat.titulo)}</h2>
+        <h2 class="receta-cat-activa">${icoDe(cat.icono)} ${esc(cat.titulo)}</h2>
         <div class="botones">${botonFiltrosHTML()}<a class="btn peq" href="#nutricion/recetas/nueva">＋ Nueva receta</a></div>
       </div>
       <div class="chips receta-cambiar-cat" role="group" aria-label="Cambiar de categoría">${RECETA_CATEGORIAS.map(c =>
-        `<button class="chip ${c.id === cat.id ? 'on' : ''}" data-a="recetaCategoriaIr" data-v="${c.id}">${c.icono} ${esc(c.titulo)}</button>`).join('')}</div>
+        `<button class="chip ${c.id === cat.id ? 'on' : ''}" data-a="recetaCategoriaIr" data-v="${c.id}">${icoDe(c.icono)} ${esc(c.titulo)}</button>`).join('')}</div>
       ${buscadorRecetasHTML()}
       <p class="receta-filtros-activos" id="recetaResumenFiltros" aria-live="polite">${resumenFiltrosHTML(lista)}</p>
     </div>
@@ -5921,75 +5922,75 @@ function recetasCategoriaHTML(cat) {
 }
 
 function nutricionRecetas() {
-  const cat = categoriaRecetaPorId(ui.recetaCategoriaActual);
-  return pagina({
-    titulo: 'Recetas',
-    sub: cat ? `${cat.icono} ${cat.titulo}` : 'Elige una categoría o busca en toda la biblioteca',
-    cuerpo: `${cat ? recetasCategoriaHTML(cat) : recetasInicioHTML()}${recetaPanelFiltrosHTML()}`,
-  });
+ const cat = categoriaRecetaPorId(ui.recetaCategoriaActual);
+ return pagina({
+ titulo: 'Recetas',
+ sub: cat ? `${cat.titulo}` : 'Elige una categoría o busca en toda la biblioteca',
+ cuerpo: `${cat ? recetasCategoriaHTML(cat) : recetasInicioHTML()}${recetaPanelFiltrosHTML()}`,
+ });
 }
 
 function actualizarResultadosRecetas(reiniciar = false) {
-  if (reiniciar) ui.recetasVisibles = PASO_VER_MAS.recetas;
-  const cont = $('#recetaResultados');
-  if (!cont) return;
-  const lista = recetasFiltradas();
-  const enInicio = !categoriaRecetaPorId(ui.recetaCategoriaActual);
-  cont.innerHTML = (enInicio && !ui.recetaBusca && !recetaFiltrosActivos().length) ? '' : recetasResultadosHTML(lista);
-  const resumen = $('#recetaResumenFiltros');
-  if (resumen) resumen.innerHTML = resumenFiltrosHTML(lista);
-  const abrir = $('.receta-boton-filtros');
-  if (abrir) {
-    abrir.innerHTML = `⚙️ Filtros${recetaFiltrosActivos().length ? ` <span class="receta-filtros-num">${recetaFiltrosActivos().length}</span>` : ''}`;
-  }
-  const dietaChips = document.querySelectorAll('[data-a="recetaDieta"]');
-  dietaChips.forEach(chip => {
-    const on = (ui.recetaDietas || []).includes(chip.dataset.v);
-    chip.classList.toggle('on', on);
-    chip.setAttribute('aria-pressed', on ? 'true' : 'false');
-  });
-  const opcionesChips = document.querySelectorAll('[data-a="recetaFiltro"], [data-a="recetaFavFiltro"], [data-a="recetaPropiasFiltro"]');
-  opcionesChips.forEach(chip => {
-    const a = chip.dataset.a;
-    const on = a === 'recetaFiltro' ? (chip.dataset.v || '') === (ui.recetaFiltro || '')
-      : a === 'recetaFavFiltro' ? Boolean(ui.recetaSoloFavoritas) : Boolean(ui.recetaSoloPropias);
-    chip.classList.toggle('on', on);
-  });
-  const catChips = document.querySelectorAll('.receta-cambiar-cat [data-a="recetaCategoriaIr"]');
-  catChips.forEach(chip => chip.classList.toggle('on', chip.dataset.v === ui.recetaCategoriaActual));
+ if (reiniciar) ui.recetasVisibles = PASO_VER_MAS.recetas;
+ const cont = $('#recetaResultados');
+ if (!cont) return;
+ const lista = recetasFiltradas();
+ const enInicio = !categoriaRecetaPorId(ui.recetaCategoriaActual);
+ cont.innerHTML = (enInicio && !ui.recetaBusca && !recetaFiltrosActivos().length) ? '' : recetasResultadosHTML(lista);
+ const resumen = $('#recetaResumenFiltros');
+ if (resumen) resumen.innerHTML = resumenFiltrosHTML(lista);
+ const abrir = $('.receta-boton-filtros');
+ if (abrir) {
+ abrir.innerHTML = `${ico('ajustes')} Filtros${recetaFiltrosActivos().length ? ` <span class="receta-filtros-num">${recetaFiltrosActivos().length}</span>` : ''}`;
+ }
+ const dietaChips = document.querySelectorAll('[data-a="recetaDieta"]');
+ dietaChips.forEach(chip => {
+ const on = (ui.recetaDietas || []).includes(chip.dataset.v);
+ chip.classList.toggle('on', on);
+ chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+ });
+ const opcionesChips = document.querySelectorAll('[data-a="recetaFiltro"], [data-a="recetaFavFiltro"], [data-a="recetaPropiasFiltro"]');
+ opcionesChips.forEach(chip => {
+ const a = chip.dataset.a;
+ const on = a === 'recetaFiltro' ? (chip.dataset.v || '') === (ui.recetaFiltro || '')
+ : a === 'recetaFavFiltro' ? Boolean(ui.recetaSoloFavoritas) : Boolean(ui.recetaSoloPropias);
+ chip.classList.toggle('on', on);
+ });
+ const catChips = document.querySelectorAll('.receta-cambiar-cat [data-a="recetaCategoriaIr"]');
+ catChips.forEach(chip => chip.classList.toggle('on', chip.dataset.v === ui.recetaCategoriaActual));
 }
 
 function actualizarCampoReceta(input) {
-  switch (input.dataset.c) {
-    case 'tipo': ui.recetaTipo = input.value; break;
-    case 'cat': ui.recetaCategoria = input.value; break;
-    case 'ing': ui.recetaIng = input.value; break;
-    case 'kcal': ui.recetaKcalMax = input.value; break;
-    case 'prot': ui.recetaProtMin = input.value; break;
-    case 'tiempo': ui.recetaTiempoMax = input.value; break;
-  }
-  actualizarResultadosRecetas(true);
+ switch (input.dataset.c) {
+ case 'tipo': ui.recetaTipo = input.value; break;
+ case 'cat': ui.recetaCategoria = input.value; break;
+ case 'ing': ui.recetaIng = input.value; break;
+ case 'kcal': ui.recetaKcalMax = input.value; break;
+ case 'prot': ui.recetaProtMin = input.value; break;
+ case 'tiempo': ui.recetaTiempoMax = input.value; break;
+ }
+ actualizarResultadosRecetas(true);
 }
 
 function nutricionReceta(id) {
-  const r = recetaPorId(id);
-  if (!r) return null;
-  const estado = recetaEstado(r);
-  const aviso = estadoRecetaTexto(estado);
-  const elegidas = racionesElegidas(r);
-  const res = resumenRecetaPorRacion(r, elegidas);
-  const propia = recetaEsPropia(r.id);
-  const minutos = (Number(r.tiempoPrep) || 0) + (Number(r.tiempoCoccion) || 0);
-  const fuente = r.fuente?.nombre || (propia ? 'Creada por ti' : 'Biblioteca DanTal');
-  return pagina({
-    titulo: esc(r.nombre), padre: 'nutricion/recetas',
-    sub: (r.comidas || []).map(c => COMIDAS[c]?.nombre).filter(Boolean).join(' · '),
-    extra: `<button class="icono" data-a="recetaFav" data-id="${esc(r.id)}" title="Favorita">${recetaEsFavorita(r.id) ? '⭐' : '☆'}</button>`,
-    cuerpo: `
+ const r = recetaPorId(id);
+ if (!r) return null;
+ const estado = recetaEstado(r);
+ const aviso = estadoRecetaTexto(estado);
+ const elegidas = racionesElegidas(r);
+ const res = resumenRecetaPorRacion(r, elegidas);
+ const propia = recetaEsPropia(r.id);
+ const minutos = (Number(r.tiempoPrep) || 0) + (Number(r.tiempoCoccion) || 0);
+ const fuente = r.fuente?.nombre || (propia ? 'Creada por ti' : 'Biblioteca DanTal');
+ return pagina({
+ titulo: esc(r.nombre), padre: 'nutricion/recetas',
+ sub: (r.comidas || []).map(c => COMIDAS[c]?.nombre).filter(Boolean).join(' · '),
+ extra: `<button class="icono" data-a="recetaFav" data-id="${esc(r.id)}" title="Favorita">${ico('estrella', recetaEsFavorita(r.id) ? '' : 'ico-vacio')}</button>`,
+ cuerpo: `
       ${segmentosNutre('recetas')}
       <div class="tarjeta receta-card">
         ${r.imagen ? `<img class="receta-foto" src="${esc(r.imagen)}" alt="" loading="lazy" decoding="async">` : ''}
-        <div class="fila"><h2>${r.icono || '🍽️'} ${esc(r.nombre)}</h2><span class="receta-estado ${estado}" title="${esc(aviso.titulo)}">${estado}</span></div>
+        <div class="fila"><h2>${icoDe(r.icono || 'comida')} ${esc(r.nombre)}</h2><span class="receta-estado ${estado}" title="${esc(aviso.titulo)}">${estado}</span></div>
         ${r.descripcion ? `<p>${esc(r.descripcion)}</p>` : ''}
         ${(r.objetivos || []).length ? `<p class="tenue">Objetivos orientativos: ${esc(r.objetivos.join(', '))}${r.momentoEntrenamiento && r.momentoEntrenamiento !== 'indiferente' ? ` · Momento: ${esc(r.momentoEntrenamiento === 'pre' ? 'antes de entrenar' : 'después de entrenar')}` : ''}</p>` : ''}
         <div class="chips receta-cats">${categoriasFicha(r).map(c => `<span class="chip on">${esc(c)}</span>`).join('')}</div>
@@ -5997,7 +5998,7 @@ function nutricionReceta(id) {
           ${FILTROS_DIETA.map(f => {
             const estadoDieta = r.dieta?.[f.clave]?.estado || 'desconocida';
             const motivo = r.dieta?.[f.clave]?.motivo || 'Sin datos suficientes';
-            return `<span class="dieta-badge ${estadoDieta}" title="${esc(f.nombre + ': ' + etiquetaDieta(estadoDieta) + ' — ' + motivo)}">${f.icono} ${f.nombre}: <b>${etiquetaDieta(estadoDieta)}</b></span>`;
+            return `<span class="dieta-badge ${estadoDieta}" title="${esc(f.nombre + ': ' + etiquetaDieta(estadoDieta) + ' — ' + motivo)}">${icoDe(f.icono)} ${f.nombre}: <b>${etiquetaDieta(estadoDieta)}</b></span>`;
           }).join('')}
         </div>
         <p class="tenue">Clasificación conservadora: «verificada» exige datos compatibles en todos los ingredientes; «desconocida» no se muestra como apta.</p>
@@ -6013,10 +6014,10 @@ function nutricionReceta(id) {
           </span>
         </div>
         <div class="receta-macros"><span>${fmtNum(res.total.kcal)} kcal</span><span>${Math.round(res.total.prot)} g proteína</span><span>${Math.round(res.total.carbs)} g hidratos</span><span>${Math.round(res.total.grasa)} g grasas</span><span>${Math.round(res.total.fibra)} g fibra</span></div>
-        <p class="tenue" id="recetaRacionesTotal">Cantidades para ${fmtDec(elegidas)} ración(es). ${minutos ? `⏱️ ${minutos} min (${Number(r.tiempoPrep) || 0} de preparación + ${Number(r.tiempoCoccion) || 0} de cocción).` : ''} Fuente: ${esc(fuente)}.</p>
+        <p class="tenue" id="recetaRacionesTotal">Cantidades para ${fmtDec(elegidas)} ración(es). ${minutos ? ` ${minutos} min (${Number(r.tiempoPrep) || 0} de preparación + ${Number(r.tiempoCoccion) || 0} de cocción).` : ''} Fuente: ${esc(fuente)}.</p>
         <p class="receta-fuente">Datos nutricionales: ${estado === 'calculado' ? 'calculados' : 'estimados o incompletos'} a partir de los ingredientes y de los alimentos verificados de la app (USDA FoodData Central, CC0 / Open Food Facts, ODbL).${estado === 'calculado' ? '' : ' No los trates como valores exactos.'}${r.fuente?.licencia ? ` Receta adaptada de ${esc(r.fuente.nombre)} (${esc(r.fuente.licencia)}).` : ''}${r.creditosImagen?.autor ? ` Foto: ${esc(r.creditosImagen.autor)} (${esc(r.creditosImagen.licencia || '')}).` : ''}</p>
         <p class="tenue">${(r.alergenos || []).length ? `Alérgenos declarados: ${esc(r.alergenos.join(', '))}` : 'Alérgenos: no declarados por la fuente.'}</p>
-        <h2>🧾 Ingredientes <small class="tenue">para ${fmtDec(elegidas)} ración(es)</small></h2>
+        <h2>${ico('recibo')} Ingredientes <small class="tenue">para ${fmtDec(elegidas)} ración(es)</small></h2>
         <div class="receta-ing" id="recetaIngredientes">${res.items.map((i, idx) => {
           const orig = (r.ingredientes || [])[idx] || {};
           const factor = elegidas / Math.max(1, Number(r.raciones) || 1);
@@ -6027,76 +6028,76 @@ function nutricionReceta(id) {
           const conv = orig.conversion === 'estimada' ? ' · conversión estimada' : '';
           return `<span>${esc(i.alimento?.nombre || orig.nombre || 'Ingrediente')}</span><small>${textoOrig}${fmtDec(i.gramos)} g · ${fmtNum(i.macros?.kcal || 0)} kcal${conv}</small>`;
         }).join('') || '<span class="tenue">Sin ingredientes declarados.</span>'}</div>
-        <h2>👩‍🍳 Preparación</h2>
+        <h2>${ico('cocina')} Preparación</h2>
         <ol class="pasos">${(r.pasos || []).map(p => `<li>${esc(p)}</li>`).join('') || '<li>Sin pasos declarados por la fuente.</li>'}</ol>
       </div>
       <div class="tarjeta">
         <h2>Usar esta receta</h2>
         <p class="tenue">Se añadirán ${fmtDec(elegidas)} ración(es) de ${esc(r.nombre)}.</p>
         <div class="botones">
-          <button class="btn sec" data-a="planRecetaAnadir" data-id="${esc(r.id)}" data-raciones="${elegidas}">🗓️ Añadir al planificador</button>
+          <button class="btn sec" data-a="planRecetaAnadir" data-id="${esc(r.id)}" data-raciones="${elegidas}">${ico('calendario')} Añadir al planificador</button>
           <button class="btn sec" data-a="recetaDuplicar" data-id="${esc(r.id)}">⧉ Duplicar como propia</button>
-          ${propia ? `<a class="btn sec" href="#nutricion/receta/${encodeURIComponent(r.id)}/editar">✏️ Editar</a>
-            <button class="btn sec" data-a="recetaEliminar" data-id="${esc(r.id)}">🗑 Eliminar</button>` : ''}
+          ${propia ? `<a class="btn sec" href="#nutricion/receta/${encodeURIComponent(r.id)}/editar">${ico('lapiz')} Editar</a>
+ <button class="btn sec" data-a="recetaEliminar" data-id="${esc(r.id)}">${ico('papelera')} Eliminar</button>` : ''}
         </div>
         <h2>Añadir a mi diario</h2>
-        <div class="botones">${(r.comidas || []).map(c => `<button class="btn sec" data-a="recetaA" data-receta="${esc(r.id)}" data-comida="${c}" data-raciones="${elegidas}">＋ ${COMIDAS[c].icono} ${COMIDAS[c].nombre}</button>`).join('')
-          || '<button class="btn sec" data-a="recetaA" data-receta="' + esc(r.id) + '" data-comida="comida" data-raciones="' + elegidas + '">＋ 🍽️ Comida</button>'}</div>
+        <div class="botones">${(r.comidas || []).map(c => `<button class="btn sec" data-a="recetaA" data-receta="${esc(r.id)}" data-comida="${c}" data-raciones="${elegidas}">＋ ${icoDe(COMIDAS[c].icono)} ${COMIDAS[c].nombre}</button>`).join('')
+          || '<button class="btn sec" data-a="recetaA" data-receta="' + esc(r.id) + '" data-comida="comida" data-raciones="' + elegidas + '">＋ ' + ico('comida') + ' Comida</button>'}</div>
       </div>
       ${propia ? '' : '<p class="tenue centro">Las recetas compartidas nunca se modifican: duplícalas como propias para editar una copia solo para tu cuenta.</p>'}
     `,
-  });
+ });
 }
 
 function nutricionRecetaForm(id = null) {
-  const original = id ? recetaPorId(id) : null;
-  if (id && !original) return null;
-  const base = original && recetaEsPropia(original.id) ? original : null;
-  const r = ui.recetaBorrador || base || {
-    nombre: '', descripcion: '', comidas: ['comida'], ingredientes: [], pasos: [],
-    raciones: 1, tiempoPrep: 10, tiempoCoccion: 20,
-  };
-  const ings = (r.ingredientes || []).slice(0, 12);
-  while (ings.length < 3) ings.push({ id: '', gramos: 100 });
-  return pagina({
-    titulo: base ? 'Editar receta' : 'Nueva receta', padre: 'nutricion/recetas',
-    sub: base ? 'Tus cambios no afectan a las recetas de otros usuarios' : 'Se guarda solo en tu cuenta',
-    cuerpo: `
+ const original = id ? recetaPorId(id) : null;
+ if (id && !original) return null;
+ const base = original && recetaEsPropia(original.id) ? original : null;
+ const r = ui.recetaBorrador || base || {
+ nombre: '', descripcion: '', comidas: ['comida'], ingredientes: [], pasos: [],
+ raciones: 1, tiempoPrep: 10, tiempoCoccion: 20,
+ };
+ const ings = (r.ingredientes || []).slice(0, 12);
+ while (ings.length < 3) ings.push({ id: '', gramos: 100 });
+ return pagina({
+ titulo: base ? 'Editar receta' : 'Nueva receta', padre: 'nutricion/recetas',
+ sub: base ? 'Tus cambios no afectan a las recetas de otros usuarios' : 'Se guarda solo en tu cuenta',
+ cuerpo: `
       ${segmentosNutre('recetas')}
       <div class="tarjeta"><form id="formReceta" data-id="${base ? esc(base.id) : ''}">
         <label class="campo">Nombre<input name="nombre" value="${esc(r.nombre)}" required maxlength="90"></label>
         <label class="campo">Descripción<textarea name="descripcion" rows="2">${esc(r.descripcion || '')}</textarea></label>
         <fieldset><legend>Comidas</legend><div class="chips">${COMIDA_KEYS.map(c =>
-          `<label class="chip"><input type="checkbox" name="comida" value="${c}" ${(r.comidas || []).includes(c) ? 'checked' : ''}> ${COMIDAS[c].icono} ${COMIDAS[c].nombre}</label>`).join('')}</div></fieldset>
+          `<label class="chip"><input type="checkbox" name="comida" value="${c}" ${(r.comidas || []).includes(c) ? 'checked' : ''}> ${icoDe(COMIDAS[c].icono)} ${COMIDAS[c].nombre}</label>`).join('')}</div></fieldset>
         <div class="fila">
           <label class="campo">Raciones<input name="raciones" type="number" min="1" max="20" value="${Number(r.raciones) || 1}"></label>
           <label class="campo">Preparación (min)<input name="tiempoPrep" type="number" min="0" value="${Number(r.tiempoPrep) || 0}"></label>
           <label class="campo">Cocción (min)<input name="tiempoCoccion" type="number" min="0" value="${Number(r.tiempoCoccion) || 0}"></label>
         </div>
-        <h2>🧾 Ingredientes (gramos)</h2>
+        <h2>${ico('recibo')} Ingredientes (gramos)</h2>
         ${ings.map((ing, idx) => `<div class="form-ing">
-          <label class="campo">Alimento ${idx + 1}<select name="ing${idx}"><option value="">— ninguno —</option>${ALIMENTOS.map(a =>
+ <label class="campo">Alimento ${idx + 1}<select name="ing${idx}"><option value="">— ninguno —</option>${ALIMENTOS.map(a =>
             `<option value="${a.id}" ${ing.id === a.id ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}</select></label>
-          <label class="campo">Gramos<input name="g${idx}" type="number" min="0" max="5000" step="1" value="${Number(ing.gramos) || 0}"></label>
-        </div>`).join('')}
-        <h2>👩‍🍳 Preparación</h2>
+ <label class="campo">Gramos<input name="g${idx}" type="number" min="0" max="5000" step="1" value="${Number(ing.gramos) || 0}"></label>
+ </div>`).join('')}
+        <h2>${ico('cocina')} Preparación</h2>
         <label class="campo">Un paso por línea<textarea name="pasos" rows="6">${esc((r.pasos || []).join('\n'))}</textarea></label>
         <div class="botones"><a class="btn sec" href="#nutricion/recetas">Cancelar</a>
           <button class="btn" type="submit">Guardar receta</button></div>
       </form></div>
     `,
-  });
+ });
 }
 
 function nutricionAgua() {
-  const f = diaNutri();
-  const { vasos, aguaMl, aguaMeta } = resumenDia(f);
-  const objetivo = aguaMeta || 2500;
-  const nVasos = Math.max(8, Math.ceil(objetivo / VASO_ML));
-  const pct = Math.min(100, Math.round(aguaMl / objetivo * 100));
-  return pagina({
-    titulo: 'Hidratación', padre: 'nutricion', sub: 'Nutre · Más · Agua del día',
-    cuerpo: `
+ const f = diaNutri();
+ const { vasos, aguaMl, aguaMeta } = resumenDia(f);
+ const objetivo = aguaMeta || 2500;
+ const nVasos = Math.max(8, Math.ceil(objetivo / VASO_ML));
+ const pct = Math.min(100, Math.round(aguaMl / objetivo * 100));
+ return pagina({
+ titulo: 'Hidratación', padre: 'nutricion', sub: 'Nutre · Más · Agua del día',
+ cuerpo: `
       ${segmentosNutre('mas')}
       ${navegadorDiasNutri()}
       <div class="tarjeta">
@@ -6104,7 +6105,7 @@ function nutricionAgua() {
           ${roscoProgreso({ valor: aguaMl, meta: objetivo, tam: 104, grosor: 11,
             color: 'var(--acento2)', centro: (aguaMl / 1000).toFixed(2), sub: 'L',
             aria: `Agua: ${(aguaMl / 1000).toFixed(2)} de ${(objetivo / 1000).toFixed(1)} litros, ${pct} por ciento` })}
-          <div class="rosco-principal-txt"><p class="kcal-etiqueta">💧 Agua del día</p>
+          <div class="rosco-principal-txt"><p class="kcal-etiqueta">${ico('gota')} Agua del día</p>
           <p class="tenue kcal-secundario">Objetivo ${(objetivo / 1000).toFixed(1)} L · ${pct} %${aguaMl > objetivo ? ` · +${((aguaMl - objetivo) / 1000).toFixed(2)} L sobre el objetivo` : ''}</p></div>
         </div>
         <div class="agua-vasos">${Array.from({ length: nVasos }, (_, i) => `<button class="vaso-btn ${i < vasos ? 'lleno' : ''}" data-a="vaso" data-n="${i + 1}" aria-label="Vaso ${i + 1} de ${nVasos}"></button>`).join('')}</div>
@@ -6116,43 +6117,43 @@ function nutricionAgua() {
       </div>
       <p class="tenue">La recomendación incluye el agua de los alimentos y sube los días de entrenamiento o con calor. Si tienes sed, bebe.</p>
     `,
-  });
+ });
 }
 
 // Preguntas rápidas de tu entrenador nutricional. Se ocultan las ya formuladas en
 // esta conversación, igual que en tu entrenador general.
 const PREGUNTAS_NUTRI_COACH = [
-  'Analiza mi día de hoy',
-  'Analiza mi última semana',
-  '¿Qué me falta para alcanzar mis proteínas?',
-  '¿Qué podría cenar para completar mis objetivos?',
-  '¿Estoy mejorando respecto al mes pasado?',
+ 'Analiza mi día de hoy',
+ 'Analiza mi última semana',
+ '¿Qué me falta para alcanzar mis proteínas?',
+ '¿Qué podría cenar para completar mis objetivos?',
+ '¿Estoy mejorando respecto al mes pasado?',
 ];
 
 function nutricionIA() {
-  const metas = metasNutricion();
-  const consumo = macrosDia();
-  const avisos = generarInsightsDantal(estado, metas || {}, consumo);
-  const ctx = coachContexto();
-  const detalle = ctx.nutricionDetalle;
-  const integral = ctx.integral;
-  const hoyReal = detalle.real.hoy;
-  const motor = motorCoach();
-  const chips = chipsCoachDisponibles([...PREGUNTAS_NUTRI_COACH, ...PREGUNTAS_INTEGRALES]).slice(0, 7);
-  const sub = motor.tipo === 'clave' ? `IA conectada · ${esc(motor.nombre)}`
-    : motor.tipo === 'servidor' ? 'IA de DanTal incluida · servidor seguro'
-      : 'Respuestas con la respuesta sin conexión, también sin conexión';
-  const dato = (valor, etiqueta) => `<span><b>${valor}</b><br>${etiqueta}</span>`;
-  const datos = hoyReal.registrado
-    ? `${dato(`${fmtNum(hoyReal.kcal)}`, `de ${metas ? fmtNum(metas.kcal) : '—'} kcal`)}
+ const metas = metasNutricion();
+ const consumo = macrosDia();
+ const avisos = generarInsightsDantal(estado, metas || {}, consumo);
+ const ctx = coachContexto();
+ const detalle = ctx.nutricionDetalle;
+ const integral = ctx.integral;
+ const hoyReal = detalle.real.hoy;
+ const motor = motorCoach();
+ const chips = chipsCoachDisponibles([...PREGUNTAS_NUTRI_COACH, ...PREGUNTAS_INTEGRALES]).slice(0, 7);
+ const sub = motor.tipo === 'clave' ? `IA conectada · ${esc(motor.nombre)}`
+ : motor.tipo === 'servidor' ? 'IA de DanTal incluida · servidor seguro'
+ : 'Respuestas con la respuesta sin conexión, también sin conexión';
+ const dato = (valor, etiqueta) => `<span><b>${valor}</b><br>${etiqueta}</span>`;
+ const datos = hoyReal.registrado
+ ? `${dato(`${fmtNum(hoyReal.kcal)}`, `de ${metas ? fmtNum(metas.kcal) : '—'} kcal`)}
        ${dato(`${hoyReal.prot} g`, `de ${metas ? metas.protG : '—'} g proteína`)}
        ${dato(`${hoyReal.carbs} g`, `de ${metas ? metas.carbsG : '—'} g hidratos`)}
        ${dato(`${hoyReal.grasa} g`, `de ${metas ? metas.grasaG : '—'} g grasa`)}
        ${dato(`${hoyReal.fibra} g`, `de ${metas ? metas.fibraG : '—'} g fibra`)}`
-    : `${dato('—', 'sin comidas registradas hoy')}${metas ? dato(`${fmtNum(metas.kcal)} kcal`, `meta estimada · ${metas.protG} g proteína`) : dato('—', 'sin objetivo calculado')}`;
-  return pagina({
-    titulo: 'Coach con IA nutricional', padre: 'nutricion', sub: `Nutre · Más · ${sub}`,
-    cuerpo: `
+ : `${dato('—', 'sin comidas registradas hoy')}${metas ? dato(`${fmtNum(metas.kcal)} kcal`, `meta estimada · ${metas.protG} g proteína`) : dato('—', 'sin objetivo calculado')}`;
+ return pagina({
+ titulo: 'Coach con IA nutricional', padre: 'nutricion', sub: `Nutre · Más · ${sub}`,
+ cuerpo: `
       ${segmentosNutre('mas')}
       <div class="coach-nutri-cabecera">
         <h2>Tu coach de nutrición</h2>
@@ -6163,19 +6164,19 @@ function nutricionIA() {
       ${periodoCoachHTML(integral)}
       ${faltantesCoachHTML(integral)}
       ${detalle.estimacion.sugerencias.length ? `<div class="tarjeta">
-        <h2>🔎 Lo que veo en tus datos</h2>
-        ${detalle.estimacion.sugerencias.map(s => `<div class="coach-sug">
-          <span class="cs-ic">${esc(s.icono || '•')}</span>
-          <div class="cs-t"><b>${esc(s.titulo)}</b><p>${esc(s.texto)}</p>
-            <details class="cs-por"><summary>¿Por qué?</summary><p>${esc(s.motivo || '')}</p></details>
-          </div>
-        </div>`).join('')}
-      </div>` : ''}
+ <h2>${ico('buscar')} Lo que veo en tus datos</h2>
+ ${detalle.estimacion.sugerencias.map(s => `<div class="coach-sug">
+ <span class="cs-ic">${icoDe(s.icono)}</span>
+ <div class="cs-t"><b>${esc(s.titulo)}</b><p>${esc(s.texto)}</p>
+ <details class="cs-por"><summary>¿Por qué?</summary><p>${esc(s.motivo || '')}</p></details>
+ </div>
+ </div>`).join('')}
+ </div>` : ''}
       <div class="coach-chat coach-nutri-chat" id="coachChat" role="log" aria-live="polite" aria-label="Conversación con tu coach nutricional">
         ${ui.coachChat.length ? ui.coachChat.map(burbujaChat).join('') : `<div class="chat-b coach">
-          <p>¡Hola! Soy tu coach nutricional. Pregúntame por tu día, tu semana, qué te falta o qué podrías cenar.</p>
-          <p class="tenue">Solo uso lo que has anotado: ${hoyReal.registrado ? `hoy tienes ${hoyReal.comidas} ${hoyReal.comidas === 1 ? 'comida anotada' : 'comidas anotadas'}.` : 'hoy todavía no hay comidas registradas.'}</p>
-        </div>`}
+ <p>¡Hola! Soy tu coach nutricional. Pregúntame por tu día, tu semana, qué te falta o qué podrías cenar.</p>
+ <p class="tenue">Solo uso lo que has anotado: ${hoyReal.registrado ? `hoy tienes ${hoyReal.comidas} ${hoyReal.comidas === 1 ? 'comida anotada' : 'comidas anotadas'}.` : 'hoy todavía no hay comidas registradas.'}</p>
+ </div>`}
         ${ui.coachPensando ? '<div id="coachPensando" class="chat-b coach pensando" aria-label="Tu coach está pensando"><span></span><span></span><span></span></div>' : ''}
       </div>
       <form id="formCoach" class="coach-entrada">
@@ -6186,31 +6187,31 @@ function nutricionIA() {
       <details class="coach-nutri-avisos">
         <summary>Avisos e insights de tus datos</summary>
         ${avisos.length ? avisos.map(a => `<div class="insight ${a.tipo === 'Estimación' ? 'estimacion' : ''}">
-          <span class="ins-ic">${a.icono}</span>
-          <div class="ins-t"><span class="ins-tipo">${esc(a.tipo)}</span><b>${esc(a.titulo)}</b><p>${esc(a.texto)}</p></div>
-        </div>`).join('') : '<p class="tenue">Todavía no hay avisos disponibles.</p>'}
+ <span class="ins-ic">${icoDe(a.icono)}</span>
+ <div class="ins-t"><span class="ins-tipo">${esc(a.tipo)}</span><b>${esc(a.titulo)}</b><p>${esc(a.texto)}</p></div>
+ </div>`).join('') : '<p class="tenue">Todavía no hay avisos disponibles.</p>'}
       </details>
-      ${ui.coachChat.length ? '<button class="enlace centro bloque" data-a="coachLimpiar">🗑 Empezar una conversación nueva</button>' : ''}
+      ${ui.coachChat.length ? '<button class="enlace centro bloque" data-a="coachLimpiar">' + ico('papelera') + ' Empezar una conversación nueva</button>' : ''}
       <p class="tenue">DanTal no es un servicio médico y no diagnostica ni receta. Ante cualquier duda sobre alimentación o salud, consulta con un profesional.</p>
     `,
-  });
+ });
 }
 
 // Objetivos por tipo de día (fase K): ajuste de kcal que la persona elige
 // para entrenamiento, descanso y día social. Desactivado por defecto.
 function formObjetivosDiaHTML() {
-  const o = objetivosDiaDe();
-  const campo = (clave, etiqueta) => `<label class="campo">${etiqueta}
+ const o = objetivosDiaDe();
+ const campo = (clave, etiqueta) => `<label class="campo">${etiqueta}
     <input type="number" data-a="objetivoDia" data-c="${clave}" inputmode="numeric" step="50" min="-1000" max="1000" value="${o[clave] || ''}" placeholder="0">
     <small class="tenue">kcal que suma o resta (ej.: 200 o −200)</small></label>`;
-  return `<form id="formObjetivosDia" class="tarjeta" novalidate>
-    <h2>📅 Objetivos según el tipo de día</h2>
+ return `<form id="formObjetivosDia" class="tarjeta" novalidate>
+    <h2>${ico('calendario')} Objetivos según el tipo de día</h2>
     <p class="tenue">Opcional y desactivado por defecto: DanTal no impone ninguna cifra. Si lo activas, el ajuste se suma a tus kcal del día y se recalculan los hidratos, manteniendo proteína y grasa. El tipo de día sale de tu agenda y tu historial; el día social lo marcas tú en el Diario.</p>
     <label class="chip"><input type="checkbox" data-a="objetivosDiaActivo" ${o.activo ? 'checked' : ''}> Usar objetivos por tipo de día</label>
     <div class="nutri-grid">
-      ${campo('entrenamiento', '🏋️ Entrenamiento')}
-      ${campo('descanso', '🛋️ Descanso')}
-      ${campo('social', '🎉 Social')}
+      ${campo('entrenamiento', 'Entrenamiento')}
+      ${campo('descanso', 'Descanso')}
+      ${campo('social', 'Social')}
     </div>
     <p class="tenue">Hoy es <b>${TIPOS_DIA[tipoDia(hoy())].toLowerCase()}</b>${o.activo ? ` · ajuste de hoy: <b>${o[tipoDia(hoy())] > 0 ? '+' : ''}${o[tipoDia(hoy())]} kcal</b>` : ' · sin ajuste aplicado'}.</p>
     <div class="botones"><button type="button" class="btn" data-a="objetivosDiaGuardar">Guardar tipo de día</button></div>
@@ -6218,43 +6219,43 @@ function formObjetivosDiaHTML() {
 }
 
 function nutricionObjetivos() {
-  return pagina({
-    titulo: 'Objetivos', padre: 'nutricion', sub: 'Nutre · Más · Gasto diario, nutrientes, fibra, agua e índice de masa corporal',
-    cuerpo: `
+ return pagina({
+ titulo: 'Objetivos', padre: 'nutricion', sub: 'Nutre · Más · Gasto diario, nutrientes, fibra, agua e índice de masa corporal',
+ cuerpo: `
       ${segmentosNutre('mas')}
       ${propuestaPendienteHTML()}
       ${formNutricionHTML()}
       <div id="nutriResultados"></div>
       ${formObjetivosHTML()}
       ${formObjetivosDiaHTML()}
-      <div class="botones"><a class="btn sec" href="#seguimiento/medidas">⚖️ Registrar mi peso</a>
-        <a class="btn sec" href="#seguimiento/calculadora">🧮 Ver desglose y calculadoras</a>
-        <a class="btn sec" href="#nutricion/adaptacion">🧠 Ver adaptación inteligente</a></div>
+      <div class="botones"><a class="btn sec" href="#seguimiento/medidas">${ico('bascula')} Registrar mi peso</a>
+        <a class="btn sec" href="#seguimiento/calculadora">${ico('calculadora')} Ver desglose y calculadoras</a>
+        <a class="btn sec" href="#nutricion/adaptacion">${ico('cerebro')} Ver adaptación inteligente</a></div>
       <p class="tenue">Es una estimación, no consejo médico. DanTal ajusta el objetivo hasta 200 kcal según tu peso y tus registros; también puedes fijar tu propio número.</p>
     `,
-  });
+ });
 }
 
 // ---------------------------------------------------------------------
 // FASE 9 · PARTE 4 — vista de adaptación, decisiones e histórico.
 // ---------------------------------------------------------------------
 const CLASIFICACION_TXT = {
-  descendente: 'Descendente', ascendente: 'Ascendente', estable: 'Estable',
-  insuficiente: 'Insuficiente', contradictoria: 'Contradictoria',
+ descendente: 'Descendente', ascendente: 'Ascendente', estable: 'Estable',
+ insuficiente: 'Insuficiente', contradictoria: 'Contradictoria',
 };
 const DECISION_TXT = { pendiente: 'Pendiente', aceptada: 'Aceptada', rechazada: 'Rechazada', pospuesta: 'Pospuesta' };
 const MOTIVO_RECORDATORIO_TXT = {
-  peso: 'Registra tu peso para ver la tendencia real.',
-  medidas: 'Actualiza tus medidas corporales para completar la evolución.',
-  objetivos: 'Revisa si tus objetivos siguen encajando con tu evolución.',
-  evolucion: 'Consulta tu evolución y las propuestas pendientes.',
+ peso: 'Registra tu peso para ver la tendencia real.',
+ medidas: 'Actualiza tus medidas corporales para completar la evolución.',
+ objetivos: 'Revisa si tus objetivos siguen encajando con tu evolución.',
+ evolucion: 'Consulta tu evolución y las propuestas pendientes.',
 };
 
 function analisisAdaptacionHTML(a) {
-  if (!a) return '';
-  const d = a.datos || {};
-  return `<div class="tarjeta">
-    <h2>📊 Último análisis</h2>
+ if (!a) return '';
+ const d = a.datos || {};
+ return `<div class="tarjeta">
+    <h2>${ico('grafico')} Último análisis</h2>
     <p><b>Situación:</b> ${esc(CLASIFICACION_TXT[a.clasificacion] || a.clasificacion)} · <b>Tendencia:</b> ${esc(a.direccion)}
       ${a.ritmo != null ? `· ${Number(a.ritmo) > 0 ? '+' : ''}${fmtNum(a.ritmo)} kg/semana` : ''}</p>
     <p class="tenue">Periodo: ${esc(a.periodo?.desde || '—')} a ${esc(a.periodo?.hasta || '—')}
@@ -6269,10 +6270,10 @@ function analisisAdaptacionHTML(a) {
 }
 
 function propuestaAdaptacionHTML(p, resumida = false) {
-  const estado = p.estado || p.decision || 'pendiente';
-  const decisiones = Array.isArray(p.decisiones) ? p.decisiones : [];
-  return `<article class="tarjeta adapt-tarjeta">
-    <div class="adapt-cab"><h2>🧠 Propuesta del ${esc(fmtCorta(p.fecha))}</h2>
+ const estado = p.estado || p.decision || 'pendiente';
+ const decisiones = Array.isArray(p.decisiones) ? p.decisiones : [];
+ return `<article class="tarjeta adapt-tarjeta">
+    <div class="adapt-cab"><h2>${ico('cerebro')} Propuesta del ${esc(fmtCorta(p.fecha))}</h2>
       <small class="chip-origen ${esc(estado)}">${esc(DECISION_TXT[estado] || estado)}</small></div>
     <p><b>Situación:</b> ${esc(p.situacion)} · <b>Periodo:</b> ${esc(p.periodo)} · <b>Tendencia:</b> ${esc(p.tendencia)}</p>
     <p class="tenue"><b>Datos analizados:</b> ${esc(p.datosAnalizados)}</p>
@@ -6286,40 +6287,40 @@ function propuestaAdaptacionHTML(p, resumida = false) {
     ${resumida && decisiones.length ? `<p class="tenue"><b>Historial de decisiones:</b> ${decisiones.map(e =>
       `${esc(DECISION_TXT[e.decision] || e.decision)} el ${esc(fmtCorta(e.fecha))}`).join(' · ')}</p>` : ''}
     ${!resumida && estado === 'pendiente' ? `<div class="botones">
-      <button class="btn" data-a="adaptDecidir" data-id="${esc(p.id)}" data-decision="aceptada">Aceptar y aplicar</button>
-      <button class="btn sec" data-a="adaptDecidir" data-id="${esc(p.id)}" data-decision="rechazada">Rechazar</button>
-      <button class="btn sec" data-a="adaptDecidir" data-id="${esc(p.id)}" data-decision="pospuesta">Posponer</button>
-    </div>` : ''}
+ <button class="btn" data-a="adaptDecidir" data-id="${esc(p.id)}" data-decision="aceptada">Aceptar y aplicar</button>
+ <button class="btn sec" data-a="adaptDecidir" data-id="${esc(p.id)}" data-decision="rechazada">Rechazar</button>
+ <button class="btn sec" data-a="adaptDecidir" data-id="${esc(p.id)}" data-decision="pospuesta">Posponer</button>
+ </div>` : ''}
     ${!resumida && estado === 'pospuesta' ? `<div class="botones">
-      <button class="btn" data-a="adaptDecidir" data-id="${esc(p.id)}" data-decision="aceptada">Aceptar ahora</button>
-      <button class="btn sec" data-a="adaptDecidir" data-id="${esc(p.id)}" data-decision="rechazada">Rechazar</button>
-    </div>` : ''}
+ <button class="btn" data-a="adaptDecidir" data-id="${esc(p.id)}" data-decision="aceptada">Aceptar ahora</button>
+ <button class="btn sec" data-a="adaptDecidir" data-id="${esc(p.id)}" data-decision="rechazada">Rechazar</button>
+ </div>` : ''}
   </article>`;
 }
 
 function historialAdaptacionHTML() {
-  const ad = adaptacionEstado();
-  const h = ad.historial.slice().sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
-  if (!h.length) return '<p class="tenue">Todavía no hay propuestas ni decisiones registradas.</p>';
-  return `<div class="adapt-historial">${h.map(p => propuestaAdaptacionHTML(p, true)).join('')}</div>`;
+ const ad = adaptacionEstado();
+ const h = ad.historial.slice().sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+ if (!h.length) return '<p class="tenue">Todavía no hay propuestas ni decisiones registradas.</p>';
+ return `<div class="adapt-historial">${h.map(p => propuestaAdaptacionHTML(p, true)).join('')}</div>`;
 }
 
 function nutricionAdaptacion() {
-  const ad = adaptacionEstado();
-  const pendientes = ad.historial.filter(p => p?.estado === 'pendiente');
-  const pospuestas = ad.historial.filter(p => p?.estado === 'pospuesta');
-  const m = metasNutricion();
-  const manual = m?.objetivos?.origen && CAMPOS_META.some(c => m.objetivos.origen[c] === 'manual');
-  return pagina({
-    titulo: 'Adaptación inteligente', padre: 'nutricion/objetivos', sub: 'Nutre · Más',
-    sub: 'Propuestas graduales con datos reales, nunca cambios automáticos',
-    cuerpo: `
+ const ad = adaptacionEstado();
+ const pendientes = ad.historial.filter(p => p?.estado === 'pendiente');
+ const pospuestas = ad.historial.filter(p => p?.estado === 'pospuesta');
+ const m = metasNutricion();
+ const manual = m?.objetivos?.origen && CAMPOS_META.some(c => m.objetivos.origen[c] === 'manual');
+ return pagina({
+ titulo: 'Adaptación inteligente', padre: 'nutricion/objetivos', sub: 'Nutre · Más',
+ sub: 'Propuestas graduales con datos reales, nunca cambios automáticos',
+ cuerpo: `
       ${segmentosNutre('mas')}
       <div class="tarjeta">
-        <h2>🧠 Cómo funciona</h2>
+        <h2>${ico('cerebro')} Cómo funciona</h2>
         <p class="tenue">Analiza peso medido, medias y tendencias semanales, medidas corporales, ingesta registrada, actividad y sesiones programadas frente a las realizadas. Respeta los objetivos manuales, no rellena días sin datos y no toca rutinas ni cargas.</p>
         <div class="botones"><button class="btn" data-a="adaptAnalizar">Analizar mi evolución</button>
-          <a class="btn sec" href="#nutricion/objetivos">🎯 Ver objetivos</a></div>
+          <a class="btn sec" href="#nutricion/objetivos">${ico('objetivo')} Ver objetivos</a></div>
         ${manual ? '<p class="tenue"><b>Protección activa:</b> tienes valores manuales. La adaptación no propondrá cambios sobre ellos hasta que los edites tú.</p>' : ''}
       </div>
       ${analisisAdaptacionHTML(ad.ultimoAnalisis)}
@@ -6332,49 +6333,49 @@ function nutricionAdaptacion() {
       </details>
       <p class="tenue">Los cambios se aplican solo cuando pulsas «Aceptar y aplicar». El objetivo aceptado sigue recalculándose con el motor existente si cambia tu perfil.</p>
     `,
-  });
+ });
 }
 
 // Añade o quita entradas del diario (fecha, comida).
 function guardarComidas() { guardar(); render(); }
 function anadirEntrada(comida, entrada, fecha = diaNutri()) {
-  const dia = (estado.comidas[fecha] = estado.comidas[fecha] || {});
-  (dia[comida] = dia[comida] || []).push(entrada);
-  // Guardamos una copia ligera para mostrar el gráfico de esta comida al añadirla.
-  const nombre = entrada.nombre
-    || (entrada.tipo === 'receta' ? (RECETAS.find(r => r.id === entrada.id)?.nombre || 'Receta')
-      : (alimentoPorId(entrada.id)?.nombre || 'Alimento'));
-  ui.ultimaEntrada = { fecha, comida, nombre, macros: macrosEntrada(entrada), micros: microsEntrada(entrada) };
-  guardarComidas();
+ const dia = (estado.comidas[fecha] = estado.comidas[fecha] || {});
+ (dia[comida] = dia[comida] || []).push(entrada);
+ // Guardamos una copia ligera para mostrar el gráfico de esta comida al añadirla.
+ const nombre = entrada.nombre
+ || (entrada.tipo === 'receta' ? (RECETAS.find(r => r.id === entrada.id)?.nombre || 'Receta')
+ : (alimentoPorId(entrada.id)?.nombre || 'Alimento'));
+ ui.ultimaEntrada = { fecha, comida, nombre, macros: macrosEntrada(entrada), micros: microsEntrada(entrada) };
+ guardarComidas();
 }
 function quitarEntrada(comida, idx, fecha = diaNutri()) {
-  const dia = estado.comidas[fecha];
-  if (dia?.[comida]) { dia[comida].splice(idx, 1); guardarComidas(); }
+ const dia = estado.comidas[fecha];
+ if (dia?.[comida]) { dia[comida].splice(idx, 1); guardarComidas(); }
 }
 function moverEntrada(desde, idx, hasta, fecha = diaNutri()) {
-  if (!COMIDAS[desde] || !COMIDAS[hasta] || desde === hasta) return;
-  const dia = estado.comidas[fecha];
-  const entrada = dia?.[desde]?.[idx];
-  if (!entrada) return;
-  dia[desde].splice(idx, 1);
-  (dia[hasta] = dia[hasta] || []).push(entrada);
-  guardarComidas();
+ if (!COMIDAS[desde] || !COMIDAS[hasta] || desde === hasta) return;
+ const dia = estado.comidas[fecha];
+ const entrada = dia?.[desde]?.[idx];
+ if (!entrada) return;
+ dia[desde].splice(idx, 1);
+ (dia[hasta] = dia[hasta] || []).push(entrada);
+ guardarComidas();
 }
 
 function datosEjercicio(id) {
-  const puntos = estado.historial.map(h => {
-    const e = h.ejercicios.find(x => x.id === id);
-    const m = e && mejorSerie(e.series);
-    return m ? { fecha: h.fecha, v: m.val, m } : null;
-  }).filter(Boolean);
-  return puntos;
+ const puntos = estado.historial.map(h => {
+ const e = h.ejercicios.find(x => x.id === id);
+ const m = e && mejorSerie(e.series);
+ return m ? { fecha: h.fecha, v: m.val, m } : null;
+ }).filter(Boolean);
+ return puntos;
 }
 
 function segProgreso() {
-  const ids = ejerciciosEntrenados();
-  return pagina({
-    titulo: 'Progreso', padre: 'seguimiento', sub: 'Evoluciona · Fuerza · Toca un ejercicio para ver su gráfica',
-    cuerpo: cabeceraEvoluciona('fuerza', 'seguimiento/progreso') + (ids.length ? `<div class="celdas">${ids.map(id => {
+ const ids = ejerciciosEntrenados();
+ return pagina({
+ titulo: 'Progreso', padre: 'seguimiento', sub: 'Evoluciona · Fuerza · Toca un ejercicio para ver su gráfica',
+ cuerpo: cabeceraEvoluciona('fuerza', 'seguimiento/progreso') + (ids.length ? `<div class="celdas">${ids.map(id => {
       const p = datosEjercicio(id);
       const ult = p[p.length - 1], pri = p[0];
       const dif = ult && pri ? Math.round((ult.v - pri.v) * 10) / 10 : 0;
@@ -6382,63 +6383,63 @@ function segProgreso() {
         `${p.length} ${p.length === 1 ? 'sesión' : 'sesiones'}${ult?.m.kg ? ` · 1RM est. ${ult.v} kg` : ult ? ` · ${ult.v} repeticiones` : ''}`,
         dif > 0 ? `<span class="sube">▲ ${dif}</span>` : dif < 0 ? `<span class="baja">▼ ${-dif}</span>` : '');
     }).join('')}</div>`
-      : vacioMsg('📈', 'Sin datos todavía', 'Completa tu primera sesión para empezar a ver tu progreso.', '<a class="btn" href="#hoy">Ir a Hoy</a>')),
-  });
+ : vacioMsg('sube', 'Sin datos todavía', 'Completa tu primera sesión para empezar a ver tu progreso.', '<a class="btn" href="#hoy">Ir a Hoy</a>')),
+ });
 }
 
 function segRecords() {
-  const lista = ejerciciosEntrenados().map(id => {
-    const p = datosEjercicio(id);
-    if (!p.length) return null;
-    const mejor = p.reduce((a, b) => b.v > a.v ? b : a);
-    return { id, ...mejor };
-  }).filter(Boolean).sort((a, b) => b.v - a.v);
-  return pagina({
-    titulo: 'Récords', padre: 'seguimiento', sub: 'Evoluciona · Fuerza · Tu mejor marca en cada ejercicio',
-    cuerpo: cabeceraEvoluciona('fuerza', 'seguimiento/records') + (lista.length ? `<div class="celdas">${lista.map(r => `
-      <button class="celda" data-a="recordGrafica" data-id="${r.id}" aria-label="Ver la gráfica de ${esc(nombreEj(r.id))}">
-        <span class="ic amarillo">🏆</span>
-        <span class="celda-t"><b>${esc(nombreEj(r.id))}</b><small>${r.m.kg ? `${r.m.kg} kg × ${r.m.reps}` : `${r.m.reps} repeticiones`} · ${fmtCorta(r.fecha)} · toca para ver su gráfica</small></span>
-        <span class="celda-v">${r.m.kg ? `${r.v} kg` : `${r.v}`}</span><span class="chev" aria-hidden="true">›</span>
-      </button>`).join('')}</div>
+ const lista = ejerciciosEntrenados().map(id => {
+ const p = datosEjercicio(id);
+ if (!p.length) return null;
+ const mejor = p.reduce((a, b) => b.v > a.v ? b : a);
+ return { id, ...mejor };
+ }).filter(Boolean).sort((a, b) => b.v - a.v);
+ return pagina({
+ titulo: 'Récords', padre: 'seguimiento', sub: 'Evoluciona · Fuerza · Tu mejor marca en cada ejercicio',
+ cuerpo: cabeceraEvoluciona('fuerza', 'seguimiento/records') + (lista.length ? `<div class="celdas">${lista.map(r => `
+ <button class="celda" data-a="recordGrafica" data-id="${r.id}" aria-label="Ver la gráfica de ${esc(nombreEj(r.id))}">
+ <span class="ic amarillo">${ico('trofeo')}</span>
+ <span class="celda-t"><b>${esc(nombreEj(r.id))}</b><small>${r.m.kg ? `${r.m.kg} kg × ${r.m.reps}` : `${r.m.reps} repeticiones`} · ${fmtCorta(r.fecha)} · toca para ver su gráfica</small></span>
+ <span class="celda-v">${r.m.kg ? `${r.v} kg` : `${r.v}`}</span><span class="chev" aria-hidden="true">›</span>
+ </button>`).join('')}</div>
       <p class="tenue">Con carga, el récord es el peso máximo estimado de tu mejor serie. Sin carga, las repeticiones.</p>`
-      : vacioMsg('🏆', 'Aún no hay récords', 'Tus mejores marcas aparecerán aquí según entrenes.')),
-  });
+ : vacioMsg('', 'Aún no hay récords', 'Tus mejores marcas aparecerán aquí según entrenes.')),
+ });
 }
 
 function segHistorial() {
-  const hist = estado.historial;
-  if (!hist.length) return pagina({ titulo: 'Historial', padre: 'seguimiento', sub: 'Evoluciona · Historial', cuerpo: cabeceraEvoluciona('historial', 'seguimiento/historial') + vacioMsg('🗂️', 'Sin sesiones todavía', 'Cuando termines una sesión aparecerá aquí.') });
-  // Ventana «ver más» de 30 (2.58): de la más reciente a la más antigua,
-  // agrupadas por mes solo las visibles (los récords se calculan solo
-  // para esas, no para todo el historial).
-  const indices = hist.map((_, i) => i).reverse();
-  const v = ventanaVerMas(indices, ui.historialVisibles, PASO_VER_MAS.historial);
-  const porMes = {};
-  v.mostradas.forEach(i => { const k = hist[i].fecha.slice(0, 7); (porMes[k] = porMes[k] || []).push(i); });
-  return pagina({
-    titulo: 'Historial', padre: 'seguimiento', sub: `Evoluciona · Historial · ${hist.length} sesiones`,
-    cuerpo: cabeceraEvoluciona('historial', 'seguimiento/historial') + Object.keys(porMes).sort().reverse().map(k => grupo(
-      new Date(k + '-01T12:00').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }),
-      porMes[k].map(i => {
-        const h = hist[i];
-        const prs = recordsDeSesion(hist, i).length;
-        return celda(`historial/${i}`, prs ? '🏆' : '🏋️', esc(h.nombre), `${fmtCorta(h.fecha)} · ${Math.round(h.duracion / 60)} min${h.valoracion ? ` · ${VALORACION[h.valoracion]}` : ''}`, prs ? 'amarillo' : 'azul', `${fmtNum(volumenSesion(h))} kg`);
-      }).join(''))).join('')
-      + htmlVerMas({ ...v, paso: PASO_VER_MAS.historial, accion: 'historialVerMas', sustantivo: ' sesiones' }),
-  });
+ const hist = estado.historial;
+ if (!hist.length) return pagina({ titulo: 'Historial', padre: 'seguimiento', sub: 'Evoluciona · Historial', cuerpo: cabeceraEvoluciona('historial', 'seguimiento/historial') + vacioMsg('', 'Sin sesiones todavía', 'Cuando termines una sesión aparecerá aquí.') });
+ // Ventana «ver más» de 30 (2.58): de la más reciente a la más antigua,
+ // agrupadas por mes solo las visibles (los récords se calculan solo
+ // para esas, no para todo el historial).
+ const indices = hist.map((_, i) => i).reverse();
+ const v = ventanaVerMas(indices, ui.historialVisibles, PASO_VER_MAS.historial);
+ const porMes = {};
+ v.mostradas.forEach(i => { const k = hist[i].fecha.slice(0, 7); (porMes[k] = porMes[k] || []).push(i); });
+ return pagina({
+ titulo: 'Historial', padre: 'seguimiento', sub: `Evoluciona · Historial · ${hist.length} sesiones`,
+ cuerpo: cabeceraEvoluciona('historial', 'seguimiento/historial') + Object.keys(porMes).sort().reverse().map(k => grupo(
+ new Date(k + '-01T12:00').toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }),
+ porMes[k].map(i => {
+ const h = hist[i];
+ const prs = recordsDeSesion(hist, i).length;
+ return celda(`historial/${i}`, prs ? 'trofeo' : 'pesas', esc(h.nombre), `${fmtCorta(h.fecha)} · ${Math.round(h.duracion / 60)} min${h.valoracion ? ` · ${VALORACION[h.valoracion]}` : ''}`, prs ? 'amarillo' : 'azul', `${fmtNum(volumenSesion(h))} kg`);
+ }).join(''))).join('')
+ + htmlVerMas({ ...v, paso: PASO_VER_MAS.historial, accion: 'historialVerMas', sustantivo: ' sesiones' }),
+ });
 }
 
 // FASE 9 · PARTE 1 — Calculadoras accesibles desde Seguimiento y Nutrición.
 // Reutilizan el perfil guardado (metasNutricion), los estilos y el motor puro
 // de js/calculadoras.js. No crean objetivos ni sistemas de datos paralelos.
 const SUBNAV_CALC = [
-  ['seguimiento/calculadora', 'Energía'], ['seguimiento/calculadora/nutricion', 'Nutrición'],
-  ['seguimiento/calculadora/fuerza', 'Fuerza'],
+ ['seguimiento/calculadora', 'Energía'], ['seguimiento/calculadora/nutricion', 'Nutrición'],
+ ['seguimiento/calculadora/fuerza', 'Fuerza'],
 ];
 
 function filaVolumenHTML() {
-  return `<div class="nutri-grid" data-fila-vol>
+ return `<div class="nutri-grid" data-fila-vol>
     <label class="campo">Series<input type="number" data-a="calcFVol" data-c="series" inputmode="numeric" min="1" max="50" placeholder="—"></label>
     <label class="campo">Repeticiones<input type="number" data-a="calcFVol" data-c="reps" inputmode="numeric" min="1" max="100" placeholder="—"></label>
     <label class="campo">Carga (kg)<input type="number" data-a="calcFVol" data-c="kg" inputmode="decimal" min="0" max="1000" step="0.5" placeholder="—"></label>
@@ -6446,10 +6447,10 @@ function filaVolumenHTML() {
 }
 
 function calcEnergiaHTML() {
-  return `<div id="calcEnergia">
+ return `<div id="calcEnergia">
     ${formNutricionHTML()}
     <div class="tarjeta">
-      <h2>🏃 Datos de ejercicio (opcionales)</h2>
+      <h2>${ico('running')} Datos de ejercicio (opcionales)</h2>
       <div class="nutri-grid">
         <label class="campo">Minutos de ejercicio / semana<input id="calcEjMin" type="number" data-a="calcE" inputmode="numeric" min="0" max="1440" step="10" placeholder="Desconocido"></label>
         <label class="campo">MET de la sesión<input id="calcEjMET" type="number" data-a="calcE" inputmode="decimal" min="1" max="12" step="0.5" value="6"></label>
@@ -6457,15 +6458,15 @@ function calcEnergiaHTML() {
       <p class="tenue">Intensidad 6 (escala MET) ≈ fuerza moderada. Sin minutos de ejercicio, el movimiento diario y el entrenamiento se muestran juntos: no se inventa una separación.</p>
     </div>
     <div id="calcEnergiaRes"></div>
-    <div class="botones"><a class="btn sec" href="#nutricion/objetivos">🎯 Ver objetivos guardados</a></div>
+    <div class="botones"><a class="btn sec" href="#nutricion/objetivos">${ico('objetivo')} Ver objetivos guardados</a></div>
   </div>`;
 }
 
 function calcNutricionHTML() {
-  const m = metasNutricion();
-  return `<div id="calcNutricion">
+ const m = metasNutricion();
+ return `<div id="calcNutricion">
     <div class="tarjeta">
-      <h2>🍽️ Reparto de proteína, hidratos y grasa</h2>
+      <h2>${ico('comida')} Reparto de proteína, hidratos y grasa</h2>
       <p class="tenue">Los valores salen de tus objetivos guardados. Cambia cualquier campo y se recalcula todo lo demás.</p>
       <div class="nutri-grid">
         <label class="campo">Calorías objetivo<input id="calcNkcal" type="number" data-a="calcN" inputmode="numeric" min="800" max="6000" step="50" value="${m ? m.kcal : ''}" placeholder="—"></label>
@@ -6480,9 +6481,9 @@ function calcNutricionHTML() {
 }
 
 function calcFuerzaHTML() {
-  return `<div id="calcFuerza">
+ return `<div id="calcFuerza">
     <div class="tarjeta">
-      <h2>🏋️ Peso máximo en una repetición (1RM)</h2>
+      <h2>${ico('pesas')} Peso máximo en una repetición (1RM)</h2>
       <div class="nutri-grid">
         <label class="campo">Carga levantada (kg)<input id="calcFkg" type="number" data-a="calcF" inputmode="decimal" min="1" max="1000" step="0.5" placeholder="—"></label>
         <label class="campo">Repeticiones<input id="calcFreps" type="number" data-a="calcF" inputmode="numeric" min="1" max="40" placeholder="—"></label>
@@ -6493,12 +6494,12 @@ function calcFuerzaHTML() {
     </div>
     <div id="calcFuerzaRes"></div>
     <div class="tarjeta">
-      <h2>🔁 Repeticiones según la carga</h2>
+      <h2>${ico('repetir')} Repeticiones según la carga</h2>
       <div class="nutri-grid"><label class="campo">Carga disponible (kg)<input id="calcFcarga" type="number" data-a="calcF" inputmode="decimal" min="1" max="1000" step="0.5" placeholder="—"></label></div>
       <div id="calcInvRes"></div>
     </div>
     <div class="tarjeta">
-      <h2>📦 Volumen de entrenamiento</h2>
+      <h2>${ico('caja')} Volumen de entrenamiento</h2>
       <div id="calcVolFilas">${filaVolumenHTML()}</div>
       <div class="botones"><button class="btn sec" data-a="calcFAdd">+ Añadir serie</button></div>
       <div id="calcVolRes"></div>
@@ -6507,63 +6508,63 @@ function calcFuerzaHTML() {
 }
 
 function segCalculadora(seccion = 'energia') {
-  const actual = ['energia', 'nutricion', 'fuerza'].includes(seccion) ? seccion : 'energia';
-  const cuerpo = actual === 'energia' ? calcEnergiaHTML() : actual === 'nutricion' ? calcNutricionHTML() : calcFuerzaHTML();
-  const segmentoCalc = actual === 'nutricion' ? 'cuerpo' : 'fuerza';
-  return pagina({
-    titulo: 'Calculadoras', padre: 'seguimiento', sub: 'Evoluciona · Energía, nutrición y fuerza · fórmulas a la vista',
-    cuerpo: `${cabeceraEvoluciona(segmentoCalc, 'seguimiento/calculadora' + (actual === 'energia' ? '' : '/' + actual))}${subnav(SUBNAV_CALC, 'seguimiento/calculadora' + (actual === 'energia' ? '' : '/' + actual))}
+ const actual = ['energia', 'nutricion', 'fuerza'].includes(seccion) ? seccion : 'energia';
+ const cuerpo = actual === 'energia' ? calcEnergiaHTML() : actual === 'nutricion' ? calcNutricionHTML() : calcFuerzaHTML();
+ const segmentoCalc = actual === 'nutricion' ? 'cuerpo' : 'fuerza';
+ return pagina({
+ titulo: 'Calculadoras', padre: 'seguimiento', sub: 'Evoluciona · Energía, nutrición y fuerza · fórmulas a la vista',
+ cuerpo: `${cabeceraEvoluciona(segmentoCalc, 'seguimiento/calculadora' + (actual === 'energia' ? '' : '/' + actual))}${subnav(SUBNAV_CALC, 'seguimiento/calculadora' + (actual === 'energia' ? '' : '/' + actual))}
       ${cuerpo}
       <p class="tenue">Resultados orientativos, no consejo médico. Una estimación nunca sustituye una medición real.</p>`,
-  });
+ });
 }
 
 function actualizarCalculadora() {
-  actualizarCalcEnergia();
-  actualizarCalcNutricion();
-  actualizarCalcFuerza();
+ actualizarCalcEnergia();
+ actualizarCalcNutricion();
+ actualizarCalcFuerza();
 }
 
 function formulaHTML(formulas, nombres) {
-  return `<div class="tarjeta"><h2>📖 Fórmulas aplicadas</h2>
+ return `<div class="tarjeta"><h2>${ico('libro')} Fórmulas aplicadas</h2>
     ${Object.entries(formulas).map(([k, v]) => `<div class="nutri-linea"><span>${nombres[k] || k}</span><span>${esc(v)}</span></div>`).join('')}
   </div>`;
 }
 
 function avisosHTML(avisos = []) {
-  return avisos.map(a => `<p class="tenue">⚠️ ${esc(a)}</p>`).join('');
+ return avisos.map(a => `<p class="tenue">${ico('aviso')} ${esc(a)}</p>`).join('');
 }
 
 function actualizarCalcEnergia() {
-  const cont = $('#calcEnergiaRes');
-  if (!cont) return;
-  const n = leerNutricion() || estado.nutricion || {};
-  const m = metasNutricion(n);
-  if (!m) {
-    cont.innerHTML = `<div class="tarjeta"><p class="tenue">Sin dato: falta declarar <b>${esc(datosNutricionFaltantes(n).join(', ') || 'datos del perfil')}</b>. Complétalos arriba para ver el desglose energético.</p></div>`;
-    return;
-  }
-  const r = desgloseEnergia({
-    sexo: n.sexo, edad: m.edad, alturaCm: m.cm, pesoKg: m.peso,
-    factorActividad: m.act.factor, objetivoFactor: m.obj.factor, kcalObjetivo: m.kcal,
-    ejercicioMinSemana: $('#calcEjMin')?.value, ejercicioMET: $('#calcEjMET')?.value || 6,
-  });
-  if (!r.ok) { cont.innerHTML = `<div class="tarjeta">${avisosHTML(r.avisos)}</div>`; return; }
-  const signo = r.ajuste > 0 ? '+' : r.ajuste < 0 ? '−' : '';
-  const tipoAjuste = r.ajuste < 0 ? 'Comer menos de lo que gastas' : r.ajuste > 0 ? 'Comer más de lo que gastas' : 'Sin ajuste';
-  cont.innerHTML = `
+ const cont = $('#calcEnergiaRes');
+ if (!cont) return;
+ const n = leerNutricion() || estado.nutricion || {};
+ const m = metasNutricion(n);
+ if (!m) {
+ cont.innerHTML = `<div class="tarjeta"><p class="tenue">Sin dato: falta declarar <b>${esc(datosNutricionFaltantes(n).join(', ') || 'datos del perfil')}</b>. Complétalos arriba para ver el desglose energético.</p></div>`;
+ return;
+ }
+ const r = desgloseEnergia({
+ sexo: n.sexo, edad: m.edad, alturaCm: m.cm, pesoKg: m.peso,
+ factorActividad: m.act.factor, objetivoFactor: m.obj.factor, kcalObjetivo: m.kcal,
+ ejercicioMinSemana: $('#calcEjMin')?.value, ejercicioMET: $('#calcEjMET')?.value || 6,
+ });
+ if (!r.ok) { cont.innerHTML = `<div class="tarjeta">${avisosHTML(r.avisos)}</div>`; return; }
+ const signo = r.ajuste > 0 ? '+' : r.ajuste < 0 ? '−' : '';
+ const tipoAjuste = r.ajuste < 0 ? 'Comer menos de lo que gastas' : r.ajuste > 0 ? 'Comer más de lo que gastas' : 'Sin ajuste';
+ cont.innerHTML = `
     <div class="tiles cuatro">
-      ${tile('🔥', fmtNum(r.tmb), 'TMB · kcal/día', 'violeta')}
-      ${tile('⚡', fmtNum(r.tdee), 'Gasto total · kcal/día', 'naranja')}
-      ${tile('🍽️', fmtNum(r.kcal), 'objetivo · kcal/día', 'verde')}
-      ${tile('📉', `${signo}${fmtNum(Math.abs(r.ajuste))}`, 'vs. gasto · kcal', 'azul')}
+      ${tile('fuego', fmtNum(r.tmb), 'TMB · kcal/día', 'violeta')}
+      ${tile('rayo', fmtNum(r.tdee), 'Gasto total · kcal/día', 'naranja')}
+      ${tile('comida', fmtNum(r.kcal), 'objetivo · kcal/día', 'verde')}
+      ${tile('baja', `${signo}${fmtNum(Math.abs(r.ajuste))}`, 'vs. gasto · kcal', 'azul')}
     </div>
     <div class="tarjeta">
-      <h2>🧮 Desglose del gasto diario</h2>
+      <h2>${ico('calculadora')} Desglose del gasto diario</h2>
       <div class="nutri-linea"><span>TMB · en reposo</span><b>${fmtNum(r.tmb)} kcal</b></div>
       <div class="nutri-linea"><span>Actividad física (movimiento diario + ejercicio)</span><b>${fmtNum(r.actividad)} kcal</b></div>
       ${r.ejercicioCalculado ? `<div class="nutri-linea"><span>　↳ ejercicio declarado</span><b>${fmtNum(r.ejercicio)} kcal</b></div>
-      <div class="nutri-linea"><span>　↳ Movimiento diario sin entrenar</span><b>${fmtNum(r.neat)} kcal</b></div>` : ''}
+ <div class="nutri-linea"><span>　↳ Movimiento diario sin entrenar</span><b>${fmtNum(r.neat)} kcal</b></div>` : ''}
       <div class="nutri-linea"><span>TEF · efecto térmico de los alimentos</span><b>${fmtNum(r.tef)} kcal</b></div>
       <div class="nutri-linea destacada"><span>Gasto total diario</span><b>${fmtNum(r.tdee)} kcal</b></div>
       <div class="nutri-linea"><span>Mantenimiento (gasto total diario)</span><b>${fmtNum(r.mantenimiento)} kcal</b></div>
@@ -6575,23 +6576,23 @@ function actualizarCalcEnergia() {
 }
 
 function actualizarCalcNutricion() {
-  const cont = $('#calcNutricionRes');
-  if (!cont) return;
-  const m = metasNutricion();
-  const r = repartoMacros({
-    kcal: $('#calcNkcal')?.value, protG: $('#calcNprot')?.value,
-    grasaPct: $('#calcNgrasa')?.value, pesoKg: m?.peso,
-  });
-  if (!r.ok) { cont.innerHTML = `<div class="tarjeta">${avisosHTML(r.avisos)}</div>`; return; }
-  cont.innerHTML = `
+ const cont = $('#calcNutricionRes');
+ if (!cont) return;
+ const m = metasNutricion();
+ const r = repartoMacros({
+ kcal: $('#calcNkcal')?.value, protG: $('#calcNprot')?.value,
+ grasaPct: $('#calcNgrasa')?.value, pesoKg: m?.peso,
+ });
+ if (!r.ok) { cont.innerHTML = `<div class="tarjeta">${avisosHTML(r.avisos)}</div>`; return; }
+ cont.innerHTML = `
     <div class="tiles cuatro">
-      ${tile('🔥', fmtNum(r.kcal), 'kcal objetivo', 'naranja')}
-      ${tile('🥩', `${r.protG} g`, `${r.pct.prot} % proteína`, 'verde')}
-      ${tile('🥑', `${r.grasaG} g`, `${r.pct.grasa} % grasa`, 'amarillo')}
-      ${tile('🍚', `${r.carbsG} g`, `${r.pct.carbs} % hidratos`, 'azul')}
+      ${tile('fuego', fmtNum(r.kcal), 'kcal objetivo', 'naranja')}
+      ${tile('proteina', `${r.protG} g`, `${r.pct.prot} % proteína`, 'verde')}
+      ${tile('aguacate', `${r.grasaG} g`, `${r.pct.grasa} % grasa`, 'amarillo')}
+      ${tile('arroz', `${r.carbsG} g`, `${r.pct.carbs} % hidratos`, 'azul')}
     </div>
     <div class="tarjeta">
-      <h2>✅ Coherencia del reparto</h2>
+      <h2>${ico('hecho')} Coherencia del reparto</h2>
       <div class="nutri-linea"><span>Proteína + grasa + hidratos</span><b>${fmtNum(r.totalKcal)} kcal</b></div>
       <div class="nutri-linea"><span>Objetivo</span><b>${fmtNum(r.kcal)} kcal</b></div>
       <div class="nutri-linea"><span>Fibra orientativa</span><b>${r.fibraG} g</b></div>
@@ -6606,30 +6607,30 @@ function actualizarCalcNutricion() {
 }
 
 function actualizarCalcFuerza() {
-  const cont = $('#calcFuerzaRes');
-  if (!cont) return;
-  const formula = $('#calcFformula')?.value || 'epley';
-  const r = estimar1RM({
-    kg: $('#calcFkg')?.value, reps: $('#calcFreps')?.value,
-    formula, rmReal: $('#calcFreal')?.value,
-  });
-  if (!r.ok) {
-    cont.innerHTML = `<div class="tarjeta"><p class="tenue">Introduce carga y repeticiones para estimar tu peso máximo en una repetición (1RM).</p>${avisosHTML(r.avisos)}</div>`;
-    $('#calcInvRes').innerHTML = '';
-    $('#rmTabla')?.remove();
-    return;
-  }
-  const cargas = cargasPorPorcentaje(r.principal);
-  const etiqueta = r.esEstimacion ? `peso máximo estimado · ${formula === 'brzycki' ? 'Brzycki' : 'Epley'}` : 'Peso máximo medido · referencia real';
-  cont.innerHTML = `
+ const cont = $('#calcFuerzaRes');
+ if (!cont) return;
+ const formula = $('#calcFformula')?.value || 'epley';
+ const r = estimar1RM({
+ kg: $('#calcFkg')?.value, reps: $('#calcFreps')?.value,
+ formula, rmReal: $('#calcFreal')?.value,
+ });
+ if (!r.ok) {
+ cont.innerHTML = `<div class="tarjeta"><p class="tenue">Introduce carga y repeticiones para estimar tu peso máximo en una repetición (1RM).</p>${avisosHTML(r.avisos)}</div>`;
+ $('#calcInvRes').innerHTML = '';
+ $('#rmTabla')?.remove();
+ return;
+ }
+ const cargas = cargasPorPorcentaje(r.principal);
+ const etiqueta = r.esEstimacion ? `peso máximo estimado · ${formula === 'brzycki' ? 'Brzycki' : 'Epley'}` : 'Peso máximo medido · referencia real';
+ cont.innerHTML = `
     <div class="tiles cuatro">
-      ${tile('🏋️', `${fmtDec(r.principal)} kg`, etiqueta, 'naranja')}
-      ${tile('🧮', `${fmtDec(r.epley)} kg`, 'Epley', 'azul')}
-      ${tile('📐', `${fmtDec(r.brzycki)} kg`, 'Brzycki', 'violeta')}
-      ${tile('🎯', r.fiabilidad, 'fiabilidad de la serie', 'verde')}
+      ${tile('pesas', `${fmtDec(r.principal)} kg`, etiqueta, 'naranja')}
+      ${tile('calculadora', `${fmtDec(r.epley)} kg`, 'Epley', 'azul')}
+      ${tile('escuadra', `${fmtDec(r.brzycki)} kg`, 'Brzycki', 'violeta')}
+      ${tile('objetivo', r.fiabilidad, 'fiabilidad de la serie', 'verde')}
     </div>
     <div class="tarjeta">
-      <h2>📊 Cargas según tu peso máximo (1RM)</h2>
+      <h2>${ico('grafico')} Cargas según tu peso máximo (1RM)</h2>
       <table class="tabla-pct"><tr><th>%</th><th>Carga</th><th>Repeticiones aprox.</th></tr>${cargas.filas.map(f => {
     const inv = repsEstimadas(r.principal, f.kg, formula);
     return `<tr><td>${f.pct} %</td><td><b>${fmtDec(f.kg)} kg</b></td><td>${inv.ok ? inv.reps : '—'}</td></tr>`;
@@ -6638,123 +6639,123 @@ function actualizarCalcFuerza() {
     </div>
     ${formulaHTML(r.formulas, { epley: 'Epley', brzycki: 'Brzycki' })}`;
 
-  const inv = repsEstimadas(r.principal, $('#calcFcarga')?.value, formula);
-  $('#calcInvRes').innerHTML = inv.ok
-    ? `<div class="nutri-linea"><span>Repeticiones estimadas con la carga indicada</span><b>${inv.reps} reps · ${inv.formula}</b></div>${avisosHTML(inv.avisos)}`
-    : `<p class="tenue">${inv.avisos.map(esc).join(' ')}</p>`;
+ const inv = repsEstimadas(r.principal, $('#calcFcarga')?.value, formula);
+ $('#calcInvRes').innerHTML = inv.ok
+ ? `<div class="nutri-linea"><span>Repeticiones estimadas con la carga indicada</span><b>${inv.reps} reps · ${inv.formula}</b></div>${avisosHTML(inv.avisos)}`
+ : `<p class="tenue">${inv.avisos.map(esc).join(' ')}</p>`;
 
-  const filas = [...document.querySelectorAll('[data-fila-vol]')].map(n => ({
-    series: n.querySelector('[data-c="series"]')?.value,
-    reps: n.querySelector('[data-c="reps"]')?.value,
-    kg: n.querySelector('[data-c="kg"]')?.value,
-  }));
-  const vol = volumenEntrenamiento(filas);
-  $('#calcVolRes').innerHTML = vol.ok
-    ? `<div class="nutri-linea"><span>Volumen total (series × repeticiones × kg)</span><b>${fmtNum(vol.volumen)} kg</b></div>
+ const filas = [...document.querySelectorAll('[data-fila-vol]')].map(n => ({
+ series: n.querySelector('[data-c="series"]')?.value,
+ reps: n.querySelector('[data-c="reps"]')?.value,
+ kg: n.querySelector('[data-c="kg"]')?.value,
+ }));
+ const vol = volumenEntrenamiento(filas);
+ $('#calcVolRes').innerHTML = vol.ok
+ ? `<div class="nutri-linea"><span>Volumen total (series × repeticiones × kg)</span><b>${fmtNum(vol.volumen)} kg</b></div>
        <div class="nutri-linea"><span>Series contabilizadas</span><b>${vol.series}</b></div>${avisosHTML(vol.avisos)}`
-    : `<p class="tenue">${vol.avisos.map(esc).join(' ')}</p>`;
+ : `<p class="tenue">${vol.avisos.map(esc).join(' ')}</p>`;
 }
 
 function historialDetalle(i) {
-  const h = estado.historial[i];
-  if (!h) return null;
-  const prs = recordsDeSesion(estado.historial, i);
-  const series = h.ejercicios.reduce((t, e) => t + e.series.length, 0);
-  return pagina({
-    titulo: esc(h.nombre), padre: 'seguimiento/historial', sub: fmtFecha(iso(new Date(h.fecha))),
-    cuerpo: `${cabeceraEvoluciona('historial', 'seguimiento/historial')}
+ const h = estado.historial[i];
+ if (!h) return null;
+ const prs = recordsDeSesion(estado.historial, i);
+ const series = h.ejercicios.reduce((t, e) => t + e.series.length, 0);
+ return pagina({
+ titulo: esc(h.nombre), padre: 'seguimiento/historial', sub: fmtFecha(iso(new Date(h.fecha))),
+ cuerpo: `${cabeceraEvoluciona('historial', 'seguimiento/historial')}
       <div class="tiles cuatro">
-        ${tile('⏱', Math.round(h.duracion / 60), 'minutos', 'violeta')}
-        ${tile('🔁', series, 'series', 'azul')}
-        ${tile('📦', fmtNum(volumenSesion(h)), 'kg movidos', 'verde')}
+        ${tile('reloj', Math.round(h.duracion / 60), 'minutos', 'violeta')}
+        ${tile('repetir', series, 'series', 'azul')}
+        ${tile('caja', fmtNum(volumenSesion(h)), 'kg movidos', 'verde')}
         ${tile(h.valoracion ? VALORACION[h.valoracion].split(' ')[0] : '—', h.valoracion ? VALORACION[h.valoracion].split(' ')[1] : '—', 'sensación', 'naranja')}
       </div>
-      ${prs.length ? `<div class="tarjeta records"><h2>🏆 Nuevos récords</h2>${prs.map(p => `<p><b>${esc(nombreEj(p.id))}</b>: ${p.antes} → ${p.ahora}${p.kg ? ' kg' : ' repeticiones'}</p>`).join('')}</div>` : ''}
+      ${prs.length ? `<div class="tarjeta records"><h2>${ico('trofeo')} Nuevos récords</h2>${prs.map(p => `<p><b>${esc(nombreEj(p.id))}</b>: ${p.antes} → ${p.ahora}${p.kg ? ' kg' : ' repeticiones'}</p>`).join('')}</div>` : ''}
       ${h.ejercicios.map(e => {
         const m = mejorSerie(e.series);
         return `<div class="tarjeta">
-          <div class="fila"><a class="enlace fuerte" href="#ejercicio/${e.id}">${esc(nombreEj(e.id))}</a>${prs.some(p => p.id === e.id) ? '<span class="chip-mini oro">récord</span>' : ''}</div>
-          <div class="series-chips">${e.series.map((s, k) => `<span class="${s.drop ? 'bajada' : ''}"><small>${s.drop ? 'bajada' : k + 1}</small>${s.kg ? `${s.kg} kg × ${s.reps}` : `${s.reps}`}</span>`).join('')}</div>
-          ${m?.rm ? `<p class="tenue">peso máximo estimado: <b>${m.rm} kg</b></p>` : ''}
-        </div>`;
+ <div class="fila"><a class="enlace fuerte" href="#ejercicio/${e.id}">${esc(nombreEj(e.id))}</a>${prs.some(p => p.id === e.id) ? '<span class="chip-mini oro">récord</span>' : ''}</div>
+ <div class="series-chips">${e.series.map((s, k) => `<span class="${s.drop ? 'bajada' : ''}"><small>${s.drop ? 'bajada' : k + 1}</small>${s.kg ? `${s.kg} kg × ${s.reps}` : `${s.reps}`}</span>`).join('')}</div>
+ ${m?.rm ? `<p class="tenue">peso máximo estimado: <b>${m.rm} kg</b></p>` : ''}
+ </div>`;
       }).join('')}
-      <div class="botones"><button class="btn sec" data-a="pdfHist" data-i="${i}">📄 Resumen PDF</button>
+      <div class="botones"><button class="btn sec" data-a="pdfHist" data-i="${i}">${ico('documento')} Resumen PDF</button>
       <button class="btn peligro" data-a="borrarHist" data-i="${i}">Borrar</button></div>
     `,
-  });
+ });
 }
 
 function calendarioMes() {
-  const base = ui.mesVista ? deIso(ui.mesVista) : new Date();
-  const y = base.getFullYear(), m = base.getMonth();
-  const primero = new Date(y, m, 1);
-  const dias = new Date(y, m + 1, 0).getDate();
-  const offset = (primero.getDay() + 6) % 7;
-  const porDia = {};
-  estado.historial.forEach((h, i) => { const f = iso(new Date(h.fecha)); (porDia[f] = porDia[f] || []).push(i); });
-  const celdas = [];
-  for (let i = 0; i < offset; i++) celdas.push('<span class="hueco"></span>');
-  for (let d = 1; d <= dias; d++) {
-    const f = iso(new Date(y, m, d));
-    const hs = porDia[f];
-    const plan = agenda().find(c => c.fecha === f && c.estado !== 'hecha');
-    celdas.push(hs ? `<a class="si ${f === hoy() ? 'hoy' : ''}" href="#historial/${hs[hs.length - 1]}" title="${esc(estado.historial[hs[hs.length - 1]].nombre)}">${d}</a>`
-      : `<span class="${plan && f >= hoy() ? 'plan' : ''} ${f === hoy() ? 'hoy' : ''}">${d}</span>`);
-  }
-  return `<div class="mes">${DIAS_CORTOS.map(d => `<small>${d}</small>`).join('')}${celdas.join('')}</div>
+ const base = ui.mesVista ? deIso(ui.mesVista) : new Date();
+ const y = base.getFullYear(), m = base.getMonth();
+ const primero = new Date(y, m, 1);
+ const dias = new Date(y, m + 1, 0).getDate();
+ const offset = (primero.getDay() + 6) % 7;
+ const porDia = {};
+ estado.historial.forEach((h, i) => { const f = iso(new Date(h.fecha)); (porDia[f] = porDia[f] || []).push(i); });
+ const celdas = [];
+ for (let i = 0; i < offset; i++) celdas.push('<span class="hueco"></span>');
+ for (let d = 1; d <= dias; d++) {
+ const f = iso(new Date(y, m, d));
+ const hs = porDia[f];
+ const plan = agenda().find(c => c.fecha === f && c.estado !== 'hecha');
+ celdas.push(hs ? `<a class="si ${f === hoy() ? 'hoy' : ''}" href="#historial/${hs[hs.length - 1]}" title="${esc(estado.historial[hs[hs.length - 1]].nombre)}">${d}</a>`
+ : `<span class="${plan && f >= hoy() ? 'plan' : ''} ${f === hoy() ? 'hoy' : ''}">${d}</span>`);
+ }
+ return `<div class="mes">${DIAS_CORTOS.map(d => `<small>${d}</small>`).join('')}${celdas.join('')}</div>
     <p class="tenue leyenda"><i class="lg si"></i> entrenado <i class="lg plan"></i> planificado</p>`;
 }
 
 function dibujarGrafica() {
-  const cont = $('#grafica');
-  if (!cont) return;
-  const id = ui.ejSel;
-  const puntos = datosEjercicio(id);
-  if (!puntos.length) { cont.innerHTML = '<p class="tenue">Sin datos.</p>'; return; }
-  const unidad = puntos.some(p => p.m.kg) ? 'kg (máx. est.)' : porId[id]?.tipo === 'tiempo' ? 's' : 'repeticiones';
-  cont.innerHTML = evolucionFuerza(puntos, { unidad, nombre: nombreEj(id) });
+ const cont = $('#grafica');
+ if (!cont) return;
+ const id = ui.ejSel;
+ const puntos = datosEjercicio(id);
+ if (!puntos.length) { cont.innerHTML = '<p class="tenue">Sin datos.</p>'; return; }
+ const unidad = puntos.some(p => p.m.kg) ? 'kg (máx. est.)' : porId[id]?.tipo === 'tiempo' ? 's' : 'repeticiones';
+ cont.innerHTML = evolucionFuerza(puntos, { unidad, nombre: nombreEj(id) });
 }
 
 // =====================================================================
 // Páginas: Ejercicios
 // =====================================================================
 function itemEjercicio(e) {
-  const tg = videoEjercicio(e) ? '<span class="tg-badge" title="Con vídeo de técnica">🎬</span>' : '';
-  return `<a class="celda ${e.propio ? 'ej-propio' : ''}" href="#ejercicio/${e.id}">${iconoReal(e)}
+ const tg = videoEjercicio(e) ? '<span class="tg-badge" title="Con vídeo de técnica">' + ico('claqueta') + '</span>' : '';
+ return `<a class="celda ${e.propio ? 'ej-propio' : ''}" href="#ejercicio/${e.id}">${iconoReal(e)}
     <span class="celda-t"><b>${esc(e.nombre)}${tg}</b><small>${e.musculos.map(m => MUSCULOS[m]).join(', ')} · ${equipoTxt(e)}${tecnicaLinea(e) ? ` · ${esc(tecnicaLinea(e))}` : ''}${e.propio ? ' · propio' : ''}${e.motivo ? `<br>⇄ ${esc(e.motivo)}` : ''}</small></span><span class="chev">›</span></a>`;
 }
 
 function ejercicios() {
-  const q = ui.q.toLowerCase();
-  const lista = EJERCICIOS.filter(e =>
-    (!ui.filtro || e.musculos.includes(ui.filtro)) &&
-    (!ui.soloPropios || e.propio) &&
-    (!ui.soloTG || infoTechnogym(e)?.video) &&
-    (!q || e.nombre.toLowerCase().includes(q)));
-  let cuerpo;
-  if (!lista.length) cuerpo = vacioMsg('⌕', 'Sin resultados', 'Prueba con otra palabra o quita el filtro.');
-  // Al buscar o filtrar se ven todos los resultados (lista plana); sin
-  // filtro, cada músculo es un grupo plegable y solo el primero va
-  // abierto (2.58): ya no se pintan los 228 de golpe en pantalla.
-  else if (ui.filtro || q || ui.soloPropios || ui.soloTG) cuerpo = `<div class="celdas">${lista.map(itemEjercicio).join('')}</div>`;
-  else {
-    let primero = true;
-    cuerpo = Object.entries(MUSCULOS).map(([m, nombre]) => {
-      const deEste = lista.filter(e => e.musculos[0] === m);
-      if (!deEste.length) return '';
-      const abierto = primero; primero = false;
-      return `<details class="grupo grupo-ej"${abierto ? ' open' : ''}>
+ const q = ui.q.toLowerCase();
+ const lista = EJERCICIOS.filter(e =>
+ (!ui.filtro || e.musculos.includes(ui.filtro)) &&
+ (!ui.soloPropios || e.propio) &&
+ (!ui.soloTG || infoTechnogym(e)?.video) &&
+ (!q || e.nombre.toLowerCase().includes(q)));
+ let cuerpo;
+ if (!lista.length) cuerpo = vacioMsg('⌕', 'Sin resultados', 'Prueba con otra palabra o quita el filtro.');
+ // Al buscar o filtrar se ven todos los resultados (lista plana); sin
+ // filtro, cada músculo es un grupo plegable y solo el primero va
+ // abierto (2.58): ya no se pintan los 228 de golpe en pantalla.
+ else if (ui.filtro || q || ui.soloPropios || ui.soloTG) cuerpo = `<div class="celdas">${lista.map(itemEjercicio).join('')}</div>`;
+ else {
+ let primero = true;
+ cuerpo = Object.entries(MUSCULOS).map(([m, nombre]) => {
+ const deEste = lista.filter(e => e.musculos[0] === m);
+ if (!deEste.length) return '';
+ const abierto = primero; primero = false;
+ return `<details class="grupo grupo-ej"${abierto ? ' open' : ''}>
         <summary>${nombre} · ${deEste.length}</summary>
         <div class="celdas">${deEste.map(itemEjercicio).join('')}</div>
       </details>`;
-    }).join('');
-  }
-  const nPropios = EJERCICIOS.filter(e => e.propio).length;
-  const nTG = EJERCICIOS.filter(e => infoTechnogym(e)?.video).length;
-  return pagina({
-    titulo: 'Entrena', sub: `Ejercicios · ${EJERCICIOS.length} con su técnica`,
-    extra: '<a class="icono" href="#ejercicios/nuevo" title="Crear ejercicio propio" aria-label="Crear ejercicio propio">＋</a>',
-    cuerpo: `
+ }).join('');
+ }
+ const nPropios = EJERCICIOS.filter(e => e.propio).length;
+ const nTG = EJERCICIOS.filter(e => infoTechnogym(e)?.video).length;
+ return pagina({
+ titulo: 'Entrena', sub: `Ejercicios · ${EJERCICIOS.length} con su técnica`,
+ extra: '<a class="icono" href="#ejercicios/nuevo" title="Crear ejercicio propio" aria-label="Crear ejercicio propio">＋</a>',
+ cuerpo: `
       ${segmentosEntrena('ejercicios')}
       <div class="buscador"><span aria-hidden="true">⌕</span><input type="search" placeholder="Buscar ejercicio" value="${esc(ui.q)}" data-a="buscar" class="buscar" aria-label="Buscar ejercicio"></div>
       <div class="chips scroll">
@@ -6765,26 +6766,26 @@ function ejercicios() {
       </div>
       <div id="listaEj">${cuerpo}</div>
     `,
-  });
+ });
 }
 
 function technogymHTML(e) {
-  const info = infoTechnogym(e);
-  if (!info) return '';
-  // Equivalencia opcional por marca: el ejercicio genérico no cambia. Con
-  // preset de casa o peso corporal no se muestra máquina de gimnasio.
-  const preset = estado.perfil?.equipamiento;
-  if (!info.personalizada && (preset === 'casa' || preset === 'corporal')) return '';
-  const vid = info.video || '';
-  const esId = /^[A-Za-z0-9_-]{11}$/.test(vid); // identificador de YouTube incrustable
-  const esUrl = /^https?:/i.test(vid);
-  const gif = urlGif(e.id);
-  const media = gif || medioLocal(e.id, 'fin');
-  const fallback = '';
-  const ilustracion = media
-    ? `<img class="tg-ilus tg-foto" src="${esc(media)}" alt="Movimiento de ${esc(e.nombre)}" data-fallback="${esc(fallback)}" loading="lazy" decoding="async">`
-    : '';
-  return `<div class="tarjeta">
+ const info = infoTechnogym(e);
+ if (!info) return '';
+ // Equivalencia opcional por marca: el ejercicio genérico no cambia. Con
+ // preset de casa o peso corporal no se muestra máquina de gimnasio.
+ const preset = estado.perfil?.equipamiento;
+ if (!info.personalizada && (preset === 'casa' || preset === 'corporal')) return '';
+ const vid = info.video || '';
+ const esId = /^[A-Za-z0-9_-]{11}$/.test(vid); // identificador de YouTube incrustable
+ const esUrl = /^https?:/i.test(vid);
+ const gif = urlGif(e.id);
+ const media = gif || medioLocal(e.id, 'fin');
+ const fallback = '';
+ const ilustracion = media
+ ? `<img class="tg-ilus tg-foto" src="${esc(media)}" alt="Movimiento de ${esc(e.nombre)}" data-fallback="${esc(fallback)}" loading="lazy" decoding="async">`
+ : '';
+ return `<div class="tarjeta">
     <div class="tg-ficha">
       ${ilustracion}
       <div>
@@ -6795,8 +6796,8 @@ function technogymHTML(e) {
       </div>
     </div>
     ${esId ? `<div class="tg-video"><iframe src="${urlVideoTechnogym(vid)}" title="Vídeo de técnica: ${esc(info.maquina)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe></div>
-      <p class="tenue centro"><a class="enlace" href="https://www.youtube.com/watch?v=${esc(vid)}" target="_blank" rel="noopener">▶ Abrir en YouTube</a></p>`
-      : esUrl ? `<p><a class="btn sec" href="${esc(vid)}" target="_blank" rel="noopener">▶ Vídeo de la máquina</a></p>` : ''}
+ <p class="tenue centro"><a class="enlace" href="https://www.youtube.com/watch?v=${esc(vid)}" target="_blank" rel="noopener">${ico('play')} Abrir en YouTube</a></p>`
+      : esUrl ? `<p><a class="btn sec" href="${esc(vid)}" target="_blank" rel="noopener">${ico('play')} Vídeo de la máquina</a></p>` : ''}
     <p class="tenue centro">Ajusta la máquina a tu cuerpo antes de empezar: el recorrido correcto empieza por una buena postura.</p>
   </div>`;
 }
@@ -6807,39 +6808,39 @@ const idVideo = e => videoEjercicio(e);
 
 // Reproductor incrustado (16:9) del vídeo del ejercicio.
 function playerVideo(e, clase = '') {
-  const vid = idVideo(e);
-  if (!vid) return '';
-  return `<div class="tg-video ${clase}"><iframe src="${urlVideoTechnogym(vid)}" title="Vídeo de técnica: ${esc(nombreEj(e.id))}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe></div>`;
+ const vid = idVideo(e);
+ if (!vid) return '';
+ return `<div class="tg-video ${clase}"><iframe src="${urlVideoTechnogym(vid)}" title="Vídeo de técnica: ${esc(nombreEj(e.id))}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe></div>`;
 }
 
 // Cuadrado de cada ejercicio: miniatura del vídeo (representa el movimiento real)
 // que abre el reproductor; si no hay vídeo, el icono de siempre.
 function iconoEjercicio(e) {
-  const vid = idVideo(e);
-  if (!vid) return iconoReal(e);
-  const abierto = ui.videoAbierto === e.id;
-  return `<button class="ic-ej ic-video ${abierto ? 'on' : ''}" data-a="videoMaquina" data-id="${e.id}"
+ const vid = idVideo(e);
+ if (!vid) return iconoReal(e);
+ const abierto = ui.videoAbierto === e.id;
+ return `<button class="ic-ej ic-video ${abierto ? 'on' : ''}" data-a="videoMaquina" data-id="${e.id}"
     title="${abierto ? 'Ocultar' : 'Ver'} el vídeo de técnica" aria-label="Vídeo de técnica" aria-expanded="${abierto}">
-    <img src="https://i.ytimg.com/vi/${vid}/mqdefault.jpg" alt="" loading="lazy"><span class="play">▶</span></button>`;
+    <img src="https://i.ytimg.com/vi/${vid}/mqdefault.jpg" alt="" loading="lazy"><span class="play">${ico('play')}</span></button>`;
 }
 
 const videoAbierto = e => Boolean(idVideo(e)) && ui.videoAbierto === e.id;
 
 function ejercicioDetalle(id) {
-  const e = porId[id];
-  if (!e) return null;
-  ui.ejSel = id;
-  const puntos = datosEjercicio(id);
-  const alt = alternativas(id, estado.perfil).slice(0, 5);
-  const enPlan = estado.plan.sesiones.filter(s => !s.oculta && s.ejercicios.some(x => x.id === id)).map(s => s.nombre);
-  return pagina({
-    titulo: esc(e.nombre), padre: e.propio ? 'ejercicios/mios' : 'ejercicios', sub: `Entrena · Ejercicios · ${PATRONES[e.patron]}`,
-    extra: e.propio ? `<a class="icono" href="#ejercicio/${id}/editar" title="Editar ejercicio">✎</a>` : '',
-    cuerpo: `
+ const e = porId[id];
+ if (!e) return null;
+ ui.ejSel = id;
+ const puntos = datosEjercicio(id);
+ const alt = alternativas(id, estado.perfil).slice(0, 5);
+ const enPlan = estado.plan.sesiones.filter(s => !s.oculta && s.ejercicios.some(x => x.id === id)).map(s => s.nombre);
+ return pagina({
+ titulo: esc(e.nombre), padre: e.propio ? 'ejercicios/mios' : 'ejercicios', sub: `Entrena · Ejercicios · ${PATRONES[e.patron]}`,
+ extra: e.propio ? `<a class="icono" href="#ejercicio/${id}/editar" title="Editar ejercicio">✎</a>` : '',
+ cuerpo: `
       ${segmentosEntrena('ejercicios')}
       <div class="tarjeta">
         <div class="badges centro-flex">${e.musculos.map((m, i) => `<span class="badge ${i ? '' : 'prim'}">${MUSCULOS[m]}</span>`).join('')}
-          <span class="badge">🧰 ${equipoTxt(e)}</span>${e.compuesto ? '<span class="badge">Multiarticular</span>' : '<span class="badge">Aislamiento</span>'}${e.propio ? '<span class="badge">🧩 Propio</span>' : ''}</div>
+          <span class="badge">${ico('caja-herramientas')} ${equipoTxt(e)}</span>${e.compuesto ? '<span class="badge">Multiarticular</span>' : '<span class="badge">Aislamiento</span>'}${e.propio ? '<span class="badge">' + ico('puzzle') + ' Propio</span>' : ''}</div>
         ${tecnicaChips(e).length ? `<div class="badges centro-flex tecnica-chips" aria-label="Técnica: ${esc(tecnicaChips(e).join(', '))}">${tecnicaChips(e).map(c => `<span class="badge tecnica-chip">${esc(c)}</span>`).join('')}</div>` : ''}
       </div>
       ${accesoCoachHTML(`¿Cómo se hace ${e.nombre} y cuánto peso pongo?`, `Sobre ${e.nombre}, sin perder la ficha`)}
@@ -6847,52 +6848,52 @@ function ejercicioDetalle(id) {
       ${tecnicaHTML(e)}
       ${videoHTML(e)}
       ${fotoHTML(e)}
-      ${enPlan.length ? `<p class="tenue">📋 Está en tu programa: ${enPlan.map(esc).join(', ')}</p>` : ''}
-      <h2 class="sec-tit">📈 Tu progreso</h2>
+      ${enPlan.length ? `<p class="tenue">${ico('lista')} Está en tu programa: ${enPlan.map(esc).join(', ')}</p>` : ''}
+      <h2 class="sec-tit">${ico('sube')} Tu progreso</h2>
       ${puntos.length ? '<div class="tarjeta"><div id="grafica"></div></div>' : '<div class="tarjeta"><p class="tenue">Aún no lo has registrado. Cuando lo hagas verás aquí tu evolución.</p></div>'}
       ${alt.length ? `<h2 class="sec-tit">⇄ Alternativas con tu material</h2><div class="celdas">${alt.map(itemEjercicio).join('')}</div>` : ''}
       ${e.propio ? `<div class="botones"><a class="btn sec" href="#ejercicio/${id}/editar">✎ Editar ejercicio</a>
-        <button class="btn peligro" data-a="borrarEjPropio" data-id="${id}">Borrar ejercicio</button></div>` : ''}
+ <button class="btn peligro" data-a="borrarEjPropio" data-id="${id}">Borrar ejercicio</button></div>` : ''}
     `,
-  });
+ });
 }
 
 // =====================================================================
 // Páginas: ejercicios propios (crear, editar y listar)
 // =====================================================================
 function formEjercicio(e = null, nuevo = true) {
-  const p = e || { nombre: '', patron: 'empuje_h', musculos: [], equipo: [], compuesto: true, tipo: 'reps', desc: '', maquinaCustom: '', lineaCustom: '', musculoCustom: '', ajusteCustom: '', videoCustom: '' };
-  const video = p.videoCustom && !/^https?:/.test(p.videoCustom) ? `https://www.youtube.com/watch?v=${p.videoCustom}` : (p.videoCustom || '');
+ const p = e || { nombre: '', patron: 'empuje_h', musculos: [], equipo: [], compuesto: true, tipo: 'reps', desc: '', maquinaCustom: '', lineaCustom: '', musculoCustom: '', ajusteCustom: '', videoCustom: '' };
+ const video = p.videoCustom && !/^https?:/.test(p.videoCustom) ? `https://www.youtube.com/watch?v=${p.videoCustom}` : (p.videoCustom || '');
   return `<form id="formEjercicio" class="tarjeta" data-id="${nuevo ? '' : esc(e.id)}" novalidate>
-    <label class="campo">Nombre<input type="search" name="nombre" value="${esc(p.nombre)}" maxlength="40" required placeholder="Por ejemplo: Press inclinado en Smith"></label>
-    <label class="campo">Patrón de movimiento<select name="patron">${Object.entries(PATRONES).map(([k, v]) => `<option value="${k}" ${p.patron === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-    <fieldset><legend>Músculos</legend><div class="chips">${Object.entries(MUSCULOS).map(([k, v]) => `<label class="chip"><input type="checkbox" name="musculos" value="${k}" ${(p.musculos || []).includes(k) ? 'checked' : ''}>${v}</label>`).join('')}</div></fieldset>
-    <fieldset><legend>Material</legend><div class="chips">${Object.entries(EQUIPOS).map(([k, v]) => `<label class="chip"><input type="checkbox" name="equipo" value="${k}" ${(p.equipo || []).includes(k) ? 'checked' : ''}>${v}</label>`).join('')}</div></fieldset>
-    <div class="nutri-grid">
-      <label class="campo">Tipo<select name="tipo"><option value="reps" ${p.tipo !== 'tiempo' ? 'selected' : ''}>Repeticiones</option><option value="tiempo" ${p.tipo === 'tiempo' ? 'selected' : ''}>Por tiempo</option></select></label>
-      <label class="campo">¿Multiarticular?<select name="compuesto"><option value="si" ${p.compuesto ? 'selected' : ''}>Sí (compuesto)</option><option value="no" ${!p.compuesto ? 'selected' : ''}>No (aislamiento)</option></select></label>
-    </div>
-    <fieldset><legend>Técnica (opcional)</legend>
-      <div class="nutri-grid">
-        <label class="campo">Implemento<select name="tecImplemento"><option value="">Sin indicar</option>${Object.entries(TECNICA_VOCAB.implemento).map(([k, v]) => `<option value="${k}" ${p.tecnica?.implemento === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-        <label class="campo">Posición<select name="tecPosicion"><option value="">Sin indicar</option>${Object.entries(TECNICA_VOCAB.posicion).map(([k, v]) => `<option value="${k}" ${p.tecnica?.posicion === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-        <label class="campo">Agarre<select name="tecAgarre"><option value="">Sin indicar</option>${Object.entries(TECNICA_VOCAB.agarre).map(([k, v]) => `<option value="${k}" ${p.tecnica?.agarre === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-        <label class="campo">Inclinación del banco (°)<input type="number" name="tecInclinacion" min="-30" max="90" step="5" value="${p.tecnica?.inclinacion ?? ''}" placeholder="0 = plano"></label>
-      </div>
-    </fieldset>
-    <label class="campo">Descripción / técnica<textarea name="desc" rows="3" maxlength="300" placeholder="Cómo se hace, en una o dos frases.">${esc(p.desc)}</textarea></label>
-    <fieldset><legend>Máquina (opcional)</legend>
-      <p class="tenue">Si lo haces en una máquina concreta, guarda sus datos para verlos en la ficha con su ilustración.</p>
-      <div class="nutri-grid">
-        <label class="campo">Máquina<input type="search" name="maquinaCustom" value="${esc(p.maquinaCustom || '')}" placeholder="Prensa de piernas" maxlength="40"></label>
-        <label class="campo">Línea<input type="search" name="lineaCustom" value="${esc(p.lineaCustom || '')}" placeholder="Selection 900" maxlength="40"></label>
-      </div>
-      <label class="campo">Músculo principal (texto)<input type="search" name="musculoCustom" value="${esc(p.musculoCustom || '')}" placeholder="Cuádriceps y glúteos" maxlength="60"></label>
-      <label class="campo">Ajuste recomendado<textarea name="ajusteCustom" rows="2" maxlength="200" placeholder="Altura del asiento, posición de los pies…">${esc(p.ajusteCustom || '')}</textarea></label>
-      <label class="campo">Vídeo de YouTube (opcional)<input type="url" name="videoCustom" value="${esc(video)}" placeholder="https://youtu.be/…"></label>
-    </fieldset>
-    <button class="btn" type="submit">${nuevo ? 'Crear ejercicio' : 'Guardar cambios'}</button>
-  </form>`;
+ <label class="campo">Nombre<input type="search" name="nombre" value="${esc(p.nombre)}" maxlength="40" required placeholder="Por ejemplo: Press inclinado en Smith"></label>
+ <label class="campo">Patrón de movimiento<select name="patron">${Object.entries(PATRONES).map(([k, v]) => `<option value="${k}" ${p.patron === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+ <fieldset><legend>Músculos</legend><div class="chips">${Object.entries(MUSCULOS).map(([k, v]) => `<label class="chip"><input type="checkbox" name="musculos" value="${k}" ${(p.musculos || []).includes(k) ? 'checked' : ''}>${v}</label>`).join('')}</div></fieldset>
+ <fieldset><legend>Material</legend><div class="chips">${Object.entries(EQUIPOS).map(([k, v]) => `<label class="chip"><input type="checkbox" name="equipo" value="${k}" ${(p.equipo || []).includes(k) ? 'checked' : ''}>${v}</label>`).join('')}</div></fieldset>
+ <div class="nutri-grid">
+ <label class="campo">Tipo<select name="tipo"><option value="reps" ${p.tipo !== 'tiempo' ? 'selected' : ''}>Repeticiones</option><option value="tiempo" ${p.tipo === 'tiempo' ? 'selected' : ''}>Por tiempo</option></select></label>
+ <label class="campo">¿Multiarticular?<select name="compuesto"><option value="si" ${p.compuesto ? 'selected' : ''}>Sí (compuesto)</option><option value="no" ${!p.compuesto ? 'selected' : ''}>No (aislamiento)</option></select></label>
+ </div>
+ <fieldset><legend>Técnica (opcional)</legend>
+ <div class="nutri-grid">
+ <label class="campo">Implemento<select name="tecImplemento"><option value="">Sin indicar</option>${Object.entries(TECNICA_VOCAB.implemento).map(([k, v]) => `<option value="${k}" ${p.tecnica?.implemento === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+ <label class="campo">Posición<select name="tecPosicion"><option value="">Sin indicar</option>${Object.entries(TECNICA_VOCAB.posicion).map(([k, v]) => `<option value="${k}" ${p.tecnica?.posicion === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+ <label class="campo">Agarre<select name="tecAgarre"><option value="">Sin indicar</option>${Object.entries(TECNICA_VOCAB.agarre).map(([k, v]) => `<option value="${k}" ${p.tecnica?.agarre === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+ <label class="campo">Inclinación del banco (°)<input type="number" name="tecInclinacion" min="-30" max="90" step="5" value="${p.tecnica?.inclinacion ?? ''}" placeholder="0 = plano"></label>
+ </div>
+ </fieldset>
+ <label class="campo">Descripción / técnica<textarea name="desc" rows="3" maxlength="300" placeholder="Cómo se hace, en una o dos frases.">${esc(p.desc)}</textarea></label>
+ <fieldset><legend>Máquina (opcional)</legend>
+ <p class="tenue">Si lo haces en una máquina concreta, guarda sus datos para verlos en la ficha con su ilustración.</p>
+ <div class="nutri-grid">
+ <label class="campo">Máquina<input type="search" name="maquinaCustom" value="${esc(p.maquinaCustom || '')}" placeholder="Prensa de piernas" maxlength="40"></label>
+ <label class="campo">Línea<input type="search" name="lineaCustom" value="${esc(p.lineaCustom || '')}" placeholder="Selection 900" maxlength="40"></label>
+ </div>
+ <label class="campo">Músculo principal (texto)<input type="search" name="musculoCustom" value="${esc(p.musculoCustom || '')}" placeholder="Cuádriceps y glúteos" maxlength="60"></label>
+ <label class="campo">Ajuste recomendado<textarea name="ajusteCustom" rows="2" maxlength="200" placeholder="Altura del asiento, posición de los pies…">${esc(p.ajusteCustom || '')}</textarea></label>
+ <label class="campo">Vídeo de YouTube (opcional)<input type="url" name="videoCustom" value="${esc(video)}" placeholder="https://youtu.be/…"></label>
+ </fieldset>
+ <button class="btn" type="submit">${nuevo ? 'Crear ejercicio' : 'Guardar cambios'}</button>
+ </form>`;
 }
 
 const slugEjercicio = nombre => 'propio-' + String(nombre).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
@@ -6914,11 +6915,11 @@ function ejerciciosPropios() {
     titulo: 'Mis ejercicios', padre: 'ejercicios', sub: `Entrena · Ejercicios · ${lista.length} ${lista.length === 1 ? 'propio' : 'propios'}`,
     extra: '<a class="icono" href="#ejercicios/nuevo" title="Nuevo ejercicio">＋</a>',
     cuerpo: segmentosEntrena('ejercicios') + (lista.length ? `<div class="celdas">${lista.map(e => `<div class="celda ej-propio">
-        ${iconoReal(e)}
-        <span class="celda-t"><a class="enlace fuerte" href="#ejercicio/${e.id}">${esc(e.nombre)}</a><small>${(e.musculos || []).map(m => MUSCULOS[m]).join(', ') || 'Sin músculos'} · ${equipoTxt({ equipo: e.equipo || [] })}</small></span>
-        <div class="acciones"><a class="icono peq" href="#ejercicio/${e.id}/editar" title="Editar">✎</a>
-        <button class="icono peq" data-a="borrarEjPropio" data-id="${e.id}" title="Borrar">🗑️</button></div></div>`).join('')}</div>
-      <a class="btn" href="#ejercicios/nuevo">＋ Crear ejercicio</a>`
+ ${iconoReal(e)}
+ <span class="celda-t"><a class="enlace fuerte" href="#ejercicio/${e.id}">${esc(e.nombre)}</a><small>${(e.musculos || []).map(m => MUSCULOS[m]).join(', ') || 'Sin músculos'} · ${equipoTxt({ equipo: e.equipo || [] })}</small></span>
+ <div class="acciones"><a class="icono peq" href="#ejercicio/${e.id}/editar" title="Editar">✎</a>
+ <button class="icono peq" data-a="borrarEjPropio" data-id="${e.id}" title="Borrar">${ico('papelera')}</button></div></div>`).join('')}</div>
+ <a class="btn" href="#ejercicios/nuevo">＋ Crear ejercicio</a>`
       : vacioMsg('✦', 'Aún no tienes ejercicios propios', 'Crea un ejercicio para tus máquinas o variantes concretas y aparecerá junto al resto.', '<a class="btn" href="#ejercicios/nuevo">＋ Crear ejercicio</a>')),
   });
 }
@@ -6971,45 +6972,45 @@ function ajustes() {
   return pagina({
     titulo: 'Perfil', sub: 'Tu objetivo, tus conexiones y tus datos',
     cuerpo: `
-      <div class="tarjeta perfil-card">
-        ${avatarHTML(usuarioActual(), 'grande')}
-        <span class="celda-t"><b>${esc(usuarioActual().nombre)} · ${o.nombre}</b><small>${p.nivel[0].toUpperCase() + p.nivel.slice(1)} · ${p.diasSemana.map(d => DIAS[d].slice(0, 3)).join(', ')} · ${frecTxt(p)} · ${p.duracion} min · ${p.lugar === 'gimnasio' ? 'Gimnasio' : 'Casa'}</small></span>
-      </div>
-      ${grupo('Objetivo y programa',
+ <div class="tarjeta perfil-card">
+ ${avatarHTML(usuarioActual(), 'grande')}
+ <span class="celda-t"><b>${esc(usuarioActual().nombre)} · ${o.nombre}</b><small>${p.nivel[0].toUpperCase() + p.nivel.slice(1)} · ${p.diasSemana.map(d => DIAS[d].slice(0, 3)).join(', ')} · ${frecTxt(p)} · ${p.duracion} min · ${p.lugar === 'gimnasio' ? 'Gimnasio' : 'Casa'}</small></span>
+ </div>
+ ${grupo('Objetivo y programa',
         celda('ajustes/perfil', ICONO_OBJETIVO, 'Objetivo y programa', 'Objetivo, días, frecuencia, duración, material y enfoque', 'verde') +
         (modoNube() ? '' : celda('usuarios', ICONO_PERSONA, 'Usuarios de este dispositivo', `Activo: ${esc(usuarioActual().nombre)}`, 'azul', usuarios.lista.length)))}
-      ${grupo('Conexiones',
+ ${grupo('Conexiones',
         celda('ajustes/salud', ICONO_CORAZON, 'Datos de salud', 'Importar peso, medidas y actividad, o sincronizar una hoja', 'rojo') +
         celda('coach', ICONO_ESTRELLA, 'Preguntar a tu coach', 'Pregúntale lo que quieras: entrenamiento, nutrición y la app', 'violeta') +
         celda('ajustes/coach', ICONO_AYUDA, 'Configuración de tu coach con IA', (motorCoach().tipo === 'clave' ? 'IA conectada' : motorCoach().tipo === 'servidor' ? 'IA de DanTal · incluida' : 'Respuesta sin conexión siempre activa') + ' · clave y vía de respuesta, no es la conversación', 'violeta', motorCoach().tipo === 'local' ? '' : 'IA'))}
-      ${grupo('Apariencia',
+ ${grupo('Apariencia',
         `<div class="celda tema-celda"><span class="ic azul">${ICONO_TEMA}</span><span class="celda-t"><b>Tema</b><small>Claro, oscuro o el de tu móvil</small></span>
-          <span class="selector-tema" role="group" aria-label="Tema de la aplicación">${[['claro', 'Claro'], ['oscuro', 'Oscuro'], ['sistema', 'Sistema']].map(([v, t]) =>
+ <span class="selector-tema" role="group" aria-label="Tema de la aplicación">${[['claro', 'Claro'], ['oscuro', 'Oscuro'], ['sistema', 'Sistema']].map(([v, t]) =>
             `<button type="button" data-a="tema" data-v="${v}" aria-pressed="${temaGuardado() === v}" class="${temaGuardado() === v ? 'on' : ''}">${t}</button>`).join('')}</span></div>`)}
-      ${grupo('Tu gimnasio',
+ ${grupo('Tu gimnasio',
         `<div class="celda tema-celda"><span class="ic verde">${ICONO_ENTRENA}</span><span class="celda-t"><b>Equipamiento</b><small>${p.equipamiento && EQUIPAMIENTO[p.equipamiento] ? esc(EQUIPAMIENTO[p.equipamiento].desc) + ' Filtra los programas nuevos y las sustituciones; tu programa actual y tus récords no cambian.' : 'Qué material tienes; filtra los programas nuevos y las sustituciones. Sin elegir, se usa el material del cuestionario.'}</small></span>
-          <span class="selector-tema selector-equipo" role="group" aria-label="Equipamiento de tu gimnasio">${Object.entries(EQUIPAMIENTO).map(([v, t]) =>
+ <span class="selector-tema selector-equipo" role="group" aria-label="Equipamiento de tu gimnasio">${Object.entries(EQUIPAMIENTO).map(([v, t]) =>
             `<button type="button" data-a="equipamiento" data-v="${v}" aria-pressed="${p.equipamiento === v}" class="${p.equipamiento === v ? 'on' : ''}">${t.nombre}</button>`).join('')}</span></div>` +
         (p.equipamiento && p.equipamiento !== 'comercial' ? `<div class="celda tema-celda"><span class="ic verde">${ICONO_ENTRENA}</span><span class="celda-t"><b>Extras que sí tienes</b><small>Material suelto además de tu equipamiento, para no perder esos ejercicios</small></span>
-          <span class="selector-tema selector-equipo" role="group" aria-label="Extras de equipamiento que sí tienes">${Object.entries(EQUIPAMIENTO_EXTRAS).map(([v, t]) =>
+ <span class="selector-tema selector-equipo" role="group" aria-label="Extras de equipamiento que sí tienes">${Object.entries(EQUIPAMIENTO_EXTRAS).map(([v, t]) =>
             `<button type="button" data-a="equipamientoExtra" data-v="${v}" aria-pressed="${(p.equipamientoExtras || []).includes(v)}" class="${(p.equipamientoExtras || []).includes(v) ? 'on' : ''}">${t}</button>`).join('')}</span></div>` : ''))}
-      ${grupo('Recordatorios',
+ ${grupo('Recordatorios',
         celda('ajustes/recordatorios', ICONO_CAMPANA, 'Recordatorios', 'Entrenamiento, peso y medidas', 'naranja', estado.ajustes.recordatorio ? estado.ajustes.hora : 'No'))}
-      ${grupo('Datos y privacidad',
+ ${grupo('Datos y privacidad',
         celda('ajustes/datos', ICONO_DATOS, 'Tus datos', 'Copia de seguridad, CSV y borrado', 'azul',
-          (modoNube() && usuarioNube()?.id && conflictoNubeDe(usuarioNube().id)) ? '⚠️ conflicto' : '') +
+          (modoNube() && usuarioNube()?.id && conflictoNubeDe(usuarioNube().id)) ? 'conflicto' : '') +
         celda('ajustes/privacidad', ICONO_ESCUDO, 'Privacidad y protección de datos (RGPD)', 'Política, consentimiento y borrado de cuenta', 'verde', consentimiento(estado)?.aceptado ? 'Aceptada' : 'Pendiente') +
         (modoNube() ? '' : celda('ajustes/seguridad', ICONO_ESCUDO, 'Seguridad', estado.seguridad?.activa ? 'Bloqueo activo con contraseña' : 'Protege la app con una contraseña', 'violeta')))}
-      ${grupo('Ayuda',
+ ${grupo('Ayuda',
         celda('ajustes/avisos', ICONO_CAMPANA, 'Avisos', 'Respuestas a tus ideas y problemas', 'rojo', avisosSinLeer() ? `${avisosSinLeer()} sin leer` : '') +
         `<label class="celda"><span class="ic violeta">${ICONO_AYUDA}</span><span class="celda-t"><b>Iconos de ayuda ⓘ</b><small>Explicaciones en las zonas importantes</small></span>
-          <span class="interruptor solo"><input type="checkbox" role="switch" data-a="ayudas" ${estado.ajustes.ayudas !== false ? 'checked' : ''} aria-label="Mostrar iconos de ayuda"></span></label>` +
+ <span class="interruptor solo"><input type="checkbox" role="switch" data-a="ayudas" ${estado.ajustes.ayudas !== false ? 'checked' : ''} aria-label="Mostrar iconos de ayuda"></span></label>` +
         celda('ajustes/idea', ICONO_ESTRELLA, '¿Una idea o un problema?', 'Cuéntame qué mejorar o qué no funciona', 'amarillo') +
         celda('ajustes/acerca', ICONO_AYUDA, 'Cómo funciona', 'Ciclos, fases y cargas sugeridas', 'violeta') +
         celda('ajustes/versiones', ICONO_LISTA, 'Información y versión', 'Versión instalada, actualizaciones y novedades', 'azul'))}
-      ${modoNube() ? grupo('', `<button class="celda" data-a="cerrarSesion"><span class="ic rojo">${ICONO_SALIR}</span><span class="celda-t"><b>Cerrar sesión</b><small>Salir de tu cuenta en este dispositivo</small></span></button>`) : ''}
-      ${administracion}
-    `,
+ ${modoNube() ? grupo('', `<button class="celda" data-a="cerrarSesion"><span class="ic rojo">${ICONO_SALIR}</span><span class="celda-t"><b>Cerrar sesión</b><small>Salir de tu cuenta en este dispositivo</small></span></button>`) : ''}
+ ${administracion}
+ `,
   });
 }
 
@@ -7021,31 +7022,31 @@ function ajRecordatorios() {
   return pagina({
     titulo: 'Recordatorios', padre: 'ajustes',
     cuerpo: `
-      <div class="tarjeta">
-        <label class="interruptor"><span><b>Avisarme los días de entreno</b><br><small class="tenue">Solo los días que tienes sesión</small></span>
-          <input type="checkbox" role="switch" data-a="recordatorio" ${a.recordatorio ? 'checked' : ''}></label>
-        <label class="fila campo-fila"><b>Hora habitual</b><input type="time" value="${a.hora}" data-a="hora" class="hora"></label>
-      </div>
-      <p class="tenue">El aviso llega si la app está abierta o instalada en segundo plano a esa hora. No se usa ningún servidor externo.</p>
-      <div class="tarjeta">
-        <h2>Recordatorios corporales</h2>
-        <p class="tenue">Puedes activar cada tipo y elegir su frecuencia. No exigen registros diarios: se emite como máximo uno por periodo configurado y nunca se repite el mismo aviso. Estado del permiso: <b>${esc(permisoTxt)}</b>.</p>
-        ${TIPOS_RECORDATORIO.map(tipo => {
+ <div class="tarjeta">
+ <label class="interruptor"><span><b>Avisarme los días de entreno</b><br><small class="tenue">Solo los días que tienes sesión</small></span>
+ <input type="checkbox" role="switch" data-a="recordatorio" ${a.recordatorio ? 'checked' : ''}></label>
+ <label class="fila campo-fila"><b>Hora habitual</b><input type="time" value="${a.hora}" data-a="hora" class="hora"></label>
+ </div>
+ <p class="tenue">El aviso llega si la app está abierta o instalada en segundo plano a esa hora. No se usa ningún servidor externo.</p>
+ <div class="tarjeta">
+ <h2>Recordatorios corporales</h2>
+ <p class="tenue">Puedes activar cada tipo y elegir su frecuencia. No exigen registros diarios: se emite como máximo uno por periodo configurado y nunca se repite el mismo aviso. Estado del permiso: <b>${esc(permisoTxt)}</b>.</p>
+ ${TIPOS_RECORDATORIO.map(tipo => {
           const c = rc[tipo];
           return `<div class="fila campo-fila">
-            <label class="interruptor"><span><b>${esc(ETIQUETAS_RECORDATORIO[tipo])}</b><br><small class="tenue">${esc(MOTIVO_RECORDATORIO_TXT[tipo])}</small></span>
-              <input type="checkbox" role="switch" data-a="recordCorp" data-tipo="${tipo}" ${c.activo ? 'checked' : ''}></label>
-            <label class="campo"><small>Frecuencia</small>
-              <select data-a="recordFreq" data-tipo="${tipo}">
-                ${Object.keys(FRECUENCIAS_RECORDATORIO).map(f =>
+ <label class="interruptor"><span><b>${esc(ETIQUETAS_RECORDATORIO[tipo])}</b><br><small class="tenue">${esc(MOTIVO_RECORDATORIO_TXT[tipo])}</small></span>
+ <input type="checkbox" role="switch" data-a="recordCorp" data-tipo="${tipo}" ${c.activo ? 'checked' : ''}></label>
+ <label class="campo"><small>Frecuencia</small>
+ <select data-a="recordFreq" data-tipo="${tipo}">
+ ${Object.keys(FRECUENCIAS_RECORDATORIO).map(f =>
                   `<option value="${f}" ${c.frecuencia === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}
-              </select></label>
-          </div>`;
+ </select></label>
+ </div>`;
         }).join('')}
-        <div class="botones"><button class="btn sec" data-a="recordCorpProbar">Comprobar avisos ahora</button></div>
-        <p class="tenue">Si el navegador deniega el permiso, DanTal no insiste ni simula que avisa: puedes activar los avisos desde los ajustes del navegador. Funcionan sin conexión cuando la app está abierta o instalada.</p>
-      </div>
-    `,
+ <div class="botones"><button class="btn sec" data-a="recordCorpProbar">Comprobar avisos ahora</button></div>
+ <p class="tenue">Si el navegador deniega el permiso, DanTal no insiste ni simula que avisa: puedes activar los avisos desde los ajustes del navegador. Funcionan sin conexión cuando la app está abierta o instalada.</p>
+ </div>
+ `,
   });
 }
 
@@ -7057,25 +7058,25 @@ function ajDatos() {
     titulo: 'Tus datos', padre: 'ajustes',
     sub: modoNube() ? 'Se guarda en tu dispositivo y se copia a tu cuenta' : 'Todo se guarda solo en este dispositivo',
     cuerpo: `
-      ${modoNube() ? grupo('Nube', `
-        ${conflicto ? `<div class="alerta">
-          <b>⚠️ Conflicto entre dispositivos</b>
-          <p class="tenue">Este dispositivo y tu cuenta tienen cambios distintos en: <b>${esc(camposConflicto.join(', ') || 'varios campos')}</b>. No se ha sobrescrito nada: elige qué conservar. La otra copia queda guardada como respaldo.</p>
-          <div class="fila">
-            <button class="btn" data-a="conflictoLocal">Quedarme con este dispositivo</button>
-            <button class="btn sec" data-a="conflictoRemoto">Traer los de la nube</button>
-          </div>
-        </div>` : ''}
-        <button class="celda" data-a="syncNube"><span class="ic azul">☁️</span><span class="celda-t"><b>Sincronizar ahora</b><small>Sube y baja tus datos de tu cuenta cuando quieras</small></span></button>
-        <p class="tenue">Tus entrenamientos se guardan en este dispositivo y se copian a tu cuenta para tenerlos en cualquier móvil. Si otro dispositivo cambió lo mismo, te avisará antes de sobrescribir nada. Las fotos de progreso se quedan en este dispositivo.</p>`) : ''}
-      ${grupo('Copia de seguridad', `
-        <button class="celda" data-a="exportar"><span class="ic azul">⬇️</span><span class="celda-t"><b>Exportar copia</b><small>Archivo de copia de DanTal con todo: perfil, programa e historial</small></span></button>
-        <label class="celda"><span class="ic verde">⬆️</span><span class="celda-t"><b>Importar copia</b><small>Recupera los datos desde un archivo exportado</small></span><input type="file" accept="application/json" data-a="importar" hidden></label>
-        <button class="celda" data-a="csv"><span class="ic violeta">📊</span><span class="celda-t"><b>Exportar historial (CSV)</b><small>Para abrirlo en Excel o Google Sheets</small></span></button>`)}
-      ${grupo('Datos de salud', celda('ajustes/salud', '❤️', 'Datos de salud', 'Importar peso, medidas y actividad, o sincronizar una hoja', 'rojo'))}
-      ${grupo('Zona peligrosa', `<button class="celda peligro-c" data-a="borrarTodo"><span class="ic rojo">🗑️</span><span class="celda-t"><b>Borrar los datos de ${esc(usuarioActual().nombre)}</b><small>Perfil, programa e historial. No se puede deshacer</small></span></button>`)}
-      <p class="tenue">${estado.historial.length} sesiones · ${estado.misSesiones.length} sesiones propias · ${(JSON.stringify(estado).length / 1024).toFixed(1)} KB</p>
-    `,
+ ${modoNube() ? grupo('Nube', `
+ ${conflicto ? `<div class="alerta">
+ <b>${ico('aviso')} Conflicto entre dispositivos</b>
+ <p class="tenue">Este dispositivo y tu cuenta tienen cambios distintos en: <b>${esc(camposConflicto.join(', ') || 'varios campos')}</b>. No se ha sobrescrito nada: elige qué conservar. La otra copia queda guardada como respaldo.</p>
+ <div class="fila">
+ <button class="btn" data-a="conflictoLocal">Quedarme con este dispositivo</button>
+ <button class="btn sec" data-a="conflictoRemoto">Traer los de la nube</button>
+ </div>
+ </div>` : ''}
+ <button class="celda" data-a="syncNube"><span class="ic azul">${ico('nube')}</span><span class="celda-t"><b>Sincronizar ahora</b><small>Sube y baja tus datos de tu cuenta cuando quieras</small></span></button>
+ <p class="tenue">Tus entrenamientos se guardan en este dispositivo y se copian a tu cuenta para tenerlos en cualquier móvil. Si otro dispositivo cambió lo mismo, te avisará antes de sobrescribir nada. Las fotos de progreso se quedan en este dispositivo.</p>`) : ''}
+ ${grupo('Copia de seguridad', `
+ <button class="celda" data-a="exportar"><span class="ic azul">${ico('descargar')}</span><span class="celda-t"><b>Exportar copia</b><small>Archivo de copia de DanTal con todo: perfil, programa e historial</small></span></button>
+ <label class="celda"><span class="ic verde">${ico('subir')}</span><span class="celda-t"><b>Importar copia</b><small>Recupera los datos desde un archivo exportado</small></span><input type="file" accept="application/json" data-a="importar" hidden></label>
+ <button class="celda" data-a="csv"><span class="ic violeta">${ico('grafico')}</span><span class="celda-t"><b>Exportar historial (CSV)</b><small>Para abrirlo en Excel o Google Sheets</small></span></button>`)}
+ ${grupo('Datos de salud', celda('ajustes/salud', 'corazon', 'Datos de salud', 'Importar peso, medidas y actividad, o sincronizar una hoja', 'rojo'))}
+ ${grupo('Zona peligrosa', `<button class="celda peligro-c" data-a="borrarTodo"><span class="ic rojo">${ico('papelera')}</span><span class="celda-t"><b>Borrar los datos de ${esc(usuarioActual().nombre)}</b><small>Perfil, programa e historial. No se puede deshacer</small></span></button>`)}
+ <p class="tenue">${estado.historial.length} sesiones · ${estado.misSesiones.length} sesiones propias · ${(JSON.stringify(estado).length / 1024).toFixed(1)} KB</p>
+ `,
   });
 }
 
@@ -7197,12 +7198,12 @@ function estadoBetaNube(p) {
 function filaCuentaNube(p) {
   const activa = p.beta && (!p.beta_expira || !estaCaducada(p.beta_expira, hoy()));
   const color = p.admin ? 'rojo' : activa ? 'verde' : 'azul';
-  const icono = p.admin ? '👑' : activa ? '🎟️' : '🙂';
+  const icono = p.admin ? 'corona' : activa ? 'entrada' : '🙂';
   return `<button class="celda" data-a="betaCuenta" data-id="${esc(p.id)}">
-    <span class="ic ${color}">${icono}</span>
-    <span class="celda-t"><b>${esc(p.nombre || 'Sin nombre')}${p.admin ? ' · dueño' : ''}</b><small>${esc(p.correo || '')} · ${esc(estadoBetaNube(p))}</small></span>
-    <span class="chev">›</span>
-  </button>`;
+ <span class="ic ${color}">${icoDe(icono)}</span>
+ <span class="celda-t"><b>${esc(p.nombre || 'Sin nombre')}${p.admin ? ' · dueño' : ''}</b><small>${esc(p.correo || '')} · ${esc(estadoBetaNube(p))}</small></span>
+ <span class="chev">›</span>
+ </button>`;
 }
 
 // Panel de betas con cuentas reales: se gestionan en el servidor.
@@ -7217,45 +7218,45 @@ function ajBetaNube() {
   return pagina({
     titulo: 'Personas de prueba', padre: 'ajustes', sub: 'Reparte códigos y gestiona los accesos desde el servidor',
     cuerpo: `
-      <div class="tarjeta">
-        <h2>🎟️ Crear un código</h2>
-        <p class="tenue">El código se genera en el servidor. Es aleatorio, de un solo uso y con caducidad. <b>Se muestra solo una vez</b>: cópialo y envíalo al persona de prueba.</p>
-        <div class="chips">
-          ${DIAS_BETA_OPCIONES.map(([d, t]) => `<button class="chip" data-a="betaGenerar" data-d="${d}">${t}</button>`).join('')}
-        </div>
-        <label class="campo">Días personalizados
-          <span class="fila"><input type="number" name="betaDiasCustom" min="1" max="3650" placeholder="Por ejemplo: 45" data-a="betaDiasCustom" class="hora"><button class="btn sec" data-a="betaGenerarCustom">Crear</button></span></label>
-      </div>
-      ${codigoUnaVez ? `<div class="tarjeta ok">
-        <h2>✅ Código generado (mostrar una sola vez)</h2>
-        <p class="tenue">Cópialo ahora. Por seguridad no se guardará en claro.</p>
-        <p class="mono" style="font-size:1.2rem;letter-spacing:.04em;user-select:all">${esc(codigoUnaVez.codigo)}</p>
-        <p class="tenue">${esc(codigoUnaVez.etiqueta || etiquetaDuracion(codigoUnaVez.dias))}${codigoUnaVez.caducaEn ? ` · caduca: ${fmtFechaHora(codigoUnaVez.caducaEn)}` : ''}</p>
-        <div class="botones">
-          <button class="btn" data-a="betaCopiarUnaVez">📋 Copiar código</button>
-          <button class="btn sec" data-a="betaOcultarUnaVez">Ocultar</button>
-        </div>
-      </div>` : ''}
-      <div class="tarjeta">
-        <h2>🚪 Registro normal</h2>
-        <p class="tenue">Controla si cualquier persona puede crear una cuenta normal. El backend es la autoridad; la interfaz solo refleja el estado real.</p>
-        <p><b>Estado:</b> ${estadoRegistro.cargando ? 'Comprobando…' : (!estadoRegistro.ok ? `Error: ${esc(estadoRegistro.error || 'No se pudo comprobar el estado')}` : estadoRegistro.abierto ? 'Abierto' : 'Cerrado (solo con invitación)')}</p>
-        <div class="botones">
-          <button class="btn sec" data-a="registroEstadoRecargar">🔄 Recargar estado</button>
-          ${estadoRegistro.ok ? (estadoRegistro.abierto
+ <div class="tarjeta">
+ <h2>${ico('entrada')} Crear un código</h2>
+ <p class="tenue">El código se genera en el servidor. Es aleatorio, de un solo uso y con caducidad. <b>Se muestra solo una vez</b>: cópialo y envíalo al persona de prueba.</p>
+ <div class="chips">
+ ${DIAS_BETA_OPCIONES.map(([d, t]) => `<button class="chip" data-a="betaGenerar" data-d="${d}">${t}</button>`).join('')}
+ </div>
+ <label class="campo">Días personalizados
+ <span class="fila"><input type="number" name="betaDiasCustom" min="1" max="3650" placeholder="Por ejemplo: 45" data-a="betaDiasCustom" class="hora"><button class="btn sec" data-a="betaGenerarCustom">Crear</button></span></label>
+ </div>
+ ${codigoUnaVez ? `<div class="tarjeta ok">
+ <h2>${ico('hecho')} Código generado (mostrar una sola vez)</h2>
+ <p class="tenue">Cópialo ahora. Por seguridad no se guardará en claro.</p>
+ <p class="mono" style="font-size:1.2rem;letter-spacing:.04em;user-select:all">${esc(codigoUnaVez.codigo)}</p>
+ <p class="tenue">${esc(codigoUnaVez.etiqueta || etiquetaDuracion(codigoUnaVez.dias))}${codigoUnaVez.caducaEn ? ` · caduca: ${fmtFechaHora(codigoUnaVez.caducaEn)}` : ''}</p>
+ <div class="botones">
+ <button class="btn" data-a="betaCopiarUnaVez">${ico('lista')} Copiar código</button>
+ <button class="btn sec" data-a="betaOcultarUnaVez">Ocultar</button>
+ </div>
+ </div>` : ''}
+ <div class="tarjeta">
+ <h2>${ico('puerta')} Registro normal</h2>
+ <p class="tenue">Controla si cualquier persona puede crear una cuenta normal. El backend es la autoridad; la interfaz solo refleja el estado real.</p>
+ <p><b>Estado:</b> ${estadoRegistro.cargando ? 'Comprobando…' : (!estadoRegistro.ok ? `Error: ${esc(estadoRegistro.error || 'No se pudo comprobar el estado')}` : estadoRegistro.abierto ? 'Abierto' : 'Cerrado (solo con invitación)')}</p>
+ <div class="botones">
+ <button class="btn sec" data-a="registroEstadoRecargar">${ico('sincronizar')} Recargar estado</button>
+ ${estadoRegistro.ok ? (estadoRegistro.abierto
             ? '<button class="btn rojo" data-a="registroNormalToggle" data-abierto="0">Cerrar registro normal</button>'
             : '<button class="btn" data-a="registroNormalToggle" data-abierto="1">Abrir registro normal</button>') : ''}
-        </div>
-      </div>
-      <div class="tarjeta">
-        <h2>👥 Cuentas (${cuentas.length})</h2>
-        <p class="tenue">${cargando ? 'Cargando las cuentas del servidor…' : `${activas.length} con acceso activo · ${conBeta.length - activas.length} caducadas`}</p>
-        ${perfilesNubeError ? `<p class="tenue error">${esc(perfilesNubeError)}</p>` : ''}
-        <div class="botones"><button class="btn sec" data-a="betaRecargar">🔄 ${cargando ? 'Cargando…' : 'Recargar'}</button></div>
-      </div>
-      ${cuentas.length ? grupo('Todas las cuentas', cuentas.map(filaCuentaNube).join('')) : ''}
-      <p class="tenue">Toca una cuenta para darle, ampliarle o quitarle el acceso de prueba. Los cambios se guardan en el servidor y llegan al persona de prueba al abrir la app.</p>
-    `,
+ </div>
+ </div>
+ <div class="tarjeta">
+ <h2>${ico('personas')} Cuentas (${cuentas.length})</h2>
+ <p class="tenue">${cargando ? 'Cargando las cuentas del servidor…' : `${activas.length} con acceso activo · ${conBeta.length - activas.length} caducadas`}</p>
+ ${perfilesNubeError ? `<p class="tenue error">${esc(perfilesNubeError)}</p>` : ''}
+ <div class="botones"><button class="btn sec" data-a="betaRecargar">${ico('sincronizar')} ${cargando ? 'Cargando…' : 'Recargar'}</button></div>
+ </div>
+ ${cuentas.length ? grupo('Todas las cuentas', cuentas.map(filaCuentaNube).join('')) : ''}
+ <p class="tenue">Toca una cuenta para darle, ampliarle o quitarle el acceso de prueba. Los cambios se guardan en el servidor y llegan al persona de prueba al abrir la app.</p>
+ `,
   });
 }
 
@@ -7264,18 +7265,18 @@ function modalBetaCuenta(id) {
   const p = (perfilesNube || []).find(x => x.id === id);
   if (!p) return;
   modal(`
-    <h2>${p.admin ? '👑' : '🎟️'} ${esc(p.nombre || 'Sin nombre')}</h2>
-    <p class="tenue">${esc(p.correo || '')}</p>
-    <p><b>Estado:</b> ${esc(estadoBetaNube(p))}${p.admin ? ' · cuenta del dueño (siempre tiene acceso)' : ''}</p>
-    ${p.admin ? '' : `
-      <p class="tenue">Dar o ampliar el acceso (si ya tiene, se suman los días):</p>
-      <div class="chips">
-        ${DIAS_BETA_OPCIONES.map(([d, t]) => `<button class="chip" data-a="betaNubeDar" data-id="${esc(p.id)}" data-d="${d}">${t}</button>`).join('')}
-      </div>
-      <label class="campo">Días personalizados
-        <span class="fila"><input type="number" name="betaNubeDias" min="1" max="3650" placeholder="Por ejemplo: 45" class="hora"><button class="btn sec" data-a="betaNubeDarCustom" data-id="${esc(p.id)}">Dar</button></span></label>
-      ${p.beta ? `<div class="botones"><button class="btn rojo" data-a="betaNubeQuitar" data-id="${esc(p.id)}">Quitar acceso de prueba</button></div>` : ''}`}
-  `);
+ <h2>${p.admin ? 'corona' : 'entrada'} ${esc(p.nombre || 'Sin nombre')}</h2>
+ <p class="tenue">${esc(p.correo || '')}</p>
+ <p><b>Estado:</b> ${esc(estadoBetaNube(p))}${p.admin ? ' · cuenta del dueño (siempre tiene acceso)' : ''}</p>
+ ${p.admin ? '' : `
+ <p class="tenue">Dar o ampliar el acceso (si ya tiene, se suman los días):</p>
+ <div class="chips">
+ ${DIAS_BETA_OPCIONES.map(([d, t]) => `<button class="chip" data-a="betaNubeDar" data-id="${esc(p.id)}" data-d="${d}">${t}</button>`).join('')}
+ </div>
+ <label class="campo">Días personalizados
+ <span class="fila"><input type="number" name="betaNubeDias" min="1" max="3650" placeholder="Por ejemplo: 45" class="hora"><button class="btn sec" data-a="betaNubeDarCustom" data-id="${esc(p.id)}">Dar</button></span></label>
+ ${p.beta ? `<div class="botones"><button class="btn rojo" data-a="betaNubeQuitar" data-id="${esc(p.id)}">Quitar acceso de prueba</button></div>` : ''}`}
+ `);
 }
 
 // Da o amplía el acceso de prueba de una cuenta (en el servidor).
@@ -7291,7 +7292,7 @@ async function fijarBetaNube(id, dias) {
       beta_etiqueta: dias > 0 ? etiquetaDuracion(dias) : 'Sin límite',
     });
     cerrarModal();
-    toast(dias > 0 ? `Acceso de prueba hasta el ${fmtDia(expira)} 🎟️` : 'Acceso de prueba sin límite 🎟️');
+    toast(dias > 0 ? `Acceso de prueba hasta el ${fmtDia(expira)} ` : 'Acceso de prueba sin límite');
     await cargarPerfilesNube(true);
   } catch (e) { toast(traducirErrorNube(e.message)); }
 }
@@ -7310,7 +7311,7 @@ function ajContenidos() {
   if (!soyDueno()) {
     return pagina({
       titulo: 'Contenidos de la app', padre: 'ajustes',
-      cuerpo: vacioMsg('🔒', 'Sección privada', 'Solo la cuenta marcada como administradora puede publicar contenidos.'),
+      cuerpo: vacioMsg('candado', 'Sección privada', 'Solo la cuenta marcada como administradora puede publicar contenidos.'),
     });
   }
   const ed = ui.contenidoEdit || {};
@@ -7319,33 +7320,33 @@ function ajContenidos() {
     titulo: 'Contenidos de la app', padre: 'ajustes',
     sub: 'Avisos para todas las cuentas · solo el dueño puede escribir',
     cuerpo: `
-      <div class="tarjeta">
-        <h2>${ed.id ? '✏️ Editar aviso' : '➕ Nuevo aviso'}</h2>
-        <p class="tenue">El mensaje aparecerá en la pantalla «Hoy» de todos los usuarios. La base de datos impide que nadie más lo modifique.</p>
-        <form id="formContenido">
-          <label class="campo">Identificador (letras, números y guiones)
-            <input type="text" name="codigo" pattern="[a-z0-9\\-]+" maxlength="40" value="${esc(ed.id || '')}" ${ed.id ? 'readonly' : ''} placeholder="ej. bienvenida" required></label>
-          <label class="campo">Título<input type="text" name="titulo" maxlength="80" value="${esc(ed.titulo || '')}" placeholder="Ej. Novedades de DanTal" required></label>
-          <label class="campo">Texto<textarea name="texto" rows="3" maxlength="400" placeholder="Escribe el mensaje que verán todos…" required>${esc(ed.texto || '')}</textarea></label>
-          <div class="medida-grid">
-            <label class="campo">Orden<input type="number" name="orden" step="1" value="${ed.orden ?? 0}"></label>
-            <label class="campo">Estado<select name="activo"><option value="1" ${ed.activo !== false ? 'selected' : ''}>Publicado</option><option value="0" ${ed.activo === false ? 'selected' : ''}>Oculto</option></select></label>
-          </div>
-          <div class="botones"><button class="btn" type="submit">${ed.id ? 'Guardar cambios' : 'Publicar aviso'}</button>
-            ${ed.id ? '<button class="btn sec" type="button" data-a="contenidoNuevo">Cancelar edición</button>' : ''}
-            <button class="btn sec" type="button" data-a="contenidosRecargar">🔄 Recargar</button></div>
-        </form>
-      </div>
-      ${lista.length ? `<div class="celdas">${lista.map(c => `
-        <div class="tarjeta">
-          <div class="fila"><div><h2>📢 ${esc(c.titulo)}</h2><p class="tenue"><code>${esc(c.id)}</code> · ${c.activo === false ? 'Oculto' : 'Publicado'}</p></div>
-            <span class="chip">${esc(c.activo === false ? 'oculto' : 'activo')}</span></div>
-          <p style="white-space:pre-wrap">${esc(c.texto)}</p>
-          <div class="botones"><button class="btn sec" data-a="contenidoEditar" data-id="${esc(c.id)}">✎ Editar</button>
-            <button class="btn sec" data-a="contenidoQuitar" data-id="${esc(c.id)}">🗑️ Borrar</button></div>
-        </div>`).join('')}</div>`
-        : vacioMsg('📭', 'Sin contenidos publicados', 'Publica el primer aviso para que aparezca en la pantalla de inicio de todos.')}
-    `,
+ <div class="tarjeta">
+ <h2>${ed.id ? 'Editar aviso' : 'Nuevo aviso'}</h2>
+ <p class="tenue">El mensaje aparecerá en la pantalla «Hoy» de todos los usuarios. La base de datos impide que nadie más lo modifique.</p>
+ <form id="formContenido">
+ <label class="campo">Identificador (letras, números y guiones)
+ <input type="text" name="codigo" pattern="[a-z0-9\\-]+" maxlength="40" value="${esc(ed.id || '')}" ${ed.id ? 'readonly' : ''} placeholder="ej. bienvenida" required></label>
+ <label class="campo">Título<input type="text" name="titulo" maxlength="80" value="${esc(ed.titulo || '')}" placeholder="Ej. Novedades de DanTal" required></label>
+ <label class="campo">Texto<textarea name="texto" rows="3" maxlength="400" placeholder="Escribe el mensaje que verán todos…" required>${esc(ed.texto || '')}</textarea></label>
+ <div class="medida-grid">
+ <label class="campo">Orden<input type="number" name="orden" step="1" value="${ed.orden ?? 0}"></label>
+ <label class="campo">Estado<select name="activo"><option value="1" ${ed.activo !== false ? 'selected' : ''}>Publicado</option><option value="0" ${ed.activo === false ? 'selected' : ''}>Oculto</option></select></label>
+ </div>
+ <div class="botones"><button class="btn" type="submit">${ed.id ? 'Guardar cambios' : 'Publicar aviso'}</button>
+ ${ed.id ? '<button class="btn sec" type="button" data-a="contenidoNuevo">Cancelar edición</button>' : ''}
+ <button class="btn sec" type="button" data-a="contenidosRecargar">${ico('sincronizar')} Recargar</button></div>
+ </form>
+ </div>
+ ${lista.length ? `<div class="celdas">${lista.map(c => `
+ <div class="tarjeta">
+ <div class="fila"><div><h2>${ico('megafono')} ${esc(c.titulo)}</h2><p class="tenue"><code>${esc(c.id)}</code> · ${c.activo === false ? 'Oculto' : 'Publicado'}</p></div>
+ <span class="chip">${esc(c.activo === false ? 'oculto' : 'activo')}</span></div>
+ <p style="white-space:pre-wrap">${esc(c.texto)}</p>
+ <div class="botones"><button class="btn sec" data-a="contenidoEditar" data-id="${esc(c.id)}">✎ Editar</button>
+ <button class="btn sec" data-a="contenidoQuitar" data-id="${esc(c.id)}">${ico('papelera')} Borrar</button></div>
+ </div>`).join('')}</div>`
+        : vacioMsg('buzon', 'Sin contenidos publicados', 'Publica el primer aviso para que aparezca en la pantalla de inicio de todos.')}
+ `,
   });
 }
 
@@ -7355,16 +7356,16 @@ function ajContenidos() {
 // comprueba lo mismo antes de aceptar cualquier escritura.
 // =====================================================================
 const ADMIN_TABS = [
-  ['ejercicios', '🏋️', 'Ejercicios'],
-  ['alimentos', '🥗', 'Alimentos'],
-  ['rutinas', '📋', 'Rutinas'],
-  ['usuarios', '👥', 'Usuarios'],
+  ['ejercicios', 'pesas', 'Ejercicios'],
+  ['alimentos', 'ensalada', 'Alimentos'],
+  ['rutinas', 'lista', 'Rutinas'],
+  ['usuarios', 'personas', 'Usuarios'],
 ];
 
 function ajAdminPrivada() {
   return pagina({
     titulo: 'Administración', padre: 'ajustes',
-    cuerpo: vacioMsg('🔒', 'Sección privada', 'Solo la cuenta marcada como administradora puede gestionar los catálogos y las cuentas.'),
+    cuerpo: vacioMsg('candado', 'Sección privada', 'Solo la cuenta marcada como administradora puede gestionar los catálogos y las cuentas.'),
   });
 }
 
@@ -7373,7 +7374,7 @@ function ajAdmin(seccion = 'ejercicios') {
   if (!modoNube()) {
     return pagina({
       titulo: 'Administración', padre: 'ajustes',
-      cuerpo: vacioMsg('☁️', 'Necesitas una cuenta en la nube', 'El panel de administración guarda los cambios en el servidor. Entra con la cuenta del dueño para usarlo.'),
+      cuerpo: vacioMsg('nube', 'Necesitas una cuenta en la nube', 'El panel de administración guarda los cambios en el servidor. Entra con la cuenta del dueño para usarlo.'),
     });
   }
   const tab = ADMIN_TABS.some(t => t[0] === seccion) ? seccion : 'ejercicios';
@@ -7407,52 +7408,52 @@ function adminFila(tipo, fila) {
       ? `${fmtNum(d.kcal)} kcal · ${d.prot || 0} g proteína por 100 g · ${CATEGORIAS_ALIMENTO[d.cat] || d.cat || ''}`
       : `${(d.ejercicios || []).length} ejercicios${d.desc ? ' · ' + esc(d.desc) : ''}`;
   return `<div class="celda ${ed ? 'activo' : ''}">
-    <span class="ic ${fila.activo === false ? 'rojo' : 'verde'}">${fila.activo === false ? '🙈' : tipo === 'ejercicio' ? '🏋️' : tipo === 'alimento' ? '🥗' : '📋'}</span>
-    <span class="celda-t"><b>${esc(d.nombre || fila.id)}</b><small><code>${esc(fila.id)}</code> · ${detalle}</small></span>
-    <div class="acciones">
-      <button class="icono peq" data-a="adminEditar" data-tipo="${tipo}" data-id="${esc(fila.id)}" title="Editar">✎</button>
-      <button class="icono peq" data-a="adminQuitar" data-tipo="${tipo}" data-id="${esc(fila.id)}" title="Borrar">🗑️</button>
-    </div>
-  </div>`;
+ <span class="ic ${fila.activo === false ? 'rojo' : 'verde'}">${fila.activo === false ? 'ojo' : tipo === 'ejercicio' ? 'pesas' : tipo === 'alimento' ? 'ensalada' : 'lista'}</span>
+ <span class="celda-t"><b>${esc(d.nombre || fila.id)}</b><small><code>${esc(fila.id)}</code> · ${detalle}</small></span>
+ <div class="acciones">
+ <button class="icono peq" data-a="adminEditar" data-tipo="${tipo}" data-id="${esc(fila.id)}" title="Editar">✎</button>
+ <button class="icono peq" data-a="adminQuitar" data-tipo="${tipo}" data-id="${esc(fila.id)}" title="Borrar">${ico('papelera')}</button>
+ </div>
+ </div>`;
 }
 
 function adminCabecera(titulo, texto, recargar = true, conAviso = true) {
   return `<div class="tarjeta">
-    <h2>${titulo}</h2>
-    <p class="tenue">${texto}</p>
-    ${conAviso ? avisoCatalogos() : ''}
-    ${recargar ? '<div class="botones"><button class="btn sec" data-a="catalogosRecargar">🔄 Recargar del servidor</button></div>' : ''}
-  </div>`;
+ <h2>${titulo}</h2>
+ <p class="tenue">${texto}</p>
+ ${conAviso ? avisoCatalogos() : ''}
+ ${recargar ? '<div class="botones"><button class="btn sec" data-a="catalogosRecargar">' + ico('sincronizar') + ' Recargar del servidor</button></div>' : ''}
+ </div>`;
 }
 
 function adminEjercicios() {
   const ed = ui.adminEdit?.tipo === 'ejercicio' ? (ui.catalogos.ejercicio || []).find(x => x.id === ui.adminEdit.id) : null;
   const e = ed?.datos || {};
   const lista = ui.catalogos.ejercicio || [];
-  return adminCabecera('🏋️ Ejercicios globales', 'Los ejercicios que publiques aquí aparecen en la biblioteca de todas las cuentas. Tus ejercicios propios siguen siendo solo tuyos.')
+  return adminCabecera('Ejercicios globales', 'Los ejercicios que publiques aquí aparecen en la biblioteca de todas las cuentas. Tus ejercicios propios siguen siendo solo tuyos.')
     + `<form id="formAdminEjercicio" class="tarjeta">
-        <input type="hidden" name="codigo" value="${esc(ed?.id || '')}">
-        <label class="campo">Identificador (letras, números y guiones)
-          <input type="text" name="idTexto" pattern="[a-z0-9\\-]+" maxlength="40" value="${esc(ed?.id || '')}" ${ed ? 'readonly' : ''} placeholder="ej. press-inclinado-maquina" required></label>
-        <label class="campo">Nombre<input type="text" name="nombre" maxlength="50" value="${esc(e.nombre || '')}" required></label>
-        <label class="campo">Patrón de movimiento<select name="patron">${Object.entries(PATRONES).map(([k, v]) => `<option value="${k}" ${e.patron === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-        <fieldset><legend>Músculos</legend><div class="chips">${Object.entries(MUSCULOS).map(([k, v]) => `<label class="chip"><input type="checkbox" name="musculos" value="${k}" ${(e.musculos || []).includes(k) ? 'checked' : ''}>${v}</label>`).join('')}</div></fieldset>
-        <fieldset><legend>Material</legend><div class="chips">${Object.entries(EQUIPOS).map(([k, v]) => `<label class="chip"><input type="checkbox" name="equipo" value="${k}" ${(e.equipo || []).includes(k) ? 'checked' : ''}>${v}</label>`).join('')}</div></fieldset>
-        <div class="medida-grid">
-          <label class="campo">Tipo<select name="tipo"><option value="reps" ${e.tipo !== 'tiempo' ? 'selected' : ''}>Repeticiones</option><option value="tiempo" ${e.tipo === 'tiempo' ? 'selected' : ''}>Por tiempo</option></select></label>
-          <label class="campo">¿Multiarticular?<select name="compuesto"><option value="si" ${e.compuesto !== false ? 'selected' : ''}>Sí</option><option value="no" ${e.compuesto === false ? 'selected' : ''}>No</option></select></label>
-        </div>
-        <label class="campo">Descripción / técnica<textarea name="desc" rows="3" maxlength="300">${esc(e.desc || '')}</textarea></label>
-        <label class="campo">Vídeo de YouTube (opcional)<input type="url" name="videoCustom" value="${esc(e.videoCustom || '')}" placeholder="https://youtu.be/…"></label>
-        <div class="medida-grid">
-          <label class="campo">Orden<input type="number" name="orden" value="${ed?.orden ?? 0}"></label>
-          <label class="campo">Estado<select name="activo"><option value="1" ${ed?.activo !== false ? 'selected' : ''}>Visible</option><option value="0" ${ed?.activo === false ? 'selected' : ''}>Oculto</option></select></label>
-        </div>
-        <div class="botones"><button class="btn" type="submit">${ed ? 'Guardar cambios' : 'Publicar ejercicio'}</button>
-          ${ed ? '<button class="btn sec" type="button" data-a="adminNuevo">Cancelar edición</button>' : ''}</div>
-      </form>`
+ <input type="hidden" name="codigo" value="${esc(ed?.id || '')}">
+ <label class="campo">Identificador (letras, números y guiones)
+ <input type="text" name="idTexto" pattern="[a-z0-9\\-]+" maxlength="40" value="${esc(ed?.id || '')}" ${ed ? 'readonly' : ''} placeholder="ej. press-inclinado-maquina" required></label>
+ <label class="campo">Nombre<input type="text" name="nombre" maxlength="50" value="${esc(e.nombre || '')}" required></label>
+ <label class="campo">Patrón de movimiento<select name="patron">${Object.entries(PATRONES).map(([k, v]) => `<option value="${k}" ${e.patron === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+ <fieldset><legend>Músculos</legend><div class="chips">${Object.entries(MUSCULOS).map(([k, v]) => `<label class="chip"><input type="checkbox" name="musculos" value="${k}" ${(e.musculos || []).includes(k) ? 'checked' : ''}>${v}</label>`).join('')}</div></fieldset>
+ <fieldset><legend>Material</legend><div class="chips">${Object.entries(EQUIPOS).map(([k, v]) => `<label class="chip"><input type="checkbox" name="equipo" value="${k}" ${(e.equipo || []).includes(k) ? 'checked' : ''}>${v}</label>`).join('')}</div></fieldset>
+ <div class="medida-grid">
+ <label class="campo">Tipo<select name="tipo"><option value="reps" ${e.tipo !== 'tiempo' ? 'selected' : ''}>Repeticiones</option><option value="tiempo" ${e.tipo === 'tiempo' ? 'selected' : ''}>Por tiempo</option></select></label>
+ <label class="campo">¿Multiarticular?<select name="compuesto"><option value="si" ${e.compuesto !== false ? 'selected' : ''}>Sí</option><option value="no" ${e.compuesto === false ? 'selected' : ''}>No</option></select></label>
+ </div>
+ <label class="campo">Descripción / técnica<textarea name="desc" rows="3" maxlength="300">${esc(e.desc || '')}</textarea></label>
+ <label class="campo">Vídeo de YouTube (opcional)<input type="url" name="videoCustom" value="${esc(e.videoCustom || '')}" placeholder="https://youtu.be/…"></label>
+ <div class="medida-grid">
+ <label class="campo">Orden<input type="number" name="orden" value="${ed?.orden ?? 0}"></label>
+ <label class="campo">Estado<select name="activo"><option value="1" ${ed?.activo !== false ? 'selected' : ''}>Visible</option><option value="0" ${ed?.activo === false ? 'selected' : ''}>Oculto</option></select></label>
+ </div>
+ <div class="botones"><button class="btn" type="submit">${ed ? 'Guardar cambios' : 'Publicar ejercicio'}</button>
+ ${ed ? '<button class="btn sec" type="button" data-a="adminNuevo">Cancelar edición</button>' : ''}</div>
+ </form>`
     + (lista.length ? grupo('Publicados (' + lista.length + ')', lista.map(f => adminFila('ejercicio', f)).join(''))
-      : vacioMsg('🏋️', 'Sin ejercicios globales', 'Publica el primero y aparecerá en la biblioteca de todas las cuentas.'));
+      : vacioMsg('pesas', 'Sin ejercicios globales', 'Publica el primero y aparecerá en la biblioteca de todas las cuentas.'));
 }
 
 function adminAlimentos() {
@@ -7460,29 +7461,29 @@ function adminAlimentos() {
   const a = ed?.datos || {};
   const lista = ui.catalogos.alimento || [];
   const num = (v, d) => esc(v ?? d);
-  return adminCabecera('🥗 Alimentos globales', 'Proteína, hidratos y grasa por cada 100 g. Se suman al diario, al menú semanal y al informe de nutrición de todas las cuentas.')
+  return adminCabecera('Alimentos globales', 'Proteína, hidratos y grasa por cada 100 g. Se suman al diario, al menú semanal y al informe de nutrición de todas las cuentas.')
     + `<form id="formAdminAlimento" class="tarjeta">
-        <input type="hidden" name="codigo" value="${esc(ed?.id || '')}">
-        <label class="campo">Identificador<input type="text" name="idTexto" pattern="[a-z0-9\\-]+" maxlength="40" value="${esc(ed?.id || '')}" ${ed ? 'readonly' : ''} required placeholder="ej. yogur-soja"></label>
-        <label class="campo">Nombre<input type="text" name="nombre" maxlength="50" value="${esc(a.nombre || '')}" required></label>
-        <label class="campo">Categoría<select name="cat">${Object.entries(CATEGORIAS_ALIMENTO).map(([k, v]) => `<option value="${k}" ${a.cat === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-        <div class="medida-grid">
-          <label class="campo">kcal / 100 g<input type="number" name="kcal" min="0" max="1000" step="0.1" value="${num(a.kcal, 0)}" required></label>
-          <label class="campo">Proteína (g)<input type="number" name="prot" min="0" max="100" step="0.1" value="${num(a.prot, 0)}" required></label>
-          <label class="campo">Hidratos (g)<input type="number" name="carbs" min="0" max="100" step="0.1" value="${num(a.carbs, 0)}" required></label>
-          <label class="campo">Grasa (g)<input type="number" name="grasa" min="0" max="100" step="0.1" value="${num(a.grasa, 0)}" required></label>
-          <label class="campo">Fibra (g)<input type="number" name="fibra" min="0" max="100" step="0.1" value="${num(a.fibra, 0)}"></label>
-          <label class="campo">Ración habitual (g)<input type="number" name="porcion" min="1" max="2000" step="1" value="${num(a.porcion, 100)}"></label>
-        </div>
-        <div class="medida-grid">
-          <label class="campo">Orden<input type="number" name="orden" value="${ed?.orden ?? 0}"></label>
-          <label class="campo">Estado<select name="activo"><option value="1" ${ed?.activo !== false ? 'selected' : ''}>Visible</option><option value="0" ${ed?.activo === false ? 'selected' : ''}>Oculto</option></select></label>
-        </div>
-        <div class="botones"><button class="btn" type="submit">${ed ? 'Guardar cambios' : 'Publicar alimento'}</button>
-          ${ed ? '<button class="btn sec" type="button" data-a="adminNuevo">Cancelar edición</button>' : ''}</div>
-      </form>`
+ <input type="hidden" name="codigo" value="${esc(ed?.id || '')}">
+ <label class="campo">Identificador<input type="text" name="idTexto" pattern="[a-z0-9\\-]+" maxlength="40" value="${esc(ed?.id || '')}" ${ed ? 'readonly' : ''} required placeholder="ej. yogur-soja"></label>
+ <label class="campo">Nombre<input type="text" name="nombre" maxlength="50" value="${esc(a.nombre || '')}" required></label>
+ <label class="campo">Categoría<select name="cat">${Object.entries(CATEGORIAS_ALIMENTO).map(([k, v]) => `<option value="${k}" ${a.cat === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+ <div class="medida-grid">
+ <label class="campo">kcal / 100 g<input type="number" name="kcal" min="0" max="1000" step="0.1" value="${num(a.kcal, 0)}" required></label>
+ <label class="campo">Proteína (g)<input type="number" name="prot" min="0" max="100" step="0.1" value="${num(a.prot, 0)}" required></label>
+ <label class="campo">Hidratos (g)<input type="number" name="carbs" min="0" max="100" step="0.1" value="${num(a.carbs, 0)}" required></label>
+ <label class="campo">Grasa (g)<input type="number" name="grasa" min="0" max="100" step="0.1" value="${num(a.grasa, 0)}" required></label>
+ <label class="campo">Fibra (g)<input type="number" name="fibra" min="0" max="100" step="0.1" value="${num(a.fibra, 0)}"></label>
+ <label class="campo">Ración habitual (g)<input type="number" name="porcion" min="1" max="2000" step="1" value="${num(a.porcion, 100)}"></label>
+ </div>
+ <div class="medida-grid">
+ <label class="campo">Orden<input type="number" name="orden" value="${ed?.orden ?? 0}"></label>
+ <label class="campo">Estado<select name="activo"><option value="1" ${ed?.activo !== false ? 'selected' : ''}>Visible</option><option value="0" ${ed?.activo === false ? 'selected' : ''}>Oculto</option></select></label>
+ </div>
+ <div class="botones"><button class="btn" type="submit">${ed ? 'Guardar cambios' : 'Publicar alimento'}</button>
+ ${ed ? '<button class="btn sec" type="button" data-a="adminNuevo">Cancelar edición</button>' : ''}</div>
+ </form>`
     + (lista.length ? grupo('Publicados (' + lista.length + ')', lista.map(f => adminFila('alimento', f)).join(''))
-      : vacioMsg('🥗', 'Sin alimentos globales', 'Publica el primero y aparecerá en el buscador de alimentos.'));
+      : vacioMsg('ensalada', 'Sin alimentos globales', 'Publica el primero y aparecerá en el buscador de alimentos.'));
 }
 
 function filaRutinaEj(e = {}) {
@@ -7490,13 +7491,13 @@ function filaRutinaEj(e = {}) {
   const repsMin = e.repsMin ?? e.reps ?? 10;
   const repsMax = e.repsMax ?? repsMin;
   return `<div class="rutina-ej fila">
-    <input type="hidden" name="ejId" value="${esc(e.id || '')}">
-    <input type="hidden" name="series" value="${esc(e.series || 3)}">
-    <input type="hidden" name="reps" value="${esc(repsMin)}${repsMax !== repsMin ? '-' + esc(repsMax) : ''}">
-    <input type="hidden" name="descanso" value="${esc(e.descanso || 90)}">
-    <span><b>${esc(nombre)}</b><br><small class="tenue">${esc(e.series || 3)} series · ${esc(repsMin)}${repsMax !== repsMin ? '-' + esc(repsMax) : ''} · ${esc(e.descanso || 90)} s</small></span>
-    <button class="icono peq" type="button" data-a="adminRutinaQuitar" title="Quitar">🗑️</button>
-  </div>`;
+ <input type="hidden" name="ejId" value="${esc(e.id || '')}">
+ <input type="hidden" name="series" value="${esc(e.series || 3)}">
+ <input type="hidden" name="reps" value="${esc(repsMin)}${repsMax !== repsMin ? '-' + esc(repsMax) : ''}">
+ <input type="hidden" name="descanso" value="${esc(e.descanso || 90)}">
+ <span><b>${esc(nombre)}</b><br><small class="tenue">${esc(e.series || 3)} series · ${esc(repsMin)}${repsMax !== repsMin ? '-' + esc(repsMax) : ''} · ${esc(e.descanso || 90)} s</small></span>
+ <button class="icono peq" type="button" data-a="adminRutinaQuitar" title="Quitar">${ico('papelera')}</button>
+ </div>`;
 }
 
 // Convierte "8-12" o "45" en un rango de repeticiones/segundos.
@@ -7512,56 +7513,56 @@ function adminRutinas() {
   const ed = ui.adminEdit?.tipo === 'rutina' ? (ui.catalogos.rutina || []).find(x => x.id === ui.adminEdit.id) : null;
   const r = ed?.datos || {};
   const lista = ui.catalogos.rutina || [];
-  return adminCabecera('📋 Rutinas globales', 'Prepara sesiones para que cualquier usuario pueda copiarlas en «Mis sesiones». No sustituyen a su programa: las elige cada uno.')
+  return adminCabecera('Rutinas globales', 'Prepara sesiones para que cualquier usuario pueda copiarlas en «Mis sesiones». No sustituyen a su programa: las elige cada uno.')
     + `<form id="formAdminRutina" class="tarjeta">
-        <input type="hidden" name="codigo" value="${esc(ed?.id || '')}">
-        <label class="campo">Identificador<input type="text" name="idTexto" pattern="[a-z0-9\\-]+" maxlength="40" value="${esc(ed?.id || '')}" ${ed ? 'readonly' : ''} required placeholder="ej. cuerpo-completo-inicial"></label>
-        <label class="campo">Nombre<input type="text" name="nombre" maxlength="50" value="${esc(r.nombre || '')}" required></label>
-        <label class="campo">Descripción<textarea name="desc" rows="2" maxlength="200" placeholder="Para quién es y qué trabaja">${esc(r.desc || '')}</textarea></label>
-        <fieldset><legend>Ejercicios de la sesión</legend>
-          <div class="rutina-nuevo">
-            <select name="ejId" aria-label="Ejercicio">${EJERCICIOS.map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('')}</select>
-            <input type="number" name="series" value="3" min="1" max="10" aria-label="Series" class="hora">
-            <input type="text" name="reps" value="8-12" maxlength="12" aria-label="Repeticiones o segundos" class="hora">
-            <input type="number" name="descanso" value="90" min="0" max="600" aria-label="Descanso en segundos" class="hora">
-            <button class="btn sec peq" type="button" data-a="adminRutinaAnadir">＋ Añadir</button>
-          </div>
-          <div id="rutinaEjercicios">${(r.ejercicios || []).map(filaRutinaEj).join('')}</div>
-          <p class="tenue">En «Repeticiones o segundos» puedes poner un número (12) o un rango (8-12).</p>
-        </fieldset>
-        <div class="medida-grid">
-          <label class="campo">Orden<input type="number" name="orden" value="${ed?.orden ?? 0}"></label>
-          <label class="campo">Estado<select name="activo"><option value="1" ${ed?.activo !== false ? 'selected' : ''}>Visible</option><option value="0" ${ed?.activo === false ? 'selected' : ''}>Oculto</option></select></label>
-        </div>
-        <div class="botones"><button class="btn" type="submit">${ed ? 'Guardar cambios' : 'Publicar rutina'}</button>
-          ${ed ? '<button class="btn sec" type="button" data-a="adminNuevo">Cancelar edición</button>' : ''}</div>
-      </form>`
+ <input type="hidden" name="codigo" value="${esc(ed?.id || '')}">
+ <label class="campo">Identificador<input type="text" name="idTexto" pattern="[a-z0-9\\-]+" maxlength="40" value="${esc(ed?.id || '')}" ${ed ? 'readonly' : ''} required placeholder="ej. cuerpo-completo-inicial"></label>
+ <label class="campo">Nombre<input type="text" name="nombre" maxlength="50" value="${esc(r.nombre || '')}" required></label>
+ <label class="campo">Descripción<textarea name="desc" rows="2" maxlength="200" placeholder="Para quién es y qué trabaja">${esc(r.desc || '')}</textarea></label>
+ <fieldset><legend>Ejercicios de la sesión</legend>
+ <div class="rutina-nuevo">
+ <select name="ejId" aria-label="Ejercicio">${EJERCICIOS.map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('')}</select>
+ <input type="number" name="series" value="3" min="1" max="10" aria-label="Series" class="hora">
+ <input type="text" name="reps" value="8-12" maxlength="12" aria-label="Repeticiones o segundos" class="hora">
+ <input type="number" name="descanso" value="90" min="0" max="600" aria-label="Descanso en segundos" class="hora">
+ <button class="btn sec peq" type="button" data-a="adminRutinaAnadir">＋ Añadir</button>
+ </div>
+ <div id="rutinaEjercicios">${(r.ejercicios || []).map(filaRutinaEj).join('')}</div>
+ <p class="tenue">En «Repeticiones o segundos» puedes poner un número (12) o un rango (8-12).</p>
+ </fieldset>
+ <div class="medida-grid">
+ <label class="campo">Orden<input type="number" name="orden" value="${ed?.orden ?? 0}"></label>
+ <label class="campo">Estado<select name="activo"><option value="1" ${ed?.activo !== false ? 'selected' : ''}>Visible</option><option value="0" ${ed?.activo === false ? 'selected' : ''}>Oculto</option></select></label>
+ </div>
+ <div class="botones"><button class="btn" type="submit">${ed ? 'Guardar cambios' : 'Publicar rutina'}</button>
+ ${ed ? '<button class="btn sec" type="button" data-a="adminNuevo">Cancelar edición</button>' : ''}</div>
+ </form>`
     + (lista.length ? grupo('Publicadas (' + lista.length + ')', lista.map(f => adminFila('rutina', f)).join(''))
-      : vacioMsg('📋', 'Sin rutinas globales', 'Publica la primera y tus usuarios podrán copiarla desde «Mis sesiones».'));
+      : vacioMsg('lista', 'Sin rutinas globales', 'Publica la primera y tus usuarios podrán copiarla desde «Mis sesiones».'));
 }
 
 function filaAdminUsuario(p) {
   const activa = p.beta && (!p.beta_expira || !estaCaducada(p.beta_expira, hoy()));
   return `<div class="celda">
-    <span class="ic ${p.admin ? 'rojo' : activa ? 'verde' : 'azul'}">${p.admin ? '👑' : activa ? '🎟️' : '🙂'}</span>
-    <span class="celda-t"><b>${esc(p.nombre || 'Sin nombre')}${p.admin ? ' · dueño' : ''}</b><small>${esc(p.correo || '')} · ${esc(estadoBetaNube(p))}</small></span>
-    <div class="acciones">
-      <button class="icono peq" data-a="adminUsuarioEditar" data-id="${esc(p.id)}" title="Editar cuenta">✎</button>
-      <button class="icono peq" data-a="adminUsuarioBorrar" data-id="${esc(p.id)}" title="Borrar cuenta" ${p.admin ? 'disabled' : ''}>🗑️</button>
-    </div>
-  </div>`;
+ <span class="ic ${p.admin ? 'rojo' : activa ? 'verde' : 'azul'}">${icoDe(p.admin ? 'corona' : activa ? 'entrada' : '🙂')}</span>
+ <span class="celda-t"><b>${esc(p.nombre || 'Sin nombre')}${p.admin ? ' · dueño' : ''}</b><small>${esc(p.correo || '')} · ${esc(estadoBetaNube(p))}</small></span>
+ <div class="acciones">
+ <button class="icono peq" data-a="adminUsuarioEditar" data-id="${esc(p.id)}" title="Editar cuenta">✎</button>
+ <button class="icono peq" data-a="adminUsuarioBorrar" data-id="${esc(p.id)}" title="Borrar cuenta" ${p.admin ? 'disabled' : ''}>${ico('papelera')}</button>
+ </div>
+ </div>`;
 }
 
 function adminUsuarios() {
   const cuentas = perfilesNube || [];
-  return adminCabecera('👥 Usuarios en la nube', 'Edita nombre, avatar, permisos, plan y acceso de prueba de cualquier cuenta. Borrar una cuenta elimina también sus datos y su acceso.', false, false)
+  return adminCabecera('Usuarios en la nube', 'Edita nombre, avatar, permisos, plan y acceso de prueba de cualquier cuenta. Borrar una cuenta elimina también sus datos y su acceso.', false, false)
     + `<div class="tarjeta">
-        <h2>Cuentas (${cuentas.length})</h2>
-        <p class="tenue">${perfilesNubeEstado === 'cargando' ? 'Cargando…' : perfilesNubeError ? esc(perfilesNubeError) : 'Los cambios se guardan en el servidor y llegan al usuario al abrir la app.'}</p>
-        <div class="botones"><button class="btn sec" data-a="betaRecargar">🔄 Recargar cuentas</button></div>
-      </div>`
+ <h2>Cuentas (${cuentas.length})</h2>
+ <p class="tenue">${perfilesNubeEstado === 'cargando' ? 'Cargando…' : perfilesNubeError ? esc(perfilesNubeError) : 'Los cambios se guardan en el servidor y llegan al usuario al abrir la app.'}</p>
+ <div class="botones"><button class="btn sec" data-a="betaRecargar">${ico('sincronizar')} Recargar cuentas</button></div>
+ </div>`
     + (cuentas.length ? grupo('Todas las cuentas', cuentas.map(filaAdminUsuario).join(''))
-      : vacioMsg('👥', 'Sin cuentas todavía', 'Aquí aparecerán las cuentas que se registren en la app.'));
+      : vacioMsg('personas', 'Sin cuentas todavía', 'Aquí aparecerán las cuentas que se registren en la app.'));
 }
 
 // Ventana de edición de una cuenta del servidor.
@@ -7569,22 +7570,22 @@ function modalUsuarioAdmin(id) {
   const p = (perfilesNube || []).find(x => x.id === id);
   if (!p) return;
   modal(`
-    <h2>✎ ${esc(p.nombre || 'Sin nombre')}</h2>
-    <p class="tenue">${esc(p.correo || '')}</p>
-    <form id="formAdminUsuario" data-id="${esc(p.id)}">
-      <label class="campo">Nombre<input type="text" name="nombre" maxlength="24" value="${esc(p.nombre || '')}" required></label>
-      <label class="campo">Avatar (emoji o <code>ico:nombre</code>)<input type="text" name="avatar" maxlength="60" value="${esc(p.avatar || '🙂')}"></label>
-      <label class="campo">Color<select name="color">${COLORES.map((c, i) => `<option value="${i}" ${Number(p.color) === i ? 'selected' : ''}>Color ${i + 1}</option>`).join('')}</select></label>
-      <label class="campo">Plan<select name="plan"><option value="gratis" ${p.plan !== 'premium' ? 'selected' : ''}>Gratis</option><option value="premium" ${p.plan === 'premium' ? 'selected' : ''}>Premium</option></select></label>
-      <label class="interruptor"><span><b>Cuenta de administrador</b><br><small class="tenue">Podrá gestionar catálogos y cuentas</small></span>
-        <input type="checkbox" name="admin" value="si" ${p.admin ? 'checked' : ''} ${p.admin && p.id === usuarioNube()?.id ? 'disabled' : ''}></label>
-      <div class="botones"><button class="btn sec" type="button" data-a="cerrar">Cancelar</button>
-        <button class="btn" type="submit">Guardar cuenta</button></div>
-    </form>
-    <div class="botones">
-      <button class="btn sec" data-a="betaCuenta" data-id="${esc(p.id)}">🎟️ Gestionar beta</button>
-      ${p.admin ? '' : `<button class="btn rojo" data-a="adminUsuarioBorrar" data-id="${esc(p.id)}">🗑️ Borrar cuenta</button>`}
-    </div>`);
+ <h2>✎ ${esc(p.nombre || 'Sin nombre')}</h2>
+ <p class="tenue">${esc(p.correo || '')}</p>
+ <form id="formAdminUsuario" data-id="${esc(p.id)}">
+ <label class="campo">Nombre<input type="text" name="nombre" maxlength="24" value="${esc(p.nombre || '')}" required></label>
+ <label class="campo">Avatar (emoji o <code>ico:nombre</code>)<input type="text" name="avatar" maxlength="60" value="${esc(p.avatar || '🙂')}"></label>
+ <label class="campo">Color<select name="color">${COLORES.map((c, i) => `<option value="${i}" ${Number(p.color) === i ? 'selected' : ''}>Color ${i + 1}</option>`).join('')}</select></label>
+ <label class="campo">Plan<select name="plan"><option value="gratis" ${p.plan !== 'premium' ? 'selected' : ''}>Gratis</option><option value="premium" ${p.plan === 'premium' ? 'selected' : ''}>Premium</option></select></label>
+ <label class="interruptor"><span><b>Cuenta de administrador</b><br><small class="tenue">Podrá gestionar catálogos y cuentas</small></span>
+ <input type="checkbox" name="admin" value="si" ${p.admin ? 'checked' : ''} ${p.admin && p.id === usuarioNube()?.id ? 'disabled' : ''}></label>
+ <div class="botones"><button class="btn sec" type="button" data-a="cerrar">Cancelar</button>
+ <button class="btn" type="submit">Guardar cuenta</button></div>
+ </form>
+ <div class="botones">
+ <button class="btn sec" data-a="betaCuenta" data-id="${esc(p.id)}">${ico('entrada')} Gestionar beta</button>
+ ${p.admin ? '' : `<button class="btn rojo" data-a="adminUsuarioBorrar" data-id="${esc(p.id)}">${ico('papelera')} Borrar cuenta</button>`}
+ </div>`);
 }
 
 // Copia una rutina global a las sesiones propias del usuario.
@@ -7596,14 +7597,14 @@ function rutinaCopiar(id) {
   estado.misSesiones.push({ nombre: r.datos.nombre, ejercicios });
   guardar();
   ir(`programa/mia/${estado.misSesiones.length - 1}`);
-  toast('Rutina copiada a Mis sesiones ⭐');
+  toast('Rutina copiada a Mis sesiones');
 }
 
 function ajBeta() {
   if (!soyDueno()) {
     return pagina({
       titulo: 'Personas de prueba', padre: 'ajustes',
-      cuerpo: vacioMsg('🔒', 'Sección privada', 'Solo la cuenta marcada como administradora puede repartir códigos de invitación.'),
+      cuerpo: vacioMsg('candado', 'Sección privada', 'Solo la cuenta marcada como administradora puede repartir códigos de invitación.'),
     });
   }
   if (modoNube()) return ajBetaNube();
@@ -7612,27 +7613,27 @@ function ajBeta() {
   return pagina({
     titulo: 'Personas de prueba', padre: 'ajustes', sub: 'Códigos de invitación validados en el servidor',
     cuerpo: `
-      <div class="tarjeta">
-        <h2>🎟️ Códigos de invitación en la nube</h2>
-        <p class="tenue">Los códigos locales ya no se generan ni se canjean en el dispositivo. Entra con tu cuenta en la nube para crear códigos que valida el servidor. Quien ya tenía la beta local activada la conserva hasta su fecha de fin.</p>
-      </div>
-      ${codigos.length ? grupo('Códigos creados', codigos.map(c => `
-        <div class="celda beta-codigo">
-          <span class="ic violeta">🎟️</span>
-          <span class="celda-t"><b class="mono">${esc(c.codigo)}</b><small>${esc(etiquetaDuracion(c.dias))} · creado el ${fmtCorta(c.creado)}</small></span>
-          <button class="icono peq" data-a="betaCopiar" data-codigo="${esc(c.codigo)}" title="Copiar" aria-label="Copiar código">📋</button>
-          <button class="icono peq" data-a="betaBorrar" data-codigo="${esc(c.codigo)}" title="Borrar" aria-label="Borrar código">🗑️</button>
-        </div>`).join('')) : ''}
-      ${grupo(modoNube() ? 'Cuentas de prueba' : 'Cuentas de prueba en este dispositivo', betas.length ? betas.map(u => `
-        <a class="celda" href="#usuario/${u.id}">
-          ${avatarHTML(u)}
-          <span class="celda-t"><b>${esc(u.nombre)}</b><small>${esc(textoBeta(u))}</small></span>
-          <span class="chev">›</span>
-        </a>`).join('') : `<p class="tenue centro">${modoNube() ? 'Aquí aparecerán las cuentas de prueba que hayan entrado en este dispositivo.' : 'Todavía no hay cuentas de prueba aquí. Cada persona de prueba canjea su código en su propio móvil y crea allí su cuenta.'}</p>`)}
-      <p class="tenue">${modoNube()
+ <div class="tarjeta">
+ <h2>${ico('entrada')} Códigos de invitación en la nube</h2>
+ <p class="tenue">Los códigos locales ya no se generan ni se canjean en el dispositivo. Entra con tu cuenta en la nube para crear códigos que valida el servidor. Quien ya tenía la beta local activada la conserva hasta su fecha de fin.</p>
+ </div>
+ ${codigos.length ? grupo('Códigos creados', codigos.map(c => `
+ <div class="celda beta-codigo">
+ <span class="ic violeta">${ico('entrada')}</span>
+ <span class="celda-t"><b class="mono">${esc(c.codigo)}</b><small>${esc(etiquetaDuracion(c.dias))} · creado el ${fmtCorta(c.creado)}</small></span>
+ <button class="icono peq" data-a="betaCopiar" data-codigo="${esc(c.codigo)}" title="Copiar" aria-label="Copiar código">${ico('lista')}</button>
+ <button class="icono peq" data-a="betaBorrar" data-codigo="${esc(c.codigo)}" title="Borrar" aria-label="Borrar código">${ico('papelera')}</button>
+ </div>`).join('')) : ''}
+ ${grupo(modoNube() ? 'Cuentas de prueba' : 'Cuentas de prueba en este dispositivo', betas.length ? betas.map(u => `
+ <a class="celda" href="#usuario/${u.id}">
+ ${avatarHTML(u)}
+ <span class="celda-t"><b>${esc(u.nombre)}</b><small>${esc(textoBeta(u))}</small></span>
+ <span class="chev">›</span>
+ </a>`).join('') : `<p class="tenue centro">${modoNube() ? 'Aquí aparecerán las cuentas de prueba que hayan entrado en este dispositivo.' : 'Todavía no hay cuentas de prueba aquí. Cada persona de prueba canjea su código en su propio móvil y crea allí su cuenta.'}</p>`)}
+ <p class="tenue">${modoNube()
         ? 'El acceso de prueba se guarda en la cuenta de cada persona de prueba, en el servidor. Al terminar su tiempo, la cuenta se bloquea sola y sus datos se conservan.'
         : 'Las cuentas de prueba viven en el dispositivo de cada persona: aquí solo verás las que se hayan canjeado en este. Al terminar su tiempo, la cuenta se bloquea sola y sus datos se conservan.'}</p>
-    `,
+ `,
   });
 }
 
@@ -7646,44 +7647,44 @@ function ajAcerca() {
   return pagina({
     titulo: 'Cómo funciona', padre: 'ajustes',
     cuerpo: `
-      <div class="tarjeta"><h2>📅 Ciclos de ${SEMANAS_CICLO} semanas</h2>
-        <p>El programa se organiza en tres fases de 4 semanas: <b class="f-A-t">acumulación</b> (más volumen), <b class="f-I-t">intensificación</b> (más carga) y <b class="f-R-t">realización</b> (menos repeticiones, más descanso). La última semana de cada fase es de descarga.</p></div>
-      <div class="tarjeta"><h2>🤖 Cargas sugeridas</h2>
-        <p>Si completas todas las series en lo alto del rango, la próxima vez te propone subir peso. Si te quedas corto, lo mantiene o lo baja un poco. Tu valoración al terminar (fácil, bien o duro) ajusta cuánto sube.</p></div>
-      <div class="tarjeta"><h2>🎯 Músculos prioritarios</h2>
-        <p>Sus ejercicios van al principio de la sesión, cuando estás más fresco, y llevan una serie extra. El resto del cuerpo se mantiene.</p></div>
-      <div class="tarjeta"><h2>💚 Recuperación</h2>
-        <p>Se estima con las series de cada músculo y las horas desde que lo entrenaste (de 36 a 72 horas).</p></div>
-      <div class="tarjeta"><h2>🍎 Nutrición</h2>
-        <p>Registra lo que comes y bebes en el diario. DanTal calcula tus objetivos con la fórmula de Mifflin-St Jeor y te avisa de lo que te falta, separando siempre los datos reales de las estimaciones.</p></div>
-      <div class="tarjeta"><h2>🔒 Seguridad</h2>
-        <p>Puedes proteger la app con una contraseña que se guarda cifrada (cifrada) en este dispositivo. Si la olvidas, tienes tres formas de recuperar el acceso: la pregunta de seguridad, un código por correo o el código maestro.</p></div>
-      <div class="tarjeta"><h2>🎨 Iconos</h2>
-        <p>Los iconos de los avatares y de la interfaz son del set <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a> (licencia ISC).</p></div>
-      <div class="tarjeta"><h2>🖼️ Ilustraciones de ejercicios</h2>
-        <p>Animaciones anatómicas de ejercicios por <a href="https://github.com/JahelCuadrado/ExerciseGymGifsDB" target="_blank" rel="noopener">Exercise Gym GIFs DB</a>; las miniaturas de inicio y fin salen de esas mismas animaciones o de imágenes anatómicas propias de DanTal.</p></div>
-      <div class="tarjeta"><h2>✉️ Contacto y privacidad</h2>
-        <p>Para dudas, sugerencias o para ejercer tus derechos de privacidad, escribe a <a href="mailto:dantal.admin@gmail.com">dantal.admin@gmail.com</a>. También puedes abrir la <a href="#ajustes/privacidad">política de privacidad</a> desde Perfil.</p></div>
+ <div class="tarjeta"><h2>${ico('calendario')} Ciclos de ${SEMANAS_CICLO} semanas</h2>
+ <p>El programa se organiza en tres fases de 4 semanas: <b class="f-A-t">acumulación</b> (más volumen), <b class="f-I-t">intensificación</b> (más carga) y <b class="f-R-t">realización</b> (menos repeticiones, más descanso). La última semana de cada fase es de descarga.</p></div>
+ <div class="tarjeta"><h2>${ico('robot')} Cargas sugeridas</h2>
+ <p>Si completas todas las series en lo alto del rango, la próxima vez te propone subir peso. Si te quedas corto, lo mantiene o lo baja un poco. Tu valoración al terminar (fácil, bien o duro) ajusta cuánto sube.</p></div>
+ <div class="tarjeta"><h2>${ico('objetivo')} Músculos prioritarios</h2>
+ <p>Sus ejercicios van al principio de la sesión, cuando estás más fresco, y llevan una serie extra. El resto del cuerpo se mantiene.</p></div>
+ <div class="tarjeta"><h2>${ico('corazon')} Recuperación</h2>
+ <p>Se estima con las series de cada músculo y las horas desde que lo entrenaste (de 36 a 72 horas).</p></div>
+ <div class="tarjeta"><h2>${ico('manzana')} Nutrición</h2>
+ <p>Registra lo que comes y bebes en el diario. DanTal calcula tus objetivos con la fórmula de Mifflin-St Jeor y te avisa de lo que te falta, separando siempre los datos reales de las estimaciones.</p></div>
+ <div class="tarjeta"><h2>${ico('candado')} Seguridad</h2>
+ <p>Puedes proteger la app con una contraseña que se guarda cifrada (cifrada) en este dispositivo. Si la olvidas, tienes tres formas de recuperar el acceso: la pregunta de seguridad, un código por correo o el código maestro.</p></div>
+ <div class="tarjeta"><h2>${ico('paleta')} Iconos</h2>
+ <p>Los iconos de los avatares y de la interfaz son del set <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a> (licencia ISC).</p></div>
+ <div class="tarjeta"><h2>${ico('imagen')} Ilustraciones de ejercicios</h2>
+ <p>Animaciones anatómicas de ejercicios por <a href="https://github.com/JahelCuadrado/ExerciseGymGifsDB" target="_blank" rel="noopener">Exercise Gym GIFs DB</a>; las miniaturas de inicio y fin salen de esas mismas animaciones o de imágenes anatómicas propias de DanTal.</p></div>
+ <div class="tarjeta"><h2>${ico('correo')} Contacto y privacidad</h2>
+ <p>Para dudas, sugerencias o para ejercer tus derechos de privacidad, escribe a <a href="mailto:dantal.admin@gmail.com">dantal.admin@gmail.com</a>. También puedes abrir la <a href="#ajustes/privacidad">política de privacidad</a> desde Perfil.</p></div>
 
-      <div class="tarjeta">
-        <h2>📦 Versión y actualizaciones</h2>
-        <div class="fila" style="gap:12px; flex-wrap:wrap; align-items:center;">
-          <div><b>App instalada:</b> ${APP_VERSION}</div>
-          <div><b>Versión interna:</b> ${swVer}</div>
-          ${hayAct ? `
-            <div style="color:var(--acento);"><b>Disponible:</b> ${verDisp} (SW ${swDisp || '?'})${obligatoria ? ' ⚠ Obligatoria' : ''}</div>
-            <button class="btn" data-a="actualizarApp">Actualizar ahora</button>
-            ${!obligatoria ? '<button class="btn sec" data-a="actualizarMasTarde">Más tarde</button>' : ''}
-          ` : `
-            <div style="color:var(--exito);"><b>Al día:</b> tienes la última versión</div>
-            <button class="btn sec" data-a="comprobarActualizaciones">Comprobar ahora</button>
-          `}
-        </div>
-        <p class="tenue" style="margin-top:8px;"><a href="#ajustes/versiones" data-a="ir" data-v="ajustes/versiones">Ver historial de cambios completo</a></p>
-      </div>
+ <div class="tarjeta">
+ <h2>${ico('caja')} Versión y actualizaciones</h2>
+ <div class="fila" style="gap:12px; flex-wrap:wrap; align-items:center;">
+ <div><b>App instalada:</b> ${APP_VERSION}</div>
+ <div><b>Versión interna:</b> ${swVer}</div>
+ ${hayAct ? `
+ <div style="color:var(--acento);"><b>Disponible:</b> ${verDisp} (SW ${swDisp || '?'})${obligatoria ? 'Obligatoria' : ''}</div>
+ <button class="btn" data-a="actualizarApp">Actualizar ahora</button>
+ ${!obligatoria ? '<button class="btn sec" data-a="actualizarMasTarde">Más tarde</button>' : ''}
+ ` : `
+ <div style="color:var(--exito);"><b>Al día:</b> tienes la última versión</div>
+ <button class="btn sec" data-a="comprobarActualizaciones">Comprobar ahora</button>
+ `}
+ </div>
+ <p class="tenue" style="margin-top:8px;"><a href="#ajustes/versiones" data-a="ir" data-v="ajustes/versiones">Ver historial de cambios completo</a></p>
+ </div>
 
-      <p class="tenue centro">${MARCA.nombre} · versión ${APP_VERSION} · ${modoNube() ? 'funciona sin conexión · tus entrenamientos siguen en tu dispositivo' : 'funciona sin conexión · tus datos no salen de tu dispositivo'}</p>
-    `,
+ <p class="tenue centro">${MARCA.nombre} · versión ${APP_VERSION} · ${modoNube() ? 'funciona sin conexión · tus entrenamientos siguen en tu dispositivo' : 'funciona sin conexión · tus datos no salen de tu dispositivo'}</p>
+ `,
   });
 }
 
@@ -7697,49 +7698,49 @@ function ajVersiones() {
   return pagina({
     titulo: 'Historial de versiones', padre: 'ajustes', sub: `Versión actual: ${instalada}`,
     cuerpo: `
-      <div class="tarjeta">
-        <h2>📋 Versión instalada</h2>
-        <div class="fila" style="gap:12px; flex-wrap:wrap; align-items:center;">
-          <div><b>App:</b> ${instalada}</div>
-          <div><b>Versión interna:</b> ${VERSIONES.swInstalada || 'desconocida'}</div>
-          <div><b>Última comprobación:</b> ${VERSIONES.ultimaComprobacion ? formatearFechaHora(VERSIONES.ultimaComprobacion) : 'nunca'}</div>
-        </div>
-        ${hayActualizacionDisponible() ? `
-          <div style="margin-top:12px; padding:10px; background:var(--acento-bg); border-radius:8px;">
-            <b>⚠ Nueva versión disponible:</b> ${VERSIONES.disponible} (SW ${VERSIONES.swDisponible || '?'})
-            ${esActualizacionObligatoria() ? ' · <b style="color:var(--error);">Actualización obligatoria</b>' : ''}
-            <div class="fila" style="margin-top:8px;">
-              <button class="btn" data-a="actualizarApp">Actualizar ahora</button>
-              ${!esActualizacionObligatoria() ? '<button class="btn sec" data-a="actualizarMasTarde">Más tarde</button>' : ''}
-              <button class="btn sec" data-a="comprobarActualizaciones">Recomprobar</button>
-            </div>
-          </div>
-        ` : `
-          <div style="margin-top:12px; padding:10px; background:var(--exito-bg); border-radius:8px;">
-            <b>✅ Tienes la última versión</b> (${instalada})
-            <button class="btn sec" style="margin-top:8px;" data-a="comprobarActualizaciones">Comprobar actualizaciones</button>
-          </div>
-        `}
-      </div>
+ <div class="tarjeta">
+ <h2>${ico('lista')} Versión instalada</h2>
+ <div class="fila" style="gap:12px; flex-wrap:wrap; align-items:center;">
+ <div><b>App:</b> ${instalada}</div>
+ <div><b>Versión interna:</b> ${VERSIONES.swInstalada || 'desconocida'}</div>
+ <div><b>Última comprobación:</b> ${VERSIONES.ultimaComprobacion ? formatearFechaHora(VERSIONES.ultimaComprobacion) : 'nunca'}</div>
+ </div>
+ ${hayActualizacionDisponible() ? `
+ <div style="margin-top:12px; padding:10px; background:var(--acento-bg); border-radius:8px;">
+ <b>${ico('aviso')} Nueva versión disponible:</b> ${VERSIONES.disponible} (SW ${VERSIONES.swDisponible || '?'})
+ ${esActualizacionObligatoria() ? ' · <b style="color:var(--error);">Actualización obligatoria</b>' : ''}
+ <div class="fila" style="margin-top:8px;">
+ <button class="btn" data-a="actualizarApp">Actualizar ahora</button>
+ ${!esActualizacionObligatoria() ? '<button class="btn sec" data-a="actualizarMasTarde">Más tarde</button>' : ''}
+ <button class="btn sec" data-a="comprobarActualizaciones">Recomprobar</button>
+ </div>
+ </div>
+ ` : `
+ <div style="margin-top:12px; padding:10px; background:var(--exito-bg); border-radius:8px;">
+ <b>${ico('hecho')} Tienes la última versión</b> (${instalada})
+ <button class="btn sec" style="margin-top:8px;" data-a="comprobarActualizaciones">Comprobar actualizaciones</button>
+ </div>
+ `}
+ </div>
 
-      <div class="tarjeta">
-        <h2>📝 Historial de cambios</h2>
-        ${cambios.length === 0 ? '<p class="tenue">Cargando historial…</p>' : cambios.map(c => `
-          <div style="margin-bottom:16px; padding-bottom:16px; border-bottom:1px solid var(--borde);">
-            <div class="fila" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-              <h3 style="margin:0;">${c.title}</h3>
-              <span class="tenue">${formatearFecha(c.date)} · v${c.version} · SW ${c.swVersion}</span>
-            </div>
-            <ul style="margin:8px 0 0 1.2rem; padding:0;">
-              ${c.changes.map(ch => `<li>${ch}</li>`).join('')}
-            </ul>
-          </div>
-        `).join('')}
-        ${cambios.length === 0 ? '' : '<p class="tenue">Las versiones anteriores a 2.26 se documentan en el historial de cambios guardados.</p>'}
-      </div>
+ <div class="tarjeta">
+ <h2>${ico('nota')} Historial de cambios</h2>
+ ${cambios.length === 0 ? '<p class="tenue">Cargando historial…</p>' : cambios.map(c => `
+ <div style="margin-bottom:16px; padding-bottom:16px; border-bottom:1px solid var(--borde);">
+ <div class="fila" style="justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+ <h3 style="margin:0;">${c.title}</h3>
+ <span class="tenue">${formatearFecha(c.date)} · v${c.version} · SW ${c.swVersion}</span>
+ </div>
+ <ul style="margin:8px 0 0 1.2rem; padding:0;">
+ ${c.changes.map(ch => `<li>${ch}</li>`).join('')}
+ </ul>
+ </div>
+ `).join('')}
+ ${cambios.length === 0 ? '' : '<p class="tenue">Las versiones anteriores a 2.26 se documentan en el historial de cambios guardados.</p>'}
+ </div>
 
-      <p class="tenue centro">${MARCA.nombre} · versión ${APP_VERSION}</p>
-    `,
+ <p class="tenue centro">${MARCA.nombre} · versión ${APP_VERSION}</p>
+ `,
   });
 }
 
@@ -7750,33 +7751,33 @@ function ajSalud() {
   return pagina({
     titulo: 'Datos de salud', padre: 'ajustes', sub: 'Peso, medidas y actividad desde otra app',
     cuerpo: `
-      <div class="tarjeta">
-        <h2>📥 Trae tus datos desde otra app</h2>
-        <p>Exporta de <b>Google Fit</b>, <b>Health Connect</b>, tu reloj o cualquier app de salud un archivo <b>CSV</b> o <b>JSON</b>, y DanTal leerá el <b>peso</b>, la <b>grasa</b>, los <b>perímetros</b> y la <b>actividad diaria</b> (pasos, distancia y calorías) que encuentre.</p>
-        <p class="tenue">Los días que ya tenías se completan sin borrar nada; los días nuevos se añaden. La actividad de un día se actualiza con el valor más reciente.</p>
-        <label class="btn" for="archivoSalud">📄 Elegir archivo CSV (hoja de cálculo) o JSON (archivos de datos de otra aplicación)</label>
-        <input id="archivoSalud" type="file" accept=".csv,text/csv,.json,application/json" data-a="importarSalud" hidden>
-      </div>
-      <div class="tarjeta">
-        <h2>🔁 Sincronizar automáticamente</h2>
-        <p>Si prefieres no importar a mano, pega aquí la dirección de una <b>hoja de Google publicada como CSV</b> (o de cualquier archivo CSV (hoja de cálculo)/JSON en internet). DanTal la leerá sola y traerá los datos nuevos.</p>
-        <form id="formSaludFuente">
-          <label class="campo">Dirección web<input type="url" name="url" value="${esc(estado.saludUrl || '')}" placeholder="https://docs.google.com/spreadsheets/d/e/…/pub?output=csv" inputmode="url" autocomplete="off"></label>
-          <div class="botones">
-            <button class="btn" type="submit">Guardar dirección</button>
-            ${estado.saludUrl ? '<button class="btn sec" type="button" data-a="syncSalud">🔄 Sincronizar ahora</button>' : ''}
-          </div>
-        </form>
-        ${estado.saludUrl ? `<p class="tenue">Última sincronización: ${estado.saludSync ? fmtFechaHora(estado.saludSync) : 'todavía no'}. Se intenta sola al abrir la app, como mucho una vez por hora. Deja la dirección vacía para desactivarla.</p>` : ''}
-      </div>
-      <div class="tarjeta">
-        <h2>🧭 Qué columnas reconozco</h2>
-        <p class="tenue">Fecha: <b>fecha · date · day</b>. Peso: <b>peso · weight</b>. Grasa: <b>grasa · body fat</b>. Perímetros: <b>cintura/waist</b>, <b>pecho/chest</b>, <b>cadera/hip</b>, <b>brazo/arm</b>, <b>muslo/thigh</b>.</p>
-        <p class="tenue">Actividad: <b>pasos/steps</b>, <b>distancia/distance</b> (la paso a km), <b>calorías/calories</b> y <b>minutos activos/active minutes</b>.</p>
-        <p class="tenue">Admite decimales con coma o punto, fechas como <b>2026-11-17</b> o <b>17/11/2026</b>, y pesos en libras (los convierto a kilos).</p>
-      </div>
-      <p class="tenue">🔒 El archivo se lee aquí mismo, en tu dispositivo. No se sube a ningún sitio.</p>
-    `,
+ <div class="tarjeta">
+ <h2>${ico('bandeja')} Trae tus datos desde otra app</h2>
+ <p>Exporta de <b>Google Fit</b>, <b>Health Connect</b>, tu reloj o cualquier app de salud un archivo <b>CSV</b> o <b>JSON</b>, y DanTal leerá el <b>peso</b>, la <b>grasa</b>, los <b>perímetros</b> y la <b>actividad diaria</b> (pasos, distancia y calorías) que encuentre.</p>
+ <p class="tenue">Los días que ya tenías se completan sin borrar nada; los días nuevos se añaden. La actividad de un día se actualiza con el valor más reciente.</p>
+ <label class="btn" for="archivoSalud">${ico('documento')} Elegir archivo CSV (hoja de cálculo) o JSON (archivos de datos de otra aplicación)</label>
+ <input id="archivoSalud" type="file" accept=".csv,text/csv,.json,application/json" data-a="importarSalud" hidden>
+ </div>
+ <div class="tarjeta">
+ <h2>${ico('repetir')} Sincronizar automáticamente</h2>
+ <p>Si prefieres no importar a mano, pega aquí la dirección de una <b>hoja de Google publicada como CSV</b> (o de cualquier archivo CSV (hoja de cálculo)/JSON en internet). DanTal la leerá sola y traerá los datos nuevos.</p>
+ <form id="formSaludFuente">
+ <label class="campo">Dirección web<input type="url" name="url" value="${esc(estado.saludUrl || '')}" placeholder="https://docs.google.com/spreadsheets/d/e/…/pub?output=csv" inputmode="url" autocomplete="off"></label>
+ <div class="botones">
+ <button class="btn" type="submit">Guardar dirección</button>
+ ${estado.saludUrl ? '<button class="btn sec" type="button" data-a="syncSalud">' + ico('sincronizar') + ' Sincronizar ahora</button>' : ''}
+ </div>
+ </form>
+ ${estado.saludUrl ? `<p class="tenue">Última sincronización: ${estado.saludSync ? fmtFechaHora(estado.saludSync) : 'todavía no'}. Se intenta sola al abrir la app, como mucho una vez por hora. Deja la dirección vacía para desactivarla.</p>` : ''}
+ </div>
+ <div class="tarjeta">
+ <h2>${ico('brujula')} Qué columnas reconozco</h2>
+ <p class="tenue">Fecha: <b>fecha · date · day</b>. Peso: <b>peso · weight</b>. Grasa: <b>grasa · body fat</b>. Perímetros: <b>cintura/waist</b>, <b>pecho/chest</b>, <b>cadera/hip</b>, <b>brazo/arm</b>, <b>muslo/thigh</b>.</p>
+ <p class="tenue">Actividad: <b>pasos/steps</b>, <b>distancia/distance</b> (la paso a km), <b>calorías/calories</b> y <b>minutos activos/active minutes</b>.</p>
+ <p class="tenue">Admite decimales con coma o punto, fechas como <b>2026-11-17</b> o <b>17/11/2026</b>, y pesos en libras (los convierto a kilos).</p>
+ </div>
+ <p class="tenue">${ico('candado')} El archivo se lee aquí mismo, en tu dispositivo. No se sube a ningún sitio.</p>
+ `,
   });
 }
 
@@ -7828,23 +7829,23 @@ function incCard(i) {
   const nuevo = i.estado === 'nueva';
   const escalada = i.estado === 'escalada';
   const resuelta = i.estado === 'resuelta';
-  const est = ESTADOS_INCIDENCIA[i.estado] || { nombre: i.estado, icono: '📝' };
+  const est = ESTADOS_INCIDENCIA[i.estado] || { nombre: i.estado, icono: 'nota' };
   return `<div class="tarjeta ${nuevo || escalada ? 'activo' : ''}">
-    <div class="fila"><b>${TIPOS_INCIDENCIA[i.tipo]?.icono || '📝'} ${esc(i.titulo)}</b><span class="badge ${nuevo || escalada ? 'prim' : ''}">${est.icono || ''} ${esc(est.nombre)}</span></div>
-    <div class="badges"><span class="badge">${esc(nombreCategoria(i.categoria))}</span><span class="badge">${esc(i.autorNombre)}</span><span class="badge">${fmtCorta(i.fecha)}</span></div>
-    <p style="white-space:pre-wrap">${esc(i.texto)}</p>
-    ${escalada ? `<p class="tenue">🙋 Pide tu permiso${i.triage?.motivo ? ` · ${esc(i.triage.motivo)}` : ''}${i.triage?.porIA ? ' · IA' : ''}</p>` : ''}
-    ${resuelta && i.respuesta ? `<p class="respuesta-inc">💬 ${esc(i.respuesta)}</p>` : ''}
-    <div class="botones">
-      ${escalada ? `<button class="btn" data-a="incAprobar" data-id="${i.id}">✅ Aprobar y resolver</button>
-        <button class="btn sec" data-a="incRechazar" data-id="${i.id}">✋ No por ahora</button>` : ''}
-      ${nuevo ? `<button class="btn sec" data-a="incLeida" data-id="${i.id}">👀 Leída</button>` : ''}
-      ${i.estado !== 'hecha' && !escalada ? `<button class="btn sec" data-a="incHecha" data-id="${i.id}">✅ Hecha</button>` : ''}
-      ${i.estado !== 'archivada' ? `<button class="btn sec" data-a="incArchivar" data-id="${i.id}">📦 Archivar</button>` : ''}
-      <button class="btn sec" data-a="incCopiar" data-id="${i.id}">📋 Copiar</button>
-      <button class="btn peligro" data-a="incBorrar" data-id="${i.id}">🗑️ Borrar</button>
-    </div>
-  </div>`;
+ <div class="fila"><b>${icoDe(TIPOS_INCIDENCIA[i.tipo]?.icono || 'nota')} ${esc(i.titulo)}</b><span class="badge ${nuevo || escalada ? 'prim' : ''}">${icoDe(est.icono)} ${esc(est.nombre)}</span></div>
+ <div class="badges"><span class="badge">${esc(nombreCategoria(i.categoria))}</span><span class="badge">${esc(i.autorNombre)}</span><span class="badge">${fmtCorta(i.fecha)}</span></div>
+ <p style="white-space:pre-wrap">${esc(i.texto)}</p>
+ ${escalada ? `<p class="tenue">${ico('mano')} Pide tu permiso${i.triage?.motivo ? ` · ${esc(i.triage.motivo)}` : ''}${i.triage?.porIA ? ' · IA' : ''}</p>` : ''}
+ ${resuelta && i.respuesta ? `<p class="respuesta-inc">${ico('chat')} ${esc(i.respuesta)}</p>` : ''}
+ <div class="botones">
+ ${escalada ? `<button class="btn" data-a="incAprobar" data-id="${i.id}">${ico('hecho')} Aprobar y resolver</button>
+ <button class="btn sec" data-a="incRechazar" data-id="${i.id}">${ico('mano')} No por ahora</button>` : ''}
+ ${nuevo ? `<button class="btn sec" data-a="incLeida" data-id="${i.id}">${ico('ojo')} Leída</button>` : ''}
+ ${i.estado !== 'hecha' && !escalada ? `<button class="btn sec" data-a="incHecha" data-id="${i.id}">${ico('hecho')} Hecha</button>` : ''}
+ ${i.estado !== 'archivada' ? `<button class="btn sec" data-a="incArchivar" data-id="${i.id}">${ico('caja')} Archivar</button>` : ''}
+ <button class="btn sec" data-a="incCopiar" data-id="${i.id}">${ico('lista')} Copiar</button>
+ <button class="btn peligro" data-a="incBorrar" data-id="${i.id}">${ico('papelera')} Borrar</button>
+ </div>
+ </div>`;
 }
 
 // Aviso para el dueño en la pantalla de inicio: mensajes sin leer.
@@ -7857,9 +7858,9 @@ function avisoIncidencias() {
   if (n) partes.push(n === 1 ? '1 mensaje nuevo' : `${n} mensajes nuevos`);
   if (esc) partes.push(esc === 1 ? '1 pide tu permiso' : `${esc} piden tu permiso`);
   return `<a class="tarjeta enlace-tarjeta aviso-inc" href="#ajustes/incidencias">
-    <div class="fila"><b>📥 Tienes ${partes.join(' y ')}</b><span class="chev">›</span></div>
-    <p class="tenue">Ideas y problemas enviados por los usuarios de este dispositivo.</p>
-  </a>`;
+ <div class="fila"><b>${ico('bandeja')} Tienes ${partes.join(' y ')}</b><span class="chev">›</span></div>
+ <p class="tenue">Ideas y problemas enviados por los usuarios de este dispositivo.</p>
+ </a>`;
 }
 
 // Formulario para que cualquier usuario cuente una idea o un problema.
@@ -7873,27 +7874,27 @@ function ajIdea() {
     padre: 'ajustes',
     sub: 'Cuéntame qué mejorarías o qué no funciona',
     cuerpo: `
-      <form id="formIncidencia" class="tarjeta">
-        <fieldset><legend>¿Qué quieres contarme?</legend>
-          <div class="chips">
-            <label class="chip grande"><input type="radio" name="tipo" value="idea" checked>💡<span>Una idea</span></label>
-            <label class="chip grande"><input type="radio" name="tipo" value="problema">⚠️<span>Un problema</span></label>
-          </div>
-        </fieldset>
-        <label class="campo">Sobre qué es
-          <select name="categoria">${Object.entries(CATEGORIAS_INCIDENCIA).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
-        </label>
-        <label class="campo">Título<input type="search" name="titulo" maxlength="70" required autocomplete="off" placeholder="Resúmelo en una frase"></label>
-        <label class="campo">Cuéntame más<textarea name="texto" rows="5" maxlength="1500" required placeholder="¿Qué te gustaría que hiciera la app? ¿Qué pasó exactamente?"></textarea></label>
-        <button class="btn" type="submit">Enviar a ${esc(destino)}</button>
-      </form>
-      <p class="tenue">Tu mensaje se guarda en este dispositivo y solo lo ve la cuenta de administrador. Nadie más lo lee. Si es algo sencillo, intentaré resolverlo al momento; si no, se lo paso para que lo revise.</p>
-      ${mios.length ? `<h3 class="sub-leg">Tus mensajes</h3>` + mios.map(i => `<div class="tarjeta ${i.estado === 'resuelta' ? 'activo' : ''}">
-        <div class="fila"><b>${TIPOS_INCIDENCIA[i.tipo]?.icono || '📝'} ${esc(i.titulo)}</b><span class="badge">${ESTADOS_INCIDENCIA[i.estado]?.icono || ''} ${ESTADOS_INCIDENCIA[i.estado]?.nombre || i.estado}</span></div>
-        <div class="badges"><span class="badge">${esc(nombreCategoria(i.categoria))}</span><span class="badge">${fmtCorta(i.fecha)}</span></div>
-        ${i.estado === 'resuelta' && i.respuesta ? `<p class="respuesta-inc">💬 ${esc(i.respuesta)}</p>` : ''}
-      </div>`).join('') : ''}
-    `,
+ <form id="formIncidencia" class="tarjeta">
+ <fieldset><legend>¿Qué quieres contarme?</legend>
+ <div class="chips">
+ <label class="chip grande"><input type="radio" name="tipo" value="idea" checked>${ico('bombilla')}<span>Una idea</span></label>
+ <label class="chip grande"><input type="radio" name="tipo" value="problema">${ico('aviso')}<span>Un problema</span></label>
+ </div>
+ </fieldset>
+ <label class="campo">Sobre qué es
+ <select name="categoria">${Object.entries(CATEGORIAS_INCIDENCIA).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select>
+ </label>
+ <label class="campo">Título<input type="search" name="titulo" maxlength="70" required autocomplete="off" placeholder="Resúmelo en una frase"></label>
+ <label class="campo">Cuéntame más<textarea name="texto" rows="5" maxlength="1500" required placeholder="¿Qué te gustaría que hiciera la app? ¿Qué pasó exactamente?"></textarea></label>
+ <button class="btn" type="submit">Enviar a ${esc(destino)}</button>
+ </form>
+ <p class="tenue">Tu mensaje se guarda en este dispositivo y solo lo ve la cuenta de administrador. Nadie más lo lee. Si es algo sencillo, intentaré resolverlo al momento; si no, se lo paso para que lo revise.</p>
+ ${mios.length ? `<h3 class="sub-leg">Tus mensajes</h3>` + mios.map(i => `<div class="tarjeta ${i.estado === 'resuelta' ? 'activo' : ''}">
+ <div class="fila"><b>${icoDe(TIPOS_INCIDENCIA[i.tipo]?.icono || 'nota')} ${esc(i.titulo)}</b><span class="badge">${icoDe(ESTADOS_INCIDENCIA[i.estado]?.icono)} ${ESTADOS_INCIDENCIA[i.estado]?.nombre || i.estado}</span></div>
+ <div class="badges"><span class="badge">${esc(nombreCategoria(i.categoria))}</span><span class="badge">${fmtCorta(i.fecha)}</span></div>
+ ${i.estado === 'resuelta' && i.respuesta ? `<p class="respuesta-inc">${ico('chat')} ${esc(i.respuesta)}</p>` : ''}
+ </div>`).join('') : ''}
+ `,
   });
 }
 
@@ -7902,8 +7903,8 @@ function ajIncidencias() {
   if (!soyDueno()) {
     return pagina({
       titulo: 'Ideas e incidencias', padre: 'ajustes',
-      cuerpo: vacioMsg('🔒', 'Sección privada', 'Solo la cuenta marcada como administradora puede ver las ideas y los problemas que envían los usuarios.',
-        !hayDueno() && !esBeta(usuarioActual()) ? '<button class="btn" data-a="incSerDueno">👑 Marcar mi cuenta como dueño</button>' : ''),
+      cuerpo: vacioMsg('candado', 'Sección privada', 'Solo la cuenta marcada como administradora puede ver las ideas y los problemas que envían los usuarios.',
+        !hayDueno() && !esBeta(usuarioActual()) ? '<button class="btn" data-a="incSerDueno">' + ico('corona') + ' Marcar mi cuenta como dueño</button>' : ''),
     });
   }
   const d = cargarIncidencias();
@@ -7925,26 +7926,26 @@ function ajIncidencias() {
     titulo: 'Ideas e incidencias', padre: 'ajustes',
     sub: `${cuenta.todas} ${cuenta.todas === 1 ? 'mensaje' : 'mensajes'} · ${cuenta.nuevas + cuenta.escaladas} por atender`,
     cuerpo: `
-      <div class="chips">
-        ${chipFiltro('nuevas', `Pendientes (${pendientes})`)}
-        ${cuenta.escaladas ? chipFiltro('escalada', `🙋 Piden permiso (${cuenta.escaladas})`) : ''}
-        ${cuenta.resueltas ? chipFiltro('resuelta', `✨ Resueltas (${cuenta.resueltas})`) : ''}
-        ${chipFiltro('todas', `Todas (${cuenta.todas})`)}
-        ${chipFiltro('hecha', `Hechas (${cuenta.hechas})`)}
-        ${chipFiltro('archivada', `Archivadas (${cuenta.archivadas})`)}
-      </div>
-      ${lista.length ? lista.map(incCard).join('') : vacioMsg('📭', 'Nada por aquí', filtro === 'todas' ? 'Todavía no te han enviado ideas ni problemas.' : 'No hay mensajes en este apartado.')}
-      <h3 class="sub-leg">Datos de contacto (opcional)</h3>
-      <div class="tarjeta">
-        <p class="tenue">Si los rellenas, quien envíe una idea o un problema podrá mandártela también con un botón de correo o WhatsApp.</p>
-        <label class="campo">Correo<input type="email" name="correo" data-a="incContacto" data-c="correo" value="${esc(d.correo)}" placeholder="tucorreo@ejemplo.com" autocomplete="off"></label>
-        <label class="campo">WhatsApp<input type="tel" name="whatsapp" data-a="incContacto" data-c="whatsapp" value="${esc(d.whatsapp)}" placeholder="+34 600 000 000" autocomplete="off"></label>
-      </div>
-      ${grupo('Acciones', `
-        ${cuenta.nuevas ? `<button class="celda" data-a="incTodasLeidas"><span class="ic verde">👀</span><span class="celda-t"><b>Marcar todo como leído</b><small>${cuenta.nuevas} sin leer</small></span></button>` : ''}
-        <button class="celda" data-a="incExportar"><span class="ic azul">⬇️</span><span class="celda-t"><b>Exportar todo</b><small>Archivo de copia de DanTal con las ideas y los problemas</small></span></button>
-        ${cuenta.archivadas ? `<button class="celda peligro-c" data-a="incBorrarArchivadas"><span class="ic rojo">🗑️</span><span class="celda-t"><b>Borrar las archivadas</b><small>${cuenta.archivadas} archivadas</small></span></button>` : ''}`)}
-    `,
+ <div class="chips">
+ ${chipFiltro('nuevas', `Pendientes (${pendientes})`)}
+ ${cuenta.escaladas ? chipFiltro('escalada', ` Piden permiso (${cuenta.escaladas})`) : ''}
+ ${cuenta.resueltas ? chipFiltro('resuelta', ` Resueltas (${cuenta.resueltas})`) : ''}
+ ${chipFiltro('todas', `Todas (${cuenta.todas})`)}
+ ${chipFiltro('hecha', `Hechas (${cuenta.hechas})`)}
+ ${chipFiltro('archivada', `Archivadas (${cuenta.archivadas})`)}
+ </div>
+ ${lista.length ? lista.map(incCard).join('') : vacioMsg('buzon', 'Nada por aquí', filtro === 'todas' ? 'Todavía no te han enviado ideas ni problemas.' : 'No hay mensajes en este apartado.')}
+ <h3 class="sub-leg">Datos de contacto (opcional)</h3>
+ <div class="tarjeta">
+ <p class="tenue">Si los rellenas, quien envíe una idea o un problema podrá mandártela también con un botón de correo o WhatsApp.</p>
+ <label class="campo">Correo<input type="email" name="correo" data-a="incContacto" data-c="correo" value="${esc(d.correo)}" placeholder="tucorreo@ejemplo.com" autocomplete="off"></label>
+ <label class="campo">WhatsApp<input type="tel" name="whatsapp" data-a="incContacto" data-c="whatsapp" value="${esc(d.whatsapp)}" placeholder="+34 600 000 000" autocomplete="off"></label>
+ </div>
+ ${grupo('Acciones', `
+ ${cuenta.nuevas ? `<button class="celda" data-a="incTodasLeidas"><span class="ic verde">${ico('ojo')}</span><span class="celda-t"><b>Marcar todo como leído</b><small>${cuenta.nuevas} sin leer</small></span></button>` : ''}
+ <button class="celda" data-a="incExportar"><span class="ic azul">${ico('descargar')}</span><span class="celda-t"><b>Exportar todo</b><small>Archivo de copia de DanTal con las ideas y los problemas</small></span></button>
+ ${cuenta.archivadas ? `<button class="celda peligro-c" data-a="incBorrarArchivadas"><span class="ic rojo">${ico('papelera')}</span><span class="celda-t"><b>Borrar las archivadas</b><small>${cuenta.archivadas} archivadas</small></span></button>` : ''}`)}
+ `,
   });
 }
 
@@ -7954,7 +7955,7 @@ function ajIncidencias() {
 const avisosSinLeer = () => (estado.avisos || []).filter(a => !a.leido).length;
 
 // Guarda un aviso en la bandeja del usuario indicado (aunque no sea el activo).
-function avisarA(usuarioId, { tipo = 'info', icono = '🔔', titulo = '', texto = '', enlace = '' } = {}) {
+function avisarA(usuarioId, { tipo = 'info', icono = 'campana', titulo = '', texto = '', enlace = '' } = {}) {
   const aviso = {
     id: 'av' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
     tipo, icono, titulo, texto, enlace, fecha: new Date().toISOString(), leido: false,
@@ -7980,10 +7981,10 @@ function marcarAvisosLeidos() {
 // Avisos que el dueño publica para todas las cuentas (tabla `avisos` de Supabase).
 function avisoContenidoGlobal() {
   return (ui.contenidos || []).slice(0, 2).map(c => `
-    <div class="tarjeta aviso-global">
-      <b>📢 ${esc(c.titulo || 'Aviso')}</b>
-      <p class="tenue">${esc(c.texto || '')}</p>
-    </div>`).join('');
+ <div class="tarjeta aviso-global">
+ <b>${ico('megafono')} ${esc(c.titulo || 'Aviso')}</b>
+ <p class="tenue">${esc(c.texto || '')}</p>
+ </div>`).join('');
 }
 
 function avisoAvisos() {
@@ -7991,23 +7992,23 @@ function avisoAvisos() {
   if (!n) return '';
   const ultimo = (estado.avisos || []).find(a => !a.leido);
   return `<a class="tarjeta enlace-tarjeta aviso-nuevo" href="#ajustes/avisos">
-    <div class="fila"><b>📣 ${n === 1 ? 'Tienes un aviso nuevo' : `Tienes ${n} avisos nuevos`}</b><span class="chev">›</span></div>
-    <p class="tenue">${esc(ultimo?.titulo || 'Respuestas a tus ideas y problemas.')}</p>
-  </a>`;
+ <div class="fila"><b>${ico('megafono')} ${n === 1 ? 'Tienes un aviso nuevo' : `Tienes ${n} avisos nuevos`}</b><span class="chev">›</span></div>
+ <p class="tenue">${esc(ultimo?.titulo || 'Respuestas a tus ideas y problemas.')}</p>
+ </a>`;
 }
 
 const avisoCard = a => `<div class="tarjeta ${a.leido ? '' : 'activo'}">
-    <div class="fila"><b>${a.icono || '🔔'} ${esc(a.titulo)}</b><span class="badge">${fmtCorta(a.fecha)}</span></div>
-    ${a.texto ? `<p style="white-space:pre-wrap">${esc(a.texto)}</p>` : ''}
-    ${a.enlace ? `<div class="botones"><a class="btn sec" href="${esc(a.enlace)}" data-a="cerrar">Ver ahora</a></div>` : ''}
-  </div>`;
+ <div class="fila"><b>${icoDe(a.icono || 'campana')} ${esc(a.titulo)}</b><span class="badge">${fmtCorta(a.fecha)}</span></div>
+ ${a.texto ? `<p style="white-space:pre-wrap">${esc(a.texto)}</p>` : ''}
+ ${a.enlace ? `<div class="botones"><a class="btn sec" href="${esc(a.enlace)}" data-a="cerrar">Ver ahora</a></div>` : ''}
+ </div>`;
 
 function ajAvisos() {
   const lista = estado.avisos || [];
   if (lista.some(a => !a.leido)) setTimeout(marcarAvisosLeidos, 700);
   const cuerpo = lista.length
-    ? lista.map(avisoCard).join('') + grupo('Acciones', `<button class="celda peligro-c" data-a="avisosBorrar"><span class="ic rojo">🗑️</span><span class="celda-t"><b>Borrar todos los avisos</b><small>${lista.length} ${lista.length === 1 ? 'aviso' : 'avisos'}</small></span></button>`)
-    : vacioMsg('📭', 'Sin avisos', 'Cuando responda a una idea o a un problema que hayas enviado, aparecerá aquí.');
+    ? lista.map(avisoCard).join('') + grupo('Acciones', `<button class="celda peligro-c" data-a="avisosBorrar"><span class="ic rojo">${ico('papelera')}</span><span class="celda-t"><b>Borrar todos los avisos</b><small>${lista.length} ${lista.length === 1 ? 'aviso' : 'avisos'}</small></span></button>`)
+    : vacioMsg('buzon', 'Sin avisos', 'Cuando responda a una idea o a un problema que hayas enviado, aparecerá aquí.');
   return pagina({
     titulo: 'Avisos', padre: 'ajustes',
     sub: lista.length ? `${lista.length} ${lista.length === 1 ? 'aviso' : 'avisos'}` : 'Aquí te responderé',
@@ -8083,27 +8084,27 @@ function enlacesContacto(item) {
   const cuerpo = textoIncidencia(item);
   const num = String(d.whatsapp || '').replace(/[^\d]/g, '');
   const enlaces = [];
-  if (d.correo) enlaces.push(`<a class="btn sec" href="mailto:${encodeURIComponent(d.correo)}?subject=${encodeURIComponent('[DanTal] ' + item.titulo)}&body=${encodeURIComponent(cuerpo)}">✉️ Enviar por correo</a>`);
-  if (num) enlaces.push(`<a class="btn sec" href="https://wa.me/${num}?text=${encodeURIComponent(cuerpo)}" target="_blank" rel="noopener">💬 Enviar por WhatsApp</a>`);
+  if (d.correo) enlaces.push(`<a class="btn sec" href="mailto:${encodeURIComponent(d.correo)}?subject=${encodeURIComponent('[DanTal] ' + item.titulo)}&body=${encodeURIComponent(cuerpo)}">${ico('correo')} Enviar por correo</a>`);
+  if (num) enlaces.push(`<a class="btn sec" href="https://wa.me/${num}?text=${encodeURIComponent(cuerpo)}" target="_blank" rel="noopener">${ico('chat')} Enviar por WhatsApp</a>`);
   return enlaces.join('');
 }
 
 function modalResuelta(r, recargar) {
-  modal(`<h2>¡Resuelto! ✨</h2>
-    <p>${esc(r.respuesta)}</p>
-    ${r.enlace ? `<a class="btn sec" href="${esc(r.enlace)}" data-a="cerrar">Ir a la pantalla</a>` : ''}
-    ${recargar ? `<button class="btn" data-a="incRecargar">🔄 Recargar la app</button>` : ''}
-    <div class="botones"><button class="btn sec" data-a="cerrar">Cerrar</button></div>`);
+  modal(`<h2>¡Resuelto! ${ico('brillo')}</h2>
+ <p>${esc(r.respuesta)}</p>
+ ${r.enlace ? `<a class="btn sec" href="${esc(r.enlace)}" data-a="cerrar">Ir a la pantalla</a>` : ''}
+ ${recargar ? `<button class="btn" data-a="incRecargar">${ico('sincronizar')} Recargar la app</button>` : ''}
+ <div class="botones"><button class="btn sec" data-a="cerrar">Cerrar</button></div>`);
 }
 
 function modalEscalada(item) {
   const destino = dueno()?.nombre || 'quien administra la app';
   const enlaces = enlacesContacto(item);
-  modal(`<h2>Gracias por avisar 🙌</h2>
-    <p>He guardado tu mensaje. Como no es algo que pueda arreglar sola con seguridad, se lo paso a <b>${esc(destino)}</b> para que lo revise.</p>
-    <p class="tenue">Te avisaré aquí dentro en cuanto esté resuelto.</p>
-    ${enlaces ? `<p class="tenue">Si quieres, mándamelo también con un toque:</p>${enlaces}` : ''}
-    <div class="botones"><button class="btn" data-a="cerrar">Vale</button></div>`);
+  modal(`<h2>Gracias por avisar ${ico('mano')}</h2>
+ <p>He guardado tu mensaje. Como no es algo que pueda arreglar sola con seguridad, se lo paso a <b>${esc(destino)}</b> para que lo revise.</p>
+ <p class="tenue">Te avisaré aquí dentro en cuanto esté resuelto.</p>
+ ${enlaces ? `<p class="tenue">Si quieres, mándamelo también con un toque:</p>${enlaces}` : ''}
+ <div class="botones"><button class="btn" data-a="cerrar">Vale</button></div>`);
 }
 
 // Triage de un mensaje recién enviado: resuelve o escala.
@@ -8118,7 +8119,7 @@ async function tramitarIncidencia(item) {
     const res = await aplicarAccionIncidencia(r.accion);
     if (res.ok) {
       resolverIncidencia(item.id, { respuesta: r.respuesta, accion: r.accion, porIA });
-      avisarAlUsuario({ tipo: 'resuelta', icono: '✨', titulo: 'Tu mensaje ya está resuelto', texto: r.respuesta, enlace: r.enlace || '' });
+      avisarAlUsuario({ tipo: 'resuelta', icono: 'brillo', titulo: 'Tu mensaje ya está resuelto', texto: r.respuesta, enlace: r.enlace || '' });
       render();
       modalResuelta(r, res.recargar);
       return;
@@ -8134,14 +8135,14 @@ function aprobarIncidencia(id) {
   const item = cargarIncidencias().items.find(i => i.id === id);
   if (!item) return;
   modal(`<h2>Resolver y avisar</h2>
-    <p class="tenue">Se marcará como resuelta y ${esc(item.autorNombre)} recibirá un aviso dentro de la app.</p>
-    <form id="formIncAprobar" data-id="${id}">
-      <label class="campo">Respuesta para ${esc(item.autorNombre)}
-        <textarea name="respuesta" rows="4" maxlength="500" required>${esc('He revisado tu mensaje y ya está solucionado. ¡Gracias por avisar 🙌')}</textarea>
-      </label>
-      <button class="btn" type="submit">✅ Aprobar y resolver</button>
-    </form>
-    <div class="botones"><button class="btn sec" data-a="cerrar">Cancelar</button></div>`);
+ <p class="tenue">Se marcará como resuelta y ${esc(item.autorNombre)} recibirá un aviso dentro de la app.</p>
+ <form id="formIncAprobar" data-id="${id}">
+ <label class="campo">Respuesta para ${esc(item.autorNombre)}
+ <textarea name="respuesta" rows="4" maxlength="500" required>${esc('He revisado tu mensaje y ya está solucionado. ¡Gracias por avisar')}</textarea>
+ </label>
+ <button class="btn" type="submit">${ico('hecho')} Aprobar y resolver</button>
+ </form>
+ <div class="botones"><button class="btn sec" data-a="cerrar">Cancelar</button></div>`);
   setTimeout(() => $('#formIncAprobar textarea')?.focus(), 60);
 }
 
@@ -8692,9 +8693,9 @@ async function guardarEnNube() {
 }
 
 // Lectura remota con tres resultados posibles, sin confundir "vacío" con "error":
-//   { estado: 'ok', contenido }  → lectura correcta con datos
-//   { estado: 'vacio' }          → lectura correcta sin registro útil
-//   { estado: 'error', error }   → no se ha podido leer
+// { estado: 'ok', contenido } → lectura correcta con datos
+// { estado: 'vacio' } → lectura correcta sin registro útil
+// { estado: 'error', error } → no se ha podido leer
 async function leerDatosNubeSeguro() {
   try {
     const fila = await leerDatosNube();
@@ -8733,10 +8734,10 @@ async function sincronizarDatosNube() {
 }
 
 // Resolución explícita de un conflicto por el usuario.
-//  - 'local': se conserva lo de este dispositivo y se sube, pero SOLO si la
-//    nube no cambió desde el aviso; si cambió, se renueva el aviso y no se
-//    descarta ningún lado.
-//  - 'remoto': se aplican los datos de la nube en este dispositivo.
+// - 'local': se conserva lo de este dispositivo y se sube, pero SOLO si la
+// nube no cambió desde el aviso; si cambió, se renueva el aviso y no se
+// descarta ningún lado.
+// - 'remoto': se aplican los datos de la nube en este dispositivo.
 // Antes de descartar un lado se guarda una copia en
 // `mientrenamiento:nube-respaldo-conflicto:<uid>`: una elección explícita nunca
 // destruye la otra versión sin dejar rastro.
@@ -8905,14 +8906,14 @@ async function cargarCatalogos() {
 // La asistencia con IA es una finalidad opcional separada: no va en esta casilla.
 function aceptaPoliticaHTML(nube) {
   return `<div class="acepta-politica">
-      <label><input type="checkbox" name="declaraMayorEdad" value="si" required>
-      <span>Declaro que tengo <b>18 años o más</b>. DanTal es solo para personas adultas.</span></label>
-      <label><input type="checkbox" name="aceptaPolitica" value="si" required>
-      <span>He leído y acepto la <b>política de privacidad</b> (versión ${esc(POLITICA.version)})${nube
+ <label><input type="checkbox" name="declaraMayorEdad" value="si" required>
+ <span>Declaro que tengo <b>18 años o más</b>. DanTal es solo para personas adultas.</span></label>
+ <label><input type="checkbox" name="aceptaPolitica" value="si" required>
+ <span>He leído y acepto la <b>política de privacidad</b> (versión ${esc(POLITICA.version)})${nube
         ? ', incluida la <b>sincronización en la nube</b> de mis datos de salud. Sin aceptarla no se puede crear la cuenta.'
         : '. Mis datos se guardan solo en este dispositivo; la sincronización en la nube y la asistencia con IA son opcionales y se deciden aparte.'}</span></label>
-      <button type="button" class="enlace" data-a="verPolitica">Leer la política de privacidad</button>
-    </div>`;
+ <button type="button" class="enlace" data-a="verPolitica">Leer la política de privacidad</button>
+ </div>`;
 }
 const CLAVE_RGPD_PENDIENTE = 'dantal:rgpd-pendiente';
 // Registra en estado.rgpd la aceptación hecha al crear la cuenta nube, sin
@@ -8932,38 +8933,38 @@ function aplicarAceptacionRegistro() {
 // Pantalla de acceso con cuentas reales.
 function loginNube() {
   return `<div class="login">
-    ${isotipoCuadrado({ tam: 72, clase: 'login-logo' })}
-    <h1>${MARCA.nombre}</h1>
-    <p class="tenue">Entra con tu cuenta.</p>
-    <form id="formNubeLogin" class="tarjeta" novalidate>
-      <label class="campo">Correo
-        <input type="email" name="correo" autocomplete="email" required autofocus spellcheck="false" autocapitalize="off" placeholder="tucorreo@ejemplo.com"></label>
-      <label class="campo">Contraseña
-        <span class="clave-fila"><input type="password" name="clave" autocomplete="current-password" required>
-          <button type="button" class="icono peq" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
-      <p class="tenue error" id="avisoLogin"></p>
-      <button class="btn" type="submit">🔓 Entrar</button>
-      <p class="centro" style="margin:8px 0 0"><a class="enlace" href="#recuperar-clave">¿Has olvidado tu contraseña?</a></p>
-    </form>
-    <a class="btn sec" href="#registro">＋ Crear cuenta</a>
-    <p class="tenue centro">Tu cuenta se guarda en la nube. Tus datos de entrenamiento siguen en este dispositivo.</p>
-  </div>`;
+ ${isotipoCuadrado({ tam: 72, clase: 'login-logo' })}
+ <h1>${MARCA.nombre}</h1>
+ <p class="tenue">Entra con tu cuenta.</p>
+ <form id="formNubeLogin" class="tarjeta" novalidate>
+ <label class="campo">Correo
+ <input type="email" name="correo" autocomplete="email" required autofocus spellcheck="false" autocapitalize="off" placeholder="tucorreo@ejemplo.com"></label>
+ <label class="campo">Contraseña
+ <span class="clave-fila"><input type="password" name="clave" autocomplete="current-password" required>
+ <button type="button" class="icono peq" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
+ <p class="tenue error" id="avisoLogin"></p>
+ <button class="btn" type="submit">${ico('candado-abierto')} Entrar</button>
+ <p class="centro" style="margin:8px 0 0"><a class="enlace" href="#recuperar-clave">¿Has olvidado tu contraseña?</a></p>
+ </form>
+ <a class="btn sec" href="#registro">＋ Crear cuenta</a>
+ <p class="tenue centro">Tu cuenta se guarda en la nube. Tus datos de entrenamiento siguen en este dispositivo.</p>
+ </div>`;
 }
 
 function recuperarClaveNube() {
   if (!modoNube()) return login();
   return `<div class="login">
-    ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
-    <h1>Recuperar contraseña</h1>
-    <p class="tenue">Escribe el correo de tu cuenta y te enviaremos un enlace para crear una contraseña nueva.</p>
-    <form id="formRecuperarClaveNube" class="tarjeta" novalidate>
-      <label class="campo">Correo
-        <input type="email" name="correo" autocomplete="email" required autofocus spellcheck="false" autocapitalize="off" placeholder="tucorreo@ejemplo.com"></label>
-      <p class="tenue" id="avisoRecuperarClaveNube" aria-live="polite"></p>
-      <button class="btn" type="submit" id="btnRecuperarClaveNube">Enviar enlace</button>
-    </form>
-    <a class="btn sec" href="#login">Volver al acceso</a>
-  </div>`;
+ ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
+ <h1>Recuperar contraseña</h1>
+ <p class="tenue">Escribe el correo de tu cuenta y te enviaremos un enlace para crear una contraseña nueva.</p>
+ <form id="formRecuperarClaveNube" class="tarjeta" novalidate>
+ <label class="campo">Correo
+ <input type="email" name="correo" autocomplete="email" required autofocus spellcheck="false" autocapitalize="off" placeholder="tucorreo@ejemplo.com"></label>
+ <p class="tenue" id="avisoRecuperarClaveNube" aria-live="polite"></p>
+ <button class="btn" type="submit" id="btnRecuperarClaveNube">Enviar enlace</button>
+ </form>
+ <a class="btn sec" href="#login">Volver al acceso</a>
+ </div>`;
 }
 
 function nuevaClaveNube() {
@@ -8971,29 +8972,29 @@ function nuevaClaveNube() {
   const tieneToken = Boolean(recuperacionNube.token && recuperacionNube.tipo === 'recovery');
   if (!tieneToken) {
     return `<div class="login">
-      ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
-      <h1>Enlace no válido</h1>
-      <p class="tenue">El enlace de recuperación no es válido, ha caducado o ya se ha usado. Solicita uno nuevo.</p>
-      <a class="btn" href="#recuperar-clave">Solicitar nuevo enlace</a>
-      <a class="btn sec" href="#login">Volver al acceso</a>
-    </div>`;
+ ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
+ <h1>Enlace no válido</h1>
+ <p class="tenue">El enlace de recuperación no es válido, ha caducado o ya se ha usado. Solicita uno nuevo.</p>
+ <a class="btn" href="#recuperar-clave">Solicitar nuevo enlace</a>
+ <a class="btn sec" href="#login">Volver al acceso</a>
+ </div>`;
   }
   return `<div class="login">
-    ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
-    <h1>Nueva contraseña</h1>
-    <p class="tenue">Escribe tu nueva contraseña para tu cuenta.</p>
-    <form id="formNuevaClaveNube" class="tarjeta" novalidate>
-      <label class="campo">Nueva contraseña
-        <span class="clave-fila"><input type="password" name="clave" minlength="8" autocomplete="new-password" required autofocus placeholder="Al menos 8 caracteres">
-          <button type="button" class="icono peq" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
-      <label class="campo">Repite la contraseña
-        <span class="clave-fila"><input type="password" name="clave2" minlength="8" autocomplete="new-password" required>
-          <button type="button" class="icono peq" data-a="verClave" data-f="clave2" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
-      <p class="tenue error" id="avisoNuevaClaveNube" aria-live="polite"></p>
-      <button class="btn" type="submit" id="btnNuevaClaveNube">Guardar contraseña</button>
-    </form>
-    <a class="btn sec" href="#login">Volver al acceso</a>
-  </div>`;
+ ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
+ <h1>Nueva contraseña</h1>
+ <p class="tenue">Escribe tu nueva contraseña para tu cuenta.</p>
+ <form id="formNuevaClaveNube" class="tarjeta" novalidate>
+ <label class="campo">Nueva contraseña
+ <span class="clave-fila"><input type="password" name="clave" minlength="8" autocomplete="new-password" required autofocus placeholder="Al menos 8 caracteres">
+ <button type="button" class="icono peq" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
+ <label class="campo">Repite la contraseña
+ <span class="clave-fila"><input type="password" name="clave2" minlength="8" autocomplete="new-password" required>
+ <button type="button" class="icono peq" data-a="verClave" data-f="clave2" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
+ <p class="tenue error" id="avisoNuevaClaveNube" aria-live="polite"></p>
+ <button class="btn" type="submit" id="btnNuevaClaveNube">Guardar contraseña</button>
+ </form>
+ <a class="btn sec" href="#login">Volver al acceso</a>
+ </div>`;
 }
 
 // Pantalla para crear una cuenta nueva.
@@ -9014,28 +9015,28 @@ function registroNube() {
         : `<p class="tenue">El registro normal está abierto.</p>`;
   const bloqueoEnvio = !conocido || errorConsulta || cargando;
   return `<div class="login">
-    ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
-    <h1>Crear cuenta</h1>
-    <p class="tenue" id="registroIntro">${cerrado ? 'Crea tu cuenta de prueba con el código que te ha facilitado el propietario.' : 'Crea tu cuenta para entrar. Si tienes un código de invitación, también puedes usarlo aquí.'}</p>
-    <div id="registroEstadoAviso">${avisoEstado}</div>
-    <form id="formNubeRegistro" class="tarjeta" novalidate>
-      <label class="campo">Tu nombre<input type="text" name="nombre" maxlength="24" required autofocus autocomplete="name" placeholder="Por ejemplo: Ana"></label>
-      <label class="campo">Correo
-        <input type="email" name="correo" autocomplete="email" required spellcheck="false" autocapitalize="off" placeholder="tucorreo@ejemplo.com"></label>
-      <label class="campo" id="campoCodigoBetaRegistro"><span id="labelCodigoBetaRegistro">${cerrado ? 'Código de invitación' : `Código de invitación ${abierto ? '(opcional)' : ''}`}</span>
-        <input type="text" name="codigoBeta" autocomplete="one-time-code" spellcheck="false" autocapitalize="characters" ${cerrado ? 'required' : ''} placeholder="DNTB-XXXX-XXXX-XXXX"></label>
-      <label class="campo">Contraseña
-        <span class="clave-fila"><input type="password" name="clave" minlength="8" autocomplete="new-password" required placeholder="Al menos 8 caracteres">
-          <button type="button" class="icono peq" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
-      <label class="campo">Repite la contraseña
-        <span class="clave-fila"><input type="password" name="clave2" minlength="8" autocomplete="new-password" required>
-          <button type="button" class="icono peq" data-a="verClave" data-f="clave2" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
-      ${aceptaPoliticaHTML(true)}
-      <p class="tenue error" id="avisoRegistro"></p>
-      <button class="btn" type="submit" id="btnRegistroNube" disabled>${cerrado ? 'Crear cuenta de prueba' : 'Crear cuenta'}</button>
-    </form>
-    <a class="btn sec" href="#login">Volver al acceso</a>
-  </div>`;
+ ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
+ <h1>Crear cuenta</h1>
+ <p class="tenue" id="registroIntro">${cerrado ? 'Crea tu cuenta de prueba con el código que te ha facilitado el propietario.' : 'Crea tu cuenta para entrar. Si tienes un código de invitación, también puedes usarlo aquí.'}</p>
+ <div id="registroEstadoAviso">${avisoEstado}</div>
+ <form id="formNubeRegistro" class="tarjeta" novalidate>
+ <label class="campo">Tu nombre<input type="text" name="nombre" maxlength="24" required autofocus autocomplete="name" placeholder="Por ejemplo: Ana"></label>
+ <label class="campo">Correo
+ <input type="email" name="correo" autocomplete="email" required spellcheck="false" autocapitalize="off" placeholder="tucorreo@ejemplo.com"></label>
+ <label class="campo" id="campoCodigoBetaRegistro"><span id="labelCodigoBetaRegistro">${cerrado ? 'Código de invitación' : `Código de invitación ${abierto ? '(opcional)' : ''}`}</span>
+ <input type="text" name="codigoBeta" autocomplete="one-time-code" spellcheck="false" autocapitalize="characters" ${cerrado ? 'required' : ''} placeholder="DNTB-XXXX-XXXX-XXXX"></label>
+ <label class="campo">Contraseña
+ <span class="clave-fila"><input type="password" name="clave" minlength="8" autocomplete="new-password" required placeholder="Al menos 8 caracteres">
+ <button type="button" class="icono peq" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
+ <label class="campo">Repite la contraseña
+ <span class="clave-fila"><input type="password" name="clave2" minlength="8" autocomplete="new-password" required>
+ <button type="button" class="icono peq" data-a="verClave" data-f="clave2" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
+ ${aceptaPoliticaHTML(true)}
+ <p class="tenue error" id="avisoRegistro"></p>
+ <button class="btn" type="submit" id="btnRegistroNube" disabled>${cerrado ? 'Crear cuenta de prueba' : 'Crear cuenta'}</button>
+ </form>
+ <a class="btn sec" href="#login">Volver al acceso</a>
+ </div>`;
 }
 
 function login() {
@@ -9046,56 +9047,56 @@ function login() {
   const tieneClave = Boolean(datosUsuario(u.id).seguridad?.activa);
   const correo = datosUsuario(u.id).seguridad?.correo || '';
   const campoUsuario = `<label class="campo">Usuario
-      <input type="text" name="usuarioNombre" data-a="loginUsuarioNombre" list="listaUsuarios" value="${esc(u.nombre)}" autocomplete="username" spellcheck="false" autocapitalize="off" required ${lista.length > 1 ? 'autofocus' : ''}>
-      <datalist id="listaUsuarios">${lista.map(x => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>
-    </label>`;
+ <input type="text" name="usuarioNombre" data-a="loginUsuarioNombre" list="listaUsuarios" value="${esc(u.nombre)}" autocomplete="username" spellcheck="false" autocapitalize="off" required ${lista.length > 1 ? 'autofocus' : ''}>
+ <datalist id="listaUsuarios">${lista.map(x => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>
+ </label>`;
   const campoCorreo = `<label class="campo">Correo
-      <input type="email" name="correo" autocomplete="email" value="${esc(correo)}" placeholder="tucorreo@ejemplo.com" spellcheck="false">
-    </label>`;
+ <input type="email" name="correo" autocomplete="email" value="${esc(correo)}" placeholder="tucorreo@ejemplo.com" spellcheck="false">
+ </label>`;
   const formulario = tieneClave
     ? `<form id="formLogin" class="tarjeta" novalidate>
-        ${campoUsuario}
-        ${campoCorreo}
-        <label class="campo">Contraseña
-          <span class="clave-fila">
-            <input type="password" name="clave" autocomplete="current-password" required ${lista.length > 1 ? '' : 'autofocus'}>
-            <button type="button" class="icono peq" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button>
-          </span>
-        </label>
-        <p class="tenue error" id="avisoLogin"></p>
-        <button class="btn" type="submit">🔓 Entrar</button>
-      </form>
-      <a class="btn sec" href="#recuperar">He olvidado la contraseña</a>`
+ ${campoUsuario}
+ ${campoCorreo}
+ <label class="campo">Contraseña
+ <span class="clave-fila">
+ <input type="password" name="clave" autocomplete="current-password" required ${lista.length > 1 ? '' : 'autofocus'}>
+ <button type="button" class="icono peq" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button>
+ </span>
+ </label>
+ <p class="tenue error" id="avisoLogin"></p>
+ <button class="btn" type="submit">${ico('candado-abierto')} Entrar</button>
+ </form>
+ <a class="btn sec" href="#recuperar">He olvidado la contraseña</a>`
     : `<form id="formLoginClave" class="tarjeta" novalidate>
-        ${campoUsuario}
-        <p class="tenue"><b>${esc(u.nombre)}</b> todavía no tiene contraseña. Crea una para entrar.</p>
-        <label class="campo">Correo
-          <input type="email" name="correo" autocomplete="email" placeholder="tucorreo@ejemplo.com" spellcheck="false">
-        </label>
-        <label class="campo">Contraseña
-          <span class="clave-fila">
-            <input type="password" name="clave" minlength="4" autocomplete="new-password" required placeholder="Al menos 4 caracteres" ${lista.length > 1 ? '' : 'autofocus'}>
-            <button type="button" class="icono peq" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button>
-          </span>
-        </label>
-        <label class="campo">Repite la contraseña
-          <span class="clave-fila">
-            <input type="password" name="clave2" minlength="4" autocomplete="new-password" required>
-            <button type="button" class="icono peq" data-a="verClave" data-f="clave2" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button>
-          </span>
-        </label>
-        <p class="tenue error" id="avisoLogin"></p>
-        <button class="btn" type="submit">🔒 Crear contraseña y entrar</button>
-      </form>`;
+ ${campoUsuario}
+ <p class="tenue"><b>${esc(u.nombre)}</b> todavía no tiene contraseña. Crea una para entrar.</p>
+ <label class="campo">Correo
+ <input type="email" name="correo" autocomplete="email" placeholder="tucorreo@ejemplo.com" spellcheck="false">
+ </label>
+ <label class="campo">Contraseña
+ <span class="clave-fila">
+ <input type="password" name="clave" minlength="4" autocomplete="new-password" required placeholder="Al menos 4 caracteres" ${lista.length > 1 ? '' : 'autofocus'}>
+ <button type="button" class="icono peq" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button>
+ </span>
+ </label>
+ <label class="campo">Repite la contraseña
+ <span class="clave-fila">
+ <input type="password" name="clave2" minlength="4" autocomplete="new-password" required>
+ <button type="button" class="icono peq" data-a="verClave" data-f="clave2" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button>
+ </span>
+ </label>
+ <p class="tenue error" id="avisoLogin"></p>
+ <button class="btn" type="submit">${ico('candado')} Crear contraseña y entrar</button>
+ </form>`;
   return `<div class="login">
-    ${isotipoCuadrado({ tam: 72, clase: 'login-logo' })}
-    <h1>${MARCA.nombre}</h1>
-    <p class="tenue">${lista.length > 1 ? 'Escribe tu usuario y tu contraseña para entrar.' : (tieneClave ? 'Entra con tu contraseña.' : 'Crea tu contraseña de acceso.')}</p>
-    ${formulario}
-    <a class="btn sec" href="#beta">🎟️ Tengo un código de invitación</a>
-    <a class="btn sec" href="#usuarios/nuevo">＋ Crear cuenta nueva</a>
-    <p class="tenue centro">Tus datos se guardan solo en este dispositivo.</p>
-  </div>`;
+ ${isotipoCuadrado({ tam: 72, clase: 'login-logo' })}
+ <h1>${MARCA.nombre}</h1>
+ <p class="tenue">${lista.length > 1 ? 'Escribe tu usuario y tu contraseña para entrar.' : (tieneClave ? 'Entra con tu contraseña.' : 'Crea tu contraseña de acceso.')}</p>
+ ${formulario}
+ <a class="btn sec" href="#beta">${ico('entrada')} Tengo un código de invitación</a>
+ <a class="btn sec" href="#usuarios/nuevo">＋ Crear cuenta nueva</a>
+ <p class="tenue centro">Tus datos se guardan solo en este dispositivo.</p>
+ </div>`;
 }
 
 // =====================================================================
@@ -9106,25 +9107,25 @@ function betaCodigo() {
   // se hace siempre contra el servidor (beta nube).
   return registroNube();
   return `<div class="login">
-    ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
-    <h1>Acceso de prueba</h1>
-    <p class="tenue">Pega el código de invitación que te han dado. Si es válido, crearás tu cuenta y podrás probar ${esc(MARCA.nombre)} durante el tiempo de la invitación.</p>
-    <form id="formBeta" class="tarjeta" novalidate>
-      <label class="campo">Código de invitación
-        <input type="text" name="codigo" placeholder="DTB-030-XXXXXXXX-XXXX" autocomplete="off" spellcheck="false" autocapitalize="characters" required autofocus></label>
-      <label class="campo">Tu nombre<input type="search" name="nombre" maxlength="24" placeholder="Por ejemplo: Ana" autocomplete="off" required></label>
-      <label class="campo">Correo (para recuperar la contraseña)<input type="email" name="correo" autocomplete="email" placeholder="tucorreo@ejemplo.com" spellcheck="false" required></label>
-      <label class="campo">Contraseña
-        <span class="clave-fila"><input type="password" name="clave" minlength="4" autocomplete="new-password" required placeholder="Al menos 4 caracteres">
-          <button type="button" class="icono peq" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
-      <label class="campo">Repite la contraseña
-        <span class="clave-fila"><input type="password" name="clave2" minlength="4" autocomplete="new-password" required>
-          <button type="button" class="icono peq" data-a="verClave" data-f="clave2" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
-      <p class="tenue error" id="avisoBeta"></p>
-      <button class="btn" type="submit">🎟️ Canjear código y entrar</button>
-    </form>
-    <a class="btn sec" href="#login">Volver al acceso</a>
-  </div>`;
+ ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
+ <h1>Acceso de prueba</h1>
+ <p class="tenue">Pega el código de invitación que te han dado. Si es válido, crearás tu cuenta y podrás probar ${esc(MARCA.nombre)} durante el tiempo de la invitación.</p>
+ <form id="formBeta" class="tarjeta" novalidate>
+ <label class="campo">Código de invitación
+ <input type="text" name="codigo" placeholder="DTB-030-XXXXXXXX-XXXX" autocomplete="off" spellcheck="false" autocapitalize="characters" required autofocus></label>
+ <label class="campo">Tu nombre<input type="search" name="nombre" maxlength="24" placeholder="Por ejemplo: Ana" autocomplete="off" required></label>
+ <label class="campo">Correo (para recuperar la contraseña)<input type="email" name="correo" autocomplete="email" placeholder="tucorreo@ejemplo.com" spellcheck="false" required></label>
+ <label class="campo">Contraseña
+ <span class="clave-fila"><input type="password" name="clave" minlength="4" autocomplete="new-password" required placeholder="Al menos 4 caracteres">
+ <button type="button" class="icono peq" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
+ <label class="campo">Repite la contraseña
+ <span class="clave-fila"><input type="password" name="clave2" minlength="4" autocomplete="new-password" required>
+ <button type="button" class="icono peq" data-a="verClave" data-f="clave2" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
+ <p class="tenue error" id="avisoBeta"></p>
+ <button class="btn" type="submit">${ico('entrada')} Canjear código y entrar</button>
+ </form>
+ <a class="btn sec" href="#login">Volver al acceso</a>
+ </div>`;
 }
 
 // Pantalla que ve una cuenta de prueba cuando su tiempo ha terminado (o cuando
@@ -9138,97 +9139,97 @@ function betaFin() {
     ? `Tu cuenta <b>${esc(u.nombre)}</b> ya está creada. Para empezar, canjea el código de invitación que te hayan dado.`
     : `El acceso de prueba de <b>${esc(u.nombre)}</b>${b.expira ? ` terminó el ${fmtDia(b.expira)}` : ''}. Tus datos siguen guardados en este dispositivo, no se ha borrado nada.`;
   return `<div class="login">
-    ${isotipoCuadrado({ tam: 72, clase: 'login-logo' })}
-    <h1>${titulo}</h1>
-    <p class="tenue">${texto}</p>
-    <form id="formBetaRenovar" class="tarjeta" novalidate>
-      <p>${sinCodigo ? 'Pega aquí tu código de invitación para activar el acceso.' : '¿Tienes un código nuevo? Canjéalo aquí y tu cuenta se reactiva conservando todo tu progreso.'}</p>
-      <label class="campo">Código de invitación
-        <input type="text" name="codigo" placeholder="DNTB-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" autocapitalize="characters" required></label>
-      <p class="tenue error" id="avisoBeta"></p>
-      <button class="btn" type="submit">🎟️ ${sinCodigo ? 'Activar con este código' : 'Reactivar con este código'}</button>
-    </form>
-    <div class="tarjeta">
-      <p class="tenue">¿Prefieres guardar tus datos aparte? Descarga una copia: podrás importarla más adelante y no perderás nada.</p>
-      <button class="btn sec" data-a="exportar">⬇️ Descargar mi copia de seguridad</button>
-    </div>
-    <button class="btn sec" data-a="betaSalir">${modoNube() ? 'Cerrar sesión' : 'Cambiar de usuario'}</button>
-    <p class="tenue centro">${esc(MARCA.nombre)} · ${esc(MARCA.eslogan || '')}</p>
-  </div>`;
+ ${isotipoCuadrado({ tam: 72, clase: 'login-logo' })}
+ <h1>${titulo}</h1>
+ <p class="tenue">${texto}</p>
+ <form id="formBetaRenovar" class="tarjeta" novalidate>
+ <p>${sinCodigo ? 'Pega aquí tu código de invitación para activar el acceso.' : '¿Tienes un código nuevo? Canjéalo aquí y tu cuenta se reactiva conservando todo tu progreso.'}</p>
+ <label class="campo">Código de invitación
+ <input type="text" name="codigo" placeholder="DNTB-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" autocapitalize="characters" required></label>
+ <p class="tenue error" id="avisoBeta"></p>
+ <button class="btn" type="submit">${ico('entrada')} ${sinCodigo ? 'Activar con este código' : 'Reactivar con este código'}</button>
+ </form>
+ <div class="tarjeta">
+ <p class="tenue">¿Prefieres guardar tus datos aparte? Descarga una copia: podrás importarla más adelante y no perderás nada.</p>
+ <button class="btn sec" data-a="exportar">${ico('descargar')} Descargar mi copia de seguridad</button>
+ </div>
+ <button class="btn sec" data-a="betaSalir">${modoNube() ? 'Cerrar sesión' : 'Cambiar de usuario'}</button>
+ <p class="tenue centro">${esc(MARCA.nombre)} · ${esc(MARCA.eslogan || '')}</p>
+ </div>`;
 }
 
 function recIdentificar() {
   return `<form id="formRecIdent" class="tarjeta" novalidate>
-    <p class="tenue">Escribe el correo con el que creaste tu cuenta (y tu usuario, si lo recuerdas) para encontrar tu acceso.</p>
-    <label class="campo">Correo<input type="email" name="correo" autocomplete="email" placeholder="tucorreo@ejemplo.com" spellcheck="false" required autofocus></label>
-    <label class="campo">Usuario (opcional)<input type="text" name="usuarioNombre" list="listaUsuariosRec" autocomplete="username" spellcheck="false" autocapitalize="off" placeholder="Tu nombre de usuario"></label>
-    <datalist id="listaUsuariosRec">${usuarios.lista.map(x => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>
-    <p class="tenue error" id="avisoRec"></p>
-    <button class="btn" type="submit">Buscar mi cuenta</button>
-  </form>`;
+ <p class="tenue">Escribe el correo con el que creaste tu cuenta (y tu usuario, si lo recuerdas) para encontrar tu acceso.</p>
+ <label class="campo">Correo<input type="email" name="correo" autocomplete="email" placeholder="tucorreo@ejemplo.com" spellcheck="false" required autofocus></label>
+ <label class="campo">Usuario (opcional)<input type="text" name="usuarioNombre" list="listaUsuariosRec" autocomplete="username" spellcheck="false" autocapitalize="off" placeholder="Tu nombre de usuario"></label>
+ <datalist id="listaUsuariosRec">${usuarios.lista.map(x => `<option value="${esc(x.nombre)}"></option>`).join('')}</datalist>
+ <p class="tenue error" id="avisoRec"></p>
+ <button class="btn" type="submit">Buscar mi cuenta</button>
+ </form>`;
 }
 
 function recElegir(s) {
   return `
-    <p class="tenue">Elige cómo quieres demostrar que eres tú y poner una contraseña nueva.</p>
-    <div class="celdas">
-      <button class="celda" data-a="recMetodo" data-m="pregunta"><span class="ic azul">❓</span>
-        <span class="celda-t"><b>Pregunta de seguridad</b><small>${esc(SEG_PREG(s.pregunta))}</small></span><span class="chev">›</span></button>
-      <button class="celda" data-a="recMetodo" data-m="correo"><span class="ic verde">✉️</span>
-        <span class="celda-t"><b>Código por correo</b><small>${s.correo ? esc(s.correo) : 'No hay correo configurado'}</small></span><span class="chev">›</span></button>
-      <button class="celda" data-a="recMetodo" data-m="maestro"><span class="ic violeta">🆘</span>
-        <span class="celda-t"><b>Código maestro</b><small>El código que guardaste al activar el bloqueo</small></span><span class="chev">›</span></button>
-    </div>`;
+ <p class="tenue">Elige cómo quieres demostrar que eres tú y poner una contraseña nueva.</p>
+ <div class="celdas">
+ <button class="celda" data-a="recMetodo" data-m="pregunta"><span class="ic azul">${ico('ayuda')}</span>
+ <span class="celda-t"><b>Pregunta de seguridad</b><small>${esc(SEG_PREG(s.pregunta))}</small></span><span class="chev">›</span></button>
+ <button class="celda" data-a="recMetodo" data-m="correo"><span class="ic verde">${ico('correo')}</span>
+ <span class="celda-t"><b>Código por correo</b><small>${s.correo ? esc(s.correo) : 'No hay correo configurado'}</small></span><span class="chev">›</span></button>
+ <button class="celda" data-a="recMetodo" data-m="maestro"><span class="ic violeta">${ico('sos')}</span>
+ <span class="celda-t"><b>Código maestro</b><small>El código que guardaste al activar el bloqueo</small></span><span class="chev">›</span></button>
+ </div>`;
 }
 
 function recPregunta(s) {
   return `<form id="formPregunta" class="tarjeta" novalidate>
-    <h2>❓ ${esc(SEG_PREG(s.pregunta))}</h2>
-    <label class="campo">Tu respuesta<input type="search" name="respuesta" autocomplete="off" required autofocus></label>
-    <p class="tenue error" id="avisoRec"></p>
-    <button class="btn" type="submit">Comprobar respuesta</button>
-  </form>`;
+ <h2>${ico('ayuda')} ${esc(SEG_PREG(s.pregunta))}</h2>
+ <label class="campo">Tu respuesta<input type="search" name="respuesta" autocomplete="off" required autofocus></label>
+ <p class="tenue error" id="avisoRec"></p>
+ <button class="btn" type="submit">Comprobar respuesta</button>
+ </form>`;
 }
 
 function recCorreo(s) {
   if (!s.correo) return `<div class="tarjeta"><p class="tenue">No configuraste un correo de recuperación. Usa la pregunta de seguridad o el código maestro.</p></div>`;
   return `<form id="formCodigo" class="tarjeta" novalidate>
-    <p>Generaré un código de 6 dígitos y abriré tu correo para enviártelo a <b>${esc(s.correo)}</b>.</p>
-    ${recuperacionProc.codigo ? `<div class="codigo-maestro">${recuperacionProc.codigo}</div>
-      <p class="tenue centro">Si el correo no llega, usa este código. Caduca en 10 minutos.</p>` : ''}
-    <button class="btn sec" type="button" data-a="enviarCodigo">✉️ ${recuperacionProc.codigo ? 'Generar otro código' : 'Enviar código'}</button>
-    <label class="campo">Código recibido<input type="search" name="codigo" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required></label>
-    <p class="tenue error" id="avisoRec"></p>
-    <button class="btn" type="submit">Comprobar código</button>
-  </form>`;
+ <p>Generaré un código de 6 dígitos y abriré tu correo para enviártelo a <b>${esc(s.correo)}</b>.</p>
+ ${recuperacionProc.codigo ? `<div class="codigo-maestro">${recuperacionProc.codigo}</div>
+ <p class="tenue centro">Si el correo no llega, usa este código. Caduca en 10 minutos.</p>` : ''}
+ <button class="btn sec" type="button" data-a="enviarCodigo">${ico('correo')} ${recuperacionProc.codigo ? 'Generar otro código' : 'Enviar código'}</button>
+ <label class="campo">Código recibido<input type="search" name="codigo" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required></label>
+ <p class="tenue error" id="avisoRec"></p>
+ <button class="btn" type="submit">Comprobar código</button>
+ </form>`;
 }
 
 function recMaestro() {
   return `<form id="formMaestro" class="tarjeta" novalidate>
-    <p class="tenue">Escribe el código maestro que guardaste al activar el bloqueo (con el formato DNT-XXXX-XXXX).</p>
-    <label class="campo">Código maestro<input type="search" name="maestro" autocomplete="off" required autofocus></label>
-    <p class="tenue error" id="avisoRec"></p>
-    <button class="btn" type="submit">Comprobar código</button>
-  </form>`;
+ <p class="tenue">Escribe el código maestro que guardaste al activar el bloqueo (con el formato DNT-XXXX-XXXX).</p>
+ <label class="campo">Código maestro<input type="search" name="maestro" autocomplete="off" required autofocus></label>
+ <p class="tenue error" id="avisoRec"></p>
+ <button class="btn" type="submit">Comprobar código</button>
+ </form>`;
 }
 
 function recNueva() {
   return `<form id="formNuevaClave" class="tarjeta" novalidate>
-    <h2>Nueva contraseña</h2>
-    <p class="tenue">Has verificado tu identidad. Elige una contraseña nueva para volver a entrar.</p>
-    <label class="campo">Nueva contraseña<input type="password" name="clave" minlength="4" autocomplete="new-password" required autofocus></label>
-    <label class="campo">Repite la contraseña<input type="password" name="clave2" minlength="4" autocomplete="new-password" required></label>
-    <p class="tenue error" id="avisoRec"></p>
-    <button class="btn" type="submit">Guardar y entrar</button>
-  </form>`;
+ <h2>Nueva contraseña</h2>
+ <p class="tenue">Has verificado tu identidad. Elige una contraseña nueva para volver a entrar.</p>
+ <label class="campo">Nueva contraseña<input type="password" name="clave" minlength="4" autocomplete="new-password" required autofocus></label>
+ <label class="campo">Repite la contraseña<input type="password" name="clave2" minlength="4" autocomplete="new-password" required></label>
+ <p class="tenue error" id="avisoRec"></p>
+ <button class="btn" type="submit">Guardar y entrar</button>
+ </form>`;
 }
 
 function recuperar() {
   const hayBloqueo = usuarios.lista.some(x => datosUsuario(x.id).seguridad?.activa);
   if (!hayBloqueo) {
     return `<div class="login">${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
-      <h1>Sin bloqueo</h1><p class="tenue">Todavía no hay ninguna cuenta con contraseña. Créala en el acceso.</p>
-      <a class="btn" href="#login">Volver al acceso</a></div>`;
+ <h1>Sin bloqueo</h1><p class="tenue">Todavía no hay ninguna cuenta con contraseña. Créala en el acceso.</p>
+ <a class="btn" href="#login">Volver al acceso</a></div>`;
   }
   const id = recuperacionProc.usuario;
   const s = id ? seguridadRecuperacion() : null;
@@ -9242,13 +9243,13 @@ function recuperar() {
             : recElegir(s);
   const enMetodo = paso === 'pregunta' || paso === 'correo' || paso === 'maestro';
   return `<div class="login">
-    ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
-    <h1>Recuperar acceso</h1>
-    ${u ? `<p class="tenue">Cuenta: <b>${esc(u.nombre)}</b>${s?.correo ? ` · ${esc(s.correo)}` : ''}</p>` : ''}
-    ${enMetodo ? '<button class="enlace centro" data-a="recVolver">‹ Elegir otro método</button>' : ''}
-    ${cuerpo}
-    <a class="btn sec" href="#login">Volver al acceso</a>
-  </div>`;
+ ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
+ <h1>Recuperar acceso</h1>
+ ${u ? `<p class="tenue">Cuenta: <b>${esc(u.nombre)}</b>${s?.correo ? ` · ${esc(s.correo)}` : ''}</p>` : ''}
+ ${enMetodo ? '<button class="enlace centro" data-a="recVolver">‹ Elegir otro método</button>' : ''}
+ ${cuerpo}
+ <a class="btn sec" href="#login">Volver al acceso</a>
+ </div>`;
 }
 
 // Genera un código de 6 dígitos y abre el correo del usuario (sin servidor).
@@ -9270,52 +9271,52 @@ function enviarCodigo() {
 // =====================================================================
 function segInactivaHTML() {
   return `
-    <div class="seg-aviso">🔒 Al activar la contraseña, la app pedirá desbloquearla cada vez que la abras en este dispositivo. Tus datos siguen guardados solo aquí.</div>
-    <form id="formSeguridad" class="tarjeta" novalidate>
-      <label class="campo">Contraseña
-        <div class="clave-fila"><input type="password" name="clave" minlength="4" autocomplete="new-password" required>
-          <button class="icono peq" type="button" data-a="verClave" data-f="clave" title="Mostrar u ocultar">${ICO_OJO}</button></div></label>
-      <label class="campo">Repite la contraseña
-        <div class="clave-fila"><input type="password" name="clave2" minlength="4" autocomplete="new-password" required>
-          <button class="icono peq" type="button" data-a="verClave" data-f="clave2" title="Mostrar u ocultar">${ICO_OJO}</button></div></label>
-      <label class="campo">Pregunta de seguridad<select name="pregunta">
-        ${PREGUNTAS_SEG.map((p, i) => `<option value="${i}">${esc(p)}</option>`).join('')}
-      </select></label>
-      <label class="campo">Tu respuesta<input type="search" name="respuesta" autocomplete="off" required placeholder="No distingue mayúsculas ni tildes"></label>
-      <label class="campo">Correo (para recuperar)<input type="email" name="correo" autocomplete="email" required placeholder="tucorreo@ejemplo.com" spellcheck="false"></label>
-      <p class="tenue error" id="avisoSeg"></p>
-      <p class="tenue">Guarda bien la contraseña. Si la olvidas, podrás recuperarla con tu correo y tu pregunta de seguridad, o con el código maestro.</p>
-      <button class="btn" type="submit">🔒 Activar contraseña</button>
-    </form>`;
+ <div class="seg-aviso">${ico('candado')} Al activar la contraseña, la app pedirá desbloquearla cada vez que la abras en este dispositivo. Tus datos siguen guardados solo aquí.</div>
+ <form id="formSeguridad" class="tarjeta" novalidate>
+ <label class="campo">Contraseña
+ <div class="clave-fila"><input type="password" name="clave" minlength="4" autocomplete="new-password" required>
+ <button class="icono peq" type="button" data-a="verClave" data-f="clave" title="Mostrar u ocultar">${ICO_OJO}</button></div></label>
+ <label class="campo">Repite la contraseña
+ <div class="clave-fila"><input type="password" name="clave2" minlength="4" autocomplete="new-password" required>
+ <button class="icono peq" type="button" data-a="verClave" data-f="clave2" title="Mostrar u ocultar">${ICO_OJO}</button></div></label>
+ <label class="campo">Pregunta de seguridad<select name="pregunta">
+ ${PREGUNTAS_SEG.map((p, i) => `<option value="${i}">${esc(p)}</option>`).join('')}
+ </select></label>
+ <label class="campo">Tu respuesta<input type="search" name="respuesta" autocomplete="off" required placeholder="No distingue mayúsculas ni tildes"></label>
+ <label class="campo">Correo (para recuperar)<input type="email" name="correo" autocomplete="email" required placeholder="tucorreo@ejemplo.com" spellcheck="false"></label>
+ <p class="tenue error" id="avisoSeg"></p>
+ <p class="tenue">Guarda bien la contraseña. Si la olvidas, podrás recuperarla con tu correo y tu pregunta de seguridad, o con el código maestro.</p>
+ <button class="btn" type="submit">${ico('candado')} Activar contraseña</button>
+ </form>`;
 }
 
 function segActivaHTML(s) {
   return `
-    <div class="tarjeta">
-      <div class="fila"><h2>🔒 Bloqueo activo</h2><span class="badge">Activado</span></div>
-      <p class="tenue">La app pide la contraseña al abrirse en este dispositivo.</p>
-      <div class="botones">
-        <button class="btn sec" data-a="bloquearAhora">🔒 Bloquear ahora</button>
-        <button class="btn sec" data-a="cambiarClaveBtn">Cambiar contraseña</button>
-      </div>
-    </div>
-    <div class="tarjeta"><h2>🔑 Recuperación</h2>
-      <p><b>Pregunta:</b> ${esc(SEG_PREG(s.pregunta))}</p>
-      <p><b>Correo:</b> ${s.correo ? esc(s.correo) : '<span class="tenue">no indicado</span>'}</p>
-      <button class="btn sec" data-a="cambiarPreguntaBtn">Cambiar pregunta o correo</button>
-    </div>
-    <div class="tarjeta"><h2>🆘 Código maestro</h2>
-      <p class="tenue">Guárdalo en un lugar seguro. Es la última forma de entrar si olvidas todo lo demás.</p>
-      <div class="codigo-maestro">${ui.verMaestro ? esc(s.maestro) : '•••• ••••'}</div>
-      <div class="botones">
-        <button class="btn sec" data-a="verMaestro">${ui.verMaestro ? `${ICO_OJO_OFF} Ocultar` : `${ICO_OJO} Mostrar código`}</button>
-        ${ui.verMaestro ? '<button class="btn sec" data-a="copiarMaestro">📋 Copiar</button>' : ''}
-      </div>
-    </div>
-    <div class="tarjeta"><h2>⚠️ Desactivar</h2>
-      <p class="tenue">Quita la contraseña. La app se abrirá sin pedir nada.</p>
-      <button class="btn peligro" data-a="desactivarSeg">Desactivar bloqueo</button>
-    </div>`;
+ <div class="tarjeta">
+ <div class="fila"><h2>${ico('candado')} Bloqueo activo</h2><span class="badge">Activado</span></div>
+ <p class="tenue">La app pide la contraseña al abrirse en este dispositivo.</p>
+ <div class="botones">
+ <button class="btn sec" data-a="bloquearAhora">${ico('candado')} Bloquear ahora</button>
+ <button class="btn sec" data-a="cambiarClaveBtn">Cambiar contraseña</button>
+ </div>
+ </div>
+ <div class="tarjeta"><h2>${ico('llave')} Recuperación</h2>
+ <p><b>Pregunta:</b> ${esc(SEG_PREG(s.pregunta))}</p>
+ <p><b>Correo:</b> ${s.correo ? esc(s.correo) : '<span class="tenue">no indicado</span>'}</p>
+ <button class="btn sec" data-a="cambiarPreguntaBtn">Cambiar pregunta o correo</button>
+ </div>
+ <div class="tarjeta"><h2>${ico('sos')} Código maestro</h2>
+ <p class="tenue">Guárdalo en un lugar seguro. Es la última forma de entrar si olvidas todo lo demás.</p>
+ <div class="codigo-maestro">${ui.verMaestro ? esc(s.maestro) : '•••• ••••'}</div>
+ <div class="botones">
+ <button class="btn sec" data-a="verMaestro">${ui.verMaestro ? `${ICO_OJO_OFF} Ocultar` : `${ICO_OJO} Mostrar código`}</button>
+ ${ui.verMaestro ? '<button class="btn sec" data-a="copiarMaestro">' + ico('lista') + ' Copiar</button>' : ''}
+ </div>
+ </div>
+ <div class="tarjeta"><h2>${ico('aviso')} Desactivar</h2>
+ <p class="tenue">Quita la contraseña. La app se abrirá sin pedir nada.</p>
+ <button class="btn peligro" data-a="desactivarSeg">Desactivar bloqueo</button>
+ </div>`;
 }
 
 function ajSeguridad() {
@@ -9328,26 +9329,26 @@ function ajSeguridad() {
 
 function modalCambiarClave() {
   modal(`<h2>Cambiar contraseña</h2>
-    <form id="formCambiarClave" novalidate>
-      <label class="campo">Contraseña actual<input type="password" name="actual" autocomplete="current-password" required></label>
-      <label class="campo">Nueva contraseña<input type="password" name="clave" minlength="4" autocomplete="new-password" required></label>
-      <label class="campo">Repite la nueva<input type="password" name="clave2" minlength="4" autocomplete="new-password" required></label>
-      <button class="btn" type="submit">Guardar contraseña</button>
-    </form>`);
+ <form id="formCambiarClave" novalidate>
+ <label class="campo">Contraseña actual<input type="password" name="actual" autocomplete="current-password" required></label>
+ <label class="campo">Nueva contraseña<input type="password" name="clave" minlength="4" autocomplete="new-password" required></label>
+ <label class="campo">Repite la nueva<input type="password" name="clave2" minlength="4" autocomplete="new-password" required></label>
+ <button class="btn" type="submit">Guardar contraseña</button>
+ </form>`);
   setTimeout(() => $('#formCambiarClave input')?.focus(), 50);
 }
 
 function modalCambiarPregunta() {
   const s = estado.seguridad;
   modal(`<h2>Pregunta y correo</h2>
-    <form id="formCambiarPregunta" novalidate>
-      <label class="campo">Pregunta de seguridad<select name="pregunta">
-        ${PREGUNTAS_SEG.map((p, i) => `<option value="${i}" ${Number(s?.pregunta) === i ? 'selected' : ''}>${esc(p)}</option>`).join('')}
-      </select></label>
-      <label class="campo">Respuesta nueva<input type="search" name="respuesta" autocomplete="off" required></label>
-      <label class="campo">Correo (para recuperar)<input type="email" name="correo" autocomplete="email" value="${esc(s?.correo || '')}" placeholder="tucorreo@ejemplo.com" required></label>
-      <button class="btn" type="submit">Guardar cambios</button>
-    </form>`);
+ <form id="formCambiarPregunta" novalidate>
+ <label class="campo">Pregunta de seguridad<select name="pregunta">
+ ${PREGUNTAS_SEG.map((p, i) => `<option value="${i}" ${Number(s?.pregunta) === i ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+ </select></label>
+ <label class="campo">Respuesta nueva<input type="search" name="respuesta" autocomplete="off" required></label>
+ <label class="campo">Correo (para recuperar)<input type="email" name="correo" autocomplete="email" value="${esc(s?.correo || '')}" placeholder="tucorreo@ejemplo.com" required></label>
+ <button class="btn" type="submit">Guardar cambios</button>
+ </form>`);
   setTimeout(() => $('#formCambiarPregunta input')?.focus(), 50);
 }
 
@@ -9374,75 +9375,75 @@ function gestorUsuarios() {
     titulo: 'Usuarios', padre: estado.plan ? 'ajustes' : 'bienvenida', sub: `${lista.length} ${lista.length === 1 ? 'usuario' : 'usuarios'} en este dispositivo`,
     extra: '<a class="icono" href="#usuarios/nuevo" title="Nuevo usuario">＋</a>',
     cuerpo: `
-      ${lista.map(u => {
+ ${lista.map(u => {
         const r = resumenUsuario(u);
         const activo = u.id === usuarios.activo;
         return `<div class="tarjeta usuario-card ${activo ? 'activo' : ''}">
-          <div class="usuario-cab">
-            ${avatarHTML(u, 'grande')}
-            <div class="celda-t"><b>${esc(u.nombre)} ${activo ? '<span class="chip-mini">activo</span>' : ''}${r.enCurso ? '<span class="chip-mini alt">entrenando</span>' : ''}${chipBeta(u)}</b>
-              <small>${esBeta(u) ? `${esc(textoBeta(u))} · ` : ''}${r.objetivo ? `${r.objetivo.icono} ${r.objetivo.nombre} · ${r.porSemana} días/sem` : 'Sin programa todavía'}</small></div>
-            <a class="icono" href="#usuario/${u.id}" title="Editar usuario">✎</a>
-          </div>
-          <div class="mini-stats">
-            <div><b>${r.sesiones}</b><small>sesiones</small></div>
-            <div><b>${r.estaSemana}${r.porSemana ? `/${r.porSemana}` : ''}</b><small>esta semana</small></div>
-            <div><b>🔥 ${r.racha}</b><small>racha</small></div>
-            <div><b>${r.ultima || '—'}</b><small>última sesión</small></div>
-          </div>
-          ${activo ? '' : `<button class="btn" data-a="usarUsuario" data-id="${u.id}">Cambiar a ${esc(u.nombre)}</button>`}
-        </div>`;
+ <div class="usuario-cab">
+ ${avatarHTML(u, 'grande')}
+ <div class="celda-t"><b>${esc(u.nombre)} ${activo ? '<span class="chip-mini">activo</span>' : ''}${r.enCurso ? '<span class="chip-mini alt">entrenando</span>' : ''}${chipBeta(u)}</b>
+ <small>${esBeta(u) ? `${esc(textoBeta(u))} · ` : ''}${r.objetivo ? `${icoDe(r.objetivo.icono)} ${r.objetivo.nombre} · ${r.porSemana} días/sem` : 'Sin programa todavía'}</small></div>
+ <a class="icono" href="#usuario/${u.id}" title="Editar usuario">✎</a>
+ </div>
+ <div class="mini-stats">
+ <div><b>${r.sesiones}</b><small>sesiones</small></div>
+ <div><b>${r.estaSemana}${r.porSemana ? `/${r.porSemana}` : ''}</b><small>esta semana</small></div>
+ <div><b>${ico('fuego')} ${r.racha}</b><small>racha</small></div>
+ <div><b>${r.ultima || '—'}</b><small>última sesión</small></div>
+ </div>
+ ${activo ? '' : `<button class="btn" data-a="usarUsuario" data-id="${u.id}">Cambiar a ${esc(u.nombre)}</button>`}
+ </div>`;
       }).join('')}
-      <a class="btn sec" href="#usuarios/nuevo">＋ Nuevo usuario</a>
-      ${grupo('Copia de seguridad de todos', `
-        <button class="celda" data-a="exportarTodos"><span class="ic azul">⬇️</span><span class="celda-t"><b>Exportar todos los usuarios</b><small>Un archivo con los datos de cada uno</small></span></button>
-        <label class="celda"><span class="ic verde">⬆️</span><span class="celda-t"><b>Importar copia</b><small>De todos los usuarios o de uno solo</small></span><input type="file" accept="application/json" data-a="importarTodos" hidden></label>`)}
-      <p class="tenue">Los usuarios y sus datos se guardan solo en este dispositivo. Para pasarlos a otro, exporta la copia e impórtala allí.</p>
-    `,
+ <a class="btn sec" href="#usuarios/nuevo">＋ Nuevo usuario</a>
+ ${grupo('Copia de seguridad de todos', `
+ <button class="celda" data-a="exportarTodos"><span class="ic azul">${ico('descargar')}</span><span class="celda-t"><b>Exportar todos los usuarios</b><small>Un archivo con los datos de cada uno</small></span></button>
+ <label class="celda"><span class="ic verde">${ico('subir')}</span><span class="celda-t"><b>Importar copia</b><small>De todos los usuarios o de uno solo</small></span><input type="file" accept="application/json" data-a="importarTodos" hidden></label>`)}
+ <p class="tenue">Los usuarios y sus datos se guardan solo en este dispositivo. Para pasarlos a otro, exporta la copia e impórtala allí.</p>
+ `,
   });
 }
 
 function formUsuario(u, nuevo) {
   return `<form id="formUsuario" class="tarjeta" data-id="${nuevo ? '' : u.id}">
-    <div class="usuario-prev">${avatarHTML(u, 'enorme')}</div>
-    <label class="campo">Nombre<input type="search" name="nombre" value="${esc(nuevo ? '' : u.nombre)}" maxlength="24" placeholder="Por ejemplo: Ana" required autocomplete="off"></label>
-    ${nuevo ? `
-      <label class="campo">Correo (para recuperar la contraseña)<input type="email" name="correo" autocomplete="email" required placeholder="tucorreo@ejemplo.com" spellcheck="false"></label>
-      <label class="campo">Contraseña
-        <span class="clave-fila"><input type="password" name="clave" minlength="4" autocomplete="new-password" required placeholder="Al menos 4 caracteres">
-          <button type="button" class="icono peq" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
-      <label class="campo">Repite la contraseña
-        <span class="clave-fila"><input type="password" name="clave2" minlength="4" autocomplete="new-password" required>
-          <button type="button" class="icono peq" data-a="verClave" data-f="clave2" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>` : ''}
-    <fieldset><legend>Avatar</legend>
-      <input type="hidden" name="avatar" value="${esc(u.avatar)}">
-      <div class="chips avatares-ico">${LISTA_ICONOS.map(id => `<label class="chip avatar-ico" title="${id}"><input type="radio" name="avatarIco" value="ico:${id}" ${u.avatar === 'ico:' + id ? 'checked' : ''}>${svgAvatar(ICONOS_AVATAR[id])}</label>`).join('')}</div>
-      <details class="avatar-mas" ${!esIconoAvatar(u.avatar) && !esImagenAvatar(u.avatar) ? 'open' : ''}>
-        <summary>Más opciones: emoji, foto o enlace</summary>
-        <div class="chips avatares scroll">${AVATARES.map(a => `<label class="chip"><input type="radio" name="avatarEmoji" value="${a}" ${a === u.avatar ? 'checked' : ''}>${a}</label>`).join('')}</div>
-        <div class="avatar-extra">
-          <label class="btn sec peq">📷 Subir una foto<input type="file" accept="image/*" data-a="avatarArchivo" hidden></label>
-          <input type="url" name="avatarUrl" data-a="avatarUrl" placeholder="https://… pega la dirección de una foto" spellcheck="false" autocomplete="off" value="${esImagenAvatar(u.avatar) && /^https?:/i.test(String(u.avatar)) ? esc(u.avatar) : ''}">
-        </div>
-      </details>
-    </fieldset>
-    <fieldset><legend>Color</legend>
-      <div class="chips colores">
-        ${COLORES.map((c, i) => `<label class="chip color" style="background:${c}"><input type="radio" name="color" value="${i}" ${String(u.color) === String(i) ? 'checked' : ''} aria-label="Color ${i + 1}"></label>`).join('')}
-        <label class="chip color" style="background:${esColorHex(u.color) ? u.color : 'conic-gradient(from 90deg,#ef4444,#f59e0b,#84cc16,#06b6d4,#6366f1,#ec4899,#ef4444)'}" title="Color personalizado">
-          <input type="radio" name="color" value="custom" ${esColorHex(u.color) ? 'checked' : ''} aria-label="Color personalizado">
-          <span class="color-custom-ico">🎨</span>
-        </label>
-      </div>
-      <label class="campo">Tu color personalizado<input type="color" name="colorCustom" data-a="colorCustom" value="${esColorHex(u.color) ? u.color : '#2563eb'}"></label>
-    </fieldset>
-    ${nuevo ? formMedidasHTML() : ''}
-    ${nuevo ? aceptaPoliticaHTML(false) : ''}
-    ${!nuevo && (soyDueno() || !hayDueno()) ? `<label class="interruptor"><span><b>Cuenta de administrador</b><br><small class="tenue">Podrá ver la bandeja de ideas e incidencias de la app</small></span>
-      <input type="checkbox" name="admin" value="si" ${esDueno(u) ? 'checked' : ''}></label>` : ''}
-    ${!nuevo && soyDueno() ? formBetaUsuarioHTML(u) : ''}
-    <button class="btn" type="submit" ${nuevo ? 'id="btnCrearUsuario" disabled' : ''}>${nuevo ? 'Crear cuenta y continuar' : 'Guardar cambios'}</button>
-  </form>`;
+ <div class="usuario-prev">${avatarHTML(u, 'enorme')}</div>
+ <label class="campo">Nombre<input type="search" name="nombre" value="${esc(nuevo ? '' : u.nombre)}" maxlength="24" placeholder="Por ejemplo: Ana" required autocomplete="off"></label>
+ ${nuevo ? `
+ <label class="campo">Correo (para recuperar la contraseña)<input type="email" name="correo" autocomplete="email" required placeholder="tucorreo@ejemplo.com" spellcheck="false"></label>
+ <label class="campo">Contraseña
+ <span class="clave-fila"><input type="password" name="clave" minlength="4" autocomplete="new-password" required placeholder="Al menos 4 caracteres">
+ <button type="button" class="icono peq" data-a="verClave" data-f="clave" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
+ <label class="campo">Repite la contraseña
+ <span class="clave-fila"><input type="password" name="clave2" minlength="4" autocomplete="new-password" required>
+ <button type="button" class="icono peq" data-a="verClave" data-f="clave2" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>` : ''}
+ <fieldset><legend>Avatar</legend>
+ <input type="hidden" name="avatar" value="${esc(u.avatar)}">
+ <div class="chips avatares-ico">${LISTA_ICONOS.map(id => `<label class="chip avatar-ico" title="${id}"><input type="radio" name="avatarIco" value="ico:${id}" ${u.avatar === 'ico:' + id ? 'checked' : ''}>${svgAvatar(ICONOS_AVATAR[id])}</label>`).join('')}</div>
+ <details class="avatar-mas" ${!esIconoAvatar(u.avatar) && !esImagenAvatar(u.avatar) ? 'open' : ''}>
+ <summary>Más opciones: emoji, foto o enlace</summary>
+ <div class="chips avatares scroll">${AVATARES.map(a => `<label class="chip"><input type="radio" name="avatarEmoji" value="${a}" ${a === u.avatar ? 'checked' : ''}>${a}</label>`).join('')}</div>
+ <div class="avatar-extra">
+ <label class="btn sec peq">${ico('camara')} Subir una foto<input type="file" accept="image/*" data-a="avatarArchivo" hidden></label>
+ <input type="url" name="avatarUrl" data-a="avatarUrl" placeholder="https://… pega la dirección de una foto" spellcheck="false" autocomplete="off" value="${esImagenAvatar(u.avatar) && /^https?:/i.test(String(u.avatar)) ? esc(u.avatar) : ''}">
+ </div>
+ </details>
+ </fieldset>
+ <fieldset><legend>Color</legend>
+ <div class="chips colores">
+ ${COLORES.map((c, i) => `<label class="chip color" style="background:${c}"><input type="radio" name="color" value="${i}" ${String(u.color) === String(i) ? 'checked' : ''} aria-label="Color ${i + 1}"></label>`).join('')}
+ <label class="chip color" style="background:${esColorHex(u.color) ? u.color : 'conic-gradient(from 90deg,#ef4444,#f59e0b,#84cc16,#06b6d4,#6366f1,#ec4899,#ef4444)'}" title="Color personalizado">
+ <input type="radio" name="color" value="custom" ${esColorHex(u.color) ? 'checked' : ''} aria-label="Color personalizado">
+ <span class="color-custom-ico">${ico('paleta')}</span>
+ </label>
+ </div>
+ <label class="campo">Tu color personalizado<input type="color" name="colorCustom" data-a="colorCustom" value="${esColorHex(u.color) ? u.color : '#2563eb'}"></label>
+ </fieldset>
+ ${nuevo ? formMedidasHTML() : ''}
+ ${nuevo ? aceptaPoliticaHTML(false) : ''}
+ ${!nuevo && (soyDueno() || !hayDueno()) ? `<label class="interruptor"><span><b>Cuenta de administrador</b><br><small class="tenue">Podrá ver la bandeja de ideas e incidencias de la app</small></span>
+ <input type="checkbox" name="admin" value="si" ${esDueno(u) ? 'checked' : ''}></label>` : ''}
+ ${!nuevo && soyDueno() ? formBetaUsuarioHTML(u) : ''}
+ <button class="btn" type="submit" ${nuevo ? 'id="btnCrearUsuario" disabled' : ''}>${nuevo ? 'Crear cuenta y continuar' : 'Guardar cambios'}</button>
+ </form>`;
 }
 
 // Controles beta dentro del editor de un usuario (solo para el dueño).
@@ -9450,33 +9451,33 @@ function formBetaUsuarioHTML(u) {
   const b = betaDeUsuario(u);
   const dias = b?.expira ? Math.max(1, diasRestantes(b.expira, hoy())) : 30;
   return `<fieldset><legend>Persona de prueba</legend>
-    <label class="interruptor"><span><b>Cuenta de prueba (beta)</b><br><small class="tenue">Se bloqueará sola cuando termine el tiempo</small></span>
-      <input type="checkbox" name="esBeta" value="si" data-a="betaToggle" ${b ? 'checked' : ''}></label>
-    <div id="betaCampos" ${b ? '' : 'hidden'}>
-      ${b?.expira
+ <label class="interruptor"><span><b>Cuenta de prueba (beta)</b><br><small class="tenue">Se bloqueará sola cuando termine el tiempo</small></span>
+ <input type="checkbox" name="esBeta" value="si" data-a="betaToggle" ${b ? 'checked' : ''}></label>
+ <div id="betaCampos" ${b ? '' : 'hidden'}>
+ ${b?.expira
         ? `<p class="tenue">Ahora termina el <b>${fmtDia(b.expira)}</b>${diasRestantes(b.expira, hoy()) < 0 ? ' (ya caducada)' : ''}. Si guardas, la duración vuelve a contar desde hoy.</p>`
         : b ? '<p class="tenue">Ahora mismo no tiene límite.</p>'
           : '<p class="tenue">Elige cuántos días dura el acceso. Pon 0 para que no caduque nunca.</p>'}
-      <label class="campo">Duración en días desde hoy<input type="number" name="betaDias" min="0" max="3650" value="${dias}" placeholder="30"></label>
-    </div>
-  </fieldset>`;
+ <label class="campo">Duración en días desde hoy<input type="number" name="betaDias" min="0" max="3650" value="${dias}" placeholder="30"></label>
+ </div>
+ </fieldset>`;
 }
 
 // Medidas iniciales al crear la cuenta: alimentan la nutrición y el programa.
 function formMedidasHTML() {
   return `
-    <h3 class="sub-leg">Tus medidas</h3>
-    <p class="tenue">Con estos datos calculo tus calorías, tu proteína y ajusto tus sesiones desde el primer día.</p>
-    <div class="nutri-grid">
-      <label class="campo">Sexo<select name="sexo" required>
-        <option value="">Elige…</option>
-        <option value="hombre">Hombre</option><option value="mujer">Mujer</option>
-      </select></label>
-      <label class="campo">Edad (solo mayores de 18)<input type="number" name="edad" inputmode="numeric" min="18" max="100" placeholder="—" required></label>
-      <label class="campo">Altura (cm)<input type="number" name="altura" inputmode="numeric" min="120" max="230" placeholder="—" required></label>
-      <label class="campo">Peso (kg)<input type="number" name="peso" inputmode="decimal" step="0.1" min="30" max="400" placeholder="—" required></label>
-    </div>
-    <p class="tenue">La actividad y el objetivo los eliges en el siguiente paso, junto a tu nivel y tus días.</p>`;
+ <h3 class="sub-leg">Tus medidas</h3>
+ <p class="tenue">Con estos datos calculo tus calorías, tu proteína y ajusto tus sesiones desde el primer día.</p>
+ <div class="nutri-grid">
+ <label class="campo">Sexo<select name="sexo" required>
+ <option value="">Elige…</option>
+ <option value="hombre">Hombre</option><option value="mujer">Mujer</option>
+ </select></label>
+ <label class="campo">Edad (solo mayores de 18)<input type="number" name="edad" inputmode="numeric" min="18" max="100" placeholder="—" required></label>
+ <label class="campo">Altura (cm)<input type="number" name="altura" inputmode="numeric" min="120" max="230" placeholder="—" required></label>
+ <label class="campo">Peso (kg)<input type="number" name="peso" inputmode="decimal" step="0.1" min="30" max="400" placeholder="—" required></label>
+ </div>
+ <p class="tenue">La actividad y el objetivo los eliges en el siguiente paso, junto a tu nivel y tus días.</p>`;
 }
 
 function usuarioNuevo() {
@@ -9497,19 +9498,19 @@ function usuarioEditar(id) {
   return pagina({
     titulo: esc(u.nombre), padre: 'usuarios', sub: `Creado el ${fmtCorta(u.creado)} · ${r.sesiones} sesiones`,
     cuerpo: `${formUsuario(u, false)}
-      ${grupo('Datos', `
-        <button class="celda" data-a="exportarUsuario" data-id="${u.id}"><span class="ic azul">⬇️</span><span class="celda-t"><b>Exportar sus datos</b><small>Archivo de copia de DanTal solo de ${esc(u.nombre)}</small></span></button>
-        <button class="celda peligro-c" data-a="borrarUsuario" data-id="${u.id}" ${usuarios.lista.length === 1 ? 'disabled' : ''}><span class="ic rojo">🗑️</span>
-          <span class="celda-t"><b>Borrar usuario</b><small>${usuarios.lista.length === 1 ? 'No se puede borrar el único usuario' : 'Se borran su programa y su historial'}</small></span></button>`)}`,
+ ${grupo('Datos', `
+ <button class="celda" data-a="exportarUsuario" data-id="${u.id}"><span class="ic azul">${ico('descargar')}</span><span class="celda-t"><b>Exportar sus datos</b><small>Archivo de copia de DanTal solo de ${esc(u.nombre)}</small></span></button>
+ <button class="celda peligro-c" data-a="borrarUsuario" data-id="${u.id}" ${usuarios.lista.length === 1 ? 'disabled' : ''}><span class="ic rojo">${ico('papelera')}</span>
+ <span class="celda-t"><b>Borrar usuario</b><small>${usuarios.lista.length === 1 ? 'No se puede borrar el único usuario' : 'Se borran su programa y su historial'}</small></span></button>`)}`,
   });
 }
 
 function menuUsuarios() {
   modal(`<h2>¿Quién va a entrenar?</h2>
-    <div class="celdas">${usuarios.lista.map(u => `<button class="celda" data-a="usarUsuario" data-id="${u.id}">${avatarHTML(u)}
-      <span class="celda-t"><b>${esc(u.nombre)} ${chipBeta(u)}</b><small>${u.id === usuarios.activo ? 'Usuario activo' : (esBeta(u) ? esc(textoBeta(u)) : `${resumenUsuario(u).sesiones} sesiones`)}</small></span>
-      ${u.id === usuarios.activo ? '<span class="celda-v">✓</span>' : ''}</button>`).join('')}</div>
-    <div class="botones"><a class="btn sec" href="#usuarios/nuevo" data-a="cerrar">＋ Nuevo</a><a class="btn sec" href="#usuarios" data-a="cerrar">Gestionar</a></div>`);
+ <div class="celdas">${usuarios.lista.map(u => `<button class="celda" data-a="usarUsuario" data-id="${u.id}">${avatarHTML(u)}
+ <span class="celda-t"><b>${esc(u.nombre)} ${chipBeta(u)}</b><small>${u.id === usuarios.activo ? 'Usuario activo' : (esBeta(u) ? esc(textoBeta(u)) : `${resumenUsuario(u).sesiones} sesiones`)}</small></span>
+ ${u.id === usuarios.activo ? '<span class="celda-v">✓</span>' : ''}</button>`).join('')}</div>
+ <div class="botones"><a class="btn sec" href="#usuarios/nuevo" data-a="cerrar">＋ Nuevo</a><a class="btn sec" href="#usuarios" data-a="cerrar">Gestionar</a></div>`);
 }
 
 function crearUsuario({ nombre, avatar, color, nutricion, medidas, seguridad, admin = false, beta = null, rgpd = null }) {
@@ -9556,30 +9557,30 @@ function formPerfil(asistente) {
   const radio = (name, val, txt, extra = '') => `<label class="chip ${extra}"><input type="radio" name="${name}" value="${val}" ${String(p[name]) === String(val) ? 'checked' : ''} required>${txt}</label>`;
   const check = (name, val, txt) => `<label class="chip"><input type="checkbox" name="${name}" value="${val}" ${(p[name] || []).map(String).includes(String(val)) ? 'checked' : ''}>${txt}</label>`;
   const paso = (n, titulo, ayuda, html) => `<fieldset data-paso="${n}" class="${asistente && n === 0 ? 'on' : ''}">
-    <legend>${asistente ? '' : `${n + 1}. `}${titulo}</legend>${ayuda ? `<p class="tenue ayuda">${ayuda}</p>` : ''}${html}</fieldset>`;
+ <legend>${asistente ? '' : `${n + 1}. `}${titulo}</legend>${ayuda ? `<p class="tenue ayuda">${ayuda}</p>` : ''}${html}</fieldset>`;
   return `<form id="formPerfil" class="${asistente ? 'asistente' : ''}" novalidate>
-    ${paso(0, '¿Cuál es tu objetivo?', 'Define el rango de repeticiones y los descansos.', `<div class="opciones">${Object.entries(OBJETIVOS).map(([k, o]) => radio('objetivo', k, `<span class="op-ic">${o.icono}</span>${o.nombre}<small>${o.desc}</small>`, 'grande')).join('')}</div>`)}
-    ${paso(1, '¿Qué experiencia tienes?', 'Ajusta el número de series y los ejercicios.', `<div class="opciones col">
-      ${radio('nivel', 'principiante', '<span class="op-ic">🌱</span><span><b>Principiante</b><small>Menos de 6 meses entrenando</small></span>', 'grande fila-op')}
-      ${radio('nivel', 'intermedio', '<span class="op-ic">🌿</span><span><b>Intermedio</b><small>Entre 6 meses y 2 años</small></span>', 'grande fila-op')}
-      ${radio('nivel', 'avanzado', '<span class="op-ic">🌳</span><span><b>Avanzado</b><small>Más de 2 años de forma constante</small></span>', 'grande fila-op')}</div>`)}
-    ${paso(2, '¿Qué días puedes entrenar?', 'Elige entre 1 y 6 días. Repartiré las sesiones en esos días.', `<div class="chips dias-sel">${DIAS.map((d, i) => check('diasSemana', i, d.slice(0, 3))).join('')}</div><p class="tenue" id="avisoDias"></p>`)}
-    ${paso(3, '¿Cuántas veces por semana quieres trabajar cada músculo?', 'Es la frecuencia de entrenamiento. No puede ser mayor que los días que entrenas.', `<div class="opciones col">
-      ${Object.entries(FRECUENCIAS).map(([k, f]) => radio('frecuencia', k, `<span class="op-ic">${k === 'auto' ? '🤖' : `${k}×`}</span><span><b>${f.nombre}</b><small>${f.desc}</small></span>`, 'grande fila-op')).join('')}</div>
-      <p class="tenue" id="avisoFrec"></p>`)}
-    ${paso(4, '¿Cuánto tiempo tienes por sesión?', 'Incluye unos 5 minutos de calentamiento.', `<div class="opciones cinco">${[30, 45, 60, 75, 90].map(d => radio('duracion', d, `<b class="op-num">${d}</b><small>min</small>`, 'grande')).join('')}</div>`)}
-    ${paso(5, '¿Dónde entrenas?', '', `<div class="opciones">${radio('lugar', 'gimnasio', '<span class="op-ic">🏢</span>Gimnasio', 'grande')}${radio('lugar', 'casa', '<span class="op-ic">🏠</span>Casa', 'grande')}</div>
-      <div id="fsEquipo" ${p.lugar === 'gimnasio' ? 'hidden' : ''}><p class="sub-leg">¿Qué material tienes?</p><p class="tenue">Si no marcas nada, el programa será solo con peso corporal.</p>
-      <div class="chips">${Object.entries(EQUIPOS).map(([k, v]) => check('equipo', k, v)).join('')}</div></div>`)}
-    ${paso(6, '¿Quieres priorizar algún músculo?', 'Opcional. Sus ejercicios irán al principio con una serie extra.', `<div class="chips">${Object.entries(MUSCULOS).map(([k, v]) => check('enfoque', k, v)).join('')}</div>`)}
-    ${paso(7, '¿Cuándo empiezas?', 'Puedes empezar hoy o en los próximos 30 días.', `<input type="date" name="inicio" value="${p.inicio && p.inicio >= hoy() ? p.inicio : hoy()}" min="${hoy()}" max="${sumarDias(hoy(), 30)}" required>`)}
-    ${asistente ? `<div class="asistente-nav">
-        <button type="button" class="btn sec" data-a="pasoAnt" hidden>Atrás</button>
-        <button type="button" class="btn" data-a="pasoSig">Siguiente</button>
-        <button type="submit" class="btn" hidden>Crear mi programa ✨</button>
-      </div>`
+ ${paso(0, '¿Cuál es tu objetivo?', 'Define el rango de repeticiones y los descansos.', `<div class="opciones">${Object.entries(OBJETIVOS).map(([k, o]) => radio('objetivo', k, `<span class="op-ic">${icoDe(o.icono)}</span>${o.nombre}<small>${o.desc}</small>`, 'grande')).join('')}</div>`)}
+ ${paso(1, '¿Qué experiencia tienes?', 'Ajusta el número de series y los ejercicios.', `<div class="opciones col">
+ ${radio('nivel', 'principiante', '<span class="op-ic">' + ico('brote') + '</span><span><b>Principiante</b><small>Menos de 6 meses entrenando</small></span>', 'grande fila-op')}
+ ${radio('nivel', 'intermedio', '<span class="op-ic">' + ico('hoja') + '</span><span><b>Intermedio</b><small>Entre 6 meses y 2 años</small></span>', 'grande fila-op')}
+ ${radio('nivel', 'avanzado', '<span class="op-ic">' + ico('arbol') + '</span><span><b>Avanzado</b><small>Más de 2 años de forma constante</small></span>', 'grande fila-op')}</div>`)}
+ ${paso(2, '¿Qué días puedes entrenar?', 'Elige entre 1 y 6 días. Repartiré las sesiones en esos días.', `<div class="chips dias-sel">${DIAS.map((d, i) => check('diasSemana', i, d.slice(0, 3))).join('')}</div><p class="tenue" id="avisoDias"></p>`)}
+ ${paso(3, '¿Cuántas veces por semana quieres trabajar cada músculo?', 'Es la frecuencia de entrenamiento. No puede ser mayor que los días que entrenas.', `<div class="opciones col">
+ ${Object.entries(FRECUENCIAS).map(([k, f]) => radio('frecuencia', k, `<span class="op-ic">${k === 'auto' ? 'robot' : `${k}×`}</span><span><b>${f.nombre}</b><small>${f.desc}</small></span>`, 'grande fila-op')).join('')}</div>
+ <p class="tenue" id="avisoFrec"></p>`)}
+ ${paso(4, '¿Cuánto tiempo tienes por sesión?', 'Incluye unos 5 minutos de calentamiento.', `<div class="opciones cinco">${[30, 45, 60, 75, 90].map(d => radio('duracion', d, `<b class="op-num">${d}</b><small>min</small>`, 'grande')).join('')}</div>`)}
+ ${paso(5, '¿Dónde entrenas?', '', `<div class="opciones">${radio('lugar', 'gimnasio', '<span class="op-ic">' + ico('edificio') + '</span>Gimnasio', 'grande')}${radio('lugar', 'casa', '<span class="op-ic">' + ico('casa') + '</span>Casa', 'grande')}</div>
+ <div id="fsEquipo" ${p.lugar === 'gimnasio' ? 'hidden' : ''}><p class="sub-leg">¿Qué material tienes?</p><p class="tenue">Si no marcas nada, el programa será solo con peso corporal.</p>
+ <div class="chips">${Object.entries(EQUIPOS).map(([k, v]) => check('equipo', k, v)).join('')}</div></div>`)}
+ ${paso(6, '¿Quieres priorizar algún músculo?', 'Opcional. Sus ejercicios irán al principio con una serie extra.', `<div class="chips">${Object.entries(MUSCULOS).map(([k, v]) => check('enfoque', k, v)).join('')}</div>`)}
+ ${paso(7, '¿Cuándo empiezas?', 'Puedes empezar hoy o en los próximos 30 días.', `<input type="date" name="inicio" value="${p.inicio && p.inicio >= hoy() ? p.inicio : hoy()}" min="${hoy()}" max="${sumarDias(hoy(), 30)}" required>`)}
+ ${asistente ? `<div class="asistente-nav">
+ <button type="button" class="btn sec" data-a="pasoAnt" hidden>Atrás</button>
+ <button type="button" class="btn" data-a="pasoSig">Siguiente</button>
+ <button type="submit" class="btn" hidden>Crear mi programa ${ico('brillo')}</button>
+ </div>`
       : `<button class="btn grande" type="submit">Guardar y regenerar programa</button>`}
-  </form>`;
+ </form>`;
 }
 
 function vistaPerfil() {
@@ -9589,17 +9590,17 @@ function vistaPerfil() {
 function bienvenida() {
   const primerUsuario = usuarios.lista.length === 1 && usuarioActual().nombre === 'Usuario 1';
   return `
-    <div class="bienvenida">
-      ${usuarios.lista.length > 1 ? '<a class="enlace usuarios-link" href="#usuarios">‹ Usuarios</a>' : ''}
-      ${logoDantal({ conEslogan: true })}
-      ${primerUsuario ? '' : `<div class="usuario-prev">${avatarHTML(usuarioActual(), 'enorme')}</div>`}
-      <h1>${primerUsuario ? 'Entrenamiento y nutrición' : `Programa de ${esc(usuarioActual().nombre)}`}</h1>
-      <p class="tenue">${estado.perfil ? 'Revisa tus respuestas para crear tu programa.' : '8 preguntas y tendrás tu programa personalizado.'}</p>
-      <div class="pasos-barra"><i style="width:${100 / PASOS.length}%"></i></div>
-      <p class="tenue centro" id="pasoTxt">Paso 1 de ${PASOS.length}</p>
-    </div>
-    ${formPerfil(true)}
-  `;
+ <div class="bienvenida">
+ ${usuarios.lista.length > 1 ? '<a class="enlace usuarios-link" href="#usuarios">‹ Usuarios</a>' : ''}
+ ${logoDantal({ conEslogan: true })}
+ ${primerUsuario ? '' : `<div class="usuario-prev">${avatarHTML(usuarioActual(), 'enorme')}</div>`}
+ <h1>${primerUsuario ? 'Entrenamiento y nutrición' : `Programa de ${esc(usuarioActual().nombre)}`}</h1>
+ <p class="tenue">${estado.perfil ? 'Revisa tus respuestas para crear tu programa.' : '8 preguntas y tendrás tu programa personalizado.'}</p>
+ <div class="pasos-barra"><i style="width:${100 / PASOS.length}%"></i></div>
+ <p class="tenue centro" id="pasoTxt">Paso 1 de ${PASOS.length}</p>
+ </div>
+ ${formPerfil(true)}
+ `;
 }
 
 function textoFrecImposible(fr, dias) {
@@ -9682,7 +9683,7 @@ document.addEventListener('error', ev => {
     const fb = cont?.dataset.fallback;
     if (fb && img.src !== fb) { img.src = fb; delete cont.dataset.fallback; return; }
     cont.className = 'ic azul';
-    cont.textContent = cont.dataset.icono || '🏋️';
+    cont.innerHTML = icoDe(cont.dataset.icono || 'pesas'); cont.classList.add('ic','azul');
   }
   if (img.classList.contains('tg-foto')) {
     const fb = img.dataset.fallback;
@@ -9695,7 +9696,7 @@ document.addEventListener('error', ev => {
 function confirmar(texto, { titulo = '¿Seguro?', ok = 'Aceptar', peligro = false } = {}) {
   const d = $('#confirmar');
   d.innerHTML = `<div class="modal-cont"><h2>${esc(titulo)}</h2><p>${esc(texto)}</p>
-    <div class="botones"><button class="btn sec" value="no">Cancelar</button><button class="btn ${peligro ? 'rojo' : ''}" value="si">${esc(ok)}</button></div></div>`;
+ <div class="botones"><button class="btn sec" value="no">Cancelar</button><button class="btn ${peligro ? 'rojo' : ''}" value="si">${esc(ok)}</button></div></div>`;
   const focoPrevio = document.activeElement;
   d.showModal();
   d.querySelector('[value=no]').focus();
@@ -9840,10 +9841,10 @@ function avisarActualizacion(version) {
 
   const texto = b.querySelector('span');
   if (texto) {
-    let msg = `🆕 Hay una nueva versión de DanTal lista`;
+    let msg = ` Hay una nueva versión de DanTal lista`;
     if (ver) msg += ` (${ver}${swVer ? ` · SW ${swVer}` : ''})`;
     msg += '.';
-    if (obligatoria) msg += ' ⚠ Actualización obligatoria.';
+    if (obligatoria) msg += 'Actualización obligatoria.';
     texto.textContent = msg;
   }
 
@@ -9907,7 +9908,7 @@ async function aplicarActualizacion() {
 
 function textoIndicadorConexion() {
   if (CONEXION.actualizando) return '↻ Actualizando…';
-  return navigator.onLine === false ? '⚠ Sin conexión · datos locales' : '● En línea';
+  return navigator.onLine === false ? 'Sin conexión · datos locales' : '● En línea';
 }
 
 function actualizarIndicadorConexion() {
@@ -10007,15 +10008,15 @@ function detalle(id) {
   const ult = ultimoRegistro(id);
   const rec = recordAntes(estado.historial, id);
   modal(`
-    <p class="eyebrow">${PATRONES[e.patron]}</p>
-    <h2>${esc(e.nombre)}</h2>
-    <div class="badges">${e.musculos.map((m, i) => `<span class="badge ${i ? '' : 'prim'}">${MUSCULOS[m]}</span>`).join('')}</div>
-    <p class="tenue">Material: ${equipoTxt(e)}</p>
-    ${ult ? `<p>Última vez: <b>${ult.series.map(s => s.kg ? `${s.kg}×${s.reps}` : s.reps).join(' · ')}</b>${rec ? ` · récord ${rec}` : ''}</p>` : ''}
-    ${technogymHTML(e)}
-    ${tecnicaHTML(e, { compacta: true })}
-    ${idVideo(e) ? '' : ((estado.videos || {})[e.id] ? videoHTML(e) : `<a class="btn sec" href="${urlBusqueda(e, 'videos')}" target="_blank" rel="noopener">▶ Ver vídeos de técnica</a>`)}
-  `);
+ <p class="eyebrow">${PATRONES[e.patron]}</p>
+ <h2>${esc(e.nombre)}</h2>
+ <div class="badges">${e.musculos.map((m, i) => `<span class="badge ${i ? '' : 'prim'}">${MUSCULOS[m]}</span>`).join('')}</div>
+ <p class="tenue">Material: ${equipoTxt(e)}</p>
+ ${ult ? `<p>Última vez: <b>${ult.series.map(s => s.kg ? `${s.kg}×${s.reps}` : s.reps).join(' · ')}</b>${rec ? ` · récord ${rec}` : ''}</p>` : ''}
+ ${technogymHTML(e)}
+ ${tecnicaHTML(e, { compacta: true })}
+ ${idVideo(e) ? '' : ((estado.videos || {})[e.id] ? videoHTML(e) : `<a class="btn sec" href="${urlBusqueda(e, 'videos')}" target="_blank" rel="noopener">${ico('play')} Ver vídeos de técnica</a>`)}
+ `);
 }
 
 // ---------- Técnica: dibujos, paso a paso, vídeo y foto ----------
@@ -10100,57 +10101,57 @@ function tecnicaHTML(e, { compacta = false } = {}) {
     ? [...principales.map(m => [nombreMusculoRep(m), true]), ...secundarios.map(m => [nombreMusculoRep(m), false])]
     : (e.musculos || []).map((m, i) => [MUSCULOS[m], i === 0]);
   const zonas = etiquetas.length ? `
-      <div class="zonas-rep">
-        ${cuerpoSVG(coloresZonas, { mini: true, nombres: mapa.nombres })}
-        <div class="zonas-texto">
-          <p class="tenue">Zonas trabajadas · <i class="lg" style="background:var(--acento)"></i>principal <i class="lg" style="background:var(--acento2)"></i>secundario</p>
-          <div class="badges centro-flex">${etiquetas.map(([nombre, principal]) => `<span class="badge ${principal ? 'prim' : ''}">${esc(nombre)}</span>`).join('')}</div>
-        </div>
-      </div>` : '';
+ <div class="zonas-rep">
+ ${cuerpoSVG(coloresZonas, { mini: true, nombres: mapa.nombres })}
+ <div class="zonas-texto">
+ <p class="tenue">Zonas trabajadas · <i class="lg" style="background:var(--acento)"></i>principal <i class="lg" style="background:var(--acento2)"></i>secundario</p>
+ <div class="badges centro-flex">${etiquetas.map(([nombre, principal]) => `<span class="badge ${principal ? 'prim' : ''}">${esc(nombre)}</span>`).join('')}</div>
+ </div>
+ </div>` : '';
   const atribucion = `${gif
     ? `<p class="atribucion-rep">${GIF_ATRIBUCION} · <a href="${GIF_URL}" target="_blank" rel="noopener">ver fuente</a></p>`
     : ''}<p class="atribucion-rep">Mapa muscular por <a href="https://github.com/Jsplice/MuscleMap" target="_blank" rel="noopener">MuscleMap (MIT)</a></p>`;
   const figura = (media, postura, pie, n) => `
-          <figure>
-            ${media ? capaVisor(media, `${n === 1 ? 'Postura inicial' : 'Postura final'} de ${e.nombre}`)
-              : `<div class="visor-capas visor-sin-foto" aria-hidden="true">${ICONO_PATRON[e.patron] || '🏋️'}</div>`}
-            <figcaption><b>${n}</b>${esc(pie)}</figcaption>
-          </figure>`;
+ <figure>
+ ${media ? capaVisor(media, `${n === 1 ? 'Postura inicial' : 'Postura final'} de ${e.nombre}`)
+              : `<div class="visor-capas visor-sin-foto" aria-hidden="true">${ICONO_PATRON[e.patron] || 'pesas'}</div>`}
+ <figcaption><b>${n}</b>${esc(pie)}</figcaption>
+ </figure>`;
   const posturas = `
-        <div class="posturas">
-          ${figura(mediaIni, 'A', ini, 1)}
-          ${figura(mediaFin, 'B', fin, 2)}
-        </div>`;
+ <div class="posturas">
+ ${figura(mediaIni, 'A', ini, 1)}
+ ${figura(mediaFin, 'B', fin, 2)}
+ </div>`;
   // Animación principal: GIF anatómico del repositorio; si el ejercicio no
   // tiene GIF exacto, fundido inicio/fin de su imagen anatómica propia.
   const movimiento = gif
     ? capaVisor(gif, `Animación del movimiento de ${e.nombre}`, 'visor-gif')
     : (mediaIni && mediaFin)
       ? `<div class="visor-capas visor-fundido" role="img" aria-label="Animación del movimiento de ${esc(e.nombre)}"><img class="visor-img fundido-a" src="${esc(mediaIni)}" alt="" loading="lazy" decoding="async"><img class="visor-img fundido-b" src="${esc(mediaFin)}" alt="" loading="lazy" decoding="async"></div>`
-      : `<div class="visor-capas visor-sin-foto" role="img" aria-label="Animación del movimiento de ${esc(e.nombre)}">${ICONO_PATRON[e.patron] || '🏋️'}</div>`;
+      : `<div class="visor-capas visor-sin-foto" role="img" aria-label="Animación del movimiento de ${esc(e.nombre)}">${ICONO_PATRON[e.patron] || 'pesas'}</div>`;
   return `
-    <div class="tarjeta tecnica">
-      <h2>🎬 Cómo se hace</h2>
-      <div class="dibujo-zona">
-        <div class="dibujo-grande">
-          ${movimiento}
-          <span class="badge en-vivo">● En movimiento</span>
-        </div>
-        ${posturas}
-      </div>
-      <p class="tenue centro nota-dibujo">Movimiento en animación e inicio/fin del mismo ejercicio.</p>
-      ${zonas}
-      ${atribucion}
-      ${esTechnogym(e) ? '' : playerVideo(e)}
-    </div>
-    <div class="tarjeta guia">
-      <h2>📝 Paso a paso</h2>
-      <ol class="pasos">${pasos.map(p => `<li>${esc(p)}</li>`).join('')}</ol>
-      ${g.claves.length ? `<h2>✅ Claves</h2>${lista('claves', g.claves)}` : ''}
-      ${g.errores.length ? `<h2>⚠️ Errores comunes</h2>${lista('errores', g.errores)}` : ''}
-      ${compacta ? '' : `<h2>🌬️ Respiración</h2><p>${esc(g.resp)}</p>
-      <h2>🛡️ Seguridad</h2><p class="tenue">Calienta con 1-2 series ligeras. Controla el movimiento en todo el recorrido y para si notas dolor articular.</p>`}
-    </div>`;
+ <div class="tarjeta tecnica">
+ <h2>${ico('claqueta')} Cómo se hace</h2>
+ <div class="dibujo-zona">
+ <div class="dibujo-grande">
+ ${movimiento}
+ <span class="badge en-vivo">● En movimiento</span>
+ </div>
+ ${posturas}
+ </div>
+ <p class="tenue centro nota-dibujo">Movimiento en animación e inicio/fin del mismo ejercicio.</p>
+ ${zonas}
+ ${atribucion}
+ ${esTechnogym(e) ? '' : playerVideo(e)}
+ </div>
+ <div class="tarjeta guia">
+ <h2>${ico('nota')} Paso a paso</h2>
+ <ol class="pasos">${pasos.map(p => `<li>${esc(p)}</li>`).join('')}</ol>
+ ${g.claves.length ? `<h2>${ico('hecho')} Claves</h2>${lista('claves', g.claves)}` : ''}
+ ${g.errores.length ? `<h2>${ico('aviso')} Errores comunes</h2>${lista('errores', g.errores)}` : ''}
+ ${compacta ? '' : `<h2>${ico('viento')} Respiración</h2><p>${esc(g.resp)}</p>
+ <h2>${ico('escudo')} Seguridad</h2><p class="tenue">Calienta con 1-2 series ligeras. Controla el movimiento en todo el recorrido y para si notas dolor articular.</p>`}
+ </div>`;
 }
 
 function idYouTube(url) {
@@ -10161,27 +10162,27 @@ function idYouTube(url) {
 function videoHTML(e) {
   const vid = (estado.videos || {})[e.id];
   return `<div class="tarjeta">
-    <h2>▶ Vídeo</h2>
-    ${vid ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${vid}?rel=0" title="Vídeo de ${esc(e.nombre)}" loading="lazy"
-        allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
-      <div class="botones"><button class="btn sec" data-a="videoAdd" data-id="${e.id}">Cambiar vídeo</button><button class="btn sec" data-a="videoQuitar" data-id="${e.id}">Quitar</button></div>`
+ <h2>${ico('play')} Vídeo</h2>
+ ${vid ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${vid}?rel=0" title="Vídeo de ${esc(e.nombre)}" loading="lazy"
+ allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+ <div class="botones"><button class="btn sec" data-a="videoAdd" data-id="${e.id}">Cambiar vídeo</button><button class="btn sec" data-a="videoQuitar" data-id="${e.id}">Quitar</button></div>`
       : `<p class="tenue">Busca un vídeo de la técnica y guarda el que más te guste: lo verás aquí siempre que abras este ejercicio.</p>
-      <div class="botones"><a class="btn sec" href="${urlBusqueda(e, 'videos')}" target="_blank" rel="noopener">🔎 Buscar en YouTube</a>
-        <button class="btn" data-a="videoAdd" data-id="${e.id}">＋ Guardar un vídeo</button></div>`}
-  </div>`;
+ <div class="botones"><a class="btn sec" href="${urlBusqueda(e, 'videos')}" target="_blank" rel="noopener">${ico('buscar')} Buscar en YouTube</a>
+ <button class="btn" data-a="videoAdd" data-id="${e.id}">＋ Guardar un vídeo</button></div>`}
+ </div>`;
 }
 
 function fotoHTML(e) {
   const foto = (estado.fotos || {})[e.id];
   return `<div class="tarjeta">
-    <h2>📷 Fotos</h2>
-    ${foto ? `<img class="foto-ej" src="${foto}" alt="Tu foto de ${esc(e.nombre)}">` : '<p class="tenue">Mira fotos de referencia o guarda una tuya (por ejemplo, para revisar tu postura).</p>'}
-    <div class="botones">
-      <a class="btn sec" href="${urlBusqueda(e, 'fotos')}" target="_blank" rel="noopener">🔎 Ver fotos de referencia</a>
-      <label class="btn ${foto ? 'sec' : ''}">${foto ? 'Cambiar mi foto' : '＋ Añadir mi foto'}<input type="file" accept="image/*" data-a="foto" data-id="${e.id}" hidden></label>
-      ${foto ? `<button class="btn sec" data-a="fotoQuitar" data-id="${e.id}">Quitar</button>` : ''}
-    </div>
-  </div>`;
+ <h2>${ico('camara')} Fotos</h2>
+ ${foto ? `<img class="foto-ej" src="${foto}" alt="Tu foto de ${esc(e.nombre)}">` : '<p class="tenue">Mira fotos de referencia o guarda una tuya (por ejemplo, para revisar tu postura).</p>'}
+ <div class="botones">
+ <a class="btn sec" href="${urlBusqueda(e, 'fotos')}" target="_blank" rel="noopener">${ico('buscar')} Ver fotos de referencia</a>
+ <label class="btn ${foto ? 'sec' : ''}">${foto ? 'Cambiar mi foto' : '＋ Añadir mi foto'}<input type="file" accept="image/*" data-a="foto" data-id="${e.id}" hidden></label>
+ ${foto ? `<button class="btn sec" data-a="fotoQuitar" data-id="${e.id}">Quitar</button>` : ''}
+ </div>
+ </div>`;
 }
 
 // Reduce la foto (máx. 720 px, JPEG) para que quepa en el almacenamiento del navegador.
@@ -10315,12 +10316,12 @@ async function terminar() {
   pararDescanso();
   terminar.ejercicios = ejercicios;
   modal(`<h2>¿Cómo te ha ido?</h2><p class="tenue">Lo uso para ajustar las cargas de las próximas sesiones.</p>
-    <div class="opciones">
-      <button class="chip grande" data-a="valorar" data-v="facil"><span class="op-ic">😌</span>Fácil</button>
-      <button class="chip grande" data-a="valorar" data-v="bien"><span class="op-ic">🙂</span>Bien</button>
-      <button class="chip grande" data-a="valorar" data-v="duro"><span class="op-ic">🥵</span>Duro</button>
-    </div>
-    <button class="btn sec" data-a="cerrar">Volver a la sesión</button>`, { cerrar: false });
+ <div class="opciones">
+ <button class="chip grande" data-a="valorar" data-v="facil"><span class="op-ic">😌</span>Fácil</button>
+ <button class="chip grande" data-a="valorar" data-v="bien"><span class="op-ic">🙂</span>Bien</button>
+ <button class="chip grande" data-a="valorar" data-v="duro"><span class="op-ic">🥵</span>Duro</button>
+ </div>
+ <button class="btn sec" data-a="cerrar">Volver a la sesión</button>`, { cerrar: false });
 }
 
 function guardarSesion(valoracion) {
@@ -10344,16 +10345,16 @@ function guardarSesion(valoracion) {
   ir('inicio');
   const prs = recordsDeSesion(estado.historial, idx);
   modal(`
-    <div class="centro"><div class="logo">${prs.length ? '🏆' : '💪'}</div><h2>¡Sesión completada!</h2></div>
-    <div class="stats mini">
-      <div><b>${Math.round(h.duracion / 60)}</b><span>minutos</span></div>
-      <div><b>${h.ejercicios.reduce((t, e) => t + seriesEfectivas(e.series).length, 0)}</b><span>series efectivas</span></div>
-      <div><b>${volumenSesion(h).toLocaleString('es-ES')}</b><span>kg movidos</span></div>
-    </div>
-    ${h.ejercicios.some(e => e.series.some(x => tipoSerie(x) === 'calentamiento')) ? `<p class="tenue centro">Más ${h.ejercicios.reduce((t, e) => t + e.series.filter(x => tipoSerie(x) === 'calentamiento').length, 0)} de calentamiento (no cuentan como efectivas).</p>` : ''}
-    ${prs.length ? `<h3>Nuevos récords</h3>${prs.map(p => `<p>🏆 <b>${esc(nombreEj(p.id))}</b>: ${p.antes} → ${p.ahora}${p.kg ? ' kg (peso máximo estimado)' : ' repeticiones'}</p>`).join('')}` : ''}
-    <button class="btn sec" data-a="pdfHist" data-i="${idx}">📄 Resumen PDF</button>
-  `);
+ <div class="centro"><div class="logo">${prs.length ? 'trofeo' : 'musculo'}</div><h2>¡Sesión completada!</h2></div>
+ <div class="stats mini">
+ <div><b>${Math.round(h.duracion / 60)}</b><span>minutos</span></div>
+ <div><b>${h.ejercicios.reduce((t, e) => t + seriesEfectivas(e.series).length, 0)}</b><span>series efectivas</span></div>
+ <div><b>${volumenSesion(h).toLocaleString('es-ES')}</b><span>kg movidos</span></div>
+ </div>
+ ${h.ejercicios.some(e => e.series.some(x => tipoSerie(x) === 'calentamiento')) ? `<p class="tenue centro">Más ${h.ejercicios.reduce((t, e) => t + e.series.filter(x => tipoSerie(x) === 'calentamiento').length, 0)} de calentamiento (no cuentan como efectivas).</p>` : ''}
+ ${prs.length ? `<h3>Nuevos récords</h3>${prs.map(p => `<p>${ico('trofeo')} <b>${esc(nombreEj(p.id))}</b>: ${p.antes} → ${p.ahora}${p.kg ? ' kg (peso máximo estimado)' : ' repeticiones'}</p>`).join('')}` : ''}
+ <button class="btn sec" data-a="pdfHist" data-i="${idx}">${ico('documento')} Resumen PDF</button>
+ `);
   if (prs.length) confeti();
 }
 
@@ -10372,14 +10373,14 @@ function imprimir(titulo, subtitulo, filas) {
   const w = window.open('', '_blank');
   if (!w) { toast('Permite las ventanas emergentes para generar el PDF.', { ms: 6000 }); return; }
   w.document.write(`<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
-    <style>body{font:14px system-ui,sans-serif;margin:32px;color:#111}h1{margin:0}p.s{color:#555;margin:4px 0 20px}
-    table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #ddd;padding:8px;text-align:left;vertical-align:top}
-    th{background:#f3f4f6}small{color:#666}footer{margin-top:24px;color:#888;font-size:12px}</style></head><body>
-    <h1>${esc(titulo)}</h1><p class="s">${esc(subtitulo)}</p>
-    <table><thead><tr><th>#</th><th>Ejercicio</th><th>Series</th><th>Descanso</th><th>Notas</th></tr></thead><tbody>
-    ${filas.map((f, i) => `<tr><td>${i + 1}</td><td><b>${esc(f.nombre)}</b><br><small>${esc(f.musculos)}</small></td><td>${f.series}</td><td>${esc(f.descanso)}</td><td><small>${esc(f.notas)}</small></td></tr>`).join('')}
-    </tbody></table><footer>Generado con MiEntrenamiento · ${new Date().toLocaleDateString('es-ES')}</footer>
-    <script>onload=()=>{print()}<\/script></body></html>`);
+ <style>body{font:14px system-ui,sans-serif;margin:32px;color:#111}h1{margin:0}p.s{color:#555;margin:4px 0 20px}
+ table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #ddd;padding:8px;text-align:left;vertical-align:top}
+ th{background:#f3f4f6}small{color:#666}footer{margin-top:24px;color:#888;font-size:12px}</style></head><body>
+ <h1>${esc(titulo)}</h1><p class="s">${esc(subtitulo)}</p>
+ <table><thead><tr><th>#</th><th>Ejercicio</th><th>Series</th><th>Descanso</th><th>Notas</th></tr></thead><tbody>
+ ${filas.map((f, i) => `<tr><td>${i + 1}</td><td><b>${esc(f.nombre)}</b><br><small>${esc(f.musculos)}</small></td><td>${f.series}</td><td>${esc(f.descanso)}</td><td><small>${esc(f.notas)}</small></td></tr>`).join('')}
+ </tbody></table><footer>Generado con MiEntrenamiento · ${new Date().toLocaleDateString('es-ES')}</footer>
+ <script>onload=()=>{print()}<\/script></body></html>`);
   w.document.close();
 }
 
@@ -10413,8 +10414,8 @@ function moverCita(citaId) {
   const ocupados = new Set(citasSemana(lun).map(x => x.fecha));
   const libres = Array.from({ length: 7 }, (_, i) => sumarDias(lun, i)).filter(f => f >= hoy() && !ocupados.has(f));
   modal(`<h2>Mover ${esc(estado.plan.sesiones[c.sesion].nombre)}</h2>
-    <p class="tenue">Elige un día libre de la semana.</p>
-    ${libres.length ? `<div class="chips">${libres.map(f => `<button class="chip" data-a="moverA" data-cita="${c.id}" data-f="${f}">${DIAS[diaSemana(f)]} ${deIso(f).getDate()}</button>`).join('')}</div>`
+ <p class="tenue">Elige un día libre de la semana.</p>
+ ${libres.length ? `<div class="chips">${libres.map(f => `<button class="chip" data-a="moverA" data-cita="${c.id}" data-f="${f}">${DIAS[diaSemana(f)]} ${deIso(f).getDate()}</button>`).join('')}</div>`
       : '<p>No quedan días libres esta semana.</p>'}`);
 }
 
@@ -10460,40 +10461,40 @@ function actualizarCronoCarrera() {
 // Resumen de un bloque: tiempo, distancia, repeticiones, ritmo y recuperación.
 function metaBloque(b) {
   const p = [];
-  if (b.min) p.push(`⏱ ${b.min} min`);
-  if (b.km) p.push(`📍 ${fmtKm(b.km)}`);
-  if (b.reps) p.push(`🔁 ${b.reps}${b.dist ? ` × ${b.dist} m` : ''}`);
-  if (b.ritmo) p.push(`🎯 ${fmtRitmo(b.ritmo)}`);
-  if (b.rec) p.push(`↩ ${b.rec}`);
+  if (b.min) p.push(` ${b.min} min`);
+  if (b.km) p.push(` ${fmtKm(b.km)}`);
+  if (b.reps) p.push(` ${b.reps}${b.dist ? ` × ${b.dist} m` : ''}`);
+  if (b.ritmo) p.push(` ${fmtRitmo(b.ritmo)}`);
+  if (b.rec) p.push(` ${b.rec}`);
   return p.join(' · ');
 }
 
 function bloquesHTML(bloques, { editable = false, pos = -1 } = {}) {
   return `<ul class="bloques">${(bloques || []).map((b, k) => `
-    <li class="${b.hecho ? 'hecho' : ''} ${k === pos ? 'activo' : ''}">
-      ${editable ? `<button class="check" data-a="carBloque" data-k="${k}" aria-label="Bloque hecho">${b.hecho ? '✓' : ''}</button>` : ''}
-      <div>
-        <div class="blo-etq">${esc(b.etiqueta || '')}</div>
-        <div class="blo-txt">${esc(b.texto || '')}</div>
-        ${metaBloque(b) ? `<div class="blo-meta">${metaBloque(b)}</div>` : ''}
-      </div>
-    </li>`).join('')}</ul>`;
+ <li class="${b.hecho ? 'hecho' : ''} ${k === pos ? 'activo' : ''}">
+ ${editable ? `<button class="check" data-a="carBloque" data-k="${k}" aria-label="Bloque hecho">${b.hecho ? '✓' : ''}</button>` : ''}
+ <div>
+ <div class="blo-etq">${esc(b.etiqueta || '')}</div>
+ <div class="blo-txt">${esc(b.texto || '')}</div>
+ ${metaBloque(b) ? `<div class="blo-meta">${metaBloque(b)}</div>` : ''}
+ </div>
+ </li>`).join('')}</ul>`;
 }
 
 function filaSesionCarrera(s) {
   const est = s.estado === 'hecha' ? 'hecha' : (s.fecha < hoy() ? 'perdida' : 'pendiente');
   const etq = { hecha: '✓ Hecha', perdida: '! Perdida', pendiente: s.fecha === hoy() ? 'Hoy' : 'Pendiente' }[est];
   return `<div class="dia-fila ${est} ${s.fecha === hoy() ? 'hoy' : ''}">
-    <div class="dia-fecha"><small>${DIAS[s.dia].slice(0, 3)}</small><b>${deIso(s.fecha).getDate()}</b></div>
-    <div class="dia-cont">
-      <a class="enlace fuerte" href="#carrera/sesion/${s.id}">${s.icono} ${esc(s.nombre)}</a><br>
-      <span class="tenue">${s.min} min${s.km ? ` · ${fmtKm(s.km)}` : ''} · ${esc(s.foco)}</span><br>
-      <span class="estado-${est}">${etq}</span>
-    </div>
-    <div class="acciones">
-      ${est !== 'hecha' ? `<button class="icono" title="Empezar" data-a="carEmpezar" data-id="${s.id}">▶</button>` : ''}
-    </div>
-  </div>`;
+ <div class="dia-fecha"><small>${DIAS[s.dia].slice(0, 3)}</small><b>${deIso(s.fecha).getDate()}</b></div>
+ <div class="dia-cont">
+ <a class="enlace fuerte" href="#carrera/sesion/${s.id}">${icoDe(s.icono)} ${esc(s.nombre)}</a><br>
+ <span class="tenue">${s.min} min${s.km ? ` · ${fmtKm(s.km)}` : ''} · ${esc(s.foco)}</span><br>
+ <span class="estado-${est}">${etq}</span>
+ </div>
+ <div class="acciones">
+ ${est !== 'hecha' ? `<button class="icono" title="Empezar" data-a="carEmpezar" data-id="${s.id}">${ico('play')}</button>` : ''}
+ </div>
+ </div>`;
 }
 
 function barraSemanasCarrera(plan, sem) {
@@ -10505,15 +10506,15 @@ function barraSemanasCarrera(plan, sem) {
 
 function tarjetaProxCarrera(s) {
   return `<div class="hero">
-    <p class="eyebrow">Próximo entrenamiento · ${fmtFecha(s.fecha)}</p>
-    <h2>${s.icono} ${esc(s.nombre)}</h2>
-    <p>${esc(s.desc)}</p>
-    <div class="badges"><span class="badge">⏱ ${s.min} min</span>${s.km ? `<span class="badge">📍 ${fmtKm(s.km)}</span>` : ''}<span class="badge">${esc(s.foco)}</span><span class="badge">Semana ${s.semana}</span></div>
-    <div class="botones">
-      <button class="btn" data-a="carEmpezar" data-id="${s.id}">▶ Empezar</button>
-      <a class="btn sec" href="#carrera/sesion/${s.id}">Ver sesión</a>
-    </div>
-  </div>`;
+ <p class="eyebrow">Próximo entrenamiento · ${fmtFecha(s.fecha)}</p>
+ <h2>${icoDe(s.icono)} ${esc(s.nombre)}</h2>
+ <p>${esc(s.desc)}</p>
+ <div class="badges"><span class="badge">${ico('reloj')} ${s.min} min</span>${s.km ? `<span class="badge">${ico('ubicacion')} ${fmtKm(s.km)}</span>` : ''}<span class="badge">${esc(s.foco)}</span><span class="badge">Semana ${s.semana}</span></div>
+ <div class="botones">
+ <button class="btn" data-a="carEmpezar" data-id="${s.id}">${ico('play')} Empezar</button>
+ <a class="btn sec" href="#carrera/sesion/${s.id}">Ver sesión</a>
+ </div>
+ </div>`;
 }
 
 // Tarjeta de acceso a Running desde la pantalla de Hoy.
@@ -10521,18 +10522,18 @@ function tarjetaCarreraInicio() {
   const plan = carPlan();
   const rh = resumenHechas(carHechas());
   if (!plan) return `<a class="tarjeta enlace-tarjeta" href="#carrera">
-    <div class="fila"><h2>🏃 Running</h2><span class="chev">›</span></div>
-    <p class="tenue">Empieza a correr con un plan a tu medida: resistencia, velocidad, 5K, 10K o media maratón.</p></a>`;
+ <div class="fila"><h2>${ico('running')} Running</h2><span class="chev">›</span></div>
+ <p class="tenue">Empieza a correr con un plan a tu medida: resistencia, velocidad, 5K, 10K o media maratón.</p></a>`;
   const prox = proximaCarrera(plan);
   return `<a class="tarjeta enlace-tarjeta" href="#carrera">
-    <div class="fila"><h2>🏃 Running</h2><span class="chev">›</span></div>
-    ${prox ? `<p><b>${prox.icono} ${esc(prox.nombre)}</b> · ${fmtFecha(prox.fecha)}<br><span class="tenue">${prox.min} min${prox.km ? ` · ${fmtKm(prox.km)}` : ''}</span></p>`
+ <div class="fila"><h2>${ico('running')} Running</h2><span class="chev">›</span></div>
+ ${prox ? `<p><b>${icoDe(prox.icono)} ${esc(prox.nombre)}</b> · ${fmtFecha(prox.fecha)}<br><span class="tenue">${prox.min} min${prox.km ? ` · ${fmtKm(prox.km)}` : ''}</span></p>`
       : '<p class="tenue">¡Plan completado! Crea uno nuevo para seguir mejorando.</p>'}
-    <div class="tiles">
-      ${tile('🏃', rh.veces, 'carreras', 'verde')}
-      ${tile('📍', `${fmtDec(rh.km)} km`, 'recorridos', 'azul')}
-      ${tile('⏱', rh.ritmo ? fmtRitmo(rh.ritmo) : '–', 'ritmo medio', 'violeta')}
-    </div></a>`;
+ <div class="tiles">
+ ${tile('running', rh.veces, 'carreras', 'verde')}
+ ${tile('ubicacion', `${fmtDec(rh.km)} km`, 'recorridos', 'azul')}
+ ${tile('reloj', rh.ritmo ? fmtRitmo(rh.ritmo) : '–', 'ritmo medio', 'violeta')}
+ </div></a>`;
 }
 
 function carrera() {
@@ -10553,30 +10554,30 @@ function carrera() {
     sub: `Running · ${objetivo.nombre || ''} · ${nivel.nombre || ''} · ${plan.dias.length} días/semana · ${plan.semanas} semanas`,
     extra: '<a class="icono" href="#carrera/nueva" title="Cambiar el plan" aria-label="Cambiar el plan de running">✎</a>',
     cuerpo: `
-      ${segmentosEntrena('semana')}
-      ${c ? `<div class="hero"><p class="eyebrow">Entrenamiento en curso</p><h2>${c.icono} ${esc(c.nombre)}</h2>
-        <p>${c.bloques.filter(b => b.hecho).length} de ${c.bloques.length} bloques hechos</p>
-        <button class="btn" data-a="ir" data-v="carrera/entreno">Continuar entrenamiento</button></div>` : ''}
-      ${prox ? tarjetaProxCarrera(prox) : `<div class="hero"><p class="eyebrow">Plan terminado</p><h2>Has completado tu plan</h2><p>Crea uno nuevo para seguir mejorando.</p><a class="btn" href="#carrera/nueva">Nuevo plan</a></div>`}
-      <div class="tiles">
-        ${tile(ICONO_CALENDARIO, `${hechasSem}/${ses.length || '—'}`, 'esta semana', 'azul')}
-        ${tile(ICONO_RUNNING, rh.veces, 'carreras', 'azul')}
-        ${tile(ICONO_OBJETIVO, rh.veces ? `${fmtDec(rh.km)} km` : '—', 'recorridos', 'azul')}
-      </div>
-      ${accesoCoachHTML('¿Cómo va mi plan de running y qué toca esta semana?', 'Sobre tu running, sin salir de Entrena')}
-      <div class="tarjeta">
-        <div class="fila"><div><p class="eyebrow">Semana ${sem} de ${plan.semanas}</p><h2>${p.nombre}</h2></div>
-          <div class="anillo-mini" style="--p:${sem / plan.semanas}"><b>${sem}/${plan.semanas}</b></div></div>
-        ${barraSemanasCarrera(plan, sem)}
-        <p class="tenue">${p.descarga ? 'Semana de descarga: menos kilómetros para asimilar el trabajo.' : p.test ? 'Semana del test: toca comprobar tu progreso.' : 'Entrena a tus ritmos y descansa lo que necesites.'}</p>
-      </div>
-      <div class="semana-lista">${ses.map(filaSesionCarrera).join('')}</div>
-      ${grupo('Tu running',
+ ${segmentosEntrena('semana')}
+ ${c ? `<div class="hero"><p class="eyebrow">Entrenamiento en curso</p><h2>${icoDe(c.icono)} ${esc(c.nombre)}</h2>
+ <p>${c.bloques.filter(b => b.hecho).length} de ${c.bloques.length} bloques hechos</p>
+ <button class="btn" data-a="ir" data-v="carrera/entreno">Continuar entrenamiento</button></div>` : ''}
+ ${prox ? tarjetaProxCarrera(prox) : `<div class="hero"><p class="eyebrow">Plan terminado</p><h2>Has completado tu plan</h2><p>Crea uno nuevo para seguir mejorando.</p><a class="btn" href="#carrera/nueva">Nuevo plan</a></div>`}
+ <div class="tiles">
+ ${tile(ICONO_CALENDARIO, `${hechasSem}/${ses.length || '—'}`, 'esta semana', 'azul')}
+ ${tile(ICONO_RUNNING, rh.veces, 'carreras', 'azul')}
+ ${tile(ICONO_OBJETIVO, rh.veces ? `${fmtDec(rh.km)} km` : '—', 'recorridos', 'azul')}
+ </div>
+ ${accesoCoachHTML('¿Cómo va mi plan de running y qué toca esta semana?', 'Sobre tu running, sin salir de Entrena')}
+ <div class="tarjeta">
+ <div class="fila"><div><p class="eyebrow">Semana ${sem} de ${plan.semanas}</p><h2>${p.nombre}</h2></div>
+ <div class="anillo-mini" style="--p:${sem / plan.semanas}"><b>${sem}/${plan.semanas}</b></div></div>
+ ${barraSemanasCarrera(plan, sem)}
+ <p class="tenue">${p.descarga ? 'Semana de descarga: menos kilómetros para asimilar el trabajo.' : p.test ? 'Semana del test: toca comprobar tu progreso.' : 'Entrena a tus ritmos y descansa lo que necesites.'}</p>
+ </div>
+ <div class="semana-lista">${ses.map(filaSesionCarrera).join('')}</div>
+ ${grupo('Tu running',
         celda('carrera/plan', ICONO_CALENDARIO, 'Plan completo', `${res.sesiones} sesiones · ${res.km} km · ~${res.horas} h`, 'azul') +
         celda('carrera/historial', ICONO_LISTA, 'Historial de carreras', carHechas().length ? `${rh.veces} carreras · ${fmtDec(rh.km)} km` : 'Registra tus carreras', 'azul') +
         celda('carrera/calculadora', ICONO_RELOJ, 'Calculadora de ritmos y marcas', 'Predice tus tiempos y calcula tus ritmos', 'azul') +
         celda('carrera/nueva', ICONO_OBJETIVO, 'Cambiar objetivo o regenerar', 'Elige otro objetivo, nivel o días', 'naranja'))}
-    `,
+ `,
   });
 }
 
@@ -10586,13 +10587,13 @@ function carreraVacia() {
     titulo: 'Entrena',
     sub: 'Running · Tu plan de running',
     cuerpo: `
-      ${segmentosEntrena('semana')}
-      ${vacioMsg('✦', 'Empieza a correr', 'Crea un plan adaptado a tu objetivo: empezar desde cero, ganar resistencia o velocidad, preparar un 5K, un 10K o una media maratón.', '<a class="btn" href="#carrera/nueva">Crear mi plan de running</a>')}
-      ${accesoCoachHTML('¿Cómo empiezo a correr sin lesionarme?', 'Sobre correr, sin salir de Entrena')}
-      ${grupo('Herramientas',
+ ${segmentosEntrena('semana')}
+ ${vacioMsg('✦', 'Empieza a correr', 'Crea un plan adaptado a tu objetivo: empezar desde cero, ganar resistencia o velocidad, preparar un 5K, un 10K o una media maratón.', '<a class="btn" href="#carrera/nueva">Crear mi plan de running</a>')}
+ ${accesoCoachHTML('¿Cómo empiezo a correr sin lesionarme?', 'Sobre correr, sin salir de Entrena')}
+ ${grupo('Herramientas',
         celda('carrera/calculadora', ICONO_RELOJ, 'Calculadora de ritmos y marcas', 'Calcula tus tiempos y tus ritmos de entrenamiento', 'violeta') +
         celda('carrera/historial', ICONO_LISTA, 'Historial de carreras', hechas.length ? `${hechas.length} registradas` : 'Aún no has registrado ninguna', 'azul'))}
-    `,
+ `,
   });
 }
 
@@ -10605,8 +10606,8 @@ function carreraPlan() {
     sub: `Entrena · Running · ${objetivo.nombre || ''} · ${plan.semanas} semanas`,
     cuerpo: segmentosEntrena('semana') + Array.from({ length: plan.semanas }, (_, i) => {
       const w = i + 1, p = progresoCarrera(w, plan.semanas);
-      return `<h2 class="sec-tit">Semana ${w} · ${p.nombre}${p.descarga ? ' · descarga' : ''}${p.test ? ' · test 🏁' : ''}</h2>
-        <div class="semana-lista">${sesionesSemana(plan, w).map(filaSesionCarrera).join('')}</div>`;
+      return `<h2 class="sec-tit">Semana ${w} · ${p.nombre}${p.descarga ? ' · descarga' : ''}${p.test ? '· test' : ''}</h2>
+ <div class="semana-lista">${sesionesSemana(plan, w).map(filaSesionCarrera).join('')}</div>`;
     }).join(''),
   });
 }
@@ -10619,18 +10620,18 @@ function carreraSesion(id) {
     titulo: esc(s.nombre), padre: 'carrera/plan',
     sub: `Entrena · Running · ${fmtFecha(s.fecha)} · Semana ${s.semana} · ${esc(s.foco)}`,
     cuerpo: `
-      ${segmentosEntrena('semana')}
-      <div class="hero compacto">
-        <div class="badges"><span class="badge">⏱ ${s.min} min</span>${s.km ? `<span class="badge">📍 ${fmtKm(s.km)}</span>` : ''}${hecha ? '<span class="badge">✓ Hecha</span>' : ''}</div>
-        <p>${esc(s.desc)}</p>
-        <div class="botones">
-          <button class="btn" data-a="carEmpezar" data-id="${s.id}">▶ ${hecha ? 'Repetir' : 'Empezar'}</button>
-          ${hecha ? '' : `<button class="btn sec" data-a="carHechaYa" data-id="${s.id}">✓ Ya la he hecho</button>`}
-        </div>
-      </div>
-      ${accesoCoachHTML(`¿A qué ritmo debo hacer «${s.nombre}»?`, 'Sobre esta sesión de carrera')}
-      <div class="tarjeta">${bloquesHTML(s.bloques)}</div>
-    `,
+ ${segmentosEntrena('semana')}
+ <div class="hero compacto">
+ <div class="badges"><span class="badge">${ico('reloj')} ${s.min} min</span>${s.km ? `<span class="badge">${ico('ubicacion')} ${fmtKm(s.km)}</span>` : ''}${hecha ? '<span class="badge">✓ Hecha</span>' : ''}</div>
+ <p>${esc(s.desc)}</p>
+ <div class="botones">
+ <button class="btn" data-a="carEmpezar" data-id="${s.id}">${ico('play')} ${hecha ? 'Repetir' : 'Empezar'}</button>
+ ${hecha ? '' : `<button class="btn sec" data-a="carHechaYa" data-id="${s.id}">✓ Ya la he hecho</button>`}
+ </div>
+ </div>
+ ${accesoCoachHTML(`¿A qué ritmo debo hacer «${s.nombre}»?`, 'Sobre esta sesión de carrera')}
+ <div class="tarjeta">${bloquesHTML(s.bloques)}</div>
+ `,
   });
 }
 
@@ -10641,27 +10642,27 @@ function carreraEntreno() {
   const hechos = c.bloques.filter(b => b.hecho).length;
   const pos = c.bloques.findIndex(b => !b.hecho);
   return `
-    <header class="cab-sesion">
-      <button class="icono" data-a="carSalir" title="Salir (el entrenamiento queda abierto)">‹ Salir</button>
-      <div class="centro"><b>${c.icono} ${esc(c.nombre)}</b><br><span id="cronoCar" class="crono"></span></div>
-      <button class="icono" data-a="carPausa" title="${c.pausado ? 'Reanudar' : 'Pausar'}">${c.pausado ? '▶' : '❚❚'}</button>
-    </header>
-    <div class="progreso-ses"><i style="width:${total ? (hechos / total) * 100 : 0}%"></i></div>
-    <p class="tenue centro">${hechos} de ${total} bloques</p>
-    ${c.pausado ? '<div class="alerta centro"><b>Entrenamiento en pausa</b><br><button class="btn" data-a="carPausa">Reanudar</button></div>' : ''}
-    ${accesoCoachHTML('¿A qué ritmo debo hacer este bloque de carrera?', 'Sin salir del entrenamiento')}
-    ${pos === -1 ? `<div class="hero ok"><h2>¡Entrenamiento completado! 🎉</h2><p>Guarda tu carrera para el historial.</p><button class="btn" data-a="carTerminar">Guardar y terminar</button></div>`
+ <header class="cab-sesion">
+ <button class="icono" data-a="carSalir" title="Salir (el entrenamiento queda abierto)">‹ Salir</button>
+ <div class="centro"><b>${icoDe(c.icono)} ${esc(c.nombre)}</b><br><span id="cronoCar" class="crono"></span></div>
+ <button class="icono" data-a="carPausa" title="${c.pausado ? 'Reanudar' : 'Pausar'}">${ico(c.pausado ? 'play' : 'pausa')}</button>
+ </header>
+ <div class="progreso-ses"><i style="width:${total ? (hechos / total) * 100 : 0}%"></i></div>
+ <p class="tenue centro">${hechos} de ${total} bloques</p>
+ ${c.pausado ? '<div class="alerta centro"><b>Entrenamiento en pausa</b><br><button class="btn" data-a="carPausa">Reanudar</button></div>' : ''}
+ ${accesoCoachHTML('¿A qué ritmo debo hacer este bloque de carrera?', 'Sin salir del entrenamiento')}
+ ${pos === -1 ? `<div class="hero ok"><h2>¡Entrenamiento completado! ${ico('fiesta')}</h2><p>Guarda tu carrera para el historial.</p><button class="btn" data-a="carTerminar">Guardar y terminar</button></div>`
       : `<div class="guiado">
-          <p class="eyebrow">${esc(c.bloques[pos].etiqueta || '')} · bloque ${pos + 1} de ${total}</p>
-          <h2>${esc(c.bloques[pos].texto || '')}</h2>
-          ${metaBloque(c.bloques[pos]) ? `<p class="tenue">${metaBloque(c.bloques[pos])}</p>` : ''}
-          <button class="btn" data-a="carBloque" data-k="${pos}">✓ Bloque hecho</button>
-        </div>`}
-    <h2 class="sec-tit">Bloques del entrenamiento</h2>
-    <div class="tarjeta">${bloquesHTML(c.bloques, { editable: true, pos })}</div>
-    <button class="btn" data-a="carTerminar">Guardar y terminar</button>
-    <button class="btn peligro" data-a="carDescartar">Descartar entrenamiento</button>
-  `;
+ <p class="eyebrow">${esc(c.bloques[pos].etiqueta || '')} · bloque ${pos + 1} de ${total}</p>
+ <h2>${esc(c.bloques[pos].texto || '')}</h2>
+ ${metaBloque(c.bloques[pos]) ? `<p class="tenue">${metaBloque(c.bloques[pos])}</p>` : ''}
+ <button class="btn" data-a="carBloque" data-k="${pos}">✓ Bloque hecho</button>
+ </div>`}
+ <h2 class="sec-tit">Bloques del entrenamiento</h2>
+ <div class="tarjeta">${bloquesHTML(c.bloques, { editable: true, pos })}</div>
+ <button class="btn" data-a="carTerminar">Guardar y terminar</button>
+ <button class="btn peligro" data-a="carDescartar">Descartar entrenamiento</button>
+ `;
 }
 
 function carreraHistorial() {
@@ -10673,21 +10674,21 @@ function carreraHistorial() {
     extra: '<button class="icono" data-a="carAdd" title="Registrar una carrera">＋</button>',
     sub: `Entrena · Running${todas.length ? ` · ${rh.veces} carreras · ${fmtDec(rh.km)} km` : ''}`,
     cuerpo: segmentosEntrena('semana') + (lista.length ? `
-      <div class="tiles">
-        ${tile(ICONO_RUNNING, rh.veces, 'carreras', 'azul')}
-        ${tile(ICONO_OBJETIVO, `${fmtDec(rh.km)} km`, 'recorridos', 'azul')}
-        ${tile(ICONO_RELOJ, rh.ritmo ? fmtRitmo(rh.ritmo) : '–', 'ritmo medio', 'azul')}
-      </div>
-      <div class="semana-lista">${lista.map((h, ri) => {
+ <div class="tiles">
+ ${tile(ICONO_RUNNING, rh.veces, 'carreras', 'azul')}
+ ${tile(ICONO_OBJETIVO, `${fmtDec(rh.km)} km`, 'recorridos', 'azul')}
+ ${tile(ICONO_RELOJ, rh.ritmo ? fmtRitmo(rh.ritmo) : '–', 'ritmo medio', 'azul')}
+ </div>
+ <div class="semana-lista">${lista.map((h, ri) => {
         const i = todas.length - 1 - ri;
         return `<div class="dia-fila">
-          <div class="dia-fecha"><small>${fmtDia(h.fecha)}</small><b class="car-dia-km">${h.km ? fmtDec(h.km) : '—'}</b></div>
-          <div class="dia-cont"><b>${esc(h.nombre || 'Carrera')}</b><br>
-            <span class="tenue">${h.seg ? fmtTiempo(h.seg) : (h.min ? `${h.min} min` : '')}${h.ritmo ? ` · ${fmtRitmo(h.ritmo)}` : ''}${h.sensacion ? ` · ${sensTxt(h.sensacion)}` : ''}</span></div>
-          <div class="acciones"><button class="icono" data-a="carBorrar" data-i="${i}" title="Borrar">🗑️</button></div>
-        </div>`;
+ <div class="dia-fecha"><small>${fmtDia(h.fecha)}</small><b class="car-dia-km">${h.km ? fmtDec(h.km) : '—'}</b></div>
+ <div class="dia-cont"><b>${esc(h.nombre || 'Carrera')}</b><br>
+ <span class="tenue">${h.seg ? fmtTiempo(h.seg) : (h.min ? `${h.min} min` : '')}${h.ritmo ? ` · ${fmtRitmo(h.ritmo)}` : ''}${h.sensacion ? ` · ${sensTxt(h.sensacion)}` : ''}</span></div>
+ <div class="acciones"><button class="icono" data-a="carBorrar" data-i="${i}" title="Borrar">${ico('papelera')}</button></div>
+ </div>`;
       }).join('')}</div>
-    ` : vacioMsg('✦', 'Aún no has registrado carreras', 'Cuando termines un entrenamiento o corras por tu cuenta, anótalo aquí.', '<button class="btn" data-a="carAdd">Registrar una carrera</button>')),
+ ` : vacioMsg('✦', 'Aún no has registrado carreras', 'Cuando termines un entrenamiento o corras por tu cuenta, anótalo aquí.', '<button class="btn" data-a="carAdd">Registrar una carrera</button>')),
   });
 }
 
@@ -10701,20 +10702,20 @@ function carreraCalculadora() {
   return pagina({
     titulo: 'Calculadora de ritmos', padre: 'carrera', sub: 'Entrena · Running · A partir de una marca real',
     cuerpo: `
-      ${segmentosEntrena('semana')}
-      <div class="tarjeta">
-        <p class="tenue">Escribe una distancia y un tiempo que hayas hecho (una carrera, un test, un entrenamiento fuerte). Te diré qué ritmos entrenar y qué tiempos podrías lograr.</p>
-        <form id="formCalcCarrera" novalidate>
-          <label class="campo">Distancia
-            <select name="dist" data-a="calcCar">${DISTANCIAS.map(d => `<option value="${d.id}">${d.nombre}</option>`).join('')}</select>
-          </label>
-          <label class="campo">Tiempo (mm:ss o hh:mm:ss)
-            <input type="text" name="tiempo" data-a="calcCar" inputmode="numeric" placeholder="50:00" autocomplete="off">
-          </label>
-        </form>
-      </div>
-      <div id="calcCarRes"></div>
-    `,
+ ${segmentosEntrena('semana')}
+ <div class="tarjeta">
+ <p class="tenue">Escribe una distancia y un tiempo que hayas hecho (una carrera, un test, un entrenamiento fuerte). Te diré qué ritmos entrenar y qué tiempos podrías lograr.</p>
+ <form id="formCalcCarrera" novalidate>
+ <label class="campo">Distancia
+ <select name="dist" data-a="calcCar">${DISTANCIAS.map(d => `<option value="${d.id}">${d.nombre}</option>`).join('')}</select>
+ </label>
+ <label class="campo">Tiempo (mm:ss o hh:mm:ss)
+ <input type="text" name="tiempo" data-a="calcCar" inputmode="numeric" placeholder="50:00" autocomplete="off">
+ </label>
+ </form>
+ </div>
+ <div id="calcCarRes"></div>
+ `,
   });
 }
 
@@ -10729,18 +10730,18 @@ function actualizarCalcCarrera() {
   const facil = facilDesdeMarca(dist.km, seg);
   const ritmos = ritmosDe(facil);
   cont.innerHTML = `
-    <div class="tarjeta">
-      <div class="fila"><h2>Tu marca</h2><span class="badge prim">${dist.nombre}</span></div>
-      <div class="nutri-linea"><span>Tiempo</span><b>${fmtTiempo(seg)}</b></div>
-      <div class="nutri-linea"><span>Ritmo medio</span><b>${fmtRitmo(ritmo)}</b></div>
-      <div class="nutri-linea destacada"><span>Ritmo fácil recomendado</span><b>${fmtRitmo(facil)}</b></div>
-    </div>
-    <h2 class="sec-tit">🏁 Tiempos que podrías lograr</h2>
-    <div class="tarjeta">${marcasDesde(dist.km, seg).map(m => `<div class="nutri-linea"><span>${m.nombre}</span><b>${fmtTiempo(m.seg)} <small class="tenue">(${fmtRitmo(m.ritmo)})</small></b></div>`).join('')}</div>
-    ${ritmos ? `<h2 class="sec-tit">🎯 Tus ritmos de entrenamiento</h2>
-      <div class="tarjeta">${RITMOS_TXT.map(([k, t]) => `<div class="nutri-linea"><span>${t}</span><b>${fmtRitmo(ritmos[k])}</b></div>`).join('')}</div>
-      <p class="tenue centro">Los ritmos son una referencia: ajústalos a cómo te sientes cada día.</p>` : ''}
-  `;
+ <div class="tarjeta">
+ <div class="fila"><h2>Tu marca</h2><span class="badge prim">${dist.nombre}</span></div>
+ <div class="nutri-linea"><span>Tiempo</span><b>${fmtTiempo(seg)}</b></div>
+ <div class="nutri-linea"><span>Ritmo medio</span><b>${fmtRitmo(ritmo)}</b></div>
+ <div class="nutri-linea destacada"><span>Ritmo fácil recomendado</span><b>${fmtRitmo(facil)}</b></div>
+ </div>
+ <h2 class="sec-tit">${ico('meta')} Tiempos que podrías lograr</h2>
+ <div class="tarjeta">${marcasDesde(dist.km, seg).map(m => `<div class="nutri-linea"><span>${m.nombre}</span><b>${fmtTiempo(m.seg)} <small class="tenue">(${fmtRitmo(m.ritmo)})</small></b></div>`).join('')}</div>
+ ${ritmos ? `<h2 class="sec-tit">${ico('objetivo')} Tus ritmos de entrenamiento</h2>
+ <div class="tarjeta">${RITMOS_TXT.map(([k, t]) => `<div class="nutri-linea"><span>${t}</span><b>${fmtRitmo(ritmos[k])}</b></div>`).join('')}</div>
+ <p class="tenue centro">Los ritmos son una referencia: ajústalos a cómo te sientes cada día.</p>` : ''}
+ `;
 }
 
 function carreraNueva() {
@@ -10758,35 +10759,35 @@ function carreraNueva() {
     padre: estado.carrera?.plan ? 'carrera' : null,
     sub: 'Entrena · Running · Responde y te preparo el plan',
     cuerpo: `${segmentosEntrena('semana')}<form id="formCarrera" novalidate>
-      <fieldset>
-        <legend>¿Cuál es tu objetivo?</legend>
-        <p class="tenue ayuda">Adapta los tipos de sesión y la progresión del plan.</p>
-        <div class="opciones">${Object.entries(OBJETIVOS_CARRERA).map(([k, o]) => `<label class="chip grande"><input type="radio" name="objetivo" value="${k}" ${chk(objetivo, k)} required><span class="op-ic">${o.icono}</span>${o.nombre}<small>${o.desc}</small></label>`).join('')}</div>
-      </fieldset>
-      <fieldset>
-        <legend>¿Qué experiencia tienes corriendo?</legend>
-        <div class="opciones col">${Object.entries(NIVELES_CARRERA).map(([k, n]) => `<label class="chip grande fila-op"><input type="radio" name="nivel" value="${k}" ${chk(nivel, k)} required><span class="op-ic">${n.icono}</span><span><b>${n.nombre}</b><small>${n.desc}</small></span></label>`).join('')}</div>
-      </fieldset>
-      <fieldset>
-        <legend>¿Qué días puedes correr?</legend>
-        <p class="tenue ayuda">Elige entre 1 y 6 días. Repartiré las sesiones en esos días.</p>
-        <div class="chips dias-sel">${DIAS.map((d, i) => `<label class="chip"><input type="checkbox" name="dias" value="${i}" ${dias.includes(i) ? 'checked' : ''}>${d.slice(0, 3)}</label>`).join('')}</div>
-      </fieldset>
-      <fieldset>
-        <legend>¿Cuántas semanas quieres entrenar?</legend>
-        <div class="opciones cinco">${DURACIONES.map(n => `<label class="chip grande"><input type="radio" name="semanas" value="${n}" ${chk(semanas, n)} required><b class="op-num">${n}</b><small>semanas</small></label>`).join('')}</div>
-        <label class="campo" style="margin-top:14px">¿Cuándo empiezas?<input type="date" name="inicio" value="${inicio}" min="${hoy()}" max="${sumarDias(hoy(), 30)}" required></label>
-      </fieldset>
-      <fieldset>
-        <legend>¿Tienes una marca reciente?</legend>
-        <p class="tenue ayuda">Opcional. Si la pones, calculo tus ritmos de entrenamiento. Si no, entrena por sensaciones.</p>
-        <label class="campo">Distancia
-          <select name="marcaDist"><option value="">Sin marca (por sensaciones)</option>${DISTANCIAS.map(d => `<option value="${d.id}" ${chk(marcaDist, d.id)}>${d.nombre}</option>`).join('')}</select>
-        </label>
-        <label class="campo">Tiempo (mm:ss o hh:mm:ss)<input type="text" name="marcaTiempo" value="${marcaTiempo}" inputmode="numeric" placeholder="50:00" autocomplete="off"></label>
-      </fieldset>
-      <button class="btn grande" type="submit">${estado.carrera?.plan ? 'Guardar y regenerar plan' : 'Crear mi plan ✨'}</button>
-    </form>`,
+ <fieldset>
+ <legend>¿Cuál es tu objetivo?</legend>
+ <p class="tenue ayuda">Adapta los tipos de sesión y la progresión del plan.</p>
+ <div class="opciones">${Object.entries(OBJETIVOS_CARRERA).map(([k, o]) => `<label class="chip grande"><input type="radio" name="objetivo" value="${k}" ${chk(objetivo, k)} required><span class="op-ic">${icoDe(o.icono)}</span>${o.nombre}<small>${o.desc}</small></label>`).join('')}</div>
+ </fieldset>
+ <fieldset>
+ <legend>¿Qué experiencia tienes corriendo?</legend>
+ <div class="opciones col">${Object.entries(NIVELES_CARRERA).map(([k, n]) => `<label class="chip grande fila-op"><input type="radio" name="nivel" value="${k}" ${chk(nivel, k)} required><span class="op-ic">${icoDe(n.icono)}</span><span><b>${n.nombre}</b><small>${n.desc}</small></span></label>`).join('')}</div>
+ </fieldset>
+ <fieldset>
+ <legend>¿Qué días puedes correr?</legend>
+ <p class="tenue ayuda">Elige entre 1 y 6 días. Repartiré las sesiones en esos días.</p>
+ <div class="chips dias-sel">${DIAS.map((d, i) => `<label class="chip"><input type="checkbox" name="dias" value="${i}" ${dias.includes(i) ? 'checked' : ''}>${d.slice(0, 3)}</label>`).join('')}</div>
+ </fieldset>
+ <fieldset>
+ <legend>¿Cuántas semanas quieres entrenar?</legend>
+ <div class="opciones cinco">${DURACIONES.map(n => `<label class="chip grande"><input type="radio" name="semanas" value="${n}" ${chk(semanas, n)} required><b class="op-num">${n}</b><small>semanas</small></label>`).join('')}</div>
+ <label class="campo" style="margin-top:14px">¿Cuándo empiezas?<input type="date" name="inicio" value="${inicio}" min="${hoy()}" max="${sumarDias(hoy(), 30)}" required></label>
+ </fieldset>
+ <fieldset>
+ <legend>¿Tienes una marca reciente?</legend>
+ <p class="tenue ayuda">Opcional. Si la pones, calculo tus ritmos de entrenamiento. Si no, entrena por sensaciones.</p>
+ <label class="campo">Distancia
+ <select name="marcaDist"><option value="">Sin marca (por sensaciones)</option>${DISTANCIAS.map(d => `<option value="${d.id}" ${chk(marcaDist, d.id)}>${d.nombre}</option>`).join('')}</select>
+ </label>
+ <label class="campo">Tiempo (mm:ss o hh:mm:ss)<input type="text" name="marcaTiempo" value="${marcaTiempo}" inputmode="numeric" placeholder="50:00" autocomplete="off"></label>
+ </fieldset>
+ <button class="btn grande" type="submit">${estado.carrera?.plan ? 'Guardar y regenerar plan' : 'Crear mi plan'}</button>
+ </form>`,
   });
 }
 
@@ -10803,15 +10804,15 @@ function empezarCarrera(id) {
 
 function modalRegistrarCarrera({ sesionId = null, km = '', seg = null, fecha = hoy(), sensacion = 'bien' } = {}) {
   modal(`<h2>${sesionId ? 'Guardar el entrenamiento' : 'Registrar una carrera'}</h2>
-    <p class="tenue">Anota la distancia y el tiempo para llevar tu historial.</p>
-    <form id="formCarreraReg" data-id="${sesionId || ''}">
-      <label class="campo">Fecha<input type="date" name="fecha" value="${fecha}" min="${sumarDias(hoy(), -365)}" max="${hoy()}"></label>
-      <label class="campo">Distancia (km)<input type="number" name="km" inputmode="decimal" step="0.1" min="0" value="${km === null || km === undefined ? '' : km}" placeholder="5,0"></label>
-      <label class="campo">Tiempo (mm:ss o hh:mm:ss)<input type="text" name="tiempo" inputmode="numeric" value="${seg ? fmtTiempo(seg) : ''}" placeholder="25:30" autocomplete="off"></label>
-      <p class="sub-leg">¿Cómo te has sentido?</p>
-      <div class="chips">${Object.entries(SENSACIONES).map(([k, v]) => `<label class="chip"><input type="radio" name="sensacion" value="${k}" ${sensacion === k ? 'checked' : ''}>${v[0]} ${v[1]}</label>`).join('')}</div>
-      <button class="btn" type="submit">Guardar</button>
-    </form>`);
+ <p class="tenue">Anota la distancia y el tiempo para llevar tu historial.</p>
+ <form id="formCarreraReg" data-id="${sesionId || ''}">
+ <label class="campo">Fecha<input type="date" name="fecha" value="${fecha}" min="${sumarDias(hoy(), -365)}" max="${hoy()}"></label>
+ <label class="campo">Distancia (km)<input type="number" name="km" inputmode="decimal" step="0.1" min="0" value="${km === null || km === undefined ? '' : km}" placeholder="5,0"></label>
+ <label class="campo">Tiempo (mm:ss o hh:mm:ss)<input type="text" name="tiempo" inputmode="numeric" value="${seg ? fmtTiempo(seg) : ''}" placeholder="25:30" autocomplete="off"></label>
+ <p class="sub-leg">¿Cómo te has sentido?</p>
+ <div class="chips">${Object.entries(SENSACIONES).map(([k, v]) => `<label class="chip"><input type="radio" name="sensacion" value="${k}" ${sensacion === k ? 'checked' : ''}>${v[0]} ${v[1]}</label>`).join('')}</div>
+ <button class="btn" type="submit">Guardar</button>
+ </form>`);
 }
 
 function guardarCarreraHecha({ sesionId = null, fecha = hoy(), km = 0, seg = null, sensacion = 'bien' }) {
@@ -10831,7 +10832,7 @@ function guardarCarreraHecha({ sesionId = null, fecha = hoy(), km = 0, seg = nul
   cerrarModal();
   guardar();
   ir(ses ? `carrera/sesion/${ses.id}` : 'carrera/historial');
-  toast('Carrera guardada 🏃');
+  toast('Carrera guardada');
 }
 
 // =====================================================================
@@ -10860,32 +10861,32 @@ function segLogros() {
     titulo: 'Logros y retos', padre: 'seguimiento',
     sub: 'Evoluciona · Historial · Constancia que se ve',
     cuerpo: `${cabeceraEvoluciona('historial', 'seguimiento/logros')}
-      <div class="tarjeta reto-mes">
-        <p class="eyebrow">Reto de ${new Date().toLocaleDateString('es-ES', { month: 'long' })}</p>
-        <div class="fila">
-          <div><h2>${reto.icono} ${esc(reto.titulo)}</h2><p class="tenue">${esc(reto.desc)}</p></div>
-          <div class="anillo-mini" style="--p:${pct / 100}"><b>${pct}%</b></div>
-        </div>
-        <div class="barra-m"><span>${fmtNum(prog.actual)} / ${fmtNum(prog.meta)} ${esc(reto.unidad)}</span>
-          <div><i style="width:${pct}%;background:var(--acento)"></i></div><b>${prog.diasRestantes} ${prog.diasRestantes === 1 ? 'día' : 'días'}</b></div>
-        ${prog.completado ? '<div class="hero ok"><h2>¡Reto completado! 🎉</h2><p>Mes redondo. El próximo reto te espera.</p></div>' : ''}
-      </div>
-      <div class="tiles">
-        ${tile('🏅', `${conseguidos}/${logros.length}`, 'insignias', 'amarillo')}
-        ${tile('📅', racha(estado.historial), 'semanas de racha', 'violeta')}
-        ${tile('🔥', prog.actual, reto.unidad, 'naranja')}
-      </div>
-      <div class="celdas">${logros.map(l => {
+ <div class="tarjeta reto-mes">
+ <p class="eyebrow">Reto de ${new Date().toLocaleDateString('es-ES', { month: 'long' })}</p>
+ <div class="fila">
+ <div><h2>${icoDe(reto.icono)} ${esc(reto.titulo)}</h2><p class="tenue">${esc(reto.desc)}</p></div>
+ <div class="anillo-mini" style="--p:${pct / 100}"><b>${pct}%</b></div>
+ </div>
+ <div class="barra-m"><span>${fmtNum(prog.actual)} / ${fmtNum(prog.meta)} ${esc(reto.unidad)}</span>
+ <div><i style="width:${pct}%;background:var(--acento)"></i></div><b>${prog.diasRestantes} ${prog.diasRestantes === 1 ? 'día' : 'días'}</b></div>
+ ${prog.completado ? '<div class="hero ok"><h2>¡Reto completado! ' + ico('fiesta') + '</h2><p>Mes redondo. El próximo reto te espera.</p></div>' : ''}
+ </div>
+ <div class="tiles">
+ ${tile('medalla', `${conseguidos}/${logros.length}`, 'insignias', 'amarillo')}
+ ${tile('calendario', racha(estado.historial), 'semanas de racha', 'violeta')}
+ ${tile('fuego', prog.actual, reto.unidad, 'naranja')}
+ </div>
+ <div class="celdas">${logros.map(l => {
         const p = Math.min(100, Math.max(0, Math.round(l.progreso || 0)));
         return `<div class="celda ${l.conseguido ? 'logro-on' : 'logro-off'}">
-          <span class="ic ${l.conseguido ? 'amarillo' : ''}">${l.icono}</span>
-          <span class="celda-t"><b>${esc(l.nombre)}</b><small>${esc(l.desc)} · ${fmtNum(l.actual)}/${fmtNum(l.meta)} ${esc(l.unidad || '')}</small>
-          <span class="barra-logro"><i style="width:${p}%"></i></span></span>
-          <span class="estado-${l.conseguido ? 'hecha' : 'pendiente'}">${l.conseguido ? '✓' : `${p}%`}</span>
-        </div>`;
+ <span class="ic ${l.conseguido ? 'amarillo' : ''}">${icoDe(l.icono)}</span>
+ <span class="celda-t"><b>${esc(l.nombre)}</b><small>${esc(l.desc)} · ${fmtNum(l.actual)}/${fmtNum(l.meta)} ${esc(l.unidad || '')}</small>
+ <span class="barra-logro"><i style="width:${p}%"></i></span></span>
+ <span class="estado-${l.conseguido ? 'hecha' : 'pendiente'}">${l.conseguido ? '✓' : `${p}%`}</span>
+ </div>`;
       }).join('')}</div>
-      <p class="tenue centro">Los logros se calculan con tus registros reales. No son consejos médicos.</p>
-    `,
+ <p class="tenue centro">Los logros se calculan con tus registros reales. No son consejos médicos.</p>
+ `,
   });
 }
 
@@ -10898,36 +10899,36 @@ function fechaInforme() {
 function segInforme() {
   const inf = informeSemanal(estado, { fecha: fechaInforme() });
   const lista = (titulo, icono, items) => items.length ? `
-    <div class="tarjeta"><h2>${icono} ${titulo}</h2>
-      ${items.map(x => `<div class="fila informe-linea"><span>${x.icono || '•'} ${esc(x.texto)}</span></div>`).join('')}
-    </div>` : '';
+ <div class="tarjeta"><h2>${icoDe(icono)} ${titulo}</h2>
+ ${items.map(x => `<div class="fila informe-linea"><span>${icoDe(x.icono || 'info')} ${esc(x.texto)}</span></div>`).join('')}
+ </div>` : '';
   return pagina({
     titulo: 'Informe semanal', padre: 'seguimiento',
     sub: `Evoluciona · Historial · ${fmtCorta(inf.periodo.desde)} – ${fmtCorta(inf.periodo.hasta)}`,
     cuerpo: `${cabeceraEvoluciona('historial', 'seguimiento/informe')}
-      <div class="fila nav-semana">
-        <button class="icono" data-a="informeSemana" data-d="-1" aria-label="Semana anterior">‹</button>
-        <b>${ui.informeOffset ? `Semana del ${fmtCorta(inf.periodo.desde)}` : 'Esta semana'}</b>
-        <button class="icono" data-a="informeSemana" data-d="1" aria-label="Semana siguiente">›</button>
-      </div>
-      <div class="tiles">
-        ${tile('🏋️', inf.numeros.sesiones, `de ${inf.numeros.planificadas || '—'} previstas`, 'azul')}
-        ${tile('⏱', inf.numeros.sesiones ? fmtNum(inf.numeros.minutos) : '—', 'minutos', 'violeta')}
-        ${tile('📦', inf.numeros.sesiones ? fmtNum(inf.numeros.volumen) : '—', 'kg movidos', 'verde')}
-        ${tile('🏆', inf.numeros.racha, 'semanas de racha', 'amarillo')}
-        ${tile('⚖️', inf.numeros.deltaPeso == null ? '—' : fmtDeltaMedida(inf.numeros.deltaPeso, 'peso'), 'peso', 'naranja')}
-        ${tile('💧', inf.numeros.vasosPromedio ? fmtDec(inf.numeros.vasosPromedio) : '—', 'vasos/día', 'azul')}
-      </div>
-      ${lista('Avances', '📈', inf.avances)}
-      ${lista('Dificultades', '🧗', inf.dificultades)}
-      ${lista('Recomendaciones', '💡', inf.recomendaciones)}
-      ${!inf.avances.length && !inf.dificultades.length ? vacioMsg('📊', 'Aún sin datos', 'Registra una sesión esta semana para ver tu informe.') : ''}
-      <div class="botones">
-        <button class="btn sec" data-a="copiarInforme">📋 Copiar informe</button>
-        <button class="btn sec" data-a="descargarInforme">⬇️ Descargar</button>
-      </div>
-      <p class="tenue centro">El informe se genera con tus datos reales y se queda en tu dispositivo.</p>
-    `,
+ <div class="fila nav-semana">
+ <button class="icono" data-a="informeSemana" data-d="-1" aria-label="Semana anterior">‹</button>
+ <b>${ui.informeOffset ? `Semana del ${fmtCorta(inf.periodo.desde)}` : 'Esta semana'}</b>
+ <button class="icono" data-a="informeSemana" data-d="1" aria-label="Semana siguiente">›</button>
+ </div>
+ <div class="tiles">
+ ${tile('pesas', inf.numeros.sesiones, `de ${inf.numeros.planificadas || '—'} previstas`, 'azul')}
+ ${tile('reloj', inf.numeros.sesiones ? fmtNum(inf.numeros.minutos) : '—', 'minutos', 'violeta')}
+ ${tile('caja', inf.numeros.sesiones ? fmtNum(inf.numeros.volumen) : '—', 'kg movidos', 'verde')}
+ ${tile('trofeo', inf.numeros.racha, 'semanas de racha', 'amarillo')}
+ ${tile('bascula', inf.numeros.deltaPeso == null ? '—' : fmtDeltaMedida(inf.numeros.deltaPeso, 'peso'), 'peso', 'naranja')}
+ ${tile('gota', inf.numeros.vasosPromedio ? fmtDec(inf.numeros.vasosPromedio) : '—', 'vasos/día', 'azul')}
+ </div>
+ ${lista('Avances', 'sube', inf.avances)}
+ ${lista('Dificultades', 'escalar', inf.dificultades)}
+ ${lista('Recomendaciones', 'bombilla', inf.recomendaciones)}
+ ${!inf.avances.length && !inf.dificultades.length ? vacioMsg('grafico', 'Aún sin datos', 'Registra una sesión esta semana para ver tu informe.') : ''}
+ <div class="botones">
+ <button class="btn sec" data-a="copiarInforme">${ico('lista')} Copiar informe</button>
+ <button class="btn sec" data-a="descargarInforme">${ico('descargar')} Descargar</button>
+ </div>
+ <p class="tenue centro">El informe se genera con tus datos reales y se queda en tu dispositivo.</p>
+ `,
   });
 }
 
@@ -10948,34 +10949,34 @@ function segFotos() {
     titulo: 'Fotos de progreso', padre: 'seguimiento',
     sub: 'Evoluciona · Cuerpo · Galería privada · solo en este dispositivo',
     cuerpo: `${cabeceraEvoluciona('cuerpo', 'seguimiento/fotos')}
-      <div class="alerta"><b>Tu privacidad primero</b>
-        <p class="tenue">Estas fotos no se suben a la nube ni salen de este dispositivo. Si borras los datos del sitio, se pierden. Puedes exportarlas desde Perfil → Tus datos.</p>
-      </div>
-      <form id="formFotoProgreso" class="tarjeta">
-        <h2>➕ Nueva foto</h2>
-        <div class="medida-grid">
-          <label class="campo">Fecha<input type="date" name="fecha" value="${hoy()}" max="${hoy()}" required></label>
-          <label class="campo">Ángulo<select name="angulo">
-            <option>Frente</option><option>Perfil</option><option>Espalda</option><option>Otro</option>
-          </select></label>
-        </div>
-        <label class="campo">Nota (opcional)<input type="text" name="nota" maxlength="90" placeholder="Empiezo de cero, mismo horario…"></label>
-        <label class="campo">Foto<input type="file" name="foto" accept="image/*" required></label>
-        <button class="btn" type="submit">Guardar foto</button>
-      </form>
-      ${fotos.length ? (() => {
+ <div class="alerta"><b>Tu privacidad primero</b>
+ <p class="tenue">Estas fotos no se suben a la nube ni salen de este dispositivo. Si borras los datos del sitio, se pierden. Puedes exportarlas desde Perfil → Tus datos.</p>
+ </div>
+ <form id="formFotoProgreso" class="tarjeta">
+ <h2>${ico('mas')} Nueva foto</h2>
+ <div class="medida-grid">
+ <label class="campo">Fecha<input type="date" name="fecha" value="${hoy()}" max="${hoy()}" required></label>
+ <label class="campo">Ángulo<select name="angulo">
+ <option>Frente</option><option>Perfil</option><option>Espalda</option><option>Otro</option>
+ </select></label>
+ </div>
+ <label class="campo">Nota (opcional)<input type="text" name="nota" maxlength="90" placeholder="Empiezo de cero, mismo horario…"></label>
+ <label class="campo">Foto<input type="file" name="foto" accept="image/*" required></label>
+ <button class="btn" type="submit">Guardar foto</button>
+ </form>
+ ${fotos.length ? (() => {
         const v = ventanaVerMas(fotos, ui.fotosVisibles, PASO_VER_MAS.fotos);
         return `<div class="fotos-progreso">${v.mostradas.map(f => `
-        <div class="tarjeta foto-progreso">
-          <img class="foto-mini" src="${f.datos}" alt="Foto de progreso del ${fmtCorta(f.fecha)}" loading="lazy" decoding="async">
-          <div class="fila"><b>${fmtCorta(f.fecha)} · ${esc(f.angulo || 'Frente')}</b>
-            <button class="icono peq" data-a="fotoProgresoQuitar" data-id="${f.id}" title="Borrar foto" aria-label="Borrar foto">🗑️</button></div>
-          ${f.nota ? `<p class="tenue">${esc(f.nota)}</p>` : ''}
-        </div>`).join('')}</div>`
+ <div class="tarjeta foto-progreso">
+ <img class="foto-mini" src="${f.datos}" alt="Foto de progreso del ${fmtCorta(f.fecha)}" loading="lazy" decoding="async">
+ <div class="fila"><b>${fmtCorta(f.fecha)} · ${esc(f.angulo || 'Frente')}</b>
+ <button class="icono peq" data-a="fotoProgresoQuitar" data-id="${f.id}" title="Borrar foto" aria-label="Borrar foto">${ico('papelera')}</button></div>
+ ${f.nota ? `<p class="tenue">${esc(f.nota)}</p>` : ''}
+ </div>`).join('')}</div>`
         + htmlVerMas({ ...v, paso: PASO_VER_MAS.fotos, accion: 'fotosVerMas', sustantivo: ' fotos' });
       })()
-        : vacioMsg('📸', 'Todavía no hay fotos', 'Guarda una foto cada 2-4 semanas, siempre con la misma luz y ángulo.')}
-    `,
+        : vacioMsg('camara', 'Todavía no hay fotos', 'Guarda una foto cada 2-4 semanas, siempre con la misma luz y ángulo.')}
+ `,
   });
 }
 
@@ -10988,25 +10989,25 @@ function segObjetivo() {
     titulo: 'Meta corporal', padre: 'seguimiento',
     sub: 'Evoluciona · Cuerpo · Un objetivo medible y con fecha',
     cuerpo: `${cabeceraEvoluciona('cuerpo', 'seguimiento/objetivo')}
-      <div class="tiles">
-        ${tile('⚖️', peso ? fmtMedida(peso.v, 'peso') : '—', `actual · ${peso ? fmtCorta(peso.fecha) : 'sin registrar'}`, 'verde')}
-        ${tile('🎯', m.peso ? fmtMedida(Number(m.peso), 'peso') : '—', m.fecha ? `meta · ${fmtCorta(m.fecha)}` : 'sin meta', 'naranja')}
-        ${tile('📉', grasa ? fmtMedida(grasa.v, 'grasa') : '—', 'grasa actual', 'violeta')}
-      </div>
-      ${delta != null ? `<div class="tarjeta"><p class="tenue">Te faltan <b>${fmtDec(Math.abs(delta))} kg</b> ${delta > 0 ? 'por perder' : 'por ganar'} para alcanzar tu meta.</p></div>` : ''}
-      <form id="formMetaCorporal" class="tarjeta">
-        <h2>🎯 Mi objetivo</h2>
-        <p class="tenue">Es una referencia personal, no un diagnóstico. Si tienes alguna condición médica, consulta con un profesional.</p>
-        <div class="medida-grid">
-          <label class="campo">Peso objetivo (kg)<input type="number" name="peso" inputmode="decimal" step="0.1" min="20" max="400" value="${m.peso ?? ''}" placeholder="Ej. 75"></label>
-          <label class="campo">Grasa objetivo (%)<input type="number" name="grasa" inputmode="decimal" step="0.1" min="3" max="70" value="${m.grasa ?? ''}" placeholder="Ej. 18"></label>
-        </div>
-        <label class="campo">Fecha objetivo<input type="date" name="fecha" value="${m.fecha || ''}" min="${hoy()}"></label>
-        <div class="botones"><button class="btn" type="submit">Guardar meta</button>
-          ${m.peso || m.grasa || m.fecha ? '<button class="btn sec" type="button" data-a="metaQuitar">Quitar meta</button>' : ''}</div>
-      </form>
-      <div class="botones"><a class="btn sec" href="#seguimiento/medidas">⚖️ Registrar mi peso</a></div>
-    `,
+ <div class="tiles">
+ ${tile('bascula', peso ? fmtMedida(peso.v, 'peso') : '—', `actual · ${peso ? fmtCorta(peso.fecha) : 'sin registrar'}`, 'verde')}
+ ${tile('objetivo', m.peso ? fmtMedida(Number(m.peso), 'peso') : '—', m.fecha ? `meta · ${fmtCorta(m.fecha)}` : 'sin meta', 'naranja')}
+ ${tile('baja', grasa ? fmtMedida(grasa.v, 'grasa') : '—', 'grasa actual', 'violeta')}
+ </div>
+ ${delta != null ? `<div class="tarjeta"><p class="tenue">Te faltan <b>${fmtDec(Math.abs(delta))} kg</b> ${delta > 0 ? 'por perder' : 'por ganar'} para alcanzar tu meta.</p></div>` : ''}
+ <form id="formMetaCorporal" class="tarjeta">
+ <h2>${ico('objetivo')} Mi objetivo</h2>
+ <p class="tenue">Es una referencia personal, no un diagnóstico. Si tienes alguna condición médica, consulta con un profesional.</p>
+ <div class="medida-grid">
+ <label class="campo">Peso objetivo (kg)<input type="number" name="peso" inputmode="decimal" step="0.1" min="20" max="400" value="${m.peso ?? ''}" placeholder="Ej. 75"></label>
+ <label class="campo">Grasa objetivo (%)<input type="number" name="grasa" inputmode="decimal" step="0.1" min="3" max="70" value="${m.grasa ?? ''}" placeholder="Ej. 18"></label>
+ </div>
+ <label class="campo">Fecha objetivo<input type="date" name="fecha" value="${m.fecha || ''}" min="${hoy()}"></label>
+ <div class="botones"><button class="btn" type="submit">Guardar meta</button>
+ ${m.peso || m.grasa || m.fecha ? '<button class="btn sec" type="button" data-a="metaQuitar">Quitar meta</button>' : ''}</div>
+ </form>
+ <div class="botones"><a class="btn sec" href="#seguimiento/medidas">${ico('bascula')} Registrar mi peso</a></div>
+ `,
   });
 }
 
@@ -11044,7 +11045,7 @@ function nutricionMenu() {
     return pagina({
       titulo: 'Menú semanal', padre: 'nutricion', sub: 'Nutre · Plan · Sin objetivo calculado',
       cuerpo: `${segmentosNutre('plan')}${accesosPlanNutre('nutricion/menu')}
-        ${vacioMsg('🍽️', 'Faltan datos de tu perfil', `Para generar tu menú necesito declarar ${datosNutricionFaltantes().join(', ') || 'tus datos'}. Sin eso no invento unas calorías.`, '<a class="btn" href="#nutricion/objetivos">Completar mi perfil</a>')}`,
+ ${vacioMsg('comida', 'Faltan datos de tu perfil', `Para generar tu menú necesito declarar ${datosNutricionFaltantes().join(', ') || 'tus datos'}. Sin eso no invento unas calorías.`, '<a class="btn" href="#nutricion/objetivos">Completar mi perfil</a>')}`,
     });
   }
   const kcal = metas ? Math.round(metas.kcal) : null;
@@ -11056,38 +11057,38 @@ function nutricionMenu() {
     titulo: 'Menú semanal', padre: 'nutricion',
     sub: metas ? `${kcal} kcal/día${metas.ajuste ? ` · ${metas.ajuste > 0 ? '+' : '−'}${Math.abs(metas.ajuste)} kcal adaptadas` : ''} · objetivo ${OBJETIVOS_NUTRI[objetivo]?.nombre || objetivo}` : 'Menú guardado · sin objetivo calculado (faltan datos del perfil)',
     cuerpo: `
-      ${segmentosNutre('plan')}${accesosPlanNutre('nutricion/menu')}
-      <div class="tarjeta">
-        <div class="fila"><div><h2>🗓️ Tu semana</h2><p class="tenue">Recetas ajustadas a tus calorías. Cambia la receta, las cantidades o quita una comida: el menú y la compra se adaptan a ti.</p></div>
-          <span class="acciones"><button class="btn sec" data-a="menuGenerar">🔄 Otras recetas</button>
-          <button class="btn" data-a="menuGuardar">💾 Guardar este menú</button></span></div>
-        <div class="fila"><span class="tenue">⭐ ${pref.favoritas.length} favoritas · 🚫 ${pref.excluidas.length} descartadas${personalizadas ? ` · ✏️ ${personalizadas} personalizadas` : ''}</span>
-          <button class="enlace" data-a="menuPreferencias">Elegir mis recetas ›</button></div>
-      </div>
-      <div class="celdas">${menu.map((dia, i) => `
-        <div class="tarjeta ${diaHoy === dia ? 'menu-hoy' : ''}">
-          <div class="fila"><h2>${DIAS[i]}</h2><span class="tenue">${Object.values(dia.comidas || {}).some(c => c) ? `${fmtNum(dia.macros.kcal)} kcal · ${Math.round(dia.macros.prot)} g P` : '—'}</span></div>
-          ${Object.entries(COMIDAS).map(([clave, info]) => {
+ ${segmentosNutre('plan')}${accesosPlanNutre('nutricion/menu')}
+ <div class="tarjeta">
+ <div class="fila"><div><h2>${ico('calendario')} Tu semana</h2><p class="tenue">Recetas ajustadas a tus calorías. Cambia la receta, las cantidades o quita una comida: el menú y la compra se adaptan a ti.</p></div>
+ <span class="acciones"><button class="btn sec" data-a="menuGenerar">${ico('sincronizar')} Otras recetas</button>
+ <button class="btn" data-a="menuGuardar">${ico('guardar')} Guardar este menú</button></span></div>
+ <div class="fila"><span class="tenue">${ico('estrella')} ${pref.favoritas.length} favoritas · ${ico('prohibido')} ${pref.excluidas.length} descartadas${personalizadas ? ` · ${ico('lapiz')} ${personalizadas} personalizadas` : ''}</span>
+ <button class="enlace" data-a="menuPreferencias">Elegir mis recetas ›</button></div>
+ </div>
+ <div class="celdas">${menu.map((dia, i) => `
+ <div class="tarjeta ${diaHoy === dia ? 'menu-hoy' : ''}">
+ <div class="fila"><h2>${DIAS[i]}</h2><span class="tenue">${Object.values(dia.comidas || {}).some(c => c) ? `${fmtNum(dia.macros.kcal)} kcal · ${Math.round(dia.macros.prot)} g P` : '—'}</span></div>
+ ${Object.entries(COMIDAS).map(([clave, info]) => {
             const c = dia.comidas[clave];
-            if (!c) return `<div class="fila info-comida"><span class="tenue">${info.icono} ${info.nombre} libre</span>
-              <button class="enlace" data-a="menuCambiar" data-dia="${i}" data-comida="${clave}">＋ Elegir receta</button></div>`;
-            return `<div class="fila info-comida"><span>${c.receta?.icono || info.icono} <b>${esc(c.receta?.nombre || info.nombre)}</b>${c.personalizada ? ' <small title="Personalizada">✏️</small>' : ''}
-                <small class="tenue"> · ${fmtNum(c.macros?.kcal || 0)} kcal</small></span>
-              <span class="acciones">
-                <button class="icono peq" data-a="menuCambiar" data-dia="${i}" data-comida="${clave}" title="Cambiar receta">🔄</button>
-                <button class="icono peq" data-a="menuEditar" data-dia="${i}" data-comida="${clave}" title="Editar cantidades">⚖️</button>
-                <button class="icono peq" data-a="menuQuitar" data-dia="${i}" data-comida="${clave}" title="Quitar esta comida">🚫</button>
-                <button class="enlace" data-a="menuAnadir" data-dia="${i}" data-comida="${clave}" title="Añadir a mi diario">＋</button>
-              </span></div>`;
+            if (!c) return `<div class="fila info-comida"><span class="tenue">${icoDe(info.icono)} ${info.nombre} libre</span>
+ <button class="enlace" data-a="menuCambiar" data-dia="${i}" data-comida="${clave}">＋ Elegir receta</button></div>`;
+            return `<div class="fila info-comida"><span>${icoDe(c.receta?.icono || info.icono)} <b>${esc(c.receta?.nombre || info.nombre)}</b>${c.personalizada ? ' <small title="Personalizada">' + ico('lapiz') + '</small>' : ''}
+ <small class="tenue"> · ${fmtNum(c.macros?.kcal || 0)} kcal</small></span>
+ <span class="acciones">
+ <button class="icono peq" data-a="menuCambiar" data-dia="${i}" data-comida="${clave}" title="Cambiar receta">${ico('sincronizar')}</button>
+ <button class="icono peq" data-a="menuEditar" data-dia="${i}" data-comida="${clave}" title="Editar cantidades">${ico('bascula')}</button>
+ <button class="icono peq" data-a="menuQuitar" data-dia="${i}" data-comida="${clave}" title="Quitar esta comida">${ico('prohibido')}</button>
+ <button class="enlace" data-a="menuAnadir" data-dia="${i}" data-comida="${clave}" title="Añadir a mi diario">＋</button>
+ </span></div>`;
           }).join('')}
-        </div>`).join('')}</div>
-      <div class="tarjeta">
-        <div class="fila"><div><h2>🛒 Tu lista de la compra</h2>
-        <p class="tenue">Hay una sola lista: la de tu planificador${estado.menu ? ', con los ingredientes de este menú guardado plegados dentro' : ''}. ${compra.length ? `Este menú usa ${compra.length} alimentos.` : ''}${estado.menu ? '' : ' Guarda el menú y sus ingredientes aparecerán también en tu lista.'}</p></div>
-        <a class="btn sec" href="#nutricion/compra">Ir a mi lista</a></div>
-      </div>
-      <p class="tenue centro">El menú es una orientación, no un plan rígido. Ajusta las cantidades a tu hambre y a tu entrenamiento. Datos de alimentos: colaboradores de Open Food Facts (ODbL), comprueba la etiqueta.</p>
-    `,
+ </div>`).join('')}</div>
+ <div class="tarjeta">
+ <div class="fila"><div><h2>${ico('carrito')} Tu lista de la compra</h2>
+ <p class="tenue">Hay una sola lista: la de tu planificador${estado.menu ? ', con los ingredientes de este menú guardado plegados dentro' : ''}. ${compra.length ? `Este menú usa ${compra.length} alimentos.` : ''}${estado.menu ? '' : ' Guarda el menú y sus ingredientes aparecerán también en tu lista.'}</p></div>
+ <a class="btn sec" href="#nutricion/compra">Ir a mi lista</a></div>
+ </div>
+ <p class="tenue centro">El menú es una orientación, no un plan rígido. Ajusta las cantidades a tu hambre y a tu entrenamiento. Datos de alimentos: colaboradores de Open Food Facts (ODbL), comprueba la etiqueta.</p>
+ `,
   });
 }
 
@@ -11096,20 +11097,20 @@ function listaPreferenciasHTML() {
   const v = ventanaVerMas(RECETAS, ui.prefVisibles, PASO_VER_MAS.recetas);
   return `<div class="celdas">${v.mostradas.map(r => {
       const fav = pref.favoritas.includes(r.id), exc = pref.excluidas.includes(r.id);
-      return `<div class="celda"><span class="ic ${fav ? 'amarillo' : exc ? 'rojo' : 'verde'}">${r.icono || '🍽️'}</span>
-        <span class="celda-t"><b>${esc(r.nombre)}</b><small>${(r.comidas || []).map(c => COMIDAS[c]?.nombre).filter(Boolean).join(' · ')}</small></span>
-        <span class="chips">
-          <button class="chip ${fav ? 'on' : ''}" data-a="prefReceta" data-id="${r.id}" data-tipo="favorita">⭐</button>
-          <button class="chip ${exc ? 'on' : ''}" data-a="prefReceta" data-id="${r.id}" data-tipo="excluida">🚫</button>
-        </span></div>`;
+      return `<div class="celda"><span class="ic ${fav ? 'amarillo' : exc ? 'rojo' : 'verde'}">${icoDe(r.icono || 'comida')}</span>
+ <span class="celda-t"><b>${esc(r.nombre)}</b><small>${(r.comidas || []).map(c => COMIDAS[c]?.nombre).filter(Boolean).join(' · ')}</small></span>
+ <span class="chips">
+ <button class="chip ${fav ? 'on' : ''}" data-a="prefReceta" data-id="${r.id}" data-tipo="favorita">${ico('estrella')}</button>
+ <button class="chip ${exc ? 'on' : ''}" data-a="prefReceta" data-id="${r.id}" data-tipo="excluida">${ico('prohibido')}</button>
+ </span></div>`;
     }).join('')}</div>`
     + htmlVerMas({ ...v, paso: PASO_VER_MAS.recetas, accion: 'prefVerMas', sustantivo: ' recetas' });
 }
 function menuPreferencias() {
-  modal(`<h2>⭐ Mis preferencias de recetas</h2>
-    <p class="tenue">Marca las que te gustan para que aparezcan más a menudo, o descarta las que no quieres ver. Nunca dejamos una comida vacía: si descartas todas las de una comida, se usarán igualmente.</p>
-    <div id="listaPreferencias">${listaPreferenciasHTML()}</div>
-    <div class="botones"><button class="btn" data-a="prefCerrar">Listo</button></div>`);
+  modal(`<h2>${ico('estrella')} Mis preferencias de recetas</h2>
+ <p class="tenue">Marca las que te gustan para que aparezcan más a menudo, o descarta las que no quieres ver. Nunca dejamos una comida vacía: si descartas todas las de una comida, se usarán igualmente.</p>
+ <div id="listaPreferencias">${listaPreferenciasHTML()}</div>
+ <div class="botones"><button class="btn" data-a="prefCerrar">Listo</button></div>`);
 }
 
 function listaMenuCambiarHTML(dia, comida) {
@@ -11117,35 +11118,35 @@ function listaMenuCambiarHTML(dia, comida) {
   const candidatas = candidatasReceta(comida, pref.favoritas, pref.excluidas);
   const v = ventanaVerMas(candidatas, ui.menuCambiarVisibles, PASO_VER_MAS.recetas);
   return `<div class="celdas">${v.mostradas.map(r => `<button class="celda" data-a="menuElegirReceta" data-dia="${dia}" data-comida="${comida}" data-id="${r.id}">
-      <span class="ic naranja">${r.icono || '🍽️'}</span>
-      <span class="celda-t"><b>${esc(r.nombre)}</b><small>${pref.favoritas.includes(r.id) ? '⭐ Favorita · ' : ''}${fmtNum(resumenReceta(r).total.kcal)} kcal de base</small></span>
-      <span class="chev">＋</span></button>`).join('')}</div>`
+ <span class="ic naranja">${icoDe(r.icono || 'comida')}</span>
+ <span class="celda-t"><b>${esc(r.nombre)}</b><small>${pref.favoritas.includes(r.id) ? 'Favorita ·' : ''}${fmtNum(resumenReceta(r).total.kcal)} kcal de base</small></span>
+ <span class="chev">＋</span></button>`).join('')}</div>`
     + htmlVerMas({ ...v, paso: PASO_VER_MAS.recetas, accion: 'menuCambiarVerMas', sustantivo: ' recetas' });
 }
 function menuCambiar(dia, comida) {
   const kcal = objetivoKcalComida(dia, comida);
   ui.menuCambiarVisibles = PASO_VER_MAS.recetas;
   ui.menuCambiarCtx = { dia, comida };
-  modal(`<h2>🔄 Cambiar ${COMIDAS[comida].nombre.toLowerCase()}</h2>
-    <p class="tenue">${kcal ? `Elige otra receta y la ajustaremos a ${fmtNum(kcal)} kcal para no romper tu objetivo del día.` : 'Elige otra receta: sin objetivo calculado se pondrá en su ración base, sin inventar calorías.'}</p>
-    <div id="listaMenuCambiar">${listaMenuCambiarHTML(dia, comida)}</div>`);
+  modal(`<h2>${ico('sincronizar')} Cambiar ${COMIDAS[comida].nombre.toLowerCase()}</h2>
+ <p class="tenue">${kcal ? `Elige otra receta y la ajustaremos a ${fmtNum(kcal)} kcal para no romper tu objetivo del día.` : 'Elige otra receta: sin objetivo calculado se pondrá en su ración base, sin inventar calorías.'}</p>
+ <div id="listaMenuCambiar">${listaMenuCambiarHTML(dia, comida)}</div>`);
 }
 
 function menuEditar(dia, comida) {
   const c = estado.menu?.[dia]?.comidas?.[comida];
   if (!c) return;
-  modal(`<h2>⚖️ Ajustar ${esc(c.receta?.nombre || COMIDAS[comida].nombre)}</h2>
-    <p class="tenue">Cambia los gramos de cada ingrediente. Las calorías del día y la lista de la compra se recalculan solas.</p>
-    <form id="formMenuGramos" data-dia="${dia}" data-comida="${comida}">
-      ${c.ingredientes.map((i, idx) => `<label class="campo">${esc(i.nombre || alimentoPorId(i.id)?.nombre || i.id)}
-        <input type="number" name="g${idx}" min="1" max="3000" step="1" value="${Number(i.gramos) || 0}" required></label>`).join('')}
-      <div class="botones">
-        <button class="btn sec" type="button" data-a="menuEscalar" data-factor="0.75" data-dia="${dia}" data-comida="${comida}">−25 %</button>
-        <button class="btn sec" type="button" data-a="menuEscalar" data-factor="1" data-dia="${dia}" data-comida="${comida}">Actual</button>
-        <button class="btn sec" type="button" data-a="menuEscalar" data-factor="1.25" data-dia="${dia}" data-comida="${comida}">+25 %</button>
-      </div>
-      <div class="botones"><button class="btn sec" type="button" data-a="prefCerrar">Cancelar</button><button class="btn" type="submit">Guardar cantidades</button></div>
-    </form>`);
+  modal(`<h2>${ico('bascula')} Ajustar ${esc(c.receta?.nombre || COMIDAS[comida].nombre)}</h2>
+ <p class="tenue">Cambia los gramos de cada ingrediente. Las calorías del día y la lista de la compra se recalculan solas.</p>
+ <form id="formMenuGramos" data-dia="${dia}" data-comida="${comida}">
+ ${c.ingredientes.map((i, idx) => `<label class="campo">${esc(i.nombre || alimentoPorId(i.id)?.nombre || i.id)}
+ <input type="number" name="g${idx}" min="1" max="3000" step="1" value="${Number(i.gramos) || 0}" required></label>`).join('')}
+ <div class="botones">
+ <button class="btn sec" type="button" data-a="menuEscalar" data-factor="0.75" data-dia="${dia}" data-comida="${comida}">−25 %</button>
+ <button class="btn sec" type="button" data-a="menuEscalar" data-factor="1" data-dia="${dia}" data-comida="${comida}">Actual</button>
+ <button class="btn sec" type="button" data-a="menuEscalar" data-factor="1.25" data-dia="${dia}" data-comida="${comida}">+25 %</button>
+ </div>
+ <div class="botones"><button class="btn sec" type="button" data-a="prefCerrar">Cancelar</button><button class="btn" type="submit">Guardar cantidades</button></div>
+ </form>`);
 }
 
 function nutricionEscaner() {
@@ -11160,7 +11161,7 @@ function nutricionEscaner() {
   const mostrarManual = Boolean(ui.escanerNuevo);
   const alergenos = [r?.alergenos, r?.trazas].filter(Boolean).join(' · ');
   const avisoCodigo = ident?.codigo && ident.validacion && !ident.validacion.valido
-    ? `⚠️ <b>Código no estándar:</b> ${esc(ident.validacion.motivo)}. Se busca tal cual en el catálogo; DanTal no corrige ni inventa identificadores.`
+    ? `${ico('aviso')} <b>Código no estándar:</b> ${esc(ident.validacion.motivo)}. Se busca tal cual en el catálogo; DanTal no corrige ni inventa identificadores.`
     : '';
   const desconocido = Boolean(ui.escanerCodigo) && !r && !sup && !candidatos.length
     && ident?.estado === 'no_encontrado';
@@ -11169,143 +11170,143 @@ function nutricionEscaner() {
     titulo: 'Escáner de alimentos', padre: 'nutricion',
     sub: 'Código de barras con confirmación',
     cuerpo: `
-      ${segmentosNutre('mas')}
-      <div class="alerta"><b>Solo leemos el código</b>
-        <p class="tenue">Se envía únicamente el número de barras a Open Food Facts para consultar el producto. No se envían tus datos de salud ni tu historial. Lo encontrado se guarda en este dispositivo para que funcione sin conexión y siempre podrás corregirlo antes de añadirlo.</p>
-      </div>
-      <div class="tarjeta">
-        <h2>📷 Escanear</h2>
-        <label class="campo">Añadir a la comida
-          <select data-a="escanerComida">${Object.entries(COMIDAS).map(([k, c]) => `<option value="${k}" ${ui.escanerComida === k ? 'selected' : ''}>${c.nombre}</option>`).join('')}</select>
-        </label>
-        <div class="botones">
-          <button class="btn" data-a="escanear" ${soportaCodigos() ? '' : 'disabled'}>${soportaCodigos() ? '📷 Abrir cámara' : '📷 Cámara no disponible'}</button>
-          <button class="btn sec" data-a="productoManualNuevo">＋ Añadir a mano</button>
-        </div>
-        ${soportaCodigos() ? '' : '<p class="tenue">Este navegador no reconoce códigos de barras. Escribe el número a continuación: suele estar debajo del código.</p>'}
-        <form id="formCodigo" class="campo">
-          <input type="text" name="codigo" inputmode="numeric" maxlength="20" placeholder="Ej. 8480017224491" value="${esc(ui.escanerCodigo || '')}" required>
-          <button class="btn" type="submit">Buscar código</button>
-        </form>
-      </div>
-      ${avisoCodigo ? `<div class="aviso">${avisoCodigo}</div>` : ''}
-      ${candidatos.length > 1 ? `<div class="tarjeta escaneado">
-        <p class="eyebrow">⚠️ Código con varias coincidencias · ${esc(ident?.codigo || '')}</p>
-        <h2>Este código aparece en ${candidatos.length} fichas</h2>
-        <p class="tenue">DanTal no elige una ficha al azar ni fusiona productos. Selecciona la correcta antes de registrar.</p>
-        ${candidatos.map((c, i) => `<div class="fila">
-          <div><b>${c.tipo === 'suplemento' ? '💊' : '🥗'} ${esc(c.nombre)}</b><br>
-            <small class="tenue">${esc(c.marca || '')} · ${esc(c.coincidencia === 'declaracion-base' ? 'declarada en la base' : c.coincidencia)} · ${esc(c.fuente || '')}</small></div>
-          <button class="btn sec" data-a="elegirCandidatoEscaneo" data-i="${i}">Elegir</button>
-        </div>`).join('')}
-        <div class="botones"><button class="btn sec" data-a="limpiarEscaneo">Cancelar</button></div>
-      </div>` : ''}
-      ${sup ? `<div class="tarjeta escaneado">
-        <p class="eyebrow">💊 Suplemento identificado · ${esc(ident?.fuente || sup.origen || 'catálogo')} · ${esc(ident?.codigo || sup.ean || sup.gtin || '')}</p>
-        <div class="fila"><div>
-          <h2>${esc(sup.nombreComercial || sup.nombre)}</h2>
-          <p class="tenue">${esc(sup.marca || '')}${sup.cantidadProducto ? ` · ${esc(sup.cantidadProducto)}` : ''}</p>
-          <p>${esVarianteProducto(sup)
+ ${segmentosNutre('mas')}
+ <div class="alerta"><b>Solo leemos el código</b>
+ <p class="tenue">Se envía únicamente el número de barras a Open Food Facts para consultar el producto. No se envían tus datos de salud ni tu historial. Lo encontrado se guarda en este dispositivo para que funcione sin conexión y siempre podrás corregirlo antes de añadirlo.</p>
+ </div>
+ <div class="tarjeta">
+ <h2>${ico('camara')} Escanear</h2>
+ <label class="campo">Añadir a la comida
+ <select data-a="escanerComida">${Object.entries(COMIDAS).map(([k, c]) => `<option value="${k}" ${ui.escanerComida === k ? 'selected' : ''}>${c.nombre}</option>`).join('')}</select>
+ </label>
+ <div class="botones">
+ <button class="btn" data-a="escanear" ${soportaCodigos() ? '' : 'disabled'}>${soportaCodigos() ? 'Abrir cámara' : 'Cámara no disponible'}</button>
+ <button class="btn sec" data-a="productoManualNuevo">＋ Añadir a mano</button>
+ </div>
+ ${soportaCodigos() ? '' : '<p class="tenue">Este navegador no reconoce códigos de barras. Escribe el número a continuación: suele estar debajo del código.</p>'}
+ <form id="formCodigo" class="campo">
+ <input type="text" name="codigo" inputmode="numeric" maxlength="20" placeholder="Ej. 8480017224491" value="${esc(ui.escanerCodigo || '')}" required>
+ <button class="btn" type="submit">Buscar código</button>
+ </form>
+ </div>
+ ${avisoCodigo ? `<div class="aviso">${avisoCodigo}</div>` : ''}
+ ${candidatos.length > 1 ? `<div class="tarjeta escaneado">
+ <p class="eyebrow">${ico('aviso')} Código con varias coincidencias · ${esc(ident?.codigo || '')}</p>
+ <h2>Este código aparece en ${candidatos.length} fichas</h2>
+ <p class="tenue">DanTal no elige una ficha al azar ni fusiona productos. Selecciona la correcta antes de registrar.</p>
+ ${candidatos.map((c, i) => `<div class="fila">
+ <div><b>${c.tipo === 'suplemento' ? 'pastilla' : 'ensalada'} ${esc(c.nombre)}</b><br>
+ <small class="tenue">${esc(c.marca || '')} · ${esc(c.coincidencia === 'declaracion-base' ? 'declarada en la base' : c.coincidencia)} · ${esc(c.fuente || '')}</small></div>
+ <button class="btn sec" data-a="elegirCandidatoEscaneo" data-i="${i}">Elegir</button>
+ </div>`).join('')}
+ <div class="botones"><button class="btn sec" data-a="limpiarEscaneo">Cancelar</button></div>
+ </div>` : ''}
+ ${sup ? `<div class="tarjeta escaneado">
+ <p class="eyebrow">${ico('pastilla')} Suplemento identificado · ${esc(ident?.fuente || sup.origen || 'catálogo')} · ${esc(ident?.codigo || sup.ean || sup.gtin || '')}</p>
+ <div class="fila"><div>
+ <h2>${esc(sup.nombreComercial || sup.nombre)}</h2>
+ <p class="tenue">${esc(sup.marca || '')}${sup.cantidadProducto ? ` · ${esc(sup.cantidadProducto)}` : ''}</p>
+ <p>${esVarianteProducto(sup)
     ? `<span class="chip">Variante</span> <span class="tenue">Producto base: ${esc(sup.nombreBase || '')}</span>`
     : '<span class="chip">Producto base</span>'}</p>
-        </div></div>
-        <p class="tenue">Composición disponible: ${Object.keys(sup.macros100 || {}).length} nutrientes principales · ${Object.keys(sup.micros100 || {}).length} vitaminas y minerales · ${Object.keys(sup.componentes || {}).length} componentes declarados${sup.dosisDeclarada?.texto ? ` · dosis ${esc(sup.dosisDeclarada.texto)}` : ''}.</p>
-        <p class="tenue">${identificadoresProducto(sup).map(i => `<span class="chip">${esc(i.clase)} ${esc(i.valor)}${i.valido === true ? ' ✓' : i.valido === false ? ' ⚠' : ''}</span>`).join(' ') || 'Sin códigos declarados'}</p>
-        <p><button class="enlace" data-a="verFichaSuplementoEscaneo">Ver ficha completa del producto y su variante</button></p>
-        <form id="formTomaEscaneo" data-id="${esc(sup.id)}">
-          <div class="fila">
-            <label class="campo">Cantidad<input type="number" name="cantidad" data-a="cantidadEscaneo" step="any" min="0" value="${esc(sup.tamanoRacion?.gramos || 1)}" required></label>
-            <label class="campo">Unidad<select name="unidad" data-a="cantidadEscaneo">${UNIDADES_CONVERSION.map(u => `<option value="${esc(u)}" ${u === (sup.tamanoRacion ? 'g' : 'cápsula') ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label>
-          </div>
-          <p class="tenue">Se registrará como suplemento en ${esc(COMIDAS[ui.escanerComida]?.nombre || 'tu diario')}.</p>
-          <div id="vistaTomaEscaneo" class="tarjeta"></div>
-          <div class="botones">
-            <button class="btn" type="submit">＋ Confirmar y añadir al diario</button>
-            <button class="btn sec" type="button" data-a="limpiarEscaneo">Cancelar</button>
-          </div>
-        </form>
-      </div>` : ''}
-      ${desconocido ? `<div class="tarjeta">
-        <h2>Producto no registrado</h2>
-        <p class="tenue">El código <b>${esc(ui.escanerCodigo)}</b> no coincide con ningún suplemento ni alimento del catálogo. No se ha guardado nada automáticamente.</p>
-        <p class="tenue">Puedes dar de alta solo lo que conozcas: se registrarán únicamente los campos que rellenes.</p>
-        <div class="botones">
-          <button class="btn" data-a="suplementoManualDesdeEscaneo">💊 Registrar suplemento</button>
-          <button class="btn sec" data-a="productoManualNuevo">🥗 Registrar alimento</button>
-          <button class="btn sec" data-a="limpiarEscaneo">Cancelar</button>
-        </div>
-      </div>` : ''}
-      ${r ? `<div class="tarjeta escaneado">
-        <p class="eyebrow">🥗 Alimento · ${esc(r.fuente || 'Open Food Facts')} · ${esc(r.codigo)}</p>
-        <div class="fila"><div><h2>${r.imagen ? `<img class="mini-producto" src="${esc(r.imagen)}" alt=""> ` : ''}${esc(r.nombre || 'Producto sin nombre')}</h2>
-          <p class="tenue">${esc(r.marca || '')}${r.cantidad ? ` · envase ${esc(r.cantidad)}` : ''} · ración ${fmtNum(r.porcion || 100)} g</p></div></div>
-        <div class="tiles">
-          ${tile('🔥', fmtNum(r.kcal), 'kcal/100 g', 'naranja')}
-          ${tile('🥩', fmtDec(r.prot), 'g proteína', 'verde')}
-          ${tile('🍚', fmtDec(r.carbs), 'g hidratos', 'azul')}
-          ${tile('🧈', fmtDec(r.grasa), 'g grasa', 'amarillo')}
-          ${tile('🌾', fmtDec(r.fibra), 'g fibra', 'verde')}
-        </div>
-        ${hayMicros(r.micros100) ? `<details class="micros-detalle">
-          <summary class="tenue">Vitaminas y minerales declarados (${Object.keys(r.micros100).length})</summary>
-          <div class="micro-lista">${MICROS_REF.filter(m => m.k in r.micros100)
+ </div></div>
+ <p class="tenue">Composición disponible: ${Object.keys(sup.macros100 || {}).length} nutrientes principales · ${Object.keys(sup.micros100 || {}).length} vitaminas y minerales · ${Object.keys(sup.componentes || {}).length} componentes declarados${sup.dosisDeclarada?.texto ? ` · dosis ${esc(sup.dosisDeclarada.texto)}` : ''}.</p>
+ <p class="tenue">${identificadoresProducto(sup).map(i => `<span class="chip">${esc(i.clase)} ${esc(i.valor)}${i.valido === true ? ' ✓' : i.valido === false ? 'aviso' : ''}</span>`).join(' ') || 'Sin códigos declarados'}</p>
+ <p><button class="enlace" data-a="verFichaSuplementoEscaneo">Ver ficha completa del producto y su variante</button></p>
+ <form id="formTomaEscaneo" data-id="${esc(sup.id)}">
+ <div class="fila">
+ <label class="campo">Cantidad<input type="number" name="cantidad" data-a="cantidadEscaneo" step="any" min="0" value="${esc(sup.tamanoRacion?.gramos || 1)}" required></label>
+ <label class="campo">Unidad<select name="unidad" data-a="cantidadEscaneo">${UNIDADES_CONVERSION.map(u => `<option value="${esc(u)}" ${u === (sup.tamanoRacion ? 'g' : 'cápsula') ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label>
+ </div>
+ <p class="tenue">Se registrará como suplemento en ${esc(COMIDAS[ui.escanerComida]?.nombre || 'tu diario')}.</p>
+ <div id="vistaTomaEscaneo" class="tarjeta"></div>
+ <div class="botones">
+ <button class="btn" type="submit">＋ Confirmar y añadir al diario</button>
+ <button class="btn sec" type="button" data-a="limpiarEscaneo">Cancelar</button>
+ </div>
+ </form>
+ </div>` : ''}
+ ${desconocido ? `<div class="tarjeta">
+ <h2>Producto no registrado</h2>
+ <p class="tenue">El código <b>${esc(ui.escanerCodigo)}</b> no coincide con ningún suplemento ni alimento del catálogo. No se ha guardado nada automáticamente.</p>
+ <p class="tenue">Puedes dar de alta solo lo que conozcas: se registrarán únicamente los campos que rellenes.</p>
+ <div class="botones">
+ <button class="btn" data-a="suplementoManualDesdeEscaneo">${ico('pastilla')} Registrar suplemento</button>
+ <button class="btn sec" data-a="productoManualNuevo">${ico('ensalada')} Registrar alimento</button>
+ <button class="btn sec" data-a="limpiarEscaneo">Cancelar</button>
+ </div>
+ </div>` : ''}
+ ${r ? `<div class="tarjeta escaneado">
+ <p class="eyebrow">${ico('ensalada')} Alimento · ${esc(r.fuente || 'Open Food Facts')} · ${esc(r.codigo)}</p>
+ <div class="fila"><div><h2>${r.imagen ? `<img class="mini-producto" src="${esc(r.imagen)}" alt=""> ` : ''}${esc(r.nombre || 'Producto sin nombre')}</h2>
+ <p class="tenue">${esc(r.marca || '')}${r.cantidad ? ` · envase ${esc(r.cantidad)}` : ''} · ración ${fmtNum(r.porcion || 100)} g</p></div></div>
+ <div class="tiles">
+ ${tile('fuego', fmtNum(r.kcal), 'kcal/100 g', 'naranja')}
+ ${tile('proteina', fmtDec(r.prot), 'g proteína', 'verde')}
+ ${tile('arroz', fmtDec(r.carbs), 'g hidratos', 'azul')}
+ ${tile('mantequilla', fmtDec(r.grasa), 'g grasa', 'amarillo')}
+ ${tile('trigo', fmtDec(r.fibra), 'g fibra', 'verde')}
+ </div>
+ ${hayMicros(r.micros100) ? `<details class="micros-detalle">
+ <summary class="tenue">Vitaminas y minerales declarados (${Object.keys(r.micros100).length})</summary>
+ <div class="micro-lista">${MICROS_REF.filter(m => m.k in r.micros100)
             .map(m => `<span>${m.nombre}: <b>${fmtDec(r.micros100[m.k])} ${m.uni}</b></span>`).join('')}</div>
-          <p class="tenue">Solo aparecen los que figuran en la ficha. DanTal no inventa los que faltan.</p>
-        </details>` : ''}
-        ${r.sinDatos ? '<p class="tenue"><b>Sin tabla nutricional declarada.</b> Añade los valores a mano antes de guardarlo.</p>' : ''}
-        ${alergenos ? `<p class="tenue"><b>⚠️ Alérgenos:</b> ${esc(alergenos)}</p>` : ''}
-        ${r.ingredientes ? `<details><summary class="tenue">Ver ingredientes</summary><p class="tenue">${esc(r.ingredientes)}</p></details>` : ''}
-        <p class="tenue"><b>Confirma antes de guardar.</b> Los datos son colaborativos y pueden estar desactualizados o corresponder a otro formato. Comprueba la etiqueta.</p>
-        <label class="campo">Gramos que vas a tomar<input type="number" name="gramos" id="scanGramos" inputmode="numeric" min="1" step="1" value="${fmtNum(r.porcion || 100)}"></label>
-        <div class="botones">
-          <button class="btn" data-a="aniadirEscaneado">Añadir a ${COMIDAS[ui.escanerComida]?.nombre || 'mi diario'}</button>
-          <button class="btn sec" data-a="editarEscaneado">✏️ Corregir datos</button>
-          ${r.url ? `<a class="btn sec" href="${esc(r.url)}" target="_blank" rel="noopener">🔎 Ver ficha</a>` : ''}
-        </div>
-      </div>` : ''}
-      ${mostrarManual ? `<div class="tarjeta">
-        <h2>✏️ ${r ? 'Corregir producto' : 'Producto a mano'}</h2>
-        <p class="tenue">Útil si el código no está en la base de datos o si la ficha está incompleta. Se guarda solo en tu dispositivo.</p>
-        <form id="formProductoManual" class="form-producto">
-          <input type="hidden" name="codigo" value="${v('codigo')}">
-          <label class="campo">Nombre<input type="text" name="nombre" maxlength="80" value="${v('nombre')}" required></label>
-          <label class="campo">Marca<input type="text" name="marca" maxlength="60" value="${v('marca')}"></label>
-          <div class="nutri-grid">
-            <label class="campo">kcal / 100 g<input type="number" name="kcal" min="0" step="0.1" value="${v('kcal', '0')}"></label>
-            <label class="campo">Proteína (g)<input type="number" name="prot" min="0" step="0.1" value="${v('prot', '0')}"></label>
-            <label class="campo">Hidratos (g)<input type="number" name="carbs" min="0" step="0.1" value="${v('carbs', '0')}"></label>
-            <label class="campo">Grasa (g)<input type="number" name="grasa" min="0" step="0.1" value="${v('grasa', '0')}"></label>
-            <label class="campo">Fibra (g)<input type="number" name="fibra" min="0" step="0.1" value="${v('fibra', '0')}"></label>
-            <label class="campo">Ración habitual (g)<input type="number" name="porcion" min="1" step="1" value="${v('porcion', '100')}"></label>
-          </div>
-          <details class="micros-detalle">
-            <summary class="tenue">Vitaminas y minerales (opcional, solo si están en la etiqueta)</summary>
-            <div class="nutri-grid">
-              ${CLAVES_MICROS.map(k => {
+ <p class="tenue">Solo aparecen los que figuran en la ficha. DanTal no inventa los que faltan.</p>
+ </details>` : ''}
+ ${r.sinDatos ? '<p class="tenue"><b>Sin tabla nutricional declarada.</b> Añade los valores a mano antes de guardarlo.</p>' : ''}
+ ${alergenos ? `<p class="tenue"><b>${ico('aviso')} Alérgenos:</b> ${esc(alergenos)}</p>` : ''}
+ ${r.ingredientes ? `<details><summary class="tenue">Ver ingredientes</summary><p class="tenue">${esc(r.ingredientes)}</p></details>` : ''}
+ <p class="tenue"><b>Confirma antes de guardar.</b> Los datos son colaborativos y pueden estar desactualizados o corresponder a otro formato. Comprueba la etiqueta.</p>
+ <label class="campo">Gramos que vas a tomar<input type="number" name="gramos" id="scanGramos" inputmode="numeric" min="1" step="1" value="${fmtNum(r.porcion || 100)}"></label>
+ <div class="botones">
+ <button class="btn" data-a="aniadirEscaneado">Añadir a ${COMIDAS[ui.escanerComida]?.nombre || 'mi diario'}</button>
+ <button class="btn sec" data-a="editarEscaneado">${ico('lapiz')} Corregir datos</button>
+ ${r.url ? `<a class="btn sec" href="${esc(r.url)}" target="_blank" rel="noopener">${ico('buscar')} Ver ficha</a>` : ''}
+ </div>
+ </div>` : ''}
+ ${mostrarManual ? `<div class="tarjeta">
+ <h2>${ico('lapiz')} ${r ? 'Corregir producto' : 'Producto a mano'}</h2>
+ <p class="tenue">Útil si el código no está en la base de datos o si la ficha está incompleta. Se guarda solo en tu dispositivo.</p>
+ <form id="formProductoManual" class="form-producto">
+ <input type="hidden" name="codigo" value="${v('codigo')}">
+ <label class="campo">Nombre<input type="text" name="nombre" maxlength="80" value="${v('nombre')}" required></label>
+ <label class="campo">Marca<input type="text" name="marca" maxlength="60" value="${v('marca')}"></label>
+ <div class="nutri-grid">
+ <label class="campo">kcal / 100 g<input type="number" name="kcal" min="0" step="0.1" value="${v('kcal', '0')}"></label>
+ <label class="campo">Proteína (g)<input type="number" name="prot" min="0" step="0.1" value="${v('prot', '0')}"></label>
+ <label class="campo">Hidratos (g)<input type="number" name="carbs" min="0" step="0.1" value="${v('carbs', '0')}"></label>
+ <label class="campo">Grasa (g)<input type="number" name="grasa" min="0" step="0.1" value="${v('grasa', '0')}"></label>
+ <label class="campo">Fibra (g)<input type="number" name="fibra" min="0" step="0.1" value="${v('fibra', '0')}"></label>
+ <label class="campo">Ración habitual (g)<input type="number" name="porcion" min="1" step="1" value="${v('porcion', '100')}"></label>
+ </div>
+ <details class="micros-detalle">
+ <summary class="tenue">Vitaminas y minerales (opcional, solo si están en la etiqueta)</summary>
+ <div class="nutri-grid">
+ ${CLAVES_MICROS.map(k => {
                 const def = MICROS_REF.find(m => m.k === k);
                 return `<label class="campo">${def.nombre} (${def.uni})<input type="number" name="m_${k}" min="0" step="0.01" placeholder="—" value="${mv(k)}"></label>`;
               }).join('')}
-            </div>
-            <p class="tenue">Déjalos vacíos si el envase no los declara. Nunca se estiman.</p>
-          </details>
-          <label class="campo">Ingredientes<input type="text" name="ingredientes" maxlength="300" value="${v('ingredientes')}"></label>
-          <label class="campo">Alérgenos / trazas<input type="text" name="alergenos" maxlength="160" value="${v('alergenos')}"></label>
-          <div class="botones">
-            <button class="btn" type="submit">Guardar producto</button>
-            <button class="btn sec" type="button" data-a="cancelarProductoManual">Cancelar</button>
-          </div>
-        </form>
-      </div>` : ''}
-      ${historial.length ? `<div class="tarjeta">
-        <div class="fila"><h2>🕘 Escaneos recientes</h2><button class="enlace" data-a="limpiarHistorialEscaner">Borrar historial</button></div>
-        ${historial.slice(0, 12).map(h => `<div class="fila">
-          <div><b>${esc(h.nombre || 'Producto sin nombre')}</b><br>
-            <small class="tenue">${esc(h.marca || h.fuente || '')} · ${esc(h.codigo)} · ${fmtCorta(h.fecha)}</small></div>
-          <button class="enlace" data-a="usarHistorial" data-codigo="${esc(h.codigo)}">Repetir</button>
-        </div>`).join('')}
-      </div>` : ''}
-      <p class="tenue centro">Datos: colaboradores de Open Food Facts (ODbL). Comprueba siempre la etiqueta, sobre todo si tienes alergias o intolerancias.</p>
-    `,
+ </div>
+ <p class="tenue">Déjalos vacíos si el envase no los declara. Nunca se estiman.</p>
+ </details>
+ <label class="campo">Ingredientes<input type="text" name="ingredientes" maxlength="300" value="${v('ingredientes')}"></label>
+ <label class="campo">Alérgenos / trazas<input type="text" name="alergenos" maxlength="160" value="${v('alergenos')}"></label>
+ <div class="botones">
+ <button class="btn" type="submit">Guardar producto</button>
+ <button class="btn sec" type="button" data-a="cancelarProductoManual">Cancelar</button>
+ </div>
+ </form>
+ </div>` : ''}
+ ${historial.length ? `<div class="tarjeta">
+ <div class="fila"><h2>${ico('reloj')} Escaneos recientes</h2><button class="enlace" data-a="limpiarHistorialEscaner">Borrar historial</button></div>
+ ${historial.slice(0, 12).map(h => `<div class="fila">
+ <div><b>${esc(h.nombre || 'Producto sin nombre')}</b><br>
+ <small class="tenue">${esc(h.marca || h.fuente || '')} · ${esc(h.codigo)} · ${fmtCorta(h.fecha)}</small></div>
+ <button class="enlace" data-a="usarHistorial" data-codigo="${esc(h.codigo)}">Repetir</button>
+ </div>`).join('')}
+ </div>` : ''}
+ <p class="tenue centro">Datos: colaboradores de Open Food Facts (ODbL). Comprueba siempre la etiqueta, sobre todo si tienes alergias o intolerancias.</p>
+ `,
   });
 }
 
@@ -11322,35 +11323,35 @@ function ajPrivacidad() {
     titulo: 'Privacidad y protección de datos (RGPD)', padre: 'ajustes',
     sub: `Política v${POLITICA.version}`,
     cuerpo: `
-      <div class="tarjeta">
-        <div class="fila"><div><h2>🛡️ Tus datos son tuyos</h2>
-          <p class="tenue">${c ? `Consentimiento registrado el ${fmtCorta(c.fecha)} · versión ${esc(c.version)}` : 'Aún no has registrado tu consentimiento.'}</p></div>
-          <span class="chip">${c?.aceptado ? 'Aceptado' : c ? 'Rechazado' : 'Pendiente'}</span></div>
-        <p class="tenue">Lo esencial funciona siempre. La sincronización y la asistencia con IA son finalidades opcionales y se deciden por separado:</p>
-        <label class="interruptor"><span><b>Sincronización en la nube</b><br><small class="tenue">Tus datos de salud en tu cuenta de Supabase</small></span>
-          <input type="checkbox" id="rgpdSync" ${c?.finalidades?.includes('sincronizacion') ? 'checked' : ''}></label>
-        <label class="interruptor"><span><b>Asistencia con IA</b><br><small class="tenue">Coach con IA y foto de comida, solo cuando los usas</small></span>
-          <input type="checkbox" id="rgpdIA" ${c?.finalidades?.includes('analitica_ia') ? 'checked' : ''}></label>
-        <div class="botones">
-          <button class="btn" data-a="consentirGuardar">Guardar mi elección</button>
-        </div>
-        ${c?.finalidades?.length ? `<p class="tenue">Finalidades aceptadas: ${c.finalidades.map(f => esc(POLITICA.finalidades.find(x => x.id === f)?.titulo || f)).join(', ')}</p>` : ''}
-      </div>
-      <details class="tarjeta politica">
-        <summary><h2 style="display:inline">📄 Política de privacidad</h2></summary>
-        ${politicaHTML()}
-      </details>
-      <div class="tarjeta">
-        <h2>📤 Copia de seguridad</h2>
-        <p class="tenue">Puedes descargar todos tus datos antes de borrar la cuenta.</p>
-        <div class="botones"><a class="btn sec" href="#ajustes/datos">Ir a Tus datos</a></div>
-      </div>
-      <div class="tarjeta peligro">
-        <h2>🗑️ Borrar mi cuenta</h2>
-        <p class="tenue">Borra tu acceso y todos tus datos guardados en la nube. En este dispositivo también se eliminarán tus registros. Esta acción no se puede deshacer.</p>
-        <button class="btn rojo" data-a="borrarCuenta">Borrar mi cuenta y mis datos</button>
-      </div>
-    `,
+ <div class="tarjeta">
+ <div class="fila"><div><h2>${ico('escudo')} Tus datos son tuyos</h2>
+ <p class="tenue">${c ? `Consentimiento registrado el ${fmtCorta(c.fecha)} · versión ${esc(c.version)}` : 'Aún no has registrado tu consentimiento.'}</p></div>
+ <span class="chip">${c?.aceptado ? 'Aceptado' : c ? 'Rechazado' : 'Pendiente'}</span></div>
+ <p class="tenue">Lo esencial funciona siempre. La sincronización y la asistencia con IA son finalidades opcionales y se deciden por separado:</p>
+ <label class="interruptor"><span><b>Sincronización en la nube</b><br><small class="tenue">Tus datos de salud en tu cuenta de Supabase</small></span>
+ <input type="checkbox" id="rgpdSync" ${c?.finalidades?.includes('sincronizacion') ? 'checked' : ''}></label>
+ <label class="interruptor"><span><b>Asistencia con IA</b><br><small class="tenue">Coach con IA y foto de comida, solo cuando los usas</small></span>
+ <input type="checkbox" id="rgpdIA" ${c?.finalidades?.includes('analitica_ia') ? 'checked' : ''}></label>
+ <div class="botones">
+ <button class="btn" data-a="consentirGuardar">Guardar mi elección</button>
+ </div>
+ ${c?.finalidades?.length ? `<p class="tenue">Finalidades aceptadas: ${c.finalidades.map(f => esc(POLITICA.finalidades.find(x => x.id === f)?.titulo || f)).join(', ')}</p>` : ''}
+ </div>
+ <details class="tarjeta politica">
+ <summary><h2 style="display:inline">${ico('documento')} Política de privacidad</h2></summary>
+ ${politicaHTML()}
+ </details>
+ <div class="tarjeta">
+ <h2>${ico('enviar')} Copia de seguridad</h2>
+ <p class="tenue">Puedes descargar todos tus datos antes de borrar la cuenta.</p>
+ <div class="botones"><a class="btn sec" href="#ajustes/datos">Ir a Tus datos</a></div>
+ </div>
+ <div class="tarjeta peligro">
+ <h2>${ico('papelera')} Borrar mi cuenta</h2>
+ <p class="tenue">Borra tu acceso y todos tus datos guardados en la nube. En este dispositivo también se eliminarán tus registros. Esta acción no se puede deshacer.</p>
+ <button class="btn rojo" data-a="borrarCuenta">Borrar mi cuenta y mis datos</button>
+ </div>
+ `,
   });
 }
 
@@ -11486,7 +11487,7 @@ document.addEventListener('click', async ev => {
       const e = crearEntradaAlimento(d.id, alimentoPorId(d.id)?.porcion || 100);
       if (e) {
         estado.planComidas = anadirEntradaPlan(estado.planComidas, d.f, d.c, e);
-        guardar(); cerrarModal(); render(); toast('Añadido al plan. Toca ⚖️ para ajustar los gramos.');
+        guardar(); cerrarModal(); render(); toast('Añadido al plan. Toca para ajustar los gramos.');
       }
       break;
     }
@@ -11523,7 +11524,7 @@ document.addEventListener('click', async ev => {
       const res = pasarComidaAlDiario(estado.planComidas, estado.comidas, d.f, d.c);
       estado.planComidas = res.plan; estado.comidas = res.comidas;
       guardar(); cerrarModal(); render();
-      toast(res.n ? `${res.n} entradas añadidas al diario ✅` : 'No había nada pendiente');
+      toast(res.n ? `${res.n} entradas añadidas al diario ` : 'No había nada pendiente');
       break;
     }
     case 'planCoach': planPedirCoach(); break;
@@ -11646,7 +11647,7 @@ document.addEventListener('click', async ev => {
       const dur = duracionEstimada(ejs);
       const ops = [20, 30, 45, 60].filter(m => m < dur);
       modal(`<h2>Acortar sesión</h2><p class="tenue">Duración completa: ~${dur} min. Elige cuánto tiempo tienes y quito accesorios y series, manteniendo lo principal.</p>
-        <div class="chips">${ops.map(m => `<button class="chip" data-a="empezarCorta" data-cita="${c.id}" data-m="${m}">${m} min · ${ajustarDuracion(ejs, m).length} ejercicios</button>`).join('') || '<p>Ya es una sesión corta.</p>'}</div>`);
+ <div class="chips">${ops.map(m => `<button class="chip" data-a="empezarCorta" data-cita="${c.id}" data-m="${m}">${m} min · ${ajustarDuracion(ejs, m).length} ejercicios</button>`).join('') || '<p>Ya es una sesión corta.</p>'}</div>`);
       break;
     }
     case 'empezarCorta': empezarCita(d.cita, Number(d.m)); break;
@@ -11683,7 +11684,7 @@ document.addEventListener('click', async ev => {
     case 'metodo': {
       const item = estado.plan.sesiones[i].ejercicios[Number(d.j)];
       modal(`<h2>Método de intensificación</h2><p class="tenue">${esc(nombreEj(item.id))}</p>
-        ${Object.entries(METODOS).map(([key, m]) => `<button class="tarjeta item ${item.metodo === key ? 'activo' : ''}" data-a="ponerMetodo" data-i="${i}" data-j="${d.j}" data-m="${key}"><b>${m.nombre}</b><br><span class="tenue">${m.desc}</span></button>`).join('')}`);
+ ${Object.entries(METODOS).map(([key, m]) => `<button class="tarjeta item ${item.metodo === key ? 'activo' : ''}" data-a="ponerMetodo" data-i="${i}" data-j="${d.j}" data-m="${key}"><b>${m.nombre}</b><br><span class="tenue">${m.desc}</span></button>`).join('')}`);
       break;
     }
     case 'ponerMetodo': cerrarModal(); conDeshacer(`Método: ${METODOS[d.m].nombre}`, () => { estado.plan.sesiones[i].ejercicios[Number(d.j)].metodo = d.m; }); break;
@@ -11691,7 +11692,7 @@ document.addEventListener('click', async ev => {
       const id = d.a === 'cambiar' ? estado.plan.sesiones[i].ejercicios[Number(d.j)].id : estado.enCurso.ejercicios[i].id;
       const alt = alternativas(id, estado.perfil);
       modal(`<h2>Cambiar ${esc(nombreEj(id))}</h2><p class="tenue">Ejercicios equivalentes que trabajan los mismos músculos con tu material.</p>
-        ${alt.length ? `<div class="celdas">${alt.map(e => `<button class="celda" data-a="${d.a === 'cambiar' ? 'sustituir' : 'sustituirSes'}" data-i="${i}" data-j="${d.j ?? ''}" data-id="${e.id}">${iconoReal(e)}<span class="celda-t"><b>${esc(e.nombre)}</b><small>${equipoTxt(e)}${e.motivo ? ` · ⇄ ${esc(e.motivo)}` : ''}</small></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>`
+ ${alt.length ? `<div class="celdas">${alt.map(e => `<button class="celda" data-a="${d.a === 'cambiar' ? 'sustituir' : 'sustituirSes'}" data-i="${i}" data-j="${d.j ?? ''}" data-id="${e.id}">${iconoReal(e)}<span class="celda-t"><b>${esc(e.nombre)}</b><small>${equipoTxt(e)}${e.motivo ? ` · ⇄ ${esc(e.motivo)}` : ''}</small></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>`
           : '<p class="tenue">No hay alternativas con tu material.</p>'}`);
       break;
     }
@@ -11795,12 +11796,12 @@ document.addEventListener('click', async ev => {
       confirmar('Se perderán las series que has registrado en esta sesión.', { titulo: '¿Descartar la sesión?', ok: 'Descartar', peligro: true })
         .then(ok => { if (ok) { estado.enCurso = null; pararDescanso(); guardar(); ir('inicio'); } });
       break;
-    case 'nuevoCiclo': regenerar({ ...estado.perfil, inicio: hoy() }); render(); toast('Nuevo ciclo de 12 semanas creado 💪'); break;
+    case 'nuevoCiclo': regenerar({ ...estado.perfil, inicio: hoy() }); render(); toast('Nuevo ciclo de 12 semanas creado'); break;
     case 'aLaCarta': ir('programa/carta'); break;
     case 'guardarCarta': {
       const { musculos, ...s } = ui.cartaPrev;
       estado.misSesiones.push(s); ui.cartaPrev = null; guardar();
-      ir(`programa/mia/${estado.misSesiones.length - 1}`); toast('Guardada en Mis sesiones ⭐'); break;
+      ir(`programa/mia/${estado.misSesiones.length - 1}`); toast('Guardada en Mis sesiones'); break;
     }
     case 'empezarCarta': iniciarSesion({ nombre: ui.cartaPrev.nombre, ejercicios: ui.cartaPrev.ejercicios }); ui.cartaPrev = null; break;
     case 'empezarMia': iniciarSesion({ nombre: estado.misSesiones[i].nombre, ejercicios: estado.misSesiones[i].ejercicios }); break;
@@ -12068,10 +12069,10 @@ document.addEventListener('click', async ev => {
     }
     case 'borrarCuenta':
       modal(`<h2>Borrar mi cuenta</h2>
-        <p class="tenue">Esto borrará tu cuenta y todos tus datos en la nube. Escribe <b>BORRAR</b> para confirmar.</p>
-        <form id="formBorrarCuenta"><label class="campo">Confirmación<input type="text" name="conf" autocomplete="off" required></label>
-          <div class="botones"><button class="btn sec" type="button" data-a="cerrar">Cancelar</button>
-          <button class="btn rojo" type="submit">Borrar definitivamente</button></div></form>`);
+ <p class="tenue">Esto borrará tu cuenta y todos tus datos en la nube. Escribe <b>BORRAR</b> para confirmar.</p>
+ <form id="formBorrarCuenta"><label class="campo">Confirmación<input type="text" name="conf" autocomplete="off" required></label>
+ <div class="botones"><button class="btn sec" type="button" data-a="cerrar">Cancelar</button>
+ <button class="btn rojo" type="submit">Borrar definitivamente</button></div></form>`);
       setTimeout(() => $('#formBorrarCuenta input')?.focus(), 50);
       break;
     case 'reorganizar': {
@@ -12079,7 +12080,7 @@ document.addEventListener('click', async ev => {
       const r = reorganizarSemana(estado);
       if (!r.cambios?.length) { toast(r.mensaje || 'No hay sesiones que reorganizar esta semana.'); break; }
       const si = await confirmar(`${r.mensaje} ¿Aplico los cambios?`, { titulo: 'Reorganizar la semana', ok: 'Reorganizar' });
-      if (si) { estado.plan.agenda = r.agenda; guardar(); render(); toast('Semana reorganizada 🔄'); }
+      if (si) { estado.plan.agenda = r.agenda; guardar(); render(); toast('Semana reorganizada'); }
       break;
     }
     case 'contenidoNuevo': ui.contenidoEdit = null; render(); break;
@@ -12219,17 +12220,17 @@ document.addEventListener('click', async ev => {
       const entrada = (estado.comidas[diaNutri()]?.[d.comida] || [])[Number(d.i)];
       if (!entrada) break;
       modal(`<h2>Mover a otra comida</h2>
-        <form id="formMoverComida" data-comida="${d.comida}" data-i="${d.i}">
-          <label class="campo">Comida
-            <select name="comida" aria-label="Nueva comida">
-              ${Object.entries(COMIDAS).map(([k, c]) => `<option value="${k}" ${k === d.comida ? 'selected' : ''}>${c.icono} ${c.nombre}</option>`).join('')}
-            </select>
-          </label>
-          <div class="botones">
-            <button class="btn sec" type="button" data-a="cerrar">Cancelar</button>
-            <button class="btn" type="submit">Mover alimento</button>
-          </div>
-        </form>`);
+ <form id="formMoverComida" data-comida="${d.comida}" data-i="${d.i}">
+ <label class="campo">Comida
+ <select name="comida" aria-label="Nueva comida">
+ ${Object.entries(COMIDAS).map(([k, c]) => `<option value="${k}" ${k === d.comida ? 'selected' : ''}>${c.nombre}</option>`).join('')}
+ </select>
+ </label>
+ <div class="botones">
+ <button class="btn sec" type="button" data-a="cerrar">Cancelar</button>
+ <button class="btn" type="submit">Mover alimento</button>
+ </div>
+ </form>`);
       setTimeout(() => $('#formMoverComida select')?.focus(), 50);
       break;
     }
@@ -12238,25 +12239,25 @@ document.addEventListener('click', async ev => {
       if (!entrada) break;
       if (esSuplemento(entrada)) {
         modal(`<h2>Cambiar toma de suplemento</h2><p class="tenue">${esc(entrada.nombre || entrada.suplementoId)} · snapshot de la toma guardada</p>
-          <form id="formCantidadSuplemento" data-comida="${d.comida}" data-i="${d.i}">
-            <label class="campo">Cantidad consumida<input type="number" name="cantidad" step="any" min="0" value="${entrada.cantidadConsumida ?? ''}" required></label>
-            <label class="campo">Unidad<select name="unidad">
-              ${['g', 'mg', 'µg', 'kg', 'ml', 'cápsula', 'comprimido', 'cucharada', 'ración'].map(u => `<option value="${u}" ${u === entrada.unidad ? 'selected' : ''}>${u}</option>`).join('')}
-            </select></label>
-            <button class="btn" type="submit">Guardar</button>
-          </form>`);
+ <form id="formCantidadSuplemento" data-comida="${d.comida}" data-i="${d.i}">
+ <label class="campo">Cantidad consumida<input type="number" name="cantidad" step="any" min="0" value="${entrada.cantidadConsumida ?? ''}" required></label>
+ <label class="campo">Unidad<select name="unidad">
+ ${['g', 'mg', 'µg', 'kg', 'ml', 'cápsula', 'comprimido', 'cucharada', 'ración'].map(u => `<option value="${u}" ${u === entrada.unidad ? 'selected' : ''}>${u}</option>`).join('')}
+ </select></label>
+ <button class="btn" type="submit">Guardar</button>
+ </form>`);
         break;
       }
       const esReceta = entrada.tipo === 'receta';
       const rec = esReceta ? RECETAS.find(r => r.id === entrada.id) : null;
       const al = esReceta ? null : alimentoPorId(entrada.id);
       modal(`<h2>Cambiar cantidad</h2><p class="tenue">${esc((esReceta ? rec?.nombre : al?.nombre) || entrada.id)}</p>
-        <form id="formCantidad" data-comida="${d.comida}" data-i="${d.i}">
-          ${esReceta
+ <form id="formCantidad" data-comida="${d.comida}" data-i="${d.i}">
+ ${esReceta
             ? `<label class="campo">Raciones<input type="number" name="racion" inputmode="decimal" step="0.25" min="0.25" value="${entrada.racion || 1}" required></label>`
             : `<label class="campo">Gramos<input type="number" name="gramos" inputmode="numeric" step="1" min="1" value="${entrada.gramos}" required></label>`}
-          <button class="btn" type="submit">Guardar</button>
-        </form>`);
+ <button class="btn" type="submit">Guardar</button>
+ </form>`);
       setTimeout(() => $('#formCantidad input')?.focus(), 50);
       break;
     }
@@ -12275,7 +12276,7 @@ document.addEventListener('click', async ev => {
       if (inp) { inp.type = inp.type === 'password' ? 'text' : 'password'; b.innerHTML = inp.type === 'password' ? ICO_OJO : ICO_OJO_OFF; }
       break;
     }
-    case 'bloquearAhora': await cerrarNubeDelDispositivo(); desbloqueado = false; ui.recMetodo = null; recuperacionProc.ok = false; recuperacionProc.usuario = null; ir('login'); toast('App bloqueada 🔒'); break;
+    case 'bloquearAhora': await cerrarNubeDelDispositivo(); desbloqueado = false; ui.recMetodo = null; recuperacionProc.ok = false; recuperacionProc.usuario = null; ir('login'); toast('App bloqueada'); break;
     case 'cambiarClaveBtn': modalCambiarClave(); break;
     case 'cambiarPreguntaBtn': modalCambiarPregunta(); break;
     case 'verMaestro': ui.verMaestro = !ui.verMaestro; render(); break;
@@ -12390,9 +12391,9 @@ document.addEventListener('click', async ev => {
       toast('Sincronizando…');
       sincronizarDatosNube().then(r => {
         restaurarChatCoach();
-        if (r === 'bajado') { render(); toast('Datos actualizados desde la nube ☁️'); }
-        else if (r === 'subido') toast('Copia subida a la nube ☁️');
-        else if (r === 'igual') toast('Todo al día ✅');
+        if (r === 'bajado') { render(); toast('Datos actualizados desde la nube'); }
+        else if (r === 'subido') toast('Copia subida a la nube');
+        else if (r === 'igual') toast('Todo al día');
         else if (r === 'conflicto') { render(); toast('Conflicto entre este dispositivo y la nube: elige qué conservar en «Tus datos». Nada se ha sobrescrito.', { ms: 9000 }); }
         else if (r === 'otra-cuenta') toast('La sesión de la nube no coincide con esta cuenta. Vuelve a entrar.');
         else toast(navigator.onLine === false
@@ -12413,8 +12414,8 @@ document.addEventListener('click', async ev => {
       toast('Resolviendo el conflicto…');
       resolverConflictoNube(modoConf).then(r => {
         restaurarChatCoach();
-        if (r === 'subido') { render(); toast('Conflicto resuelto: se conserva este dispositivo ☁️'); }
-        else if (r === 'bajado') { render(); toast('Conflicto resuelto: aplicados los datos de la nube ☁️'); }
+        if (r === 'subido') { render(); toast('Conflicto resuelto: se conserva este dispositivo'); }
+        else if (r === 'bajado') { render(); toast('Conflicto resuelto: aplicados los datos de la nube'); }
         else if (r === 'cambio-remoto') { render(); toast('La nube cambió después del aviso: el conflicto se ha actualizado. Revísalo de nuevo; no se ha descartado nada.', { ms: 9000 }); }
         else if (r === 'sin-conflicto') { render(); toast('Ya no hay ningún conflicto pendiente'); }
         else toast('No se ha podido resolver el conflicto. Nada se ha sobrescrito.');
@@ -12429,7 +12430,7 @@ document.addEventListener('click', async ev => {
     // ---- Ideas e incidencias ----
     case 'incFiltro': ui.incFiltro = d.f; render(); break;
     case 'incLeida': conDeshacerInc('Marcada como leída', () => cambiarEstadoInc(d.id, 'leida')); break;
-    case 'incHecha': conDeshacerInc('Marcada como hecha ✅', () => cambiarEstadoInc(d.id, 'hecha')); break;
+    case 'incHecha': conDeshacerInc('Marcada como hecha', () => cambiarEstadoInc(d.id, 'hecha')); break;
     case 'incArchivar': conDeshacerInc('Archivada', () => cambiarEstadoInc(d.id, 'archivada')); break;
     case 'incTodasLeidas':
       conDeshacerInc('Todo marcado como leído', () => { const inc = cargarIncidencias(); inc.items.forEach(i => { if (i.estado === 'nueva') i.estado = 'leida'; }); guardarIncidencias(inc); });
@@ -12454,7 +12455,7 @@ document.addEventListener('click', async ev => {
       usuarios.lista.forEach(u => delete u.admin);
       usuarioActual().admin = true;
       guardarUsuarios(); render();
-      toast(`Ahora ${usuarioActual().nombre} es el dueño de la app 👑`);
+      toast(`Ahora ${usuarioActual().nombre} es el dueño de la app `);
       break;
     case 'incAprobar': aprobarIncidencia(d.id); break;
     case 'incRechazar': rechazarIncidencia(d.id); break;
@@ -12469,12 +12470,12 @@ document.addEventListener('click', async ev => {
       break;
     case 'videoAdd':
       modal(`<h2>Guardar un vídeo</h2>
-        <p class="tenue">Abre el vídeo en YouTube, copia su enlace (Compartir → Copiar enlace) y pégalo aquí.</p>
-        <form id="formVideo" data-id="${d.id}">
-          <input type="url" name="url" placeholder="https://youtu.be/…" required autocomplete="off" inputmode="url">
-          <button class="btn" type="submit">Guardar vídeo</button>
-        </form>
-        <a class="btn sec" href="${urlBusqueda(porId[d.id], 'videos')}" target="_blank" rel="noopener">🔎 Buscar en YouTube</a>`);
+ <p class="tenue">Abre el vídeo en YouTube, copia su enlace (Compartir → Copiar enlace) y pégalo aquí.</p>
+ <form id="formVideo" data-id="${d.id}">
+ <input type="url" name="url" placeholder="https://youtu.be/…" required autocomplete="off" inputmode="url">
+ <button class="btn" type="submit">Guardar vídeo</button>
+ </form>
+ <a class="btn sec" href="${urlBusqueda(porId[d.id], 'videos')}" target="_blank" rel="noopener">${ico('buscar')} Buscar en YouTube</a>`);
       setTimeout(() => $('#formVideo input')?.focus(), 50);
       break;
     case 'videoQuitar': conDeshacer('Vídeo quitado', () => { delete estado.videos[d.id]; }); break;
@@ -12495,7 +12496,7 @@ document.addEventListener('click', async ev => {
       toast('Probando la conexión…');
       const r = await probar();
       ui.coachIAOk = r; render();
-      toast(r.ok ? 'El modelo responde ✅' : 'No ha funcionado. Revisa la clave.');
+      toast(r.ok ? 'El modelo responde' : 'No ha funcionado. Revisa la clave.');
       break;
     }
     case 'coachIABorrar':
@@ -12868,7 +12869,7 @@ document.addEventListener('submit', async ev => {
       id: propia ? propia.id : `propia-${nuevoId()}`,
       nombre, descripcion: String(f.get('descripcion') || '').trim(),
       comidas: comidas.length ? comidas : ['comida'],
-      icono: propia?.icono || '🍽️',
+      icono: propia?.icono || 'comida',
       ingredientes: ings, pasos,
       raciones: Math.max(1, Number(f.get('raciones')) || 1),
       tiempoPrep: Math.max(0, Number(f.get('tiempoPrep')) || 0),
@@ -12881,7 +12882,7 @@ document.addEventListener('submit', async ev => {
     estado.recetasPropias = (estado.recetasPropias || []).filter(r => r.id !== receta.id);
     estado.recetasPropias.push(receta);
     ui.recetaBorrador = null;
-    guardar(); render(); toast('Receta guardada ✅');
+    guardar(); render(); toast('Receta guardada');
     return;
   }
 
@@ -12901,7 +12902,7 @@ document.addEventListener('submit', async ev => {
       });
       ui.contenidoEdit = null;
       await cargarContenidos();
-      render(); toast('Contenido publicado 📢');
+      render(); toast('Contenido publicado');
     } catch (e) { toast(`No he podido publicarlo: ${e.message}`, { ms: 7000 }); }
     return;
   }
@@ -12957,7 +12958,7 @@ document.addEventListener('submit', async ev => {
     try {
       await guardarCatalogoNube({ tipo, id, datos, activo, orden });
       ui.adminEdit = null;
-      await cargarCatalogos(); render(); toast('Publicado en el catálogo ✅');
+      await cargarCatalogos(); render(); toast('Publicado en el catálogo');
     } catch (e) { toast(`No he podido guardarlo: ${e.message}`, { ms: 7000 }); }
     return;
   }
@@ -12990,7 +12991,7 @@ document.addEventListener('submit', async ev => {
         fecha: String(f.get('fecha') || hoy()), angulo: String(f.get('angulo') || 'Frente'),
         nota: String(f.get('nota') || '').trim(), datos,
       } };
-      guardar(); render(); toast('Foto guardada en este dispositivo 📸');
+      guardar(); render(); toast('Foto guardada en este dispositivo');
     } catch { toast('No he podido leer esa imagen.'); }
     return;
   }
@@ -13000,7 +13001,7 @@ document.addEventListener('submit', async ev => {
     const fecha = String(f.get('fecha') || '');
     if (peso == null && grasa == null && !fecha) { toast('Escribe al menos un objetivo.'); return; }
     estado.metaCorporal = { peso, grasa, fecha: fecha || null };
-    guardar(); render(); toast('Meta corporal guardada 🎯');
+    guardar(); render(); toast('Meta corporal guardada');
     return;
   }
   if (ev.target.id === 'formCodigo') {
@@ -13101,7 +13102,7 @@ document.addEventListener('submit', async ev => {
     try {
       const d = await entrarNube(correo, clave);
       await entrarConNube(d);
-      toast(`Hola de nuevo, ${usuarioActual().nombre} 👋`);
+      toast(`Hola de nuevo, ${usuarioActual().nombre} `);
     } catch (e) { aviso(traducirErrorNube(e.message)); }
     return;
   }
@@ -13154,7 +13155,7 @@ document.addEventListener('submit', async ev => {
       // El backend no devuelve sesión: iniciamos sesión con las credenciales.
       const sesion = await entrarNube(correo, clave);
       await entrarConNube(sesion);
-      toast(d?.modo === 'beta' ? '¡Cuenta de prueba creada! 🎉' : '¡Cuenta creada! 🎉');
+      toast(d?.modo === 'beta' ? '¡Cuenta de prueba creada!' : '¡Cuenta creada!');
     } catch (e) { aviso(traducirErrorNube(e.message)); }
     finally {
       enviandoRegistroNube = false;
@@ -13225,7 +13226,7 @@ document.addEventListener('submit', async ev => {
     if (!datosUsuario(u.id).seguridad?.activa) { render(); return; }
     if (await verificarClaveDe(datosUsuario(u.id), f.get('clave'))) {
       entrarComo(u.id);
-      toast(`Hola, ${usuarioActual().nombre} 👋`);
+      toast(`Hola, ${usuarioActual().nombre} `);
     } else {
       $('#avisoLogin').textContent = 'Contraseña incorrecta. Inténtalo de nuevo.';
       $('#formLogin input[name=clave]')?.select();
@@ -13246,7 +13247,7 @@ document.addEventListener('submit', async ev => {
     if (u.id === usuarios.activo) { estado.seguridad = seguridad; guardar(); }
     else { const d = cargar(u.id); d.seguridad = seguridad; localStorage.setItem(claveDe(u.id), JSON.stringify(d)); }
     entrarComo(u.id);
-    toast(`Contraseña creada. ¡Dentro, ${usuarioActual().nombre}! 🔓`);
+    toast(`Contraseña creada. ¡Dentro, ${usuarioActual().nombre}! `);
     return;
   }
   if (ev.target.id === 'formBeta') {
@@ -13273,8 +13274,8 @@ document.addEventListener('submit', async ev => {
     });
     entrarComo(nuevoId);
     toast(lectura.dias
-      ? `¡Bienvenido! Tienes ${etiquetaDuracion(lectura.dias)} de acceso de prueba 🎟️`
-      : '¡Bienvenido! Acceso de prueba sin límite 🎟️', { ms: 7000 });
+      ? `¡Bienvenido! Tienes ${etiquetaDuracion(lectura.dias)} de acceso de prueba `
+      : '¡Bienvenido! Acceso de prueba sin límite', { ms: 7000 });
     return;
   }
   if (ev.target.id === 'formBetaRenovar') {
@@ -13295,7 +13296,7 @@ document.addEventListener('submit', async ev => {
         adoptarPerfilNube(usuarios.activo, perfil, usuarioNube());
         ir(estado.plan ? 'hoy' : 'bienvenida');
         const dias = Number(r?.dias ?? r?.beta?.dias ?? 0);
-        toast(dias ? `¡Acceso de prueba activoda! Tienes ${etiquetaDuracion(dias)} de acceso 🎟️` : '¡Acceso de prueba activoda! 🎟️', { ms: 7000 });
+        toast(dias ? `¡Acceso de prueba activoda! Tienes ${etiquetaDuracion(dias)} de acceso ` : '¡Acceso de prueba activoda!', { ms: 7000 });
       } catch (e) { aviso(traducirErrorNube(e.message)); }
       finally {
         enviandoBetaRenovar = false;
@@ -13315,7 +13316,7 @@ document.addEventListener('submit', async ev => {
     };
     guardarUsuarios();
     ir(estado.plan ? 'hoy' : 'bienvenida');
-    toast(lectura.dias ? `¡Acceso de prueba reactivado! Tienes ${etiquetaDuracion(lectura.dias)} más 🎟️` : '¡Acceso de prueba reactivado sin límite! 🎟️', { ms: 7000 });
+    toast(lectura.dias ? `¡Acceso de prueba reactivado! Tienes ${etiquetaDuracion(lectura.dias)} más ` : '¡Acceso de prueba reactivado sin límite!', { ms: 7000 });
     return;
   }
   if (ev.target.id === 'formRecIdent') {
@@ -13357,7 +13358,7 @@ document.addEventListener('submit', async ev => {
     else { const d = cargar(id); d.seguridad = nueva; localStorage.setItem(claveDe(id), JSON.stringify(d)); }
     desbloqueado = true; recuperacionProc.ok = false; recuperacionProc.codigo = null; recuperacionProc.usuario = null; ui.recMetodo = null;
     entrarComo(id);
-    toast('Contraseña actualizada. ¡Dentro! 🔓');
+    toast('Contraseña actualizada. ¡Dentro!');
     return;
   }
   if (ev.target.id === 'formSeguridad') {
@@ -13368,7 +13369,7 @@ document.addEventListener('submit', async ev => {
     if (!String(f.get('correo') || '').trim()) { avisoCampo('#avisoSeg', 'Escribe tu correo para poder recuperar la contraseña.'); return; }
     await crearSeguridad({ clave, pregunta: f.get('pregunta'), respuesta: f.get('respuesta'), correo: f.get('correo') });
     desbloqueado = true; guardar(); render();
-    toast('Contraseña activada 🔒');
+    toast('Contraseña activada');
     return;
   }
   if (ev.target.id === 'formCambiarClave') {
@@ -13438,7 +13439,7 @@ document.addEventListener('submit', async ev => {
     sincronizarPropios();
     guardar();
     ir('ejercicios/mios');
-    toast(idEdit ? 'Ejercicio actualizado' : 'Ejercicio creado 🧩');
+    toast(idEdit ? 'Ejercicio actualizado' : 'Ejercicio creado');
     return;
   }
   // ---- Añadir alimento con la cantidad elegida en el buscador ----
@@ -13565,16 +13566,16 @@ document.addEventListener('submit', async ev => {
     const respuesta = String(f.get('respuesta') || '').trim() || 'He revisado tu mensaje y ya está solucionado. ¡Gracias por avisar!';
     const item = decidirPermiso(id, true, { respuesta });
     cerrarModal();
-    if (item?.autorId) avisarA(item.autorId, { tipo: 'resuelta', icono: '✨', titulo: 'Tu mensaje ya está resuelto', texto: respuesta });
+    if (item?.autorId) avisarA(item.autorId, { tipo: 'resuelta', icono: 'brillo', titulo: 'Tu mensaje ya está resuelto', texto: respuesta });
     render();
-    toast('Resuelto y avisado ✅');
+    toast('Resuelto y avisado');
     return;
   }
   if (ev.target.id === 'formVideo') {
     const vid = idYouTube(f.get('url'));
     if (!vid) { toast('Ese enlace no parece de YouTube. Copia el enlace del vídeo y pégalo.'); return; }
     estado.videos = { ...(estado.videos || {}), [ev.target.dataset.id]: vid };
-    guardar(); cerrarModal(); render(); toast('Vídeo guardado ▶');
+    guardar(); cerrarModal(); render(); toast('Vídeo guardado');
     return;
   }
   if (ev.target.id === 'formMedida') {
@@ -13609,7 +13610,7 @@ document.addEventListener('submit', async ev => {
     if (!clave) { toast('Pega tu clave de la API'); return; }
     guardarConfig({ proveedor, clave, modelo: String(f.get('modelo') || '') });
     ui.coachIAOk = null; render();
-    toast('Clave guardada. Prueba la conexión 👇');
+    toast('Clave guardada. Prueba la conexión');
     return;
   }
   // ---- Running ----
@@ -13640,7 +13641,7 @@ document.addEventListener('submit', async ev => {
     estado.carreraEnCurso = null;
     guardar();
     ir('carrera');
-    toast('Plan de running creado 🏃');
+    toast('Plan de running creado');
     return;
   }
   if (ev.target.id === 'formCarreraReg') {
@@ -13904,7 +13905,7 @@ document.addEventListener('visibilitychange', () => {
     if (modoNube() && desbloqueado && usuarioActual()?.nube && !estado.enCurso) {
       sincronizarDatosNube().then(r => {
         restaurarChatCoach();
-        if (r === 'bajado') { render(); toast('Datos actualizados desde la nube ☁️'); }
+        if (r === 'bajado') { render(); toast('Datos actualizados desde la nube'); }
         else if (r === 'conflicto') toast('Conflicto entre este dispositivo y la nube: revísalo en Perfil → Tus datos.', { ms: 9000 });
       });
     }

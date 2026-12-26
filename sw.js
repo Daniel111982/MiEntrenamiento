@@ -9,7 +9,7 @@
 // Si falla algún archivo del núcleo, se descarta y sigue la anterior.
 // La activación no sustituye a la app que está en uso sin que la persona lo
 // acepte: se avisa a las ventanas y ellas piden skipWaiting al pulsar.
-const VERSION = 'dantal-v10.36';
+const VERSION = 'dantal-v10.37';
 const PREFIJO = 'dantal-';
 const RUNTIME = 'dantal-runtime-v1'; // catálogos diferidos ya descargados
 const ESPERA_RED = 1800; // ms: si la red tarda, se sirve la copia local
@@ -21,7 +21,7 @@ const ARCHIVOS = [
   './js/gifs.js', './js/verificacion-medios.js', './js/cuerpo-real.js',
   './js/coach.js', './js/contexto-ia.js', './js/llm.js', './js/avatares.js', './js/carrera.js', './js/beta.js', './js/nube.js',
   './js/logros.js', './js/informe.js', './js/informe-nutricion.js', './js/menu.js', './js/escaner.js', './js/planificador.js', './js/rgpd.js', './js/graficos.js',
-  './js/plan-comidas.js', './js/catalogo-idb.js', './js/dieta.js', './js/ver-mas.js',
+  './js/plan-comidas.js', './js/catalogo-idb.js', './js/dieta.js', './js/ver-mas.js', './js/iconos.js',
   './js/suplementos.js', './js/suplementos-idb.js', './js/suplementos-ui.js', './js/escaner-identidad.js', 
   './js/foto-comida.js', './js/calculadoras.js', './js/evolucion.js', './js/adaptacion.js',
   './icons/icono.svg', './icons/icono.ico', './icons/icono-192.png', './icons/icono-512.png',

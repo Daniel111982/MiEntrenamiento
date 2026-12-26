@@ -3,6 +3,7 @@
 // Todo el texto es divulgativo; las referencias apuntan a PubMed (revisión por pares).
 import { porId } from './ejercicios.js';
 import { OBJETIVOS, METODOS, fase, duracionEstimada } from './generador.js';
+import { ico, icoDe } from './iconos.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -50,7 +51,7 @@ const cita = clave => {
   return `<a class="cita" href="${urlEstudio(e.pmid)}" target="_blank" rel="noopener noreferrer"
     title="${esc(e.autores)} — ${esc(e.titulo)} (${esc(e.revista)}, ${e.anio})">${esc(autor)} ${e.anio}</a>`;
 };
-const citas = (...claves) => `<div class="citas"><span class="citas-lbl">🔬 Estudios:</span>${claves.map(cita).join('')}</div>`;
+const citas = (...claves) => `<div class="citas"><span class="citas-lbl">${ico('microscopio')} Estudios:</span>${claves.map(cita).join('')}</div>`;
 
 // Estudios agrupados por tema para la sección final de referencias.
 const TEMAS_ESTUDIOS = [
@@ -68,7 +69,7 @@ const listaEstudios = () => TEMAS_ESTUDIOS.map(g => `
   <div class="estudios">${g.claves.filter(k => ESTUDIOS[k]).map(k => {
     const e = ESTUDIOS[k];
     return `<a class="estudio" href="${urlEstudio(e.pmid)}" target="_blank" rel="noopener noreferrer">
-      <span class="estudio-ic">📄</span>
+      <span class="estudio-ic">${ico('documento')}</span>
       <span class="estudio-t"><b>${esc(e.autores)}</b> — ${esc(e.titulo)}. <i>${esc(e.revista)}</i>, ${e.anio}. <small>Ver en PubMed · PMID ${e.pmid} ›</small></span>
     </a>`;
   }).join('')}</div>`).join('');
@@ -142,27 +143,27 @@ export function htmlCiencia(sesion, perfil = {}, semana = null) {
 
   return `
   <div class="hero ciencia-hero">
-    <p class="eyebrow">🔬 Ciencia y método</p>
+    <p class="eyebrow">${ico('microscopio')} Ciencia y método</p>
     <h2>Entender tu sesión</h2>
     <p>Por qué «${esc(sesion.nombre)}» está montada así: el orden, los descansos, el calentamiento y cómo ajustar el esfuerzo y la recuperación, con la investigación que lo respalda.</p>
     <div class="badges">
-      <span class="badge">${objetivo.icono} ${esc(objetivo.nombre)}</span>
+      <span class="badge">${icoDe(objetivo.icono)} ${esc(objetivo.nombre)}</span>
       ${f ? `<span class="badge">Semana ${f.semana} · ${esc(f.nombre)}${f.descarga ? ' (semana suave)' : ''}</span>` : ''}
       <span class="badge">${totalSeries} series</span>
-      <span class="badge">⏱ ~${duracion} min</span>
+      <span class="badge">${ico('reloj')} ~${duracion} min</span>
       <span class="badge">${ejs.length} ejercicios</span>
     </div>
   </div>
 
   <nav class="ciencia-indice">
-    ${[['c-organiza', '🧩', 'Cómo se organiza'], ['c-orden', '📊', 'El orden'], ['c-descansos', '⏱', 'Descansos'],
-      ['c-calentamiento', '🔥', 'Calentamiento'], ['c-esfuerzo', '🎯', 'Esfuerzo'], ['c-recuperacion', '🌙', 'Recuperación'],
-      ['c-estudios', '🔬', 'Estudios']]
-      .map(([id, ic, t]) => `<button class="chip" data-a="cienciaIr" data-sec="${id}">${ic} ${t}</button>`).join('')}
+    ${[['c-organiza', 'puzzle', 'Cómo se organiza'], ['c-orden', 'grafico', 'El orden'], ['c-descansos', 'reloj', 'Descansos'],
+      ['c-calentamiento', 'fuego', 'Calentamiento'], ['c-esfuerzo', 'objetivo', 'Esfuerzo'], ['c-recuperacion', 'luna', 'Recuperación'],
+      ['c-estudios', 'microscopio', 'Estudios']]
+      .map(([id, ic, t]) => `<button class="chip" data-a="cienciaIr" data-sec="${id}">${icoDe(ic)} ${t}</button>`).join('')}
   </nav>
 
   <section id="c-organiza" class="tarjeta ciencia-sec">
-    <h2>🧩 Cómo se organiza tu sesión</h2>
+    <h2>${ico('puzzle')} Cómo se organiza tu sesión</h2>
     <p>Una sesión eficaz no es una lista de ejercicios al azar: es una <b>secuencia</b> pensada para que hagas lo más importante cuando estás más fresco. La tuya sigue este esqueleto:</p>
     <ol class="ciencia-flujo">
       <li><b>Calentamiento</b><small>Unos 5 minutos generales y series de aproximación con poco peso en el primer ejercicio.</small></li>
@@ -178,7 +179,7 @@ export function htmlCiencia(sesion, perfil = {}, semana = null) {
   </section>
 
   <section id="c-orden" class="tarjeta ciencia-sec">
-    <h2>📊 El orden de los ejercicios</h2>
+    <h2>${ico('grafico')} El orden de los ejercicios</h2>
     <p>Regla de oro: <b>lo más exigente, primero</b>. Los ejercicios que mueven más músculo y más peso (sentadilla, press, remo, peso muerto…) se hacen al principio, cuando el sistema nervioso está fresco y la técnica es más fiable. Si los dejaras para el final, harías menos repeticiones y con peor forma.</p>
     <div class="ciencia-mini">
       <div><b>1º Compuestos</b><span>Máxima carga y coordinación</span></div>
@@ -194,7 +195,7 @@ export function htmlCiencia(sesion, perfil = {}, semana = null) {
   </section>
 
   <section id="c-descansos" class="tarjeta ciencia-sec">
-    <h2>⏱ Descansos que ayudan a tu sesión</h2>
+    <h2>${ico('reloj')} Descansos que ayudan a tu sesión</h2>
     <p>Entre serie y serie el músculo recarga su «combustible» inmediato (la fosfocreatina). Si descansas demasiado poco, llegas a la siguiente serie más cansado, haces menos repeticiones y mueves menos peso. Si descansas bien, mantienes la calidad y acumulas más trabajo útil.</p>
     <div class="ciencia-tabla">
       <div><span>Fuerza máxima</span><b>2–3 min</b></div>
@@ -209,7 +210,7 @@ export function htmlCiencia(sesion, perfil = {}, semana = null) {
   </section>
 
   <section id="c-calentamiento" class="tarjeta ciencia-sec">
-    <h2>🔥 Por qué empezar con el calentamiento</h2>
+    <h2>${ico('fuego')} Por qué empezar con el calentamiento</h2>
     <p>Calentar no es perder el tiempo: sube la temperatura del músculo, mejora la velocidad de conducción nerviosa, aumenta el flujo de sangre y prepara articulaciones y tendones. El resultado es que rindes más y te lesionas menos.</p>
     <ol class="ciencia-flujo">
       <li><b>Calentamiento general (3–5 min)</b><small>Cinta, bici o elíptica suave, o movilidad articular. Objetivo: entrar en calor y subir las pulsaciones.</small></li>
@@ -220,7 +221,7 @@ export function htmlCiencia(sesion, perfil = {}, semana = null) {
   </section>
 
   <section id="c-esfuerzo" class="tarjeta ciencia-sec">
-    <h2>🎯 Ajusta el esfuerzo: cuánto apretar</h2>
+    <h2>${ico('objetivo')} Ajusta el esfuerzo: cuánto apretar</h2>
     <p>La clave no es llegar siempre al fallo, sino <b>quedarte cerca</b>. Se mide en «repeticiones en reserva» (RIR): si haces 10 repeticiones y crees que podrías haber hecho 2 más, has trabajado a RIR 2.</p>
     <ul class="ciencia-puntos">
       <li><b>Compuestos: RIR 2–3.</b> Deja margen para no romper la técnica ni acumular fatiga de más.</li>
@@ -233,7 +234,7 @@ export function htmlCiencia(sesion, perfil = {}, semana = null) {
   </section>
 
   <section id="c-recuperacion" class="tarjeta ciencia-sec">
-    <h2>🌙 Ajusta la recuperación</h2>
+    <h2>${ico('luna')} Ajusta la recuperación</h2>
     <p>El músculo no crece mientras entrenas, sino cuando descansas. Estos son los principios que guían tu programa:</p>
     <ul class="ciencia-puntos">
       <li><b>Volumen suficiente.</b> Más series semanales por músculo suponen más crecimiento, hasta un punto. El programa reparte el volumen para que sea alto pero recuperable.</li>
@@ -248,7 +249,7 @@ export function htmlCiencia(sesion, perfil = {}, semana = null) {
   </section>
 
   <section id="c-estudios" class="tarjeta ciencia-sec">
-    <h2>🔬 Los estudios</h2>
+    <h2>${ico('microscopio')} Los estudios</h2>
     <p>Todo lo que explica esta página sale de revisiones y metaanálisis publicados en revistas con revisión por pares. Toca cualquier estudio para leerlo en PubMed.</p>
     ${listaEstudios()}
     <p class="tenue">Esta sección es divulgativa y no sustituye el consejo de un profesional sanitario.</p>

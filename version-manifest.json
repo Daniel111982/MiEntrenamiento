@@ -1,9 +1,22 @@
 {
-  "appVersion": "2.58",
-  "swVersion": "dantal-v10.36",
+  "appVersion": "2.59",
+  "swVersion": "dantal-v10.37",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.59",
+      "swVersion": "dantal-v10.37",
+      "date": "2026-12-26",
+      "type": "feature",
+      "title": "Sistema visual único: iconos lineales en toda la app",
+      "changes": [
+        "Los emojis que hacían de icono en títulos, botones y listados se sustituyen por iconos lineales del mismo estilo que la navegación, en los colores petróleo y turquesa de DanTal. El texto sigue diciendo lo mismo en cada sitio.",
+        "El degradado de marca queda solo en lo importante: el logo, la tarjeta principal, la estrella de registro, los logros y el botón principal. El resto de superficies son planas.",
+        "Botones y controles cómodos de tocar (44 px) en toda la app y números que no bailan al actualizarse.",
+        "Se conservan tu avatar elegido y las caras de valoración de la sesión, porque son tu elección y tu sensación, no iconos."
+      ]
+    },
     {
       "version": "2.58",
       "swVersion": "dantal-v10.36",

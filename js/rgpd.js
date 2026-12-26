@@ -185,25 +185,25 @@ ${lista(POLITICA.derechos)}
 
 // Devuelve el consentimiento guardado en estado.rgpd, o null si no existe.
 export function consentimiento(estado) {
-  const registro = estado && typeof estado === 'object' ? estado.rgpd : null;
-  if (!registro || typeof registro !== 'object' || Array.isArray(registro)) return null;
-  return {
-    version: registro.version == null ? '' : String(registro.version),
-    fecha: registro.fecha == null ? '' : String(registro.fecha),
-    aceptado: Boolean(registro.aceptado),
-    finalidades: normalizarFinalidades(registro.finalidades),
-  };
+ const registro = estado && typeof estado === 'object' ? estado.rgpd : null;
+ if (!registro || typeof registro !== 'object' || Array.isArray(registro)) return null;
+ return {
+ version: registro.version == null ? '' : String(registro.version),
+ fecha: registro.fecha == null ? '' : String(registro.fecha),
+ aceptado: Boolean(registro.aceptado),
+ finalidades: normalizarFinalidades(registro.finalidades),
+ };
 }
 
 // Crea el registro listo para guardar: fecha ISO y finalidades normalizadas.
 export function registrarConsentimiento(aceptado, opciones = {}) {
-  const { finalidades = [] } = opciones && typeof opciones === 'object' ? opciones : {};
-  return {
-    version: POLITICA.version,
-    fecha: new Date().toISOString(),
-    aceptado: Boolean(aceptado),
-    finalidades: normalizarFinalidades(finalidades),
-  };
+ const { finalidades = [] } = opciones && typeof opciones === 'object' ? opciones : {};
+ return {
+ version: POLITICA.version,
+ fecha: new Date().toISOString(),
+ aceptado: Boolean(aceptado),
+ finalidades: normalizarFinalidades(finalidades),
+ };
 }
 
 // ¿Hay que pedir aceptación de la política vigente antes de seguir?
@@ -212,12 +212,12 @@ export function registrarConsentimiento(aceptado, opciones = {}) {
 // (ver POLITICA.reaceptacion). Sin cuenta creada no se llama a esta
 // función: la aceptación se pide al crear la cuenta.
 export function necesitaReaceptacion(estado) {
-  const c = consentimiento(estado);
-  return !c || !c.aceptado || c.version !== POLITICA.version;
+ const c = consentimiento(estado);
+ return !c || !c.aceptado || c.version !== POLITICA.version;
 }
 
 // ¿Está autorizada una finalidad opcional en la versión vigente?
 export function finalidadAutorizada(estado, id) {
-  const c = consentimiento(estado);
-  return Boolean(c && c.aceptado && c.version === POLITICA.version && c.finalidades.includes(id));
+ const c = consentimiento(estado);
+ return Boolean(c && c.aceptado && c.version === POLITICA.version && c.finalidades.includes(id));
 }

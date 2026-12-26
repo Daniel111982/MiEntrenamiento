@@ -5,8 +5,8 @@
 // usando fetch. Guarda la sesión en el propio dispositivo.
 //
 // CONFIGURACIÓN: rellena URL y ANON con los datos del proyecto.
-//   · URL  → https://xxxxxxxx.supabase.co
-//   · ANON → la clave "anon public"
+// · URL → https://xxxxxxxx.supabase.co
+// · ANON → la clave "anon public"
 // La clave ANON es pública por diseño: va dentro de la app y la seguridad
 // la pone la propia base de datos (las reglas del archivo esquema.sql).
 // NUNCA poner aquí la clave service_role.

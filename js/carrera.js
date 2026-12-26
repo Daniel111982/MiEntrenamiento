@@ -12,63 +12,63 @@ import { hoyIso, lunes, sumarDias } from './generador.js';
 // ---------------------------------------------------------------------
 export const OBJETIVOS_CARRERA = {
   iniciacion: {
-    nombre: 'Empezar a correr', icono: '🌱', color: 'verde', semanas: 8,
+    nombre: 'Empezar a correr', icono: 'brote', color: 'verde', semanas: 8,
     desc: 'De cero a correr 20-25 minutos seguidos.',
     ayuda: 'Ideal si hace tiempo que no corres o empiezas de nuevo. Combina caminar y correr y va subiendo poco a poco.',
   },
   resistencia: {
-    nombre: 'Ganar resistencia', icono: '🫁', color: 'azul', semanas: 10,
+    nombre: 'Ganar resistencia', icono: 'pulmones', color: 'azul', semanas: 10,
     desc: 'Aguantar más tiempo y más kilómetros.',
     ayuda: 'Carreras cómodas y carreras largas para que el esfuerzo te cueste cada vez menos.',
   },
   velocidad: {
-    nombre: 'Ganar velocidad', icono: '⚡', color: 'naranja', semanas: 8,
+    nombre: 'Ganar velocidad', icono: 'rayo', color: 'naranja', semanas: 8,
     desc: 'Correr más rápido en distancias cortas.',
     ayuda: 'Series cortas, cuestas y cambios de ritmo para ganar potencia y zancada.',
   },
   cinco: {
-    nombre: 'Mejorar en 5 km', icono: '🏃', color: 'violeta', semanas: 8,
+    nombre: 'Mejorar en 5 km', icono: 'running', color: 'violeta', semanas: 8,
     desc: 'Bajar tu marca de 5 kilómetros.',
     ayuda: 'Mezcla de series, ritmo fuerte controlado y carreras suaves para rendir al máximo en 5 km.',
   },
   diez: {
-    nombre: 'Mejorar en 10 km', icono: '🏃‍♂️', color: 'violeta', semanas: 10,
+    nombre: 'Mejorar en 10 km', icono: 'running', color: 'violeta', semanas: 10,
     desc: 'Bajar tu marca de 10 kilómetros.',
     ayuda: 'Más kilómetros y trabajo a ritmo fuerte controlado: la distancia donde el ritmo sostenido manda.',
   },
   media: {
-    nombre: 'Media maratón', icono: '🏅', color: 'rojo', semanas: 12,
+    nombre: 'Media maratón', icono: 'medalla', color: 'rojo', semanas: 12,
     desc: 'Preparar los 21,097 km.',
     ayuda: 'Carreras largas cada vez más largas y trabajo a ritmo fuerte controlado para llegar fuerte a los 21 km.',
   },
   perder: {
-    nombre: 'Perder grasa corriendo', icono: '🔥', color: 'naranja', semanas: 8,
+    nombre: 'Perder grasa corriendo', icono: 'fuego', color: 'naranja', semanas: 8,
     desc: 'Quemar calorías con sesiones variadas.',
     ayuda: 'Sesiones entretenidas y variadas, con cambios de ritmo para mantener el gasto alto.',
   },
 };
 
 export const NIVELES_CARRERA = {
-  principiante: { nombre: 'Principiante', icono: '🌱', desc: 'Corro poco o acabo de empezar' },
-  intermedio: { nombre: 'Intermedio', icono: '🌿', desc: 'Corro 2-3 veces por semana' },
-  avanzado: { nombre: 'Avanzado', icono: '🌳', desc: 'Entreno en serio y compito' },
+  principiante: { nombre: 'Principiante', icono: 'brote', desc: 'Corro poco o acabo de empezar' },
+  intermedio: { nombre: 'Intermedio', icono: 'hoja', desc: 'Corro 2-3 veces por semana' },
+  avanzado: { nombre: 'Avanzado', icono: 'arbol', desc: 'Entreno en serio y compito' },
 };
 
 // Tipos de sesión (icono y foco para pintarlos).
 export const TIPOS_SESION = {
-  caminar_correr: { nombre: 'Caminar y correr', icono: '🚶', foco: 'Iniciación' },
-  suave: { nombre: 'Carrera suave', icono: '🌿', foco: 'Resistencia' },
-  recuperacion: { nombre: 'Recuperación', icono: '🍃', foco: 'Recuperación' },
-  largo: { nombre: 'Carrera larga', icono: '🛣️', foco: 'Resistencia' },
-  fartlek: { nombre: 'Cambios de ritmo', icono: '🎲', foco: 'Velocidad con cambios' },
-  tempo: { nombre: 'Ritmo fuerte controlado', icono: '🌡️', foco: 'Ritmo sostenido' },
-  umbral: { nombre: 'Series a ritmo fuerte controlado', icono: '📈', foco: 'Ritmo sostenido' },
-  series_cortas: { nombre: 'Series cortas', icono: '⚡', foco: 'Velocidad' },
-  series_largas: { nombre: 'Series largas', icono: '🔁', foco: 'Resistencia y velocidad' },
-  cuestas: { nombre: 'Cuestas', icono: '⛰️', foco: 'Fuerza y velocidad' },
-  progresivo: { nombre: 'Carrera progresiva', icono: '↗️', foco: 'Resistencia' },
-  tecnica: { nombre: 'Técnica', icono: '🎯', foco: 'Técnica' },
-  test: { nombre: 'Prueba', icono: '⏱️', foco: 'Comprobar tu progreso' },
+  caminar_correr: { nombre: 'Caminar y correr', icono: 'caminar', foco: 'Iniciación' },
+  suave: { nombre: 'Carrera suave', icono: 'hoja', foco: 'Resistencia' },
+  recuperacion: { nombre: 'Recuperación', icono: 'hoja', foco: 'Recuperación' },
+  largo: { nombre: 'Carrera larga', icono: 'carretera', foco: 'Resistencia' },
+  fartlek: { nombre: 'Cambios de ritmo', icono: 'dados', foco: 'Velocidad con cambios' },
+  tempo: { nombre: 'Ritmo fuerte controlado', icono: 'termometro', foco: 'Ritmo sostenido' },
+  umbral: { nombre: 'Series a ritmo fuerte controlado', icono: 'sube', foco: 'Ritmo sostenido' },
+  series_cortas: { nombre: 'Series cortas', icono: 'rayo', foco: 'Velocidad' },
+  series_largas: { nombre: 'Series largas', icono: 'repetir', foco: 'Resistencia y velocidad' },
+  cuestas: { nombre: 'Cuestas', icono: 'montana', foco: 'Fuerza y velocidad' },
+  progresivo: { nombre: 'Carrera progresiva', icono: 'sube', foco: 'Resistencia' },
+  tecnica: { nombre: 'Técnica', icono: 'objetivo', foco: 'Técnica' },
+  test: { nombre: 'Prueba', icono: 'reloj', foco: 'Comprobar tu progreso' },
 };
 
 // Semanas que puede durar un plan.
@@ -469,7 +469,7 @@ const FABRICAS = {
 export function crearSesion(tipo, ctx) {
   const f = FABRICAS[tipo] || sesSuave;
   const s = f(ctx);
-  const meta = TIPOS_SESION[s.tipo] || { nombre: s.nombre, icono: '🏃', foco: '' };
+  const meta = TIPOS_SESION[s.tipo] || { nombre: s.nombre, icono: 'running', foco: '' };
   return { ...s, icono: meta.icono, foco: s.foco || meta.foco };
 }
 

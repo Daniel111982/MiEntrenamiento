@@ -197,14 +197,14 @@ export function informeSemanal(estado, { fecha = new Date(), semanas = 1 } = {})
     || (vasos.length === 0 && actual.sesiones > 0);
 
   const avances = [];
-  if (!hayPrevio) avances.push({ icono: 'ℹ️', texto: 'Aún no hay datos de la semana anterior' });
+  if (!hayPrevio) avances.push({ icono: 'info', texto: 'Aún no hay datos de la semana anterior' });
   if (cambioVolumen !== null && cambioVolumen > 0.01) {
-    avances.push({ icono: '📈', texto: `Volumen de ${f0(actual.volumen)} kg, un ${porcentaje(cambioVolumen)} más que la semana anterior.` });
+    avances.push({ icono: 'sube', texto: `Volumen de ${f0(actual.volumen)} kg, un ${porcentaje(cambioVolumen)} más que la semana anterior.` });
   } else if (cambioVolumen !== null && Math.abs(cambioVolumen) <= 0.01 && actual.volumen > 0) {
-    avances.push({ icono: '➡️', texto: `Volumen mantenido en ${f0(actual.volumen)} kg respecto a la semana anterior.` });
+    avances.push({ icono: 'flecha', texto: `Volumen mantenido en ${f0(actual.volumen)} kg respecto a la semana anterior.` });
   }
   if (hayPrevio && actual.sesiones > anterior.sesiones) {
-    avances.push({ icono: '🏋️', texto: `Entrenaste ${actual.sesiones} ${actual.sesiones === 1 ? 'sesión' : 'sesiones'}, ${actual.sesiones - anterior.sesiones} más que la semana anterior.` });
+    avances.push({ icono: 'pesas', texto: `Entrenaste ${actual.sesiones} ${actual.sesiones === 1 ? 'sesión' : 'sesiones'}, ${actual.sesiones - anterior.sesiones} más que la semana anterior.` });
   }
 
   const subidas = [];
@@ -217,89 +217,89 @@ export function informeSemanal(estado, { fecha = new Date(), semanas = 1 } = {})
   subidas.sort((a, b) => (b.ahora - b.antes) / b.antes - (a.ahora - a.antes) / a.antes);
   for (const s of subidas.slice(0, 2)) {
     const rm = s.rm ? ` (peso máximo estimado ${f0(s.rm)} kg)` : '';
-    avances.push({ icono: '🏆', texto: `Mejor serie en ${s.nombre}: ${f1(s.antes)} → ${f1(s.ahora)}${rm}.` });
+    avances.push({ icono: 'trofeo', texto: `Mejor serie en ${s.nombre}: ${f1(s.antes)} → ${f1(s.ahora)}${rm}.` });
   }
 
   const sube = ['ganar_musculo', 'ganar_fuerza', 'recomposicion'].includes(objetivo);
   if (cambioPeso !== null && ((sube && cambioPeso > 0) || (objetivo === 'perder_grasa' && cambioPeso < 0))) {
-    avances.push({ icono: '⚖️', texto: `Peso: ${f1(peso.final)} kg (${conSigno(cambioPeso)} kg respecto a la semana anterior).` });
+    avances.push({ icono: 'bascula', texto: `Peso: ${f1(peso.final)} kg (${conSigno(cambioPeso)} kg respecto a la semana anterior).` });
   }
   if (ag.planificadas >= 3 && adhesion.pct >= 80) {
-    avances.push({ icono: '🎯', texto: `Cumpliste ${adhesion.hechas} de ${ag.planificadas} sesiones previstas (${adhesion.pct} %).` });
+    avances.push({ icono: 'objetivo', texto: `Cumpliste ${adhesion.hechas} de ${ag.planificadas} sesiones previstas (${adhesion.pct} %).` });
   }
   if (numeros.racha >= 2) {
-    avances.push({ icono: '🔥', texto: `Llevas ${numeros.racha} semanas seguidas entrenando.` });
+    avances.push({ icono: 'fuego', texto: `Llevas ${numeros.racha} semanas seguidas entrenando.` });
   }
 
   // ---- Dificultades detectadas ----
   const dificultades = [];
   if (ag.perdidas > 0) {
-    dificultades.push({ icono: '📅', texto: `${ag.perdidas} ${ag.perdidas === 1 ? 'sesión perdida' : 'sesiones perdidas'} en la agenda de esta semana.` });
+    dificultades.push({ icono: 'calendario', texto: `${ag.perdidas} ${ag.perdidas === 1 ? 'sesión perdida' : 'sesiones perdidas'} en la agenda de esta semana.` });
   }
   if (actual.duros.length >= 2) {
-    dificultades.push({ icono: '😮‍💨', texto: `${actual.duros.length} sesiones te resultaron duras: la fatiga puede estar acumulándose.` });
+    dificultades.push({ icono: 'descanso', texto: `${actual.duros.length} sesiones te resultaron duras: la fatiga puede estar acumulándose.` });
   }
   if (cambioVolumen !== null && cambioVolumen <= -0.10) {
-    dificultades.push({ icono: '📉', texto: `El volumen bajó un ${porcentaje(cambioVolumen)} frente a la semana anterior (${f0(anterior.volumen)} → ${f0(actual.volumen)} kg).` });
+    dificultades.push({ icono: 'baja', texto: `El volumen bajó un ${porcentaje(cambioVolumen)} frente a la semana anterior (${f0(anterior.volumen)} → ${f0(actual.volumen)} kg).` });
   }
   for (const s of estancados) {
-    dificultades.push({ icono: '🐌', texto: `Carga estancada en ${s.nombre}: ${s.n} registros sin subir de forma clara.` });
+    dificultades.push({ icono: 'caracol', texto: `Carga estancada en ${s.nombre}: ${s.n} registros sin subir de forma clara.` });
   }
   for (const s of bajadas) {
-    dificultades.push({ icono: '⬇️', texto: `Carga más baja en ${s.nombre}: ${f1(s.antes)} → ${f1(s.ahora)} frente a la semana anterior.` });
+    dificultades.push({ icono: 'descargar', texto: `Carga más baja en ${s.nombre}: ${f1(s.antes)} → ${f1(s.ahora)} frente a la semana anterior.` });
   }
   if (!peso.n) {
-    dificultades.push({ icono: '⚖️', texto: 'No registraste tu peso esta semana; así cuesta ver el cambio real.' });
+    dificultades.push({ icono: 'bascula', texto: 'No registraste tu peso esta semana; así cuesta ver el cambio real.' });
   }
   if (bajaHidratacion) {
     dificultades.push({
-      icono: '💧',
+      icono: 'gota',
       texto: vasos.length
         ? `Media de ${f1(vasosPromedio)} vasos al día, por debajo de los ${meta} orientativos.`
         : 'No hay agua registrada en los días con entrenamiento.',
     });
   }
   if (agPrev.planificadas >= 3 && ag.planificadas >= 3 && adhesionPrev.pct - adhesion.pct >= 15) {
-    dificultades.push({ icono: '🗓️', texto: `La adherencia bajó del ${adhesionPrev.pct} % al ${adhesion.pct} % respecto a la semana anterior.` });
+    dificultades.push({ icono: 'calendario', texto: `La adherencia bajó del ${adhesionPrev.pct} % al ${adhesion.pct} % respecto a la semana anterior.` });
   }
 
   // ---- Recomendaciones accionables (máximo 5) ----
   const recomendaciones = [];
   if (estancados.length) {
     const n = estancados[0].nombre;
-    recomendaciones.push({ icono: '🏋️', texto: `En ${n}, sube 1-2 kg o una repetición por serie en la próxima sesión; si sales bien, mantén la subida.` });
+    recomendaciones.push({ icono: 'pesas', texto: `En ${n}, sube 1-2 kg o una repetición por serie en la próxima sesión; si sales bien, mantén la subida.` });
   } else if (cambioVolumen !== null && cambioVolumen <= -0.10 && actual.sesiones > 0) {
-    recomendaciones.push({ icono: '📈', texto: 'Recupera el volumen poco a poco: añade una serie por ejercicio antes de volver a subir cargas.' });
+    recomendaciones.push({ icono: 'sube', texto: 'Recupera el volumen poco a poco: añade una serie por ejercicio antes de volver a subir cargas.' });
   } else if (hayPrevio && actual.sesiones > 0) {
-    recomendaciones.push({ icono: '💪', texto: 'Mantén la carga actual: si completas todas las repeticiones con buena técnica, sube un poco la próxima semana.' });
+    recomendaciones.push({ icono: 'musculo', texto: 'Mantén la carga actual: si completas todas las repeticiones con buena técnica, sube un poco la próxima semana.' });
   }
 
   if (actual.duros.length >= 2) {
     const nombres = [...new Set(actual.duros.flatMap(d => lista(d.nombres)))].slice(0, 2);
     const foco = nombres.length ? ` de ${nombres.join(' y ')}` : '';
-    recomendaciones.push({ icono: '🌙', texto: `Deja 48 h de descanso a los músculos${foco} y baja una serie esta semana si aún notas el entrenamiento duro.` });
-    recomendaciones.push({ icono: '😴', texto: 'Revisa el descanso: duerme 7-9 h y, si sigues con esa sensación, baja la carga alrededor de un 10 %.' });
+    recomendaciones.push({ icono: 'luna', texto: `Deja 48 h de descanso a los músculos${foco} y baja una serie esta semana si aún notas el entrenamiento duro.` });
+    recomendaciones.push({ icono: 'descanso', texto: 'Revisa el descanso: duerme 7-9 h y, si sigues con esa sensación, baja la carga alrededor de un 10 %.' });
   }
 
   if (peso.final && cambioPeso !== null) {
     if ((sube || objetivo === 'recomposicion') && cambioPeso <= 0) {
-      recomendaciones.push({ icono: '🍽️', texto: 'El peso no sube: añade 150-200 kcal al día durante dos semanas y vuelve a medir antes de ajustar.' });
+      recomendaciones.push({ icono: 'comida', texto: 'El peso no sube: añade 150-200 kcal al día durante dos semanas y vuelve a medir antes de ajustar.' });
     } else if (objetivo === 'perder_grasa' && cambioPeso >= 0) {
-      recomendaciones.push({ icono: '🥗', texto: 'El peso no baja: ajusta 100-200 kcal diarias y mantén la proteína, sin recortes bruscos.' });
+      recomendaciones.push({ icono: 'ensalada', texto: 'El peso no baja: ajusta 100-200 kcal diarias y mantén la proteína, sin recortes bruscos.' });
     }
   }
   if (bajaHidratacion) {
-    recomendaciones.push({ icono: '💧', texto: `Bebe unos ${meta} vasos al día (≈${f1(meta * 0.25)} L) y reparte la ingesta entre comidas.` });
+    recomendaciones.push({ icono: 'gota', texto: `Bebe unos ${meta} vasos al día (≈${f1(meta * 0.25)} L) y reparte la ingesta entre comidas.` });
   }
   if (ag.planificadas > 0 && adhesion.pct < 80) {
-    recomendaciones.push({ icono: '🗓️', texto: 'Elige días fijos y una hora concreta: cumplir tres sesiones planeadas es más fácil que improvisar.' });
+    recomendaciones.push({ icono: 'calendario', texto: 'Elige días fijos y una hora concreta: cumplir tres sesiones planeadas es más fácil que improvisar.' });
   }
   if (!peso.n) {
-    recomendaciones.push({ icono: '⚖️', texto: 'Pésate 2-3 mañanas por semana, en las mismas condiciones, para ver la tendencia.' });
+    recomendaciones.push({ icono: 'bascula', texto: 'Pésate 2-3 mañanas por semana, en las mismas condiciones, para ver la tendencia.' });
   }
   if (!recomendaciones.length) {
     recomendaciones.push({
-      icono: '✅',
+      icono: 'hecho',
       texto: actual.sesiones
         ? 'Buena semana: mantén el plan y anota cargas y sensaciones para ajustar la próxima.'
         : 'Registra una sesión y tu peso: con esos datos podré comparar la próxima semana.',
