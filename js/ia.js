@@ -16,7 +16,7 @@ export function construirContextoIA(estado = {}, objetivosNutri = {}) {
   const vol = volumenMuscular(hist, 7);
 
   // ---- Datos reales (medidos o registrados) ----
-  const medidas = (estado.medidas || []).slice().sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const medidas = (estado.medidas || []).filter(m => m?.fecha).slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
   const pesos = medidas.filter(m => m.peso != null).map(m => ({ fecha: m.fecha, v: Number(m.peso) }));
   const pesoActual = pesos.length ? pesos[pesos.length - 1] : null;
   const pesoHace30 = pesos.filter(p => p.fecha <= sumarDiasIso(hoyIso(), -30)).pop() || null;

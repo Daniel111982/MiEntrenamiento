@@ -1,9 +1,22 @@
 {
-  "appVersion": "2.66",
-  "swVersion": "dantal-v10.44",
+  "appVersion": "2.67",
+  "swVersion": "dantal-v10.45",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.67",
+      "swVersion": "dantal-v10.45",
+      "date": "2026-12-26",
+      "type": "fix",
+      "title": "Tu coach con IA conecta de verdad y su pantalla queda limpia",
+      "changes": [
+        "La IA de DanTal no conectaba nunca: el servidor no leía la clave en el formato nuevo y el móvil lo veía como un fallo de red. Corregido en el servidor; si algo falla, el aviso dice el motivo real y corto.",
+        "La hoja de tu coach ya no repite textos: un solo aviso si la IA falla, sin la lista larga de temas, sugerencias solo para empezar y la ayuda del micrófono en una línea. Nada se sale por abajo y el campo de escribir queda siempre visible.",
+        "Lo mismo en la pantalla de tu coach y en el coach de nutrición.",
+        "Nueva herramienta de pruebas que revisa las 91 pantallas, los botones y tu coach antes de publicar, y correcciones para datos antiguos o raros que podían tumbar pantallas o pintar cifras imposibles."
+      ]
+    },
     {
       "version": "2.66",
       "swVersion": "dantal-v10.44",

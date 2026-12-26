@@ -89,7 +89,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.66'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.67'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -457,6 +457,91 @@ function depurarReferenciasRecetas(datos) {
   return datos;
 }
 
+// Normalización defensiva de datos antiguos o rotos (herramienta de
+// pruebas, 2026-12-26): una medida sin fecha o con el peso en texto
+// tumbaba Hoy y el coach, y pintaba «NaN kg». Lo desconocido se retira
+// como campo (nunca se convierte en cero ni se inventa); el registro
+// se conserva. Solo se toca la forma, no los valores válidos.
+function normalizarDatosRaros(datos) {
+  const esObj = v => v && typeof v === 'object' && !Array.isArray(v);
+  const numero = v => {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
+    if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v.replace(',', '.')))) {
+      return Number(v.replace(',', '.'));
+    }
+    return undefined;
+  };
+  const limpiaNumeros = (registro, campos) => {
+    for (const k of campos) {
+      if (!(k in registro)) continue;
+      const n = numero(registro[k]);
+      if (n === undefined) delete registro[k]; else registro[k] = n;
+    }
+    return registro;
+  };
+  const fechaOk = f => (typeof f === 'string' && /^\d{4}-\d{2}-\d{2}/.test(f) ? f : '');
+  datos.medidas = (datos.medidas || []).filter(esObj).map(m => limpiaNumeros(
+    { ...m, fecha: fechaOk(m.fecha) },
+    ['peso', 'grasa', 'cintura', 'pecho', 'cadera', 'brazo', 'muslo']));
+  datos.actividad = (datos.actividad || []).filter(esObj).map(a => limpiaNumeros(
+    { ...a, fecha: fechaOk(a.fecha) },
+    ['pasos', 'distancia', 'calorias', 'minutos', 'suenoMin', 'fcReposo']));
+  datos.historial = (Array.isArray(datos.historial) ? datos.historial : []).filter(esObj).map(h => ({
+    ...h,
+    fecha: typeof h.fecha === 'string' ? h.fecha : '',
+    nombre: typeof h.nombre === 'string' && h.nombre ? h.nombre : 'Sesión',
+    duracion: numero(h.duracion) ?? 0,
+    ejercicios: (Array.isArray(h.ejercicios) ? h.ejercicios : []).filter(esObj).map(e => ({
+      ...e,
+      id: typeof e.id === 'string' ? e.id : '',
+      series: (Array.isArray(e.series) ? e.series : []).filter(esObj)
+        .map(s => limpiaNumeros({ ...s }, ['kg', 'reps'])),
+    })),
+  }));
+  if (esObj(datos.enCurso)) {
+    datos.enCurso = {
+      ...datos.enCurso,
+      ejercicios: (Array.isArray(datos.enCurso.ejercicios) ? datos.enCurso.ejercicios : [])
+        .filter(esObj).map(e => ({ ...e, series: (Array.isArray(e.series) ? e.series : []).filter(esObj) })),
+    };
+  }
+  for (const dia of Object.values(datos.comidas || {})) {
+    if (!esObj(dia)) continue;
+    for (const franja of Object.keys(dia)) {
+      dia[franja] = (Array.isArray(dia[franja]) ? dia[franja] : []).filter(esObj)
+        .map(e => limpiaNumeros({ ...e }, ['gramos', 'kcal', 'prot', 'carbs', 'grasa', 'fibra']));
+    }
+  }
+  if (esObj(datos.carrera)) {
+    datos.carrera = {
+      ...datos.carrera,
+      plan: esObj(datos.carrera.plan) && Array.isArray(datos.carrera.plan.sesiones)
+        ? datos.carrera.plan : null,
+      hechas: (Array.isArray(datos.carrera.hechas) ? datos.carrera.hechas : []).filter(esObj)
+        .map(h => limpiaNumeros({ ...h, fecha: typeof h.fecha === 'string' ? h.fecha : '' }, ['km', 'seg', 'min'])),
+    };
+  }
+  if (esObj(datos.carreraEnCurso)) {
+    datos.carreraEnCurso = {
+      ...datos.carreraEnCurso,
+      nombre: typeof datos.carreraEnCurso.nombre === 'string' ? datos.carreraEnCurso.nombre : 'Running',
+      bloques: (Array.isArray(datos.carreraEnCurso.bloques) ? datos.carreraEnCurso.bloques : []).filter(esObj),
+    };
+  }
+  if (esObj(datos.perfil)) {
+    datos.perfil = {
+      ...datos.perfil,
+      diasSemana: (Array.isArray(datos.perfil.diasSemana) ? datos.perfil.diasSemana : [])
+        .filter(d => Number.isInteger(d) && d >= 0 && d <= 6),
+      nivel: typeof datos.perfil.nivel === 'string' ? datos.perfil.nivel : '',
+      duracion: numero(datos.perfil.duracion) ?? null,
+      enfoque: Array.isArray(datos.perfil.enfoque) ? datos.perfil.enfoque : [],
+      equipo: Array.isArray(datos.perfil.equipo) ? datos.perfil.equipo : [],
+    };
+  }
+  return datos;
+}
+
 function cargar(id = usuarios.activo) {
   try {
     const d = JSON.parse(localStorage.getItem(claveDe(id)));
@@ -503,7 +588,7 @@ function cargar(id = usuarios.activo) {
       const normal = normalizarRacionesReceta(datos);
       datos.planComidas = normal.planComidas;
       datos.comidas = normal.comidas;
-      return normalizarTextosCarrera(depurarReferenciasRecetas(normalizarSesiones(datos)));
+      return normalizarTextosCarrera(depurarReferenciasRecetas(normalizarSesiones(normalizarDatosRaros(datos))));
     }
   } catch { /* datos corruptos */ }
   return vacio();
@@ -727,8 +812,8 @@ const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', '
 const DIAS_CORTOS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const diaSemana = f => (deIso(f).getDay() + 6) % 7;
 const fmtFecha = f => deIso(f).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
-const fmtCorta = f => deIso(f.length > 10 ? iso(new Date(f)) : f).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
-const fmtDia = f => deIso(f.length > 10 ? iso(new Date(f)) : f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+const fmtCorta = f => { const s = String(f || ''); const d = deIso(s.length > 10 ? iso(new Date(s)) : s); return Number.isNaN(d.getTime()) ? 'sin fecha' : d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }); };
+const fmtDia = f => { const s = String(f || ''); const d = deIso(s.length > 10 ? iso(new Date(s)) : s); return Number.isNaN(d.getTime()) ? 'sin fecha' : d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }); };
 const fmtDec = v => Number(v).toLocaleString('es-ES', { maximumFractionDigits: 1 });
 const fmtSeg = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const nombreEj = id => porId[id]?.nombre || id;
@@ -2059,7 +2144,7 @@ function bloqueRunningHoy() {
   if (c) return `<div class="tarjeta">
       <p class="eyebrow">Entrena · Running en curso</p>
       <h2>${esc(c.nombre)}</h2>
-      <p class="tenue">${(c.bloques || []).filter(b => b.hecho).length} de ${(c.bloques || []).length} bloques hechos</p>
+      <p class="tenue">${(Array.isArray(c.bloques) ? c.bloques : []).filter(b => b.hecho).length} de ${(Array.isArray(c.bloques) ? c.bloques : []).length} bloques hechos</p>
       <button class="btn" data-a="ir" data-v="carrera/entreno">Continuar la carrera</button>
     </div>`;
   const plan = carPlan();
@@ -2183,7 +2268,7 @@ function programaSesiones() {
   const visibles = estado.plan.sesiones.filter(x => !x.oculta).length;
   return pagina({
     titulo: 'Entrena',
-    sub: `Semana ${sem} · ${f.nombre} · ${p.diasSemana.length} días · ${frecTxt(p)}`,
+    sub: `Semana ${sem} · ${f.nombre} · ${(p.diasSemana || []).length} días · ${frecTxt(p)}`,
     cuerpo: `
       ${segmentosEntrena('semana')}
       <div class="tarjeta ciclo-card">
@@ -2616,9 +2701,11 @@ function formCoachHTML(id, placeholder, aria) {
   const micro = hayDictadoVoz()
     ? `<button type="button" class="btn sec coach-micro" data-a="coachDictar" data-f="${id}" aria-label="Dictar por voz" title="Dictar por voz">${ico('microfono')}</button>`
     : '';
+  // 2.67: una sola línea. El párrafo largo saturaba la hoja y se salía
+  // por abajo; el aviso de privacidad del dictado se queda, corto.
   const aviso = hayDictadoVoz()
-    ? '<p class="tenue coach-dictado-aviso">Puedes dictar con el micrófono: al pulsarlo, tu navegador convierte tu voz en texto (en Chrome el audio viaja a Google para reconocerlo; DanTal no guarda el audio). Revisa el texto antes de enviarlo. Ejemplo: «Añade al desayuno 20 g de nueces y un yogur natural».</p>'
-    : '<p class="tenue coach-dictado-aviso">Puedes dictar con el micrófono de tu teclado. Ejemplo: «Añade al desayuno 20 g de nueces y un yogur natural».</p>';
+    ? '<p class="tenue coach-dictado-aviso">Al dictar, tu navegador pasa la voz a texto (en Chrome el audio va a Google; DanTal no lo guarda).</p>'
+    : '';
   return `<form id="${id}" class="coach-entrada">
       <input type="text" name="q" value="${esc(ui.coachBorrador || '')}" placeholder="${esc(placeholder)}" autocomplete="off" enterkeyhint="send" aria-label="${esc(aria)}">
       ${micro}
@@ -2655,9 +2742,10 @@ function dictarAlCoach(formId) {
 }
 
 function coachHojaHTML() {
-  const chips = chipsCoachDisponibles(ui.coachHoja?.chips || []).slice(0, 3);
+  // 2.67: sin nota repetida y chips solo para empezar la conversación;
+  // con mensajes ya en curso no compiten con lo que se está hablando.
+  const chips = ui.coachChat.length ? [] : chipsCoachDisponibles(ui.coachHoja?.chips || []).slice(0, 3);
   return `<h2 class="registro-tit"><span aria-hidden="true">✦</span> Tu coach</h2>
-    <p class="tenue coach-hoja-nota">La misma conversación de siempre, sin salir de esta pantalla. Al cerrar vuelves a donde estabas.</p>
     <div class="coach-chat coach-hoja-chat" id="coachChat" role="log" aria-live="polite" aria-label="Conversación con tu coach">
       ${ui.coachChat.length ? ui.coachChat.map(burbujaChat).join('') : '<div class="chat-b coach"><p>¡Hola! Pregúntame por tu entrenamiento, tu comida o cómo funciona DanTal.</p></div>'}
       ${ui.coachPensando ? '<div class="chat-b coach pensando" aria-label="Tu coach está pensando"><span></span><span></span><span></span></div>' : ''}
@@ -2716,9 +2804,9 @@ function burbujaChat(m) {
   const enlaces = enlacesCoachValidos(m.enlaces);
   const enlacesHTML = enlaces.length ? `<span class="chat-enlaces">${enlaces.map(e =>
     `<button type="button" class="chat-enlace" data-a="coachEnlace" data-v="${esc(e.ruta)}">${esc(e.texto)}<span aria-hidden="true">›</span></button>`).join('')}</span>` : '';
-  const etiqueta = m.local ? 'Respuesta sin conexión · funciona sin conexión'
-    : m.fuente === 'servidor' ? 'IA de DanTal · servidor'
-      : m.fuente === 'clave' ? 'IA conectada · modelo conectado' : '';
+  const etiqueta = m.local ? 'Respuesta local'
+    : m.fuente === 'servidor' ? 'IA de DanTal'
+      : m.fuente === 'clave' ? 'IA conectada' : '';
   return `<div class="chat-b coach">${cuerpo}${enlacesHTML}${etiqueta ? `<span class="chat-fuente">${etiqueta}</span>` : ''}</div>`;
 }
 
@@ -2770,7 +2858,7 @@ async function coachEnviar(texto) {
     ui.coachPensando = false;
     pintar();
   };
-  const errorLocal = { rol: 'coach', error: true, texto: 'No he podido generar la respuesta local. Tu texto se conserva: inténtalo de nuevo.' };
+  const errorLocal = { rol: 'coach', error: true, texto: 'No he podido responder. Tu pregunta queda en el campo para reintentarla.' };
   // Fase H: si la respuesta sin conexión ya sabe la respuesta y trae enlaces a rutas
   // reales (tema de la app), se responde al momento, sin esperar a la IA:
   // funciona sin cuenta, sin clave y sin conexión.
@@ -2781,7 +2869,7 @@ async function coachEnviar(texto) {
   }
   if (motorCoach().tipo === 'local' || !finalidadAutorizada(estado, 'analitica_ia')) {
     if (motorCoach().tipo !== 'local' && respuestaLocal) {
-      respuestaLocal = { ...respuestaLocal, texto: `${respuestaLocal.texto} (Respuesta sin IA: no has autorizado la asistencia con IA; puedes activarla en Perfil · Privacidad y protección de datos.)` };
+      respuestaLocal = { ...respuestaLocal, texto: `${respuestaLocal.texto} (Sin IA: no la has autorizado; actívala en Perfil · Privacidad.)` };
     }
     if (!respuestaLocal) guardarBorradorCoach(q);
     terminar([respuestaLocal || errorLocal]);
@@ -2792,7 +2880,7 @@ async function coachEnviar(texto) {
   if (navigator.onLine === false) {
     guardarBorradorCoach(q);
     terminar([
-      { rol: 'coach', error: true, texto: 'Sin conexión: la IA necesita Internet para generar una respuesta nueva. Tu texto se conserva y puedes reintentarlo al recuperar la red. Te respondo con la respuesta sin conexión.' },
+      { rol: 'coach', error: true, texto: 'Sin conexión: te respondo con lo que sé sin IA.' },
       respuestaLocal || errorLocal,
     ]);
     return;
@@ -2814,7 +2902,7 @@ async function coachEnviar(texto) {
   // para reintentarla y se etiqueta la respuesta local como local.
   guardarBorradorCoach(q);
   terminar([
-    { rol: 'coach', error: true, texto: `${res.error} No se ha generado una respuesta IA. Tu texto se conserva; te respondo con la respuesta sin conexión.` },
+    { rol: 'coach', error: true, texto: res.error },
     respuestaLocal || errorLocal,
   ]);
 }
@@ -2860,7 +2948,7 @@ function coach() {
   const integral = ctx.integral;
   const motor = motorCoach();
   const semana = sugerenciasSemana(ctx).filter(x => !ui.coachIgnorados.includes(x.id));
-  const chips = chipsCoachDisponibles([...preguntasSugeridas(ctx), ...PREGUNTAS_INTEGRALES]).slice(0, 8);
+  const chips = ui.coachChat.length ? [] : chipsCoachDisponibles([...preguntasSugeridas(ctx), ...PREGUNTAS_INTEGRALES]).slice(0, 4);
   const sub = motor.tipo === 'clave' ? `IA conectada · ${esc(motor.nombre)}`
     : motor.tipo === 'servidor' ? 'IA de DanTal incluida · servidor seguro'
       : 'Tu coach, siempre disponible';
@@ -2878,8 +2966,7 @@ function coach() {
     cuerpo: `
       ${ui.coachOrigen ? `<a class="coach-volver" href="#${esc(ui.coachOrigen)}"><span aria-hidden="true">‹</span> Volver a donde estabas</a>` : ''}
       ${avisoCoachOffline(motor)}
-      ${periodoCoachHTML(integral)}
-      ${faltantesCoachHTML(integral)}
+      ${ui.coachChat.length ? '' : periodoCoachHTML(integral) + faltantesCoachHTML(integral)}
       <div class="coach-chat" id="coachChat">
         ${ui.coachChat.length ? ui.coachChat.map(burbujaChat).join('') : mensajeBienvenidaCoach(ctx)}
         ${ui.coachPensando ? '<div class="chat-b coach pensando"><span></span><span></span><span></span></div>' : ''}
@@ -3086,11 +3173,13 @@ function tablaSeries(e, i) {
     const prev = delGrupo[pos];
     if (!prev) return '—';
     if (tiempo) return prev.reps ? `${prev.reps} s` : '—';
+    if (prev.reps == null) return '—';
     return prev.kg ? `${prev.kg} × ${prev.reps}` : `${prev.reps}`;
   };
   // Objetivo sugerido visible como texto (fase K), no solo como placeholder.
   // Sin historial no se inventa cifra: se dice.
   const objetivoTxt = r => {
+    if (r.objetivo == null) return 'Obj. —';
     if (tiempo) return `Obj. ${r.objetivo} s`;
     const reps = r.objetivo === 'fallo' ? 'al fallo' : `${r.objetivo} veces`;
     if (r.kgSug) return `Obj. ${r.kgSug} kg × ${reps}`;
@@ -3191,7 +3280,7 @@ function siguienteTexto(i, k) {
 // =====================================================================
 // Páginas: Seguimiento
 // =====================================================================
-const ejerciciosEntrenados = () => [...new Set(estado.historial.flatMap(h => h.ejercicios.map(e => e.id)))];
+const ejerciciosEntrenados = () => [...new Set(estado.historial.flatMap(h => (h.ejercicios || []).map(e => e.id)))].filter(id => id && porId[id]);
 const totalRecords = () => estado.historial.reduce((t, _, i) => t + recordsDeSesion(estado.historial, i).length, 0);
 const VALORACION = { facil: '😌 Fácil', bien: '🙂 Bien', duro: '🥵 Duro' };
 
@@ -5269,7 +5358,8 @@ function itemComida(en, clave, idx) {
     : esReceta ? (receta?.nombre || en.id) : (al?.nombre || en.nombre || en.id);
   const sub = esSup
     ? `${en.cantidadConsumida ?? '—'} ${en.unidad || ''}${en.gramos != null ? ` · ${fmtDec(en.gramos)} g` : ' · sin conversión declarada'}`
-    : esReceta ? `${fmtDec(en.racion || 1)} ${Number(en.racion || 1) === 1 ? 'ración' : 'raciones'}` : `${en.gramos} g`;
+    : esReceta ? `${fmtDec(en.racion || 1)} ${Number(en.racion || 1) === 1 ? 'ración' : 'raciones'}`
+    : en.gramos != null ? `${fmtDec(en.gramos)} g` : 'cantidad sin declarar';
   const etiquetas = esSup
     ? `<span class="badge sup-estado ${en.estadoComposicion || 'desconocido'}">${ico('pastilla')} Suplemento</span>
        ${etiquetaDato ? `<span class="badge sup-estado desconocido">${etiquetaDato}</span>` : ''}
@@ -6262,7 +6352,7 @@ function nutricionIA() {
  const integral = ctx.integral;
  const hoyReal = detalle.real.hoy;
  const motor = motorCoach();
- const chips = chipsCoachDisponibles([...PREGUNTAS_NUTRI_COACH, ...PREGUNTAS_INTEGRALES]).slice(0, 7);
+ const chips = ui.coachChat.length ? [] : chipsCoachDisponibles([...PREGUNTAS_NUTRI_COACH, ...PREGUNTAS_INTEGRALES]).slice(0, 4);
  const sub = motor.tipo === 'clave' ? `IA conectada · ${esc(motor.nombre)}`
  : motor.tipo === 'servidor' ? 'IA de DanTal incluida · servidor seguro'
  : 'Respuestas con la respuesta sin conexión, también sin conexión';
@@ -6284,8 +6374,7 @@ function nutricionIA() {
         <div class="coach-nutri-datos">${datos}</div>
       </div>
       ${avisoCoachOffline(motor)}
-      ${periodoCoachHTML(integral)}
-      ${faltantesCoachHTML(integral)}
+      ${ui.coachChat.length ? '' : periodoCoachHTML(integral) + faltantesCoachHTML(integral)}
       ${detalle.estimacion.sugerencias.length ? `<div class="tarjeta">
  <h2>${ico('buscar')} Lo que veo en tus datos</h2>
  ${detalle.estimacion.sugerencias.map(s => `<div class="coach-sug">
@@ -6782,20 +6871,20 @@ function historialDetalle(i) {
  const prs = recordsDeSesion(estado.historial, i);
  const series = h.ejercicios.reduce((t, e) => t + e.series.length, 0);
  return pagina({
- titulo: esc(h.nombre), padre: 'seguimiento/historial', sub: fmtFecha(iso(new Date(h.fecha))),
+ titulo: esc(h.nombre), padre: 'seguimiento/historial', sub: h.fecha && !Number.isNaN(new Date(h.fecha).getTime()) ? fmtFecha(iso(new Date(h.fecha))) : 'sin fecha',
  cuerpo: `${cabeceraEvoluciona('historial', 'seguimiento/historial')}
       <div class="tiles cuatro">
         ${tile('reloj', Math.round(h.duracion / 60), 'minutos', 'violeta')}
         ${tile('repetir', series, 'series', 'azul')}
         ${tile('caja', fmtNum(volumenSesion(h)), 'kg movidos', 'verde')}
-        ${tile(h.valoracion ? VALORACION[h.valoracion].split(' ')[0] : '—', h.valoracion ? VALORACION[h.valoracion].split(' ')[1] : '—', 'sensación', 'naranja')}
+        ${tile(VALORACION[h.valoracion] ? VALORACION[h.valoracion].split(' ')[0] : '—', VALORACION[h.valoracion] ? VALORACION[h.valoracion].split(' ')[1] : '—', 'sensación', 'naranja')}
       </div>
       ${prs.length ? `<div class="tarjeta records"><h2>${ico('trofeo')} Nuevos récords</h2>${prs.map(p => `<p><b>${esc(nombreEj(p.id))}</b>: ${p.antes} → ${p.ahora}${p.kg ? ' kg' : ' repeticiones'}</p>`).join('')}</div>` : ''}
       ${h.ejercicios.map(e => {
         const m = mejorSerie(e.series);
         return `<div class="tarjeta">
- <div class="fila"><a class="enlace fuerte" href="#ejercicio/${e.id}">${esc(nombreEj(e.id))}</a>${prs.some(p => p.id === e.id) ? '<span class="chip-mini oro">récord</span>' : ''}</div>
- <div class="series-chips">${e.series.map((s, k) => `<span class="${s.drop ? 'bajada' : ''}"><small>${s.drop ? 'bajada' : k + 1}</small>${s.kg ? `${s.kg} kg × ${s.reps}` : `${s.reps}`}</span>`).join('')}</div>
+ <div class="fila">${porId[e.id] ? `<a class="enlace fuerte" href="#ejercicio/${e.id}">${esc(nombreEj(e.id))}</a>` : `<b>${esc(nombreEj(e.id) || 'Ejercicio')}</b>`}${prs.some(p => p.id === e.id) ? '<span class="chip-mini oro">récord</span>' : ''}</div>
+ <div class="series-chips">${e.series.map((s, k) => `<span class="${s.drop ? 'bajada' : ''}"><small>${s.drop ? 'bajada' : k + 1}</small>${s.kg ? `${s.kg} kg × ${s.reps ?? '—'}` : `${s.reps ?? '—'}`}</span>`).join('')}</div>
  ${m?.rm ? `<p class="tenue">peso máximo estimado: <b>${m.rm} kg</b></p>` : ''}
  </div>`;
       }).join('')}
@@ -7094,7 +7183,7 @@ function ajustes() {
     cuerpo: `
  <div class="tarjeta perfil-card">
  ${avatarHTML(usuarioActual(), 'grande')}
- <span class="celda-t"><b>${esc(usuarioActual().nombre)} · ${o.nombre}</b><small>${p.nivel[0].toUpperCase() + p.nivel.slice(1)} · ${p.diasSemana.map(d => DIAS[d].slice(0, 3)).join(', ')} · ${frecTxt(p)} · ${p.duracion} min · ${p.lugar === 'gimnasio' ? 'Gimnasio' : 'Casa'}</small></span>
+ <span class="celda-t"><b>${esc(usuarioActual().nombre)} · ${o.nombre}</b><small>${p.nivel ? p.nivel[0].toUpperCase() + p.nivel.slice(1) : 'Sin nivel'} · ${(p.diasSemana || []).map(d => DIAS[d].slice(0, 3)).join(', ') || 'sin días'} · ${frecTxt(p)}${p.duracion ? ` · ${p.duracion} min` : ''} · ${p.lugar === 'gimnasio' ? 'Gimnasio' : 'Casa'}</small></span>
  </div>
  ${grupo('Objetivo y programa',
         celda('ajustes/perfil', ICONO_OBJETIVO, 'Objetivo y programa', 'Objetivo, días, frecuencia, duración, material y enfoque', 'verde') +

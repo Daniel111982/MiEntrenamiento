@@ -1,0 +1,1076 @@
+// probar-app.mjs · Herramienta de pruebas de DanTal (pedida por Daniel
+// el 2026-12-26: «pruebas como las que realizo yo y detecte errores como
+// los que te estoy diciendo ya que no saltaron en la auditoría»).
+//
+// Uso:  node scripts/probar-app.mjs           (todo, ~1-2 min máximo)
+//       node scripts/probar-app.mjs --rapido  (sin pintar pantallas)
+// Sale con 1 si algo falla. Sin dependencias: Node pelado, como el resto
+// de la app (sin npm ni compilación). Reutiliza las regresiones que ya
+// existían (scripts/lint-catalogo.mjs y scripts/auditar-acciones.mjs).
+//
+// Qué imita de Daniel en su móvil:
+//   1. Abre las 91 pantallas vacías, con datos tipo Google Health y con
+//      datos antiguos/raros. Si una se cae, dice cuál y por qué.
+//   2. Desliza de lado: ninguna pantalla debe moverse lateralmente
+//      (anchos mínimos, tablas fuera de su contenedor, grids, imágenes).
+//   3. Toca botones: pestañas y segmentos a rutas reales, toda acción
+//      con handler, y el patrón `const x = x(...)` que dejó Evoluciona
+//      muerto en la 2.64.
+//   4. Pregunta al coach (incluida la canela de Ceilán/casia y dictar su
+//      desayuno): respuesta con límite de tiempo, sin cifras inventadas,
+//      y la IA simulada en éxito/error/espera agotada/sin red/sin
+//      sesión nunca se queda «pensando» (el error de la 2.66).
+//   5. Lee los textos: español claro sin jerga sin explicar (Running,
+//      coach y Snack permitidos), sin undefined/NaN pintados y
+//      contadores reales (220 recetas, no 432).
+//   6. Catálogo de 228 ejercicios con la misma estructura (lint).
+//   7. Arranque: precarga del service worker en presupuesto, versiones
+//      coherentes y sintaxis de todo el JS.
+//
+// Nunca se cuelga: cada prueba tiene límite de tiempo y las pantallas se
+// pintan en procesos hijos con límite duro que se matan si se pasan (un
+// harness que cargaba la app entera se colgó ~50 min el 2026-12-26).
+//
+// Lo que NO puede probar sin navegador real ni el móvil de Daniel (queda
+// declarado en el informe, no fingido): el desplazamiento lateral real
+// con el dedo, el teclado abierto, el micrófono, el temporizador sobre
+// la serie, temas claro/oscuro renderizados y la IA real con su sesión.
+import { readFileSync, readdirSync, existsSync, statSync, writeFileSync, unlinkSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawn, spawnSync } from 'node:child_process';
+
+const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
+const leer = r => readFileSync(join(RAIZ, r), 'utf8');
+const LIMITE_PRUEBA_MS = 20000;
+const LIMITE_HIJO_MS = 90000;
+
+// =====================================================================
+// Detectores puros (los mismos que se verifican contra los errores
+// históricos en la autoprueba: si un detector deja de cazar su error,
+// la autoprueba falla).
+// =====================================================================
+
+// Sombreado mortal: `const lista = lista(...)` lanza ReferenceError
+// siempre (la constante se sombrea a sí misma). Dejó Evoluciona muerto.
+export function detectarSombreado(texto, archivo = '') {
+  const hallazgos = [];
+  const re = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*\1\s*\(/g;
+  for (const m of texto.matchAll(re)) {
+    const linea = texto.slice(0, m.index).split('\n').length;
+    hallazgos.push(`${archivo}:${linea} «${m[0]}» se sombrea a sí mismo y lanza siempre`);
+  }
+  return hallazgos;
+}
+
+// Tablas fuera de un contenedor con desplazamiento propio: en el móvil
+// empujan la página de lado (Evolución, 2.65). Una tabla es segura si
+// está dentro de .tabla-scroll / .evo-tabla-scroll o es la de series de
+// la sesión / impresión, que caben por diseño.
+export function detectarTablasSinContenedor(html, pantalla = '') {
+  const hallazgos = [];
+  const pila = [];
+  const re = /<(\/?)(div|table|section|article|form|dialog)\b([^>]*)>/g;
+  for (const m of html.matchAll(re)) {
+    const [, cierre, etiqueta, attrs] = m;
+    if (cierre) { pila.pop(); continue; }
+    if (etiqueta === 'table') {
+      const clase = (attrs.match(/class="([^"]*)"/) || [])[1] || '';
+      const dentro = pila.some(c => /tabla-scroll|evo-tabla-scroll/.test(c));
+      const exenta = /series|impresion|pdf/.test(clase);
+      if (!dentro && !exenta) {
+        hallazgos.push(`${pantalla}: tabla «${clase || 'sin clase'}» fuera de contenedor con desplazamiento propio; en el móvil puede empujar la página de lado`);
+      }
+    }
+    pila.push(attrs);
+  }
+  return hallazgos;
+}
+
+// Jerga sin explicar en textos visibles. Running, coach y Snack están
+// permitidos por decisión de Daniel (2026-12-26). Tabata y RIR van
+// explicados en su pantalla. Los títulos de estudios citados en inglés
+// se conservan como cita y no se marcan aquí (no contienen estas voces).
+const JERGA = ['fartlek', 'tempo', 'core', 'beta', 'test', 'drop set', 'rodaje', 'tirada larga', 'cloud', 'offline', 'premium', 'whey', 'smoothie', 'bowl', 'light', 'fit'];
+export function detectarJerga(textoVisible, donde = '') {
+  const hallazgos = [];
+  // Nombres propios de servicios: no son jerga sin explicar.
+  const t = ` ${textoVisible.toLowerCase().replace(/google fit|health connect/g, ' ')} `;
+  for (const voz of JERGA) {
+    const re = new RegExp(`[^a-záéíóúñ]${voz.replace(' ', '\\s+')}[^a-záéíóúñ]`);
+    if (re.test(t)) hallazgos.push(`${donde}: aparece «${voz}» en texto visible sin explicar`);
+  }
+  return hallazgos;
+}
+
+// Coach sin límite de espera: la vía de IA del servidor debe llevar
+// timeout en la petición y red de seguridad al chatear (2.66).
+export function detectarCoachSinLimite(nube, llm) {
+  const hallazgos = [];
+  if (!/consultarCoachIA[\s\S]{0,600}?timeoutMs:\s*\d+/.test(nube)) {
+    hallazgos.push('js/nube.js: consultarCoachIA sin timeoutMs; si el servidor se cuelga, el coach se queda «pensando» para siempre');
+  }
+  if (!/AbortController/.test(nube)) {
+    hallazgos.push('js/nube.js: la petición no usa AbortController, el límite no corta de verdad');
+  }
+  if (!/Promise\.race/.test(llm) || !/65000|65_000/.test(llm)) {
+    hallazgos.push('js/llm.js: chatear() sin red de seguridad de espera para la vía servidor');
+  }
+  return hallazgos;
+}
+
+// Edge Function que usa un identificador sin definir en sus helpers
+// (2.67): en el código desplegado de coach-ia faltaba la constante CORS
+// que usa json(), así que toda respuesta caía con «CORS is not defined»
+// antes de llegar a Gemini y el móvil lo veía como fallo de red. En el
+// repo sí estaba: se perdió al desplegar editando en el panel. Además el
+// archivo llevaba BOM y un espacio inicial en cada línea, único entre
+// las funciones: eso también se caza aquí.
+export function detectarFuncionRota(codigo, donde = '') {
+  const hallazgos = [];
+  if (codigo.charCodeAt(0) === 0xFEFF) hallazgos.push(`${donde}: empieza con BOM; al pegar en el panel puede perderse código`);
+  if (/^ \S/m.test(codigo)) hallazgos.push(`${donde}: líneas con un espacio inicial de sangría base, distinto de las demás funciones`);
+  for (const nombre of ['CORS', 'json']) {
+    const usado = new RegExp(`\\b${nombre}\\b`).test(codigo);
+    const definido = new RegExp(`(?:const|let|var|function)\\s+${nombre}\\b`).test(codigo);
+    if (usado && !definido) hallazgos.push(`${donde}: usa ${nombre} sin definirlo; la función se cae al responder`);
+  }
+  return hallazgos;
+}
+
+// CSS que empuja de lado: ancho mínimo mayor que un móvil estrecho
+// (320 px) fuera de un contenedor con desplazamiento propio.
+export function detectarCssLateral(css) {
+  const hallazgos = [];
+  if (!/html\s*\{[^}]*overflow-x:\s*clip/.test(css)) hallazgos.push('css: html sin overflow-x: clip');
+  if (!/body\s*\{[^}]*overflow-x:\s*clip/.test(css)) hallazgos.push('css: body sin overflow-x: clip');
+  if (!/img[^{]*\{[^}]*max-width:\s*100%/.test(css)) hallazgos.push('css: imágenes sin max-width: 100%');
+  // Selectores que en móvil estrecho se apilan a una columna: su grid
+  // ancho de escritorio no empuja el móvil.
+  const apiladosEnMovil = new Set(
+    [...css.matchAll(/@media \(max-width: \d+px\) \{([\s\S]*?)\n\}/g)]
+      .flatMap(m => [...m[1].matchAll(/([^{}]+)\{[^}]*grid-template-columns:\s*1fr/g)]
+        .map(x => x[1].trim().split('\n').pop().trim())));
+  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selector = m[1].trim().split('\n').pop().trim();
+    for (const w of m[2].matchAll(/min-width:\s*(\d+)px/g)) {
+      const px = Number(w[1]);
+      if (px > 320 && !/scroll/.test(selector)) {
+        hallazgos.push(`css: «${selector}» con min-width ${px}px fuera de contenedor con desplazamiento; en el móvil se desliza de lado`);
+      }
+    }
+    // Grids cuyas columnas fijas ya suman más que un móvil estrecho, o
+    // con un mínimo de columna mayor que la pantalla: desbordan de lado.
+    // (Las columnas 1fr a secas encogen; el riesgo real es el fijo.)
+    for (const g of m[2].matchAll(/grid-template-columns:\s*([^;]+);/g)) {
+      if (apiladosEnMovil.has(selector)) continue;
+      // minmax(min(340px, 100%), 1fr) nunca pasa del ancho disponible.
+      const plantilla = g[1].replace(/min\(\s*\d+px,\s*100%\)/g, '0px');
+      const fijos = [...plantilla.matchAll(/(?:repeat\((\d+),\s*)?(\d+)px/g)]
+        .reduce((t, x) => t + Number(x[2]) * Number(x[1] || 1), 0);
+      const minimos = [...plantilla.matchAll(/minmax\(\s*(\d+)px/g)].map(x => Number(x[1]));
+      if (fijos > 320) {
+        hallazgos.push(`css: «${selector}» grid «${g[1].trim()}» suma ${fijos}px fijos; en un móvil estrecho se desliza de lado`);
+      }
+      if (minimos.some(v => v > 320)) {
+        hallazgos.push(`css: «${selector}» grid con columna mínima de ${Math.max(...minimos)}px; no cabe en el móvil`);
+      }
+    }
+  }
+  return hallazgos;
+}
+
+const textoVisibleDe = html => html
+  .replace(/<script[\s\S]*?<\/script>/g, ' ')
+  .replace(/<style[\s\S]*?<\/style>/g, ' ')
+  .replace(/<svg[\s\S]*?<\/svg>/g, ' ')
+  .replace(/<[^>]+>/g, ' ')
+  .replace(/&[a-z]+;/g, ' ')
+  .replace(/\s+/g, ' ');
+
+// =====================================================================
+// Marco de pruebas: cada una con límite; pasa / falla / omitida.
+// =====================================================================
+const resultados = [];
+let grupoActual = '';
+const grupo = nombre => { grupoActual = nombre; };
+async function prueba(nombre, fn, limiteMs = LIMITE_PRUEBA_MS) {
+  const t0 = Date.now();
+  try {
+    const detalle = await Promise.race([
+      Promise.resolve().then(fn),
+      new Promise((_, rej) => {
+        const t = setTimeout(
+          () => rej(new Error(`se pasó del límite de ${limiteMs / 1000} s (en el móvil sería quedarse colgado)`)), limiteMs);
+        t.unref?.(); // el límite no debe mantener vivo el proceso al terminar
+      }),
+    ]);
+    resultados.push({ grupo: grupoActual, nombre, estado: 'pasa', ms: Date.now() - t0, detalle: detalle || '' });
+  } catch (e) {
+    resultados.push({ grupo: grupoActual, nombre, estado: 'falla', ms: Date.now() - t0, detalle: e.message || String(e) });
+  }
+}
+const omitida = (nombre, motivo) => resultados.push({ grupo: grupoActual, nombre, estado: 'omitida', ms: 0, detalle: motivo });
+const afirmar = (cond, msg) => { if (!cond) throw new Error(msg); };
+const afirmarSin = (hallazgos, que) => {
+  if (hallazgos.length) throw new Error(`${que}:\n      - ${hallazgos.slice(0, 12).join('\n      - ')}${hallazgos.length > 12 ? `\n      - … y ${hallazgos.length - 12} más` : ''}`);
+};
+
+// =====================================================================
+// Hijo: pinta pantallas y pregunta al coach con la app real cargada en
+// un DOM simulado mínimo. Va en proceso aparte con límite duro: si la
+// app se cuelga cargando o pintando, el padre lo mata y lo reporta como
+// fallo con pantalla, en vez de colgarse la herramienta entera.
+// La app no exporta sus pantallas: se carga una copia temporal de
+// js/app.js (mismos imports) con un gancho de pruebas al final, y se
+// borra al terminar. No se toca el archivo real.
+// =====================================================================
+const ESCENARIOS = ['vacio', 'nuevo', 'datos', 'veterano', 'raros', 'extremos'];
+
+function fechaHace(dias) {
+  const d = new Date(); d.setDate(d.getDate() - dias);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+async function hijo(escenario) {
+  const salida = { escenario, pantallas: [], coach: [], flujos: [], ia: [], errores: [] };
+  // --- DOM simulado mínimo: lo justo para que la app pinte su HTML ---
+  class El {
+    constructor(t = 'div') {
+      this.tagName = t.toUpperCase(); this.children = []; this.dataset = {};
+      this.style = { setProperty() {}, removeProperty() {} }; this.hidden = false; this.value = ''; this.open = false;
+      this.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
+      this._html = '';
+    }
+    set innerHTML(v) { this._html = String(v); } get innerHTML() { return this._html; }
+    set textContent(v) { this._t = v; } get textContent() { return this._t || ''; }
+    append(...c) { this.children.push(...c); }
+    appendChild(c) { this.children.push(c); return c; }
+    addEventListener() {} removeEventListener() {}
+    setAttribute() {} getAttribute() { return null; } removeAttribute() {}
+    querySelector() { return null; } querySelectorAll() { return []; }
+    closest() { return null; } focus() {} click() {} remove() {}
+    showModal() { this.open = true; } close() { this.open = false; }
+    showPopover() {} hidePopover() {} matches() { return false; }
+    get offsetWidth() { return 360; } scrollIntoView() {} setSelectionRange() {}
+    getContext() { return null; }
+  }
+  const vista = new El('main'); const nav = new El('nav'); const meta = new El('meta');
+  // Elementos fijos de index.html que la app busca al cargar.
+  const fijos = new Map(['descanso', 'descansoAnillo', 'descansoEtq', 'descansoTxt',
+    'descansoSig', 'descDeshacer', 'descansoMini', 'descansoMiniTxt', 'toast',
+    'avisoActualizacion', 'confirmar', 'tabata', 'modal'].map(id => [`#${id}`, new El('div')]));
+  const almacen = new Map();
+  const storage = {
+    getItem: k => (almacen.has(k) ? almacen.get(k) : null),
+    setItem: (k, v) => almacen.set(k, String(v)),
+    removeItem: k => almacen.delete(k),
+  };
+  globalThis.localStorage = storage;
+  globalThis.sessionStorage = storage;
+  if (escenario === 'ia') {
+    // Sesión simulada para la vía servidor (sin credenciales reales):
+    // nube.js la lee al cargar, por eso va antes de importar la app.
+    storage.setItem('mientrenamiento:nube:sesion', JSON.stringify({
+      access_token: 'token-de-prueba', user: { id: 'u1' },
+    }));
+  }
+  storage.setItem('mientrenamiento:usuarios', JSON.stringify({
+    activo: 'u1',
+    lista: [{ id: 'u1', nombre: 'Daniel', avatar: '🙂', color: 0, admin: true, creado: new Date().toISOString() }],
+  }));
+  globalThis.document = {
+    body: new El('body'), documentElement: new El('html'),
+    activeElement: null, visibilityState: 'visible',
+    querySelector(s) {
+      if (s === '#vista') return vista;
+      if (s === '.nav') return nav;
+      if (s.startsWith('meta')) return meta;
+      if (fijos.has(s)) return fijos.get(s);
+      if (s.startsWith('[data-a=')) return fijos.get('#descanso');
+      const padre = [...fijos.keys()].find(k => s.startsWith(`${k} `) || s.startsWith(`${k}.`));
+      return padre ? fijos.get(padre) : null;
+    },
+    querySelectorAll() { return []; },
+    getElementById() { return null; },
+    createElement(t) { return new El(t); },
+    addEventListener() {}, removeEventListener() {},
+  };
+  globalThis.window = globalThis;
+  globalThis.location = { hash: '#hoy', href: 'http://localhost/', search: '', pathname: '/' };
+  Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
+  globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
+  globalThis.addEventListener = () => {};
+  globalThis.removeEventListener = () => {};
+  globalThis.scrollTo = () => {};
+  globalThis.requestAnimationFrame = f => setTimeout(f, 0);
+  globalThis.MutationObserver = class { observe() {} disconnect() {} };
+  globalThis.IntersectionObserver = class { observe() {} disconnect() {} };
+  // Sin red de verdad en pruebas: cualquier fetch falla al momento.
+  globalThis.fetch = async () => { throw new Error('sin red en pruebas'); };
+  const erroresConsola = [];
+  const errorOriginal = console.error;
+  console.error = (...a) => { erroresConsola.push(a.map(x => String(x?.message || x)).join(' ')); };
+
+  const tmp = join(RAIZ, 'js', `.probar-app-tmp-${process.pid}.mjs`);
+  try {
+    const gancho = `\nexport const __pruebas = { RUTAS, ui, vacio, coachEnviar, coachAplicar, render,
+      marcarSerie, terminar, guardarSesion, cargar, alternativas, EQUIPAMIENTO, porId,
+      necesitaReaceptacion, registrarConsentimiento, finalidadAutorizada,
+      fusionarMedidasGoogle, fusionarActividadGoogle, borrarGoogleHealth,
+      entradasParaCopiar, RECETAS, ALIMENTOS, cargarCatalogosAlimentos,
+      get estado() { return estado; }, setEstado(e) { estado = e; },
+      desbloquear() { desbloqueado = true; }, generarPrograma,
+      get borrador() { return ui.coachBorrador; } };\n`;
+    writeFileSync(tmp, leer('js/app.js') + gancho);
+    const mod = await import(tmp);
+    const P = mod.__pruebas;
+
+    // --- Datos del escenario, como los de Daniel ---
+    const perfil = {
+      objetivo: 'musculo', nivel: 'intermedio', diasSemana: [0, 2, 4], frecuencia: 'alta',
+      duracion: 60, lugar: 'gimnasio', equipo: [], enfoque: [], inicio: fechaHace(21),
+      equipamiento: 'comercial',
+    };
+    const e = P.vacio();
+    if (escenario !== 'vacio') {
+      e.perfil = perfil;
+      e.plan = P.generarPrograma(perfil);
+      e.rgpd = { version: '1.5', aceptada: true, fecha: new Date().toISOString(), finalidades: ['esencial', 'sincronizacion', 'analitica_ia', 'google_health'] };
+      e.nutricion = { ...e.nutricion, sexo: 'hombre', edad: 43, altura: 178, peso: 90, actividad: 'moderada', objetivo: 'perder' };
+      // Google Health: peso bajando 92 → 90, actividad, sueño y pulso.
+      e.medidas = [
+        { fecha: fechaHace(22), peso: 92, grasa: 21.5, fuente: 'google-health' },
+        { fecha: fechaHace(12), peso: 91.5, grasa: 21.1, fuente: 'google-health' },
+        { fecha: fechaHace(2), peso: 90, grasa: 20.6, fuente: 'google-health' },
+      ];
+      e.actividad = Array.from({ length: 14 }, (_, i) => ({
+        fecha: fechaHace(13 - i), pasos: 8000 + i * 137, distancia: 6.2, calorias: 2650,
+        minutos: 42, suenoMin: 430, fcReposo: 54, fuente: 'google-health',
+      }));
+      e.saludGoogle = { conectado: true, estado: 'conectada', conectadoEn: fechaHace(1), ultimaSincronizacion: new Date().toISOString(), ultimoError: '' };
+      const sesionHecha = (dias, nombre) => ({
+        id: `ses-${dias}`, fecha: fechaHace(dias), nombre, duracion: 3300,
+        ejercicios: (e.plan.sesiones[0]?.ejercicios || []).slice(0, 4).map(x => ({
+          id: x.id, metodo: x.metodo || 'normal',
+          series: [{ kg: 60, reps: 10, hecho: true, tipo: 'normal' }, { kg: 60, reps: 9, hecho: true, tipo: 'normal' }],
+        })),
+      });
+      e.historial = [sesionHecha(9, 'Empuje A'), sesionHecha(5, 'Pierna B'), sesionHecha(2, 'Tirón A')];
+      e.comidas = {
+        [fechaHace(0)]: {
+          desayuno: [{ id: 'nueces', nombre: 'Nueces', gramos: 20, kcal: 131, prot: 3, carbs: 3, grasa: 13, fibra: 1.3 }],
+          comida: [], snack: [], cena: [],
+        },
+      };
+      e.agua = { [fechaHace(0)]: 4 };
+      e.carrera = { perfil: { objetivo: '10k', nivel: 'intermedio', dias: 3, semanas: 8, inicio: fechaHace(14), ritmo: '5:30', marca: '' }, plan: null, hechas: [{ fecha: fechaHace(3), km: 6.5, seg: 2145, sensacion: 'bien' }] };
+    }
+    if (escenario === 'raros') {
+      // Datos antiguos/raros que ya rompieron pantallas antes (2.65):
+      e.perfil = { objetivo: 'musculo' }; // perfil en formato antiguo, sin días ni nivel
+      e.medidas = [...e.medidas, { peso: 88 }, { fecha: 'no-es-fecha', peso: 'noventa' }, { fecha: fechaHace(1) }];
+      e.actividad = [...e.actividad, { pasos: 5000 }, { fecha: fechaHace(0), pasos: 'muchos', suenoMin: null }];
+      e.historial = [...e.historial, {
+        id: 'ses-rara', fecha: fechaHace(1), nombre: 'Sesión antigua',
+        ejercicios: [{ id: e.plan.sesiones[0]?.ejercicios[0]?.id, series: [{ kg: null, reps: null, hecho: false }] }], // sin método
+      }];
+      e.enCurso = {
+        id: 'ses-curso', nombre: 'Pierna B', inicio: Date.now() - 600000, acumulado: 0,
+        reanudado: Date.now(), pausado: false,
+        ejercicios: (e.plan.sesiones[1]?.ejercicios || e.plan.sesiones[0].ejercicios).slice(0, 3)
+          .map(x => ({ ...x, series: [{ objetivo: 10, kgSug: 50, kg: 50, reps: 10, hecho: true }, { objetivo: 10, kgSug: 50, kg: null, reps: null, hecho: false }] })),
+      };
+      e.carreraEnCurso = { inicio: Date.now() - 300000, acumulado: 0, reanudado: Date.now(), pausado: false, bloques: undefined, nombre: 'Cambios de ritmo' };
+      e.comidas[fechaHace(0)].comida = [{ nombre: 'Plato sin id', gramos: null, kcal: null }];
+    }
+    if (escenario === 'nuevo') {
+      // Recién creado: perfil y programa, nada más. Sin peso, sin comidas.
+      const limpio = P.vacio();
+      limpio.perfil = e.perfil; limpio.plan = e.plan; limpio.rgpd = e.rgpd;
+      Object.assign(e, limpio);
+    }
+    if (escenario === 'veterano') {
+      // Historial largo: rendimiento pintando con años de datos.
+      e.historial = Array.from({ length: 300 }, (_, i) => ({
+        id: `ses-v${i}`, fecha: fechaHace(3 + i * 2), nombre: i % 3 ? 'Empuje A' : 'Pierna B', duracion: 3300,
+        ejercicios: (e.plan.sesiones[0]?.ejercicios || []).slice(0, 5).map(x => ({
+          id: x.id, metodo: 'normal',
+          series: [{ kg: 40 + (i % 30), reps: 10, hecho: true, tipo: 'normal' }, { kg: 40 + (i % 30), reps: 8, hecho: true, tipo: 'normal' }],
+        })),
+      }));
+      e.medidas = Array.from({ length: 200 }, (_, i) => ({ fecha: fechaHace(i * 3), peso: 90 + Math.sin(i / 9) * 2, grasa: 20 + (i % 5) / 10 }));
+      e.actividad = Array.from({ length: 365 }, (_, i) => ({
+        fecha: fechaHace(i), pasos: 7000 + (i * 37) % 6000, distancia: 5.5, calorias: 2600,
+        minutos: 35, suenoMin: 420, fcReposo: 55, fuente: 'google-health',
+      }));
+    }
+    if (escenario === 'extremos') {
+      // Errores desconocidos: datos extremos y aleatorios con semilla
+      // fija (reproducible). Si algo se cae, se repite igual siempre.
+      let semilla = 20261226;
+      const azar = () => { semilla = (semilla * 1103515245 + 12345) % 2147483648; return semilla / 2147483648; };
+      const rarosNum = [0, -5, 1e9, NaN, Infinity, null, undefined, '90', '', true];
+      const elige = a => a[Math.floor(azar() * a.length)];
+      e.medidas = Array.from({ length: 120 }, (_, i) => ({
+        fecha: elige([fechaHace(i), fechaHace(-30), '2020-02-30', '', null, undefined, 'ayer']),
+        peso: elige(rarosNum), grasa: elige(rarosNum), cintura: elige(rarosNum),
+        nota: 'x'.repeat(500) + ' <script>alert(1)</script> ñ € 😀',
+      }));
+      e.actividad = Array.from({ length: 120 }, (_, i) => ({
+        fecha: elige([fechaHace(i), '', null, '2999-01-01']),
+        pasos: elige(rarosNum), distancia: elige(rarosNum), calorias: elige(rarosNum),
+        minutos: elige(rarosNum), suenoMin: elige(rarosNum), fcReposo: elige(rarosNum),
+      }));
+      e.historial = Array.from({ length: 60 }, (_, i) => ({
+        id: elige([`ses-x${i}`, 'ses-x0', null, 42]), // duplicados e ids raros
+        fecha: elige([fechaHace(i * 4), '', null, '2999-12-31']),
+        nombre: elige(['Sesión', '', '💪'.repeat(100), null, '<b>negrita</b>']),
+        duracion: elige(rarosNum),
+        ejercicios: Array.from({ length: Math.floor(azar() * 6) }, () => ({
+          id: elige(['no-existe-este-id', e.plan.sesiones[0]?.ejercicios[0]?.id, null, '']),
+          metodo: elige(['normal', undefined, 'inventado', null]),
+          series: Array.from({ length: Math.floor(azar() * 5) }, () => ({
+            kg: elige(rarosNum), reps: elige(rarosNum), hecho: elige([true, false, 'sí', 1]),
+            tipo: elige(['normal', 'calentamiento', undefined, 'raro']),
+          })),
+        })),
+      }));
+      e.comidas = {
+        [fechaHace(0)]: {
+          desayuno: Array.from({ length: 40 }, (_, i) => ({
+            id: elige(['nueces', 'no-existe', null]), nombre: elige(['Nueces', '', '🍞'.repeat(50)]),
+            gramos: elige(rarosNum), kcal: elige(rarosNum), prot: elige(rarosNum),
+            carbs: elige(rarosNum), grasa: elige(rarosNum), fibra: elige(rarosNum),
+          })),
+          comida: [], snack: null, cena: 'no-es-lista',
+        },
+        'fecha-rara': { desayuno: [{ nombre: 'X' }] },
+      };
+      e.agua = { [fechaHace(0)]: elige(rarosNum) };
+      e.enCurso = {
+        id: 'ses-extrema', nombre: 'Sesión a medias', inicio: Date.now() - 600000,
+        acumulado: 0, reanudado: Date.now(), pausado: false,
+        ejercicios: [{ id: 'no-existe', series: [{ kg: NaN, reps: undefined, hecho: true }] },
+          ...(e.plan.sesiones[0]?.ejercicios || []).slice(0, 2).map(x => ({
+            id: x.id, series: [{ objetivo: 10, kgSug: 50, kg: null, reps: null, hecho: false }],
+          }))],
+      };
+      e.carreraEnCurso = { inicio: Date.now(), acumulado: 0, reanudado: Date.now(), pausado: false, bloques: 'no-es-lista', nombre: '' };
+      e.carrera = { perfil: null, plan: { sesiones: 'roto' }, hechas: [{ fecha: '', km: NaN, seg: null }, null, {}] };
+      e.nutricion = { ...e.nutricion, edad: elige(rarosNum), altura: 0, peso: -90, objetivos: { kcal: NaN, prot: undefined } };
+      e.perfil = { ...perfil, diasSemana: [], duracion: 0, equipamiento: 'inventado' };
+    }
+    if (escenario === 'datos' || escenario === 'veterano') {
+      e.enCurso = {
+        id: 'ses-curso', nombre: 'Empuje A', inicio: Date.now() - 600000, acumulado: 0,
+        reanudado: Date.now(), pausado: false,
+        ejercicios: (e.plan.sesiones[0]?.ejercicios || []).slice(0, 4)
+          .map(x => ({ ...x, metodo: x.metodo || 'normal', series: [{ objetivo: 10, kgSug: 60, kg: 60, reps: 10, hecho: true, tipo: 'normal' }, { objetivo: 10, kgSug: 60, kg: null, reps: null, hecho: false, tipo: 'normal' }] })),
+      };
+    }
+    // Los datos entran como llegan de verdad: guardados y releídos por
+    // cargar(), con su normalización defensiva. Pintar con un objeto
+    // que nunca podría existir tras cargar sería cazar fantasmas.
+    storage.setItem('mientrenamiento:u:u1', JSON.stringify(e));
+    P.setEstado(P.cargar());
+    P.desbloquear();
+
+    // --- Pintar cada ruta como al tocarla en el móvil ---
+    const ejemplo = (re) => {
+      const s = re.source.replace(/^\^/, '').replace(/\$$/, '');
+      return s
+        .replace(/\(\|hoy\|inicio\)/, 'hoy')
+        .replace(/\(\\d\+\)/g, '0')
+        .replace(/\(\[\\w-\]\+\)/g, escenario === 'vacio' ? 'x' : 'sentadilla-con-barra')
+        .replace(/\(ejercicios\|alimentos\|rutinas\|usuarios\)/, 'ejercicios')
+        .replace(/\\\//g, '/');
+    };
+    const rutasVistas = new Set();
+    for (const [re, pagina] of (escenario === 'ia' ? [] : P.RUTAS)) {
+      const ruta = ejemplo(re);
+      if (rutasVistas.has(ruta)) continue;
+      // Guardas reales de render(): sin sesión en curso, «sesion»
+      // redirige a Hoy; sin plan, el programa no se alcanza. No es un
+      // fallo que la página suelta no pinte lo inalcanzable.
+      if ((ruta === 'sesion' && !P.estado.enCurso)
+        || (ruta.startsWith('programa') && !P.estado.plan)
+        || (ruta === 'carrera/entreno' && !P.estado.carreraEnCurso)) {
+        salida.pantallas.push({ ruta, ok: true, nota: 'redirige por guarda de render()', ms: 0 });
+        continue;
+      }
+      rutasVistas.add(ruta);
+      const t0 = Date.now();
+      try {
+        const args = ruta.match(re)?.slice(1) || [];
+        const html = pagina(...args);
+        if (html == null) {
+          salida.pantallas.push({ ruta, ok: true, nota: 'redirige (no existe ese elemento)', ms: Date.now() - t0 });
+          continue;
+        }
+        const texto = textoVisibleDe(html);
+        const problemas = [];
+        const malTexto = texto.match(/.{0,60}\b(?:undefined|NaN)\b.{0,40}|.{0,60}\[object.{0,40}/);
+        if (malTexto) problemas.push(`pinta «…${malTexto[0].trim()}…» en pantalla`);
+        if (/~NaN|× undefined|superado en ~0 kcal/.test(texto)) problemas.push('cifra imposible sin datos');
+        problemas.push(...detectarTablasSinContenedor(html, ruta));
+        for (const b of html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)) {
+          const etiqueta = textoVisibleDe(b[2]).trim();
+          if (!etiqueta && !/aria-label=|title=/.test(b[1])) {
+            problemas.push('botón sin texto ni etiqueta accesible (no se sabe qué hace)');
+            break;
+          }
+        }
+        const enlaces = [...html.matchAll(/href="#([^"]+)"/g)].map(m => m[1]);
+        const destinos = [...html.matchAll(/data-a="ir" data-v="([^"]+)"/g)].map(m => m[1]);
+        for (const d of [...enlaces, ...destinos]) {
+          const limpio = d.replace(/^\//, '');
+          if (limpio && !P.RUTAS.some(([r2]) => r2.test(limpio))) {
+            problemas.push(`enlace a «#${limpio}» que no es ninguna pantalla (botón muerto)`);
+          }
+        }
+        salida.pantallas.push({
+          ruta, ok: !problemas.length, ms: Date.now() - t0,
+          problemas, texto: texto.slice(0, 4000),
+          acciones: [...html.matchAll(/data-a="([A-Za-z0-9_-]+)"/g)].map(m => m[1]),
+        });
+      } catch (err) {
+        salida.pantallas.push({ ruta, ok: false, ms: Date.now() - t0, problemas: [`se cae al abrir: ${err.message} @ ${(err.stack || '').split('\n')[1]?.trim().replace(/.*probar-app-tmp-\d+\.mjs/, 'js/app.js') || ''}`] });
+      }
+    }
+    salida.totalRutas = P.RUTAS.length;
+
+    // --- Coach: batería como la de Daniel, con límite por pregunta ---
+    const preguntas = escenario === 'ia' ? [] : [
+      'Sabes algo de la canela de ceylan y la canela casia',
+      '¿Cómo conecto Google Health?',
+      '¿Dónde veo mi peso?',
+      '¿Qué músculos puedo entrenar hoy?',
+      '¿Qué como hoy? ¿Cuánta proteína me falta?',
+      '¿Cómo he dormido?',
+      '¿Estoy progresando?',
+      'Añade al desayuno 20 g de nueces, un yogur natural, un kéfir, un puñado de frutos rojos, un kiwi y una cuchara pequeña de semillas de chia',
+      '¿Cuál es la capital de Francia?',
+    ];
+    for (const q of preguntas) {
+      P.ui.coachChat = []; P.ui.coachPensando = false;
+      const t0 = Date.now();
+      try {
+        await Promise.race([
+          P.coachEnviar(q),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('se quedó «pensando» más de 15 s')), 15000)),
+        ]);
+        const respuestas = P.ui.coachChat.filter(m => m.rol === 'coach');
+        const texto = respuestas.map(m => m.texto || textoVisibleDe(m.html || '')).join(' ');
+        const problemas = [];
+        if (P.ui.coachPensando) problemas.push('sigue «pensando» al terminar');
+        if (!respuestas.length) problemas.push('no llegó ninguna respuesta');
+        if (/\bundefined\b|\bNaN\b|\[object/.test(texto)) problemas.push('respuesta con undefined/NaN');
+        if (escenario === 'vacio' && /0 kg|te faltan 0|0 kcal de objetivo/.test(texto)) problemas.push('cifra inventada sin datos');
+        salida.coach.push({ q, ok: !problemas.length, ms: Date.now() - t0, problemas, borrador: P.borrador, texto: texto.slice(0, 300) });
+      } catch (err) {
+        salida.coach.push({ q, ok: false, ms: Date.now() - t0, problemas: [err.message], borrador: P.borrador });
+      }
+    }
+    // --- Flujos completos simulados (solo en el escenario con datos) ---
+    if (escenario === 'datos') {
+      const flujo = async (nombre, fn) => {
+        const t0 = Date.now();
+        try { await fn(); salida.flujos.push({ nombre, ok: true, ms: Date.now() - t0 }); }
+        catch (err) { salida.flujos.push({ nombre, ok: false, ms: Date.now() - t0, problemas: [`${err.message} @ ${(err.stack || '').split('\n')[1]?.trim() || ''}`] }); }
+      };
+      const afirmarH = (c, m) => { if (!c) throw new Error(m); };
+      await flujo('crear cuenta sin aceptar la política bloquea', () => {
+        afirmarH(P.necesitaReaceptacion({ rgpd: null }), 'sin aceptación no bloquea');
+        afirmarH(P.necesitaReaceptacion({ rgpd: { version: '1.4', aceptada: true, finalidades: [] } }),
+          'con política antigua no pide re-aceptar');
+        const reg = P.registrarConsentimiento(true, { finalidades: ['esencial'] });
+        afirmarH(!P.necesitaReaceptacion({ rgpd: reg }), 'aceptando la vigente sigue bloqueando');
+        afirmarH(!P.finalidadAutorizada({ rgpd: reg }, 'analitica_ia'),
+          'aceptar la política activa la IA sin interruptor aparte');
+      });
+      await flujo('dictar comida: propuesta sin guardar, confirmar una vez, cancelar no guarda', async () => {
+        const antes = JSON.stringify(P.estado.comidas);
+        P.ui.coachChat = []; P.ui.coachPensando = false;
+        await P.coachEnviar('Añade al desayuno 20 g de nueces y un yogur natural');
+        afirmarH(JSON.stringify(P.estado.comidas) === antes, 'se guardó algo sin confirmar');
+        const propuesta = P.ui.coachChat.find(m => m.html?.includes('coachAccion'));
+        afirmarH(propuesta, 'no llegó la propuesta con botón de confirmar');
+        const acc = propuesta.html.match(/data-acc="([^"]+)"/)[1]
+          .replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+        P.coachAplicar({ acc });
+        const trasConfirmar = JSON.stringify(P.estado.comidas);
+        afirmarH(trasConfirmar !== antes, 'confirmar no añadió nada al diario');
+        P.coachAplicar({ acc });
+        afirmarH(JSON.stringify(P.estado.comidas) === trasConfirmar, 'la misma propuesta se añadió dos veces');
+      });
+      await flujo('marcar series y terminar la sesión guarda en el historial', async () => {
+        const histAntes = P.estado.historial.length;
+        afirmarH(P.estado.enCurso, 'no hay sesión en curso en el escenario');
+        P.marcarSerie(0, 1);
+        afirmarH(P.estado.enCurso.ejercicios[0].series[1].hecho, 'la serie no quedó marcada');
+        P.estado.enCurso.ejercicios.forEach(ej => ej.series.forEach(s => { s.hecho = true; s.kg ??= 50; s.reps ??= 10; }));
+        await P.terminar();
+        P.guardarSesion('bien');
+        afirmarH(P.estado.historial.length === histAntes + 1, 'la sesión terminada no entró en el historial');
+        afirmarH(!P.estado.enCurso, 'la sesión sigue en curso tras terminar');
+      });
+      await flujo('generar programa con cada preset de gimnasio', () => {
+        for (const preset of Object.keys(P.EQUIPAMIENTO)) {
+          const plan = P.generarPrograma({ ...perfil, equipamiento: preset });
+          afirmarH(plan.sesiones.length >= 1, `preset ${preset}: sin sesiones`);
+          for (const s of plan.sesiones) for (const item of s.ejercicios) {
+            const ej = P.porId[item.id];
+            afirmarH(ej, `preset ${preset}: ejercicio ${item.id} que no existe en el catálogo`);
+            if (preset === 'corporal') {
+              afirmarH(!['barra', 'mancuernas', 'polea', 'maquinas'].some(q => ej.equipo.includes(q)),
+                `peso corporal incluye ${ej.nombre} con material`);
+            }
+            if (preset === 'basico') {
+              afirmarH(!['smith', 'barra-z'].includes(ej.tecnica?.implemento),
+                `básico incluye ${ej.nombre} (${ej.tecnica?.implemento})`);
+            }
+          }
+        }
+      });
+      await flujo('Google Health simulado: fusionar sin pisar lo manual y borrar solo lo traído', () => {
+        const medidas = [{ fecha: fechaHace(1), peso: 91, fuente: 'manual' }];
+        P.fusionarMedidasGoogle(medidas, [
+          { fecha: fechaHace(1), peso: 90.5, grasa: 20.4 },
+          { fecha: fechaHace(0), peso: 90.2, grasa: 20.3 },
+        ]);
+        const fusionadas = medidas;
+        const ayer = fusionadas.find(m => m.fecha === fechaHace(1));
+        afirmarH(ayer.peso === 91, 'Google pisó un peso manual');
+        const actividad = [];
+        P.fusionarActividadGoogle(actividad, [{ fecha: fechaHace(0), pasos: 9000, suenoMin: 430 }]);
+        P.borrarGoogleHealth(fusionadas, actividad);
+        afirmarH(fusionadas.some(m => m.peso === 91), 'borrar lo traído borró lo manual');
+        afirmarH(!actividad.length, 'quedan datos de Google tras borrar lo traído');
+      });
+      await flujo('copiar el día de ayer no duplica ni pierde entradas', () => {
+        const comidas = {
+          [fechaHace(1)]: { desayuno: [{ id: 'nueces', nombre: 'Nueces', gramos: 20 }], comida: [], snack: [], cena: [] },
+          [fechaHace(0)]: { desayuno: [], comida: [], snack: [], cena: [] },
+        };
+        const copia = P.entradasParaCopiar(comidas, fechaHace(1));
+        const total = Object.values(copia).flat().length;
+        afirmarH(total === 1, `copiar ayer devuelve ${total} entradas y había 1`);
+      });
+      await flujo('cambiar ejercicio: alternativas reales y compatibles', () => {
+        const item = P.estado.plan.sesiones[0].ejercicios[0];
+        const alt = P.alternativas(item.id, P.estado.perfil);
+        afirmarH(Array.isArray(alt), 'alternativas no devuelve lista');
+        for (const a of alt) afirmarH(P.porId[a.id], `alternativa ${a.id} que no existe`);
+      });
+      await flujo('contadores reales: recetas y alimentos tras cargar catálogos', async () => {
+        await P.cargarCatalogosAlimentos();
+        afirmarH(P.RECETAS.length === 220, `recetas reales ${P.RECETAS.length}, se esperaban 220`);
+        afirmarH(P.RECETAS.every(r => r && r.id), 'hay recetas hueco sin id');
+        afirmarH(P.ALIMENTOS.length >= 700, `alimentos ${P.ALIMENTOS.length}, catálogo incompleto`);
+        const ids = new Set(P.ALIMENTOS.map(a => a.id));
+        afirmarH(ids.size === P.ALIMENTOS.length, 'alimentos con id duplicado');
+      });
+
+    }
+    if (escenario === 'ia') {
+      // --- IA simulada: éxito, error, espera agotada, sin red, sin sesión ---
+      const llm = await import(new URL('./llm.js', `file://${join(RAIZ, 'js')}/`).href);
+      const casosIA = [
+        ['éxito del servidor', async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ texto: 'La de Ceilán tiene menos cumarina que la casia.' }) }), r => r.ok && /Ceilán/.test(r.texto)],
+        ['error HTTP 502', async () => ({ ok: false, status: 502, text: async () => JSON.stringify({ error: 'La IA no está disponible ahora.' }) }), r => !r.ok && Boolean(r.error)],
+        ['respuesta rara sin texto', async () => ({ ok: true, status: 200, text: async () => '{"otra":1}' }), r => !r.ok && /no ha devuelto/.test(r.error)],
+        ['espera agotada (abortada)', async () => { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }, r => !r.ok && /tardado demasiado/.test(r.error)],
+        ['sin red', async () => { throw new Error('Failed to fetch'); }, r => !r.ok && /conectar/.test(r.error)],
+      ];
+      // La sesión simulada se siembra antes de cargar la app en el
+      // escenario «ia» (nube.js la lee al cargar); aquí solo se usa.
+      for (const [nombre, fetchFalso, vale] of casosIA) {
+        const t0 = Date.now();
+        globalThis.fetch = fetchFalso;
+        try {
+          const r = await Promise.race([
+            llm.chatear({ mensajes: [{ rol: 'usuario', texto: 'Sabes algo de la canela de ceylan y la canela casia' }], contexto: '', cfg: { proveedor: '', clave: '', modelo: '' } }),
+            new Promise((_, rej) => setTimeout(() => rej(new Error('chatear se quedó colgado >10 s')), 10000)),
+          ]);
+          salida.ia.push({ nombre, ok: Boolean(vale(r)), ms: Date.now() - t0, detalle: r.ok ? r.texto : r.error });
+        } catch (err) {
+          salida.ia.push({ nombre, ok: false, ms: Date.now() - t0, detalle: err.message });
+        }
+      }
+      globalThis.fetch = async () => { throw new Error('sin red en pruebas'); };
+    }
+    salida.erroresConsola = erroresConsola.slice(0, 10);
+  } catch (err) {
+    salida.errores.push(`carga de la app: ${err.message}`);
+  } finally {
+    console.error = errorOriginal;
+    try { unlinkSync(tmp); } catch { /* ya borrado */ }
+  }
+  process.stdout.write(`\n__RESULTADO__${JSON.stringify(salida)}\n`);
+  process.exit(0);
+}
+
+// =====================================================================
+// Padre: pruebas estáticas + hijos por escenario + autoprueba histórica
+// + búsqueda de errores desconocidos (datos extremos con semilla fija,
+// flujos e invariantes). Todo con límite de tiempo.
+// =====================================================================
+function ejecutarHijo(escenario, extra = []) {
+  return new Promise((resolver) => {
+    const hijoProc = spawn(process.execPath,
+      [fileURLToPath(import.meta.url), '--hijo', escenario, ...extra],
+      { cwd: RAIZ, stdio: ['ignore', 'pipe', 'pipe'] });
+    let salida = ''; let errores = '';
+    const temporizador = setTimeout(() => {
+      hijoProc.kill('SIGKILL');
+      resolver({ escenario, colgado: true, errores: `el hijo de «${escenario}» se pasó de ${LIMITE_HIJO_MS / 1000} s y fue detenido` });
+    }, LIMITE_HIJO_MS);
+    hijoProc.stdout.on('data', d => { salida += d; });
+    hijoProc.stderr.on('data', d => { errores += d; });
+    hijoProc.on('close', () => {
+      clearTimeout(temporizador);
+      const m = salida.match(/__RESULTADO__(\{[\s\S]*\})/);
+      if (!m) { resolver({ escenario, errores: `sin resultado (${errores.slice(0, 400)})` }); return; }
+      try { resolver(JSON.parse(m[1])); }
+      catch (e) { resolver({ escenario, errores: `resultado ilegible: ${e.message}` }); }
+    });
+  });
+}
+
+function ejecutarScript(ruta, limiteMs = 60000) {
+  const r = spawnSync(process.execPath, [join(RAIZ, ruta)], { cwd: RAIZ, encoding: 'utf8', timeout: limiteMs });
+  return { ok: r.status === 0, salida: `${r.stdout || ''}${r.stderr || ''}`.trim() };
+}
+
+const archivosJS = () => [
+  ...readdirSync(join(RAIZ, 'js')).filter(f => f.endsWith('.js')).map(f => `js/${f}`),
+  ...readdirSync(join(RAIZ, 'js/hsn')).filter(f => f.endsWith('.js')).map(f => `js/hsn/${f}`),
+  'sw.js',
+  ...readdirSync(join(RAIZ, 'scripts')).filter(f => f.endsWith('.mjs')).map(f => `scripts/${f}`),
+];
+
+async function principal() {
+  const rapido = process.argv.includes('--rapido');
+  const t0 = Date.now();
+  console.log('DanTal · pruebas como las de Daniel en su móvil');
+  console.log('================================================');
+
+  // ---------- 7. Arranque, versiones y sintaxis ----------
+  grupo('Arranque y peso');
+  await prueba('sintaxis de todo el JS', () => {
+    const malos = [];
+    for (const f of archivosJS()) {
+      const r = spawnSync(process.execPath, ['--check', join(RAIZ, f)], { encoding: 'utf8', timeout: 10000 });
+      if (r.status !== 0) malos.push(`${f}: ${(r.stderr || '').split('\n')[0]}`);
+    }
+    afirmarSin(malos, 'archivos con sintaxis rota (la app no arrancaría)');
+    return `${archivosJS().length} archivos`;
+  }, 120000);
+  await prueba('versiones coherentes (app, service worker, index, manifiesto)', () => {
+    const manifiesto = JSON.parse(leer('version-manifest.json'));
+    const app = leer('js/app.js').match(/APP_VERSION = '([\d.]+)'/)?.[1];
+    const sw = leer('sw.js').match(/const VERSION = '([^']+)'/)?.[1];
+    const vIndex = [...leer('index.html').matchAll(/\?v=([\d.]+)/g)].map(m => m[1]);
+    afirmar(app === manifiesto.appVersion, `app.js dice ${app} y el manifiesto ${manifiesto.appVersion}`);
+    afirmar(sw === manifiesto.swVersion, `sw.js dice ${sw} y el manifiesto ${manifiesto.swVersion}`);
+    afirmar(vIndex.length && vIndex.every(v => v === sw.replace('dantal-v', '')),
+      `index.html lleva ?v=${[...new Set(vIndex)].join(',')} y el service worker ${sw}`);
+    afirmar(manifiesto.changelog?.[0]?.version === manifiesto.appVersion,
+      'la primera entrada del changelog no es la versión actual');
+    return `versión ${app} · ${sw}`;
+  });
+  await prueba('precarga del service worker dentro de presupuesto y sin catálogos pesados', () => {
+    const sw = leer('sw.js');
+    const lista = sw.match(/const ARCHIVOS = \[([\s\S]*?)\];/)?.[1] || '';
+    const rutas = [...lista.matchAll(/'(\.\/[^']*)'/g)].map(m => m[1]);
+    let bytes = 0; const faltan = []; const pesados = [];
+    for (const r of rutas) {
+      const f = r === './' ? 'index.html' : r.slice(2);
+      if (!existsSync(join(RAIZ, f))) { faltan.push(r); continue; }
+      const tam = statSync(join(RAIZ, f)).size;
+      bytes += tam;
+      // Catálogos diferidos conocidos: si entran en la precarga, cada
+      // actualización los re-descarga (el error de la fase J).
+      if (/hsn\/parte|alimentos-naturales|alimentos-importados|recetas-catalogo|medios-locales/.test(f)) {
+        pesados.push(`${f} (${(tam / 1048576).toFixed(2)} MiB)`);
+      }
+    }
+    afirmarSin(faltan, 'archivos de precarga que no existen (la actualización fallaría entera)');
+    afirmarSin(pesados, 'catálogos pesados en la precarga (cada actualización los re-descargaría)');
+    afirmar(bytes < 3 * 1048576, `precarga de ${(bytes / 1048576).toFixed(2)} MiB, sobre el presupuesto de 3 MiB`);
+    return `${rutas.length} archivos · ${(bytes / 1048576).toFixed(2)} MiB`;
+  });
+
+  // ---------- 3. Botones, navegación y sombreado ----------
+  grupo('Botones y navegación');
+  await prueba('ningún sombreado mortal `const x = x(...)` en todo el JS', () => {
+    const hallazgos = archivosJS()
+      // Fuera catálogos de datos y esta herramienta (trae el patrón de
+      // ejemplo en su autoprueba y en comentarios).
+      .filter(f => !/catalogo|importados|naturales/.test(f) && f !== 'scripts/probar-app.mjs')
+      .flatMap(f => detectarSombreado(
+        leer(f).split('\n').filter(l => !/^\s*\/\//.test(l)).join('\n'), f));
+    afirmarSin(hallazgos, 'sombreados que dejan pantallas muertas');
+    return '0 patrones';
+  });
+  await prueba('toda acción de botón tiene handler (auditoría existente)', () => {
+    const r = ejecutarScript('scripts/auditar-acciones.mjs');
+    afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
+    return r.salida.split('\n').slice(0, 3).join(' · ');
+  });
+  await prueba('las 5 pestañas de la barra llevan a pantallas reales', () => {
+    const index = leer('index.html');
+    const destinos = [...index.matchAll(/<a href="#([^"]+)" data-v=/g)].map(m => m[1]);
+    afirmar(destinos.length === 4, `se esperaban 4 destinos con enlace y hay ${destinos.length}`);
+    const app = leer('js/app.js');
+    for (const d of destinos) {
+      afirmar(new RegExp(`\\^[^\\n]*\\b${d}\\b[^\\n]*\\$`).test(app), `la pestaña #${d} no tiene ruta`);
+    }
+    afirmar(/data-a="registroRapido"/.test(index), 'la estrella central no tiene acción');
+    return destinos.map(d => `#${d}`).join(' · ') + ' · estrella';
+  });
+
+  // ---------- 2. Nada se desliza de lado (CSS) ----------
+  grupo('Nada se desliza de lado');
+  await prueba('CSS sin anchos que empujen la página en el móvil', () => {
+    afirmarSin(detectarCssLateral(leer('css/estilos.css')), 'riesgos de desplazamiento lateral');
+    return 'red general + tablas en su contenedor';
+  });
+  await prueba('elementos fijos no tapan la navegación ni roban toques', () => {
+    const css = leer('css/estilos.css');
+    afirmar(/\.toast\s*\{[^}]*pointer-events:\s*none/.test(css), 'el aviso breve (toast) roba toques');
+    afirmar(/\.nav\s*\{[^}]*position:\s*fixed[^}]*bottom:\s*0/.test(css), 'la barra inferior no está fija abajo');
+    afirmar(/\.coach-fab\s*\{[^}]*bottom:\s*calc\((7[6-9]|8\d)px/.test(css), 'el botón del coach puede tapar la barra inferior');
+    return 'toast sin toques · barra y coach en su sitio';
+  });
+
+  // ---------- 4. Coach: límites en el código ----------
+  grupo('Coach');
+  await prueba('la IA del servidor tiene límite de espera de verdad', () => {
+    afirmarSin(detectarCoachSinLimite(leer('js/nube.js'), leer('js/llm.js')), 'coach que puede quedarse «pensando»');
+    return '60 s en petición + 65 s de red de seguridad';
+  });
+  await prueba('al enviar, el campo se limpia y si falla la pregunta vuelve', () => {
+    const app = leer('js/app.js');
+    const envio = app.slice(app.indexOf('async function coachEnviar'), app.indexOf('async function coachEnviar') + 6000);
+    afirmar(/guardarBorradorCoach\(''\)/.test(envio), 'coachEnviar no limpia el campo al enviar');
+    afirmar((envio.match(/guardarBorradorCoach\(q\)/g) || []).length >= 2,
+      'si la IA falla o no hay red, la pregunta no vuelve al campo');
+    afirmar(/ui\.coachPensando = false/.test(envio), 'el indicador de «pensando» puede quedarse puesto');
+    return 'limpia al enviar · devuelve al fallar · indicador siempre se apaga';
+  });
+  await prueba('la IA del servidor lee las claves nuevas y sus errores se pueden leer (2.67)', () => {
+    const fn = leer('supabase/functions/coach-ia/index.ts');
+    afirmar(/SUPABASE_PUBLISHABLE_KEYS/.test(fn),
+      'coach-ia no lee SUPABASE_PUBLISHABLE_KEYS: con las claves nuevas devuelve 500 y la IA nunca conecta');
+    afirmar(!/,\s*5\d\d\s*[,)]/.test(fn.replace(/slice\(0, 500\)/g, '')),
+      'coach-ia devuelve un error 5xx: la plataforma lo envuelve sin CORS y el móvil lo ve como fallo de red');
+    return 'clave pública en plural · ningún error 5xx ilegible';
+  });
+  await prueba('ninguna Edge Function usa CORS/json sin definir ni lleva BOM (2.67)', () => {
+    const hallazgos = [];
+    for (const nombre of readdirSync(join(RAIZ, 'supabase/functions'))) {
+      const ruta = join(RAIZ, 'supabase/functions', nombre, 'index.ts');
+      if (existsSync(ruta)) hallazgos.push(...detectarFuncionRota(leer(`supabase/functions/${nombre}/index.ts`), nombre));
+    }
+    afirmarSin(hallazgos, 'función del servidor que se cae al responder');
+    return 'las 5 funciones con CORS y json definidos, sin BOM ni sangría rara';
+  });
+  await prueba('hoja del coach limpia: sin textos repetidos ni ayuda larga (2.67)', () => {
+    const app = leer('js/app.js');
+    const coach = leer('js/coach.js');
+    afirmar(!app.includes('No se ha generado una respuesta IA. Tu texto se conserva'),
+      'el aviso de fallo repite lo que ya dice la respuesta local');
+    afirmar(!app.includes('Respuesta sin conexión · funciona sin conexión'),
+      'la etiqueta de la burbuja repite «sin conexión» dos veces');
+    afirmar(!app.includes('La misma conversación de siempre, sin salir de esta pantalla'),
+      'la hoja lleva una nota que no aporta y satura');
+    const iniAviso = app.indexOf('const aviso = hayDictadoVoz()');
+    const aviso = app.slice(iniAviso, app.indexOf('return `<form', iniAviso));
+    afirmar(aviso.length < 320 && !aviso.includes('Ejemplo:'),
+      'la ayuda del micrófono vuelve a ser un párrafo largo');
+    afirmar(/ui\.coachChat\.length \? \[\]/.test(app),
+      'los chips de sugerencias compiten con la conversación ya empezada');
+    const fallback = coach.slice(coach.indexOf('Eso no lo sé responder'), coach.indexOf('Eso no lo sé responder') + 500);
+    afirmar(!fallback.includes('ciencia-puntos') && !fallback.includes('Lo que sí sé responder'),
+      'la respuesta local de «no lo sé» vuelve a traer la lista larga de temas');
+    return 'un aviso corto · chips solo al empezar · ayuda de una línea';
+  });
+
+  // ---------- 6. Catálogo ----------
+  grupo('Catálogo de ejercicios');
+  await prueba('228 ejercicios con la misma estructura (lint existente)', () => {
+    const r = ejecutarScript('scripts/lint-catalogo.mjs');
+    afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
+    return r.salida.split('\n').filter(Boolean).pop() || 'sin avisos';
+  });
+
+  // ---------- Autoprueba: los detectores cazan los errores históricos ----------
+  grupo('Autoprueba · errores históricos cazados');
+  await prueba('caza el sombreado que dejó Evoluciona muerto (2.64)', () => {
+    const antes = 'function pesosEn(medidas) {\n  const lista = lista(medidas);\n  return lista;\n}';
+    afirmar(detectarSombreado(antes, 'js/informe.js').length === 1, 'el detector no caza el sombreado histórico');
+    return 'detectado en el código de antes';
+  });
+  await prueba('caza la tabla de 620 px sin contenedor (2.65)', () => {
+    const cssAntes = '.evo-tabla { min-width: 620px; }\n@media (max-width: 600px) { .evo-tabla { min-width: 580px; } }';
+    afirmar(detectarCssLateral(cssAntes).some(h => h.includes('620')), 'el detector CSS no caza los 620 px');
+    const htmlAntes = '<div class="tarjeta"><table class="evo-tabla"><tr><td>90</td></tr></table></div>';
+    afirmar(detectarTablasSinContenedor(htmlAntes, 'seguimiento/evolucion').length === 1,
+      'el detector de tablas no caza la tabla suelta');
+    const htmlBien = '<div class="tabla-scroll"><table class="evo-tabla"><tr><td>90</td></tr></table></div>';
+    afirmar(detectarTablasSinContenedor(htmlBien, 'x').length === 0, 'marca como mala una tabla bien envuelta');
+    return 'detectado en CSS y en HTML; la bien envuelta no salta';
+  });
+  await prueba('caza el coach sin límite de espera (2.66)', () => {
+    const nubeAntes = 'export async function consultarCoachIA({ mensajes }) {\n  return peticion(\'/functions/v1/coach-ia\', { metodo: \'POST\', cuerpo: { mensajes } });\n}';
+    const llmAntes = 'export async function chatear() { return consultarCoachIA({}); }';
+    afirmar(detectarCoachSinLimite(nubeAntes, llmAntes).length >= 2, 'el detector no caza el coach sin límite');
+    return 'detectado en el código de antes';
+  });
+  await prueba('caza la función sin CORS definida que tumbaba la IA (2.67)', () => {
+    const desplegado = "const json = (datos, estado = 200) => new Response(JSON.stringify(datos), { status: estado, headers: { ...CORS } });";
+    afirmar(detectarFuncionRota(desplegado, 'coach-ia').length === 1, 'el detector no caza el CORS sin definir');
+    afirmar(detectarFuncionRota('\uFEFF// coach\n const CORS = {};\n' + desplegado, 'coach-ia').length === 2,
+      'el detector no caza el BOM con sangría base');
+    return 'detectado en el código desplegado de antes';
+  });
+  await prueba('caza «fartlek» visible y respeta Running/coach/Snack', () => {
+    afirmar(detectarJerga('ENTRENA · RUNNING DE HOY Fartlek Cambios de ritmo', 'entrena').length === 1,
+      'el detector no caza fartlek');
+    afirmar(detectarJerga('Running · Preguntar a tu coach · Snack de hoy', 'nutre').length === 0,
+      'marca como jerga lo que Daniel decidió dejar');
+    return 'fartlek salta; Running/coach/Snack no';
+  });
+
+  // ---------- 1+2+3+5. Pantallas pintadas en hijos con límite duro ----------
+  if (rapido) {
+    grupo('Pantallas');
+    omitida('pintar las 91 pantallas por escenario', 'modo --rapido: quítalo para la pasada completa');
+  } else {
+    const hijos = [];
+    for (const escenario of [...ESCENARIOS, 'ia']) {
+      hijos.push(await ejecutarHijo(escenario));
+    }
+    const nombres = {
+      vacio: 'vacías, sin ningún dato', nuevo: 'recién creado, solo perfil y programa',
+      datos: 'con datos tipo Google Health', veterano: 'veterano con historial largo',
+      raros: 'con datos antiguos y raros', extremos: 'con datos extremos aleatorios (semilla fija)',
+    };
+    for (const h of hijos) {
+      if (h.escenario === 'ia') continue;
+      grupo('Pantallas');
+      await prueba(`las pantallas abren ${nombres[h.escenario] || h.escenario}`, () => {
+        afirmar(!h.colgado && !h.errores?.length, h.errores || 'el hijo no devolvió resultado');
+        const malas = h.pantallas.filter(p => !p.ok);
+        afirmarSin(malas.map(p => `${p.ruta}: ${(p.problemas || []).join('; ')}`),
+          `${malas.length} pantalla(s) con problema`);
+        const lenta = h.pantallas.reduce((a, p) => (p.ms > (a?.ms || 0) ? p : a), null);
+        return `${h.pantallas.length} variantes de ${h.totalRutas} rutas · la más lenta ${lenta.ruta} en ${lenta.ms} ms`;
+      });
+      grupo('Coach');
+      await prueba(`el coach responde ${nombres[h.escenario] || h.escenario}`, () => {
+        const malas = (h.coach || []).filter(c => !c.ok);
+        afirmarSin(malas.map(c => `«${c.q}»: ${(c.problemas || []).join('; ')}`), 'preguntas sin respuesta buena');
+        return `${h.coach.length} preguntas, ninguna colgada`;
+      });
+    }
+    const conDatos = hijos.find(h => h.escenario === 'datos');
+    grupo('Flujos completos');
+    for (const f of conDatos?.flujos || []) {
+      await prueba(f.nombre, () => {
+        afirmar(f.ok, (f.problemas || []).join('; '));
+        return `${f.ms} ms`;
+      });
+    }
+    if (!conDatos?.flujos?.length) omitida('flujos completos', 'el hijo con datos no los devolvió');
+    grupo('Coach · IA simulada');
+    const hijoIA = hijos.find(h => h.escenario === 'ia');
+    for (const c of hijoIA?.ia || []) {
+      await prueba(`IA con ${c.nombre}: nunca se queda «pensando»`, () => {
+        afirmar(c.ok, `respuesta inesperada: ${c.detalle}`);
+        return `«${String(c.detalle).slice(0, 90)}» en ${c.ms} ms`;
+      });
+    }
+    await prueba('IA sin sesión: aviso claro, no cuelgue', () => {
+      const llm = leer('js/llm.js');
+      afirmar(/haySesionNube\(\)/.test(llm) && /no está disponible ahora/.test(llm),
+        'sin sesión no hay aviso claro');
+      return 'sin cuenta responde en local y lo dice';
+    });
+
+    // Textos visibles de todo lo pintado: jerga sin explicar.
+    grupo('Textos en español claro');
+    await prueba('ninguna pantalla pinta jerga sin explicar', () => {
+      const hallazgos = [];
+      for (const h of hijos) {
+        for (const p of h.pantallas || []) {
+          if (!p.texto) continue;
+          // La política de privacidad menciona «beta» una vez: cambiar
+          // ese texto sin subir su versión es decisión de Daniel
+          // (pendiente conocido desde la 2.65), no un fallo nuevo.
+          if (p.ruta === 'privacidad' || p.ruta === 'ajustes/privacidad') continue;
+          hallazgos.push(...detectarJerga(p.texto, `${h.escenario} · ${p.ruta}`));
+        }
+      }
+      afirmarSin([...new Set(hallazgos)], 'jerga visible');
+      return 'Running, coach y Snack permitidos; el resto en español claro';
+    });
+    await prueba('temas claro y oscuro definidos en el CSS', () => {
+      const css = leer('css/estilos.css');
+      afirmar(/data-tema=.oscuro.|prefers-color-scheme:\s*dark/.test(css), 'sin tema oscuro');
+      afirmar(/--fondo:/.test(css) && /--texto:/.test(css), 'sin variables de tema');
+      return 'variables por tema (el render real se comprueba en el móvil)';
+    });
+    await prueba('tamaño táctil mínimo en botones y celdas', () => {
+      const css = leer('css/estilos.css');
+      const mins = [...css.matchAll(/min-height:\s*(\d+)px/g)].map(m => Number(m[1]));
+      afirmar(mins.some(v => v >= 44), 'ningún min-height de 44 px para tocar cómodo');
+      return 'objetivos táctiles de 44 px en el sistema visual';
+    });
+    grupo('Rendimiento');
+    await prueba('con historial largo ninguna pantalla tarda demasiado', () => {
+      const vet = hijos.find(h => h.escenario === 'veterano');
+      afirmar(vet?.pantallas?.length, 'sin datos del escenario veterano');
+      const lenta = vet.pantallas.reduce((a, p) => (p.ms > (a?.ms || 0) ? p : a), null);
+      afirmar(lenta.ms < 2000, `${lenta.ruta} tarda ${lenta.ms} ms pintando con historial largo`);
+      return `la más lenta: ${lenta.ruta} en ${lenta.ms} ms (300 sesiones, 365 días de actividad)`;
+    });
+  }
+
+  // ---------- Informe ----------
+  const pasan = resultados.filter(r => r.estado === 'pasa');
+  const fallan = resultados.filter(r => r.estado === 'falla');
+  const omitidas = resultados.filter(r => r.estado === 'omitida');
+  console.log('');
+  let ultimoGrupo = '';
+  for (const r of resultados) {
+    if (r.grupo !== ultimoGrupo) { console.log(`\n${r.grupo}`); ultimoGrupo = r.grupo; }
+    const marca = r.estado === 'pasa' ? '✓' : r.estado === 'falla' ? '✗' : '–';
+    console.log(`  ${marca} ${r.nombre}${r.detalle ? `\n      ${r.detalle}` : ''}`);
+  }
+  console.log('\n================================================');
+  console.log(`Total: ${resultados.length} pruebas · pasan ${pasan.length} · fallan ${fallan.length} · omitidas ${omitidas.length} · ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  console.log('Errores históricos (regresión): sombreado de Evoluciona, tabla de');
+  console.log('620 px, coach sin límite y «fartlek» visible quedan cazados por la');
+  console.log('autoprueba: si volvieran, esta herramienta fallaría antes que Daniel.');
+  console.log('Huecos sin móvil/navegador real (no fingidos): deslizar con el dedo,');
+  console.log('teclado abierto, micrófono y su permiso, temporizador sobre la serie,');
+  console.log('temas renderizados, PWA instalada y la IA real con la sesión de Daniel.');
+  if (fallan.length) {
+    console.log(`\n${fallan.length} fallo(s): en el móvil se vería lo que dice cada ✗.`);
+    process.exit(1);
+  }
+  console.log('\nTodo pasa. En el móvil queda la comprobación con el dedo y la IA real.');
+  process.exit(0);
+}
+
+if (process.argv[2] === '--hijo') {
+  hijo(process.argv[3] || 'datos').catch(e => {
+    process.stdout.write(`\n__RESULTADO__${JSON.stringify({ escenario: process.argv[3], errores: [e.message] })}\n`);
+    process.exit(0);
+  });
+} else {
+  principal().catch(e => { console.error('La herramienta ha fallado:', e); process.exit(1); });
+}

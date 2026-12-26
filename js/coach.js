@@ -60,7 +60,7 @@ export function construirContextoCoach(estado = {}, objetivosNutri = {}, extras 
   const pasadas = agenda.filter(c => c.fecha <= hoy);
   const hechas = pasadas.filter(c => c.estado === 'hecha');
   const ult = hist[hist.length - 1] || null;
-  const pesos = (estado.medidas || []).filter(m => m.peso != null).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const pesos = (estado.medidas || []).filter(m => m?.fecha && Number.isFinite(Number(m.peso))).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
   const pesoActual = pesos.length ? Number(pesos[pesos.length - 1].peso) : null;
   const peso30 = pesos.filter(p => p.fecha <= sumarDias(hoy, -30)).pop();
 
@@ -71,7 +71,7 @@ export function construirContextoCoach(estado = {}, objetivosNutri = {}, extras 
 
   // Actividad diaria registrada (pasos/distancia): solo días con dato real,
   // un día sin registro no cuenta como 0 pasos.
-  const actividadDias = (estado.actividad || []).filter(a => a?.fecha).slice().sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const actividadDias = (estado.actividad || []).filter(a => a?.fecha).slice().sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
   const actividadHoy = actividadDias.find(a => a.fecha === hoy) || null;
   const actividad7 = actividadDias.filter(a => a.fecha > sumarDias(hoy, -7) && a.pasos != null);
   const suenoDias = actividadDias.filter(a => a.suenoMin != null);
@@ -364,10 +364,13 @@ export function explicarEjercicio(item, perfil = {}, semana = 1, ctx = null) {
   const f = fase(semana);
   const obj = OBJETIVOS[perfil.objetivo] || OBJETIVOS.musculo;
   const rec = descansoRecomendado(ej, perfil);
-  const series = item.series || 0;
+  const series = Array.isArray(item.series) ? item.series.length : (item.series || 0);
   const reps = item.metodo === 'tabata' ? '8 × 20 s / 10 s'
-    : item.tipo === 'tiempo' ? `${item.repsMax} s`
-      : (item.repsMin === item.repsMax ? `${item.repsMin} repeticiones` : `${item.repsMin}-${item.repsMax} repeticiones`);
+    : item.repsMin == null && item.repsMax == null ? 'las repeticiones que te marque la sesión'
+      : item.tipo === 'tiempo' ? `${item.repsMax ?? item.repsMin} s`
+        : (item.repsMin === item.repsMax || item.repsMax == null
+          ? `${item.repsMin ?? item.repsMax} repeticiones`
+          : `${item.repsMin}-${item.repsMax} repeticiones`);
   const desc = item.metodo === 'tabata' ? '10 s entre rondas' : item.descanso != null ? `${item.descanso} s` : '—';
   const tipo = ej.compuesto ? 'compuesto' : ej.patron === 'core' ? 'de abdomen y tronco' : 'de aislamiento';
   const mus = ej.musculos ? nombresMus(ej.musculos) : 'varios músculos';
@@ -1690,17 +1693,10 @@ function responderLocal(pregunta, ctx) {
     };
   }
 
-  // --- Fallback honesto: lo que sí sabe, sin disfrazarlo de respuesta ---
+  // --- Fallback honesto y corto (2.67): sin la lista larga de temas en
+  // cada fallo, que saturaba la hoja y repetía lo que ya dicen los chips.
   return {
     titulo: 'Eso no lo sé responder',
-    html: `<p>No tengo una respuesta fiable para eso con tus datos ni con lo que sé de DanTal, así que prefiero decírtelo a inventarme una.</p>
-    <p>Lo que sí sé responder, también sin conexión:</p>
-    <ul class="ciencia-puntos">
-      <li><b>La app:</b> «¿Cómo importo mis datos de salud?», «¿Dónde está Tu gimnasio?», tema oscuro, copia de seguridad, Cámara Mágica, escáner, recordatorios, acceso de prueba, planificador, lista de la compra, privacidad…</li>
-      <li><b>Entrenamiento:</b> «¿Qué músculos puedo entrenar hoy?», «¿Por qué este peso?», «¿Cómo cambio un ejercicio?», técnica de un ejercicio por su nombre, descanso, series y progreso.</li>
-      <li><b>Nutrición:</b> «¿Qué ceno hoy?», «¿Cuánta proteína me falta?», «Analiza mi día de hoy» o tu última semana.</li>
-      <li><b>Tus datos:</b> peso corporal, pasos, running y suplementos registrados.</li>
-    </ul>
-    <p class="tenue">Resumen de hoy: ${ctx.sesiones ? `${ctx.sesiones} sesiones, racha de ${ctx.racha} semanas` : 'aún sin sesiones'}, semana ${ctx.semana} (${ctx.fase.nombre})${ctx.proxima ? `, próxima sesión «${esc(ctx.planSesiones[ctx.proxima.sesion]?.nombre || '')}»` : ''}.</p>`,
+    html: `<p>No tengo una respuesta fiable para eso. Prueba con tu entrenamiento, tu comida o cómo funciona DanTal.</p>`,
   };
 }

@@ -235,8 +235,8 @@ export async function chatear({ mensajes, contexto = '', cfg = leerConfig() } = 
       return { ok: true, texto, fuente: 'servidor' };
     } catch (e) {
       errorServidor = /failed to fetch|networkerror/i.test(e?.message || '')
-        ? 'No he podido conectar con el servidor de IA.'
-        : (e?.message || 'El servidor de IA no responde.');
+        ? 'No he podido conectar con la IA de DanTal: puede ser tu conexión o el servidor. Inténtalo de nuevo.'
+        : (e?.message || 'La IA de DanTal no responde ahora.');
     }
   }
 
@@ -407,8 +407,8 @@ export async function analizarImagen(entrada = {}) {
     return { ok: true, ...resultado, fuente: 'servidor' };
   } catch (e) {
     const msg = /failed to fetch|networkerror/i.test(e?.message || '')
-      ? 'No he podido conectar con el servidor de IA.'
-      : (e?.message || 'El servidor de IA no responde.');
+      ? 'No he podido conectar con la IA de DanTal: puede ser tu conexión o el servidor. Inténtalo de nuevo.'
+      : (e?.message || 'La IA de DanTal no responde ahora.');
     return { ok: false, error: msg };
   }
 }

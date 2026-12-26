@@ -555,9 +555,10 @@ export function generarPlanCarrera(perfil) {
 // ---------------------------------------------------------------------
 // Ayudas para pintar y resumir
 // ---------------------------------------------------------------------
-export const sesionesSemana = (plan, semana) => (plan?.sesiones || []).filter(s => s.semana === semana);
-export const sesionesDeFecha = (plan, fecha) => (plan?.sesiones || []).filter(s => s.fecha === fecha);
-export const proximaCarrera = plan => (plan?.sesiones || []).filter(s => s.estado !== 'hecha' && s.fecha >= hoyIso()).sort((a, b) => a.fecha.localeCompare(b.fecha))[0] || null;
+const sesionesDe = plan => (Array.isArray(plan?.sesiones) ? plan.sesiones.filter(s => s && typeof s === 'object') : []);
+export const sesionesSemana = (plan, semana) => sesionesDe(plan).filter(s => s.semana === semana);
+export const sesionesDeFecha = (plan, fecha) => sesionesDe(plan).filter(s => s.fecha === fecha);
+export const proximaCarrera = plan => sesionesDe(plan).filter(s => s.estado !== 'hecha' && s.fecha >= hoyIso()).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))[0] || null;
 
 export function semanaCarrera(plan, fecha = hoyIso()) {
   if (!plan?.base) return 1;
@@ -566,13 +567,14 @@ export function semanaCarrera(plan, fecha = hoyIso()) {
 }
 
 export function resumenPlan(plan) {
-  const sesiones = plan?.sesiones || [];
+  const sesiones = sesionesDe(plan);
   const km = sesiones.reduce((t, s) => t + (s.km || 0), 0);
   const min = sesiones.reduce((t, s) => t + (s.min || 0), 0);
   return { sesiones: sesiones.length, km: Math.round(km), horas: Math.round(min / 60) };
 }
 
 export function resumenHechas(hechas = []) {
+  hechas = (Array.isArray(hechas) ? hechas : []).filter(h => h && typeof h === 'object');
   const km = hechas.reduce((t, h) => t + (Number(h.km) || 0), 0);
   const min = hechas.reduce((t, h) => t + (Number(h.min) || 0), 0);
   const seg = km > 0 ? Math.round((min * 60) / km) : null;

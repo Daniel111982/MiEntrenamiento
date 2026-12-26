@@ -29,8 +29,9 @@ export const volumenSesion = h => Math.round(h.ejercicios.reduce((t, e) => t + e
 export function mejorSerie(series) {
   let mejor = null;
   for (const s of seriesEfectivas(series)) {
+    if (!Number.isFinite(Number(s.reps)) || Number(s.reps) <= 0) continue;
     const rm = s.kg ? unoRM(s.kg, s.reps) : 0;
-    const val = rm || s.reps;
+    const val = rm || Number(s.reps);
     if (!mejor || val > mejor.val) mejor = { ...s, rm, val };
   }
   return mejor;

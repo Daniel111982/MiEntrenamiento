@@ -582,7 +582,7 @@ dialog.descanso::backdrop { background: rgba(5, 26, 34, .45); backdrop-filter: n
 .tabata .btn { max-width: 240px; color: #fff; border-color: rgba(255, 255, 255, .5); background: transparent; }
 
 /* ---------- Ventanas ---------- */
-dialog { border: 1px solid var(--borde); border-radius: 26px; background: var(--fondo2); color: var(--texto); padding: 0; width: min(560px, calc(100% - 24px)); max-height: 88vh; box-shadow: var(--sombra); }
+dialog { border: 1px solid var(--borde); border-radius: 26px; background: var(--fondo2); color: var(--texto); padding: 0; width: min(560px, calc(100% - 24px)); max-height: 88vh; max-height: 88dvh; overflow-y: auto; box-shadow: var(--sombra); }
 dialog::backdrop { background: rgba(3, 6, 20, .65); backdrop-filter: blur(3px); }
 dialog[open] { animation: entrar .2s ease-out; }
 .modal-cont { padding: 20px; position: relative; }
@@ -1817,7 +1817,9 @@ button.enlace { display: inline-flex; align-items: center; min-height: 44px; }
 /* Hoja del coach sobre la pantalla actual: mismo diálogo modal de siempre,
    chat con su propio scroll y entrada siempre a la vista. */
 .coach-hoja-nota { margin: -6px 0 10px; font-size: .86rem; }
-.coach-hoja-chat { max-height: 38vh; max-height: 38dvh; min-height: 120px; }
+.coach-hoja-chat { max-height: 42vh; max-height: 42dvh; min-height: 120px; }
+/* 2.67: campo, micrófono y enviar siempre visibles en la hoja. */
+dialog .coach-entrada { position: sticky; bottom: -20px; background: var(--fondo2); padding: 8px 0 20px; margin-bottom: 0; }
 .coach-hoja-chat .chat-b { max-width: 94%; }
 .coach-hoja-chips { margin-bottom: 10px; }
 .coach-hoja-chips .chip { min-height: 44px; }
