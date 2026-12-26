@@ -143,8 +143,11 @@ export function equipoDisponible(perfil) {
     extrasDe(perfil).forEach(x => { if (x in EQUIPOS) eq.add(x); });
     return eq;
   }
-  if (perfil.lugar === 'gimnasio') return new Set(Object.keys(EQUIPOS));
-  return new Set(perfil.equipo || []);
+  // Sin perfil todavía (biblioteca antes de crear el programa) no hay
+  // equipamiento declarado: la ficha del ejercicio se pinta igual y
+  // las alternativas salen sin material, no se cae la pantalla (2.74).
+  if (perfil?.lugar === 'gimnasio') return new Set(Object.keys(EQUIPOS));
+  return new Set(perfil?.equipo || []);
 }
 
 // ¿Puede hacerse este ejercicio con el equipamiento declarado? Además del
@@ -167,7 +170,7 @@ export function compatibleEquipamiento(ej, perfil, equipo = equipoDisponible(per
 }
 
 export function candidatos(patron, perfil, equipo = equipoDisponible(perfil)) {
-  const nivel = NIVELES.indexOf(perfil.nivel);
+  const nivel = NIVELES.indexOf(perfil?.nivel || 'principiante');
   return EJERCICIOS.filter(e =>
     e.patron === patron &&
     compatibleEquipamiento(e, perfil, equipo) &&

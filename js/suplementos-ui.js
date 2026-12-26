@@ -351,9 +351,7 @@ function htmlIdentificadores(s) {
 
 function htmlFicha(s) {
   const esc = api.esc;
-  const trazas = Object.entries(s.trazabilidadCampos || {});
   const componentes = Object.entries(s.componentes || {}).filter(([k]) => !/^(cantidad_de_nutrientes|por_servicio|por_racion|equivalencia.*|\d+_g|de_.*)$/.test(k));
-  const trazasComponentes = s.trazabilidadComponentes || {};
   const base = esVarianteProducto(s) ? uiSup.todas.find(x => x.id === s.productoBaseId) : null;
   return `<div class="sup-ficha">
  <h2>${ico('pastilla')} ${esc(nombreClaroSup(s.nombre))}</h2>${descriptorSup(s) ? `<p class="tenue">${esc(descriptorSup(s))}</p>` : ''}
@@ -394,22 +392,12 @@ function htmlFicha(s) {
  <h3>Componentes específicos</h3>
  ${componentes.length ? componentes.map(([k, c]) => {
       const alias = Array.isArray(s.componentesAlias?.[k]) ? s.componentesAlias[k] : [];
-      const tc = trazasComponentes[k] || alias.map(a => trazasComponentes[a]).find(Boolean);
-      const aviso = tc ? ` · ${tc.estado === 'no_verificable' ? 'origen no verificable' : (({ declarado_por_la_fuente: 'declarado por la fuente', sin_dato_verificable: 'sin dato verificable', no_verificable: 'origen no verificable' }[tc.estado] || tc.estado || 'sin origen registrado'))}` : '';
       const titulo = null;
       return fila(etiquetaComponente(k),
-        `${api.fmtDec(c.valor)} ${c.unidad || ''} por ${c.base === 'racion' ? 'ración' : '100 g'}${aviso}`,
+        `${api.fmtDec(c.valor)} ${c.unidad || ''} por ${c.base === 'racion' ? 'ración' : '100 g'}`,
         titulo);
     }).join('')
     : '<p class="tenue">Ni cafeína, creatina ni otros componentes declarados con valor cuantitativo.</p>'}
- <h3>De dónde sale cada dato</h3>
- ${fila('Fuente', s.fuente)}${fila('URL', s.url)}${fila('Fecha de consulta', s.fechaConsulta)}${fila('Actualizado en la fuente', s.actualizadoOFF)}
- <details><summary>Origen de cada dato (${trazas.length})</summary>
- <div class="tabla-scroll"><table class="tabla-sup"><thead><tr><th>Campo</th><th>Estado</th><th>Fuente</th><th>Fecha</th></tr></thead><tbody>
- ${trazas.map(([k, t]) => `<tr><td>${esc(etiquetaNutriente(k))}</td><td>${esc(t?.estado || '—')}</td><td>${esc(t?.fuente || '—')}</td><td>${esc(t?.fechaConsulta || '—')}</td></tr>`).join('')}
- </tbody></table></div>
- </details>
- ${(s.pendienteVerificacion || []).length ? `<h3>Datos pendientes de verificar</h3><p class="sup-pendiente">${esc(s.pendienteVerificacion.map(etiquetaNutriente).join(', '))}. No se han rellenado con valores estimados.</p>` : ''}
  <h3>Observaciones y advertencias</h3>
  <p>${s.observaciones ? esc(s.observaciones) : 'Sin observaciones.'}</p>
  ${(s.advertencias || []).map(a => `<p class="aviso">${ico('aviso')} ${esc(a)}</p>`).join('')}

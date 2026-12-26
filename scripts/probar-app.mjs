@@ -31,6 +31,13 @@
 //   9. Cifras del panel de administración contra su fuente real: total
 //      único que ven las cuentas con desglose serie/servidor/supermercado
 //      (2.72, el 67/563 de la captura de Daniel).
+//  10. Fase 1 de verificación (2.74): las 13 rutas con parámetro se
+//      pintan con entidades reales (antes 9 devolvían null con el id
+//      inventado «sentadilla-con-barra» y contaban como ok, y así
+//      escapó la ficha de receta rota); null en una ruta de detalle
+//      con entidad es fallo. Barrido estructural de las 220 fichas de
+//      receta y las 228 de ejercicio, y registro de regresiones por
+//      clase ejecutado siempre (REGISTRO_REGRESIONES).
 //
 // Nunca se cuelga: cada prueba tiene límite de tiempo y las pantallas se
 // pintan en procesos hijos con límite duro que se matan si se pasan (un
@@ -410,6 +417,244 @@ export function detectarFichaEnFila(app, css) {
   return hallazgos;
 }
 
+// =====================================================================
+// Fase 1 de verificación (2.74): detector estructural generalizado de
+// ficha de detalle. Generaliza detectarFichaEnFila() a cualquier ficha
+// pintada (receta, ejercicio): sin motor de layout, se caza por
+// estructura HTML + cascada CSS simplificada (selectores de clases y
+// descendientes; las reglas de @media se incluyen como aplicables, que
+// es lo prudente en móvil). No sustituye al render real: un flex en
+// fila con pocos bloques o un desborde por contenido concreto pueden
+// seguir escapando, y así se declara en el informe.
+// =====================================================================
+export function prepararCss(css) {
+  const reglas = [];
+  let orden = 0;
+  const recorrer = texto => {
+    let i = 0;
+    while (i < texto.length) {
+      const abre = texto.indexOf('{', i);
+      if (abre < 0) break;
+      const selector = texto.slice(i, abre).trim();
+      let prof = 1; let j = abre + 1;
+      while (j < texto.length && prof) { if (texto[j] === '{') prof++; else if (texto[j] === '}') prof--; j++; }
+      const cuerpo = texto.slice(abre + 1, j - 1);
+      if (/^@(media|supports)/.test(selector)) recorrer(cuerpo);
+      else if (!selector.startsWith('@')) {
+        const decl = {};
+        for (const d of cuerpo.split(';')) {
+          const k = d.indexOf(':');
+          if (k > 0) decl[d.slice(0, k).trim()] = d.slice(k + 1).trim().replace(/!important$/, '').trim();
+        }
+        for (const s of selector.split(',')) reglas.push({ selector: s.trim(), decl, orden: orden++ });
+      }
+      i = j;
+    }
+  };
+  recorrer(css.replace(/\/\*[\s\S]*?\*\//g, ''));
+  // Índice por la última clase del selector: el barrido pinta 448 fichas
+  // y sin índice la cascada sería reglas × nodos × fichas.
+  const indice = new Map();
+  for (const r of reglas) {
+    const partes = r.selector.split(/\s+/).filter(Boolean);
+    if (!partes.length || /[>+~]/.test(r.selector)) continue;
+    r.partes = partes;
+    const clases = [...partes[partes.length - 1].matchAll(/\.([\w-]+)/g)].map(x => x[1]);
+    const claves = clases.length ? clases : ['*'];
+    for (const c of claves) { if (!indice.has(c)) indice.set(c, []); indice.get(c).push(r); }
+  }
+  return { reglas, indice, cache: new Map() };
+}
+
+const ETIQUETAS_VACIAS = new Set(['img', 'input', 'br', 'hr', 'meta', 'link', 'source']);
+function arbolHTML(html) {
+  const raiz = { tag: '#raiz', clases: [], hijos: [], padre: null, texto: '' };
+  let actual = raiz;
+  const re = /<!--[\s\S]*?-->|<(\/?)([a-zA-Z][\w-]*)((?:[^>"']|"[^"]*"|'[^']*')*?)(\/?)>|([^<]+)/g;
+  for (const m of html.matchAll(re)) {
+    if (m[5] != null) { actual.texto += m[5]; continue; }
+    if (!m[2]) continue;
+    const tag = m[2].toLowerCase();
+    if (m[1]) {
+      let n = actual;
+      while (n !== raiz && n.tag !== tag) n = n.padre;
+      if (n !== raiz) actual = n.padre;
+      continue;
+    }
+    const attrs = m[3] || '';
+    const nodo = {
+      tag, padre: actual, hijos: [], texto: '', attrs,
+      clases: (attrs.match(/class="([^"]*)"/)?.[1] || '').split(/\s+/).filter(Boolean),
+    };
+    actual.hijos.push(nodo);
+    if (!ETIQUETAS_VACIAS.has(tag) && m[4] !== '/') actual = nodo;
+  }
+  return raiz;
+}
+const textoNodo = n => (n.texto + ' ' + n.hijos.map(textoNodo).join(' ')).replace(/\s+/g, ' ').trim();
+function* recorrerNodos(n) { for (const h of n.hijos) { yield h; yield* recorrerNodos(h); } }
+
+function estiloDe(nodo, prep) {
+  const cadena = [];
+  for (let n = nodo; n && n.tag !== '#raiz'; n = n.padre) cadena.unshift(`${n.tag}.${n.clases.join('.')}`);
+  const clave = cadena.join('>');
+  if (prep.cache.has(clave)) return prep.cache.get(clave);
+  const coincide = (parte, n) => {
+    const limpio = parte.replace(/::?[a-z-]+(\([^)]*\))?/gi, '');
+    const clases = [...limpio.matchAll(/\.([\w-]+)/g)].map(x => x[1]);
+    const tag = limpio.match(/^[a-z][\w-]*/i)?.[0]?.toLowerCase();
+    if (tag && tag !== n.tag) return false;
+    return (clases.length || tag) && clases.every(c => n.clases.includes(c));
+  };
+  const candidatas = new Set(prep.indice.get('*') || []);
+  for (const c of nodo.clases) for (const r of prep.indice.get(c) || []) candidatas.add(r);
+  const aplicados = [];
+  for (const r of candidatas) {
+    if (!coincide(r.partes[r.partes.length - 1], nodo)) continue;
+    let ancestro = nodo.padre; let ok = true;
+    for (let i = r.partes.length - 2; i >= 0; i--) {
+      while (ancestro && ancestro.tag !== '#raiz' && !coincide(r.partes[i], ancestro)) ancestro = ancestro.padre;
+      if (!ancestro || ancestro.tag === '#raiz') { ok = false; break; }
+      ancestro = ancestro.padre;
+    }
+    if (ok) aplicados.push({ esp: (r.selector.match(/\./g) || []).length, orden: r.orden, decl: r.decl });
+  }
+  aplicados.sort((a, b) => a.esp - b.esp || a.orden - b.orden);
+  const estilo = Object.assign({}, ...aplicados.map(a => a.decl));
+  prep.cache.set(clave, estilo);
+  return estilo;
+}
+
+// Una ficha de detalle está rota por estructura si: su tarjeta es flex
+// en fila con varios bloques (cada bloque se vuelve columna estrecha,
+// lo de la 2.73), el título se repite en cabeceras o abriendo un
+// párrafo (la descripción que repetía nombre y preparación), o una
+// etiqueta/distintivo con white-space:nowrap y texto largo no tiene
+// contenedor que envuelva ni desplace (sale de pantalla).
+export function detectarFichaDetalle(html, css, { nombre = 'ficha', titulo = '' } = {}) {
+  const prep = typeof css === 'string' ? prepararCss(css) : css;
+  const raiz = arbolHTML(html);
+  const nodos = [...recorrerNodos(raiz)];
+  const hallazgos = [];
+  for (const n of nodos) {
+    if (!n.clases.includes('tarjeta')) continue;
+    const est = estiloDe(n, prep);
+    const bloques = n.hijos.filter(h => ['h2', 'h3', 'p', 'div', 'ol', 'ul', 'section', 'form'].includes(h.tag));
+    if (est.display === 'flex' && est['flex-direction'] !== 'column' && bloques.length >= 3) {
+      hallazgos.push(`${nombre}: tarjeta .${n.clases.join('.')} en flex-fila con ${bloques.length} bloques; cada bloque se parte en columna estrecha en el móvil`);
+    }
+  }
+  const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+  if (titulo) {
+    const t = norm(titulo);
+    const cabeceras = nodos.filter(n => ['h1', 'h2'].includes(n.tag) && norm(textoNodo(n)).includes(t));
+    if (cabeceras.length > 1) {
+      hallazgos.push(`${nombre}: el título se repite en ${cabeceras.length} cabeceras`);
+    }
+    for (const n of nodos.filter(x => x.tag === 'p' && !x.clases.includes('tg-maquina'))) {
+      // .tg-maquina es el nombre de la máquina equivalente en tu
+      // gimnasio: puede coincidir con el del ejercicio (prensa) y es
+      // información, no la descripción repitiendo el título.
+      const txt = norm(textoNodo(n));
+      // Solo título seguido de punto (la descripción importada que
+      // repetía «Nombre. Preparación: …»): un párrafo que empieza por
+      // el nombre y sigue con datos (la máquina Technogym de la
+      // prensa) es información, no duplicado.
+      if (txt === t || txt.startsWith(`${t}.`)) {
+        hallazgos.push(`${nombre}: un párrafo repite el título al empezar («${textoNodo(n).slice(0, 60)}…»)`);
+      }
+    }
+  }
+  for (const n of nodos) {
+    if (!n.clases.length) continue;
+    const est = estiloDe(n, prep);
+    if (est['white-space'] !== 'nowrap') continue;
+    const txt = textoNodo(n);
+    if (txt.length <= 24) continue;
+    if (est.overflow === 'hidden' && est['text-overflow'] === 'ellipsis') continue;
+    let a = n.padre; let desplaza = false; let envuelve = false;
+    while (a && a.tag !== '#raiz') {
+      const ea = estiloDe(a, prep);
+      if (/auto|scroll/.test(ea['overflow-x'] || '')) desplaza = true;
+      if (ea['flex-wrap'] === 'wrap') envuelve = true;
+      a = a.padre;
+    }
+    // Envolver protege la fila, pero una etiqueta sola más ancha que un
+    // móvil estrecho sigue saliendo aunque su contenedor envuelva.
+    if (!desplaza && (!envuelve || txt.length > 42)) {
+      hallazgos.push(`${nombre}: .${n.clases.join('.')} con white-space:nowrap y texto largo («${txt.slice(0, 50)}») sin contenedor que lo envuelva o desplace`);
+    }
+  }
+  return [...new Set(hallazgos)];
+}
+
+// =====================================================================
+// Registro de regresiones por clase (fase 1, 2.74): cada clase de
+// error que Daniel ya tuvo que señalar, con su origen y la
+// comprobación que la caza hoy. Se ejecuta siempre: la prueba del
+// registro verifica que cada comprobación automática nombrada existe
+// en esta herramienta (no se inventan comprobaciones). Lo que Node sin
+// layout no puede cazar se declara hueco conocido con la fase que lo
+// cubriría, no se finge cubierto.
+// =====================================================================
+export const REGISTRO_REGRESIONES = [
+  {
+    clase: 'Miniaturas de ejercicios mezcladas (monigote, fondo azul, fotográficas entre anatómicas)',
+    origen: 'Capturas de Daniel, 2026-12-25, revisando el catálogo de 228',
+    comprobacion: '228 ejercicios con la misma estructura (lint existente)',
+    estado: 'parcial',
+    hueco: 'el lint caza presencia y coherencia del medio (GIF anatómico registrado, técnica contra el medio, sin GIF compartido), pero no el estilo visual de la miniatura: eso exige render real, fase de navegador de la verificación',
+  },
+  {
+    clase: 'Temporizador de descanso fuera de donde se marca la serie',
+    origen: 'Daniel, 2026-12-25: debe aparecer en grande donde se realiza la serie, sin deslizar',
+    comprobacion: null,
+    estado: 'hueco',
+    hueco: 'sin layout real no se puede saber si el temporizador queda en la zona visible al marcar la serie; lo cubre la fase de navegador con viewport móvil',
+  },
+  {
+    clase: 'Acción desconocida / contrato roto entre botón, handler y servidor',
+    origen: 'Auditoría de acciones y contrato cliente↔coach-ia (2.68)',
+    comprobacion: 'toda acción de botón tiene handler (auditoría existente)',
+    estado: 'automática',
+    extra: 'contrato cliente↔coach-ia: forma de la petición',
+  },
+  {
+    clase: 'Permiso denegado o ausente tratado como cuelgue o cifra inventada',
+    origen: 'IA sin sesión, política de privacidad sin aceptar y micrófono (2.53-2.70)',
+    comprobacion: 'IA sin sesión: aviso claro, no cuelgue',
+    estado: 'parcial',
+    extra: 'crear cuenta sin aceptar la política bloquea',
+    hueco: 'el permiso real del micrófono y del navegador no existe en Node; lo cubre la fase de navegador/móvil',
+  },
+  {
+    clase: 'El coach rechaza o secuestra la nutrición general',
+    origen: 'Captura de Daniel, 2026-12-26: la canela de Ceilán/casia rechazada (2.69)',
+    comprobacion: 'cada pregunta va por su vía: nutrición general frecuente en local, resto a la IA',
+    estado: 'automática',
+    extra: 'la IA no rechaza lo general por no estar en tus datos (2.69)',
+  },
+  {
+    clase: 'Ficha de receta en fila, partida en columnas estrechas',
+    origen: 'Captura de Daniel, 2026-12-26: batido de proteína con agua de coco y mango (2.73)',
+    comprobacion: 'ficha de receta en bloque, sin columnas estrechas (2.73)',
+    estado: 'automática',
+    extra: 'barrido estructural de las 220 recetas y los 228 ejercicios (2.74)',
+  },
+  {
+    clase: 'Textos técnicos en las fichas que no aportan a quien usa la app',
+    origen: 'Captura de Daniel, 2026-12-27: clasificación conservadora, caja de valores estimados y fuente con nombre de archivo en la ficha de receta',
+    comprobacion: 'sin textos técnicos en fichas ni pantallas de uso (2.74)',
+    estado: 'automática',
+  },
+  {
+    clase: 'Rutas de detalle ciegas: nunca pintadas y null contado como ok',
+    origen: 'Investigación previa a la fase 1: el ejemplo usaba el id inexistente «sentadilla-con-barra»',
+    comprobacion: 'las 13 rutas con parámetro se pintan con entidades reales (2.74)',
+    estado: 'automática',
+  },
+];
+
 const textoVisibleDe = html => html
   .replace(/<script[\s\S]*?<\/script>/g, ' ')
   .replace(/<style[\s\S]*?<\/style>/g, ' ')
@@ -417,6 +662,33 @@ const textoVisibleDe = html => html
   .replace(/<[^>]+>/g, ' ')
   .replace(/&[a-z]+;/g, ' ')
   .replace(/\s+/g, ' ');
+
+// Textos técnicos que no aportan a quien usa la app (captura de
+// Daniel, 2026-12-27): metodología de clasificación, cajas de valores
+// estimados, fuentes con nombre de archivo interno y licencias en las
+// fichas. El distintivo ESTIMADO ya comunica lo esencial; las
+// atribuciones viven en un solo sitio de créditos (Cómo funciona).
+export function detectarTextosTecnicos(html, donde = 'pantalla') {
+  const texto = textoVisibleDe(html);
+  const patrones = [
+    [/clasificación conservadora/i, 'explicación de la clasificación dietética'],
+    [/la fuente no declara/i, 'caja de valores estimados'],
+    [/nunca como un dato exacto/i, 'caja de valores estimados'],
+    [/datos nutricionales:\s*(estimados|calculados)/i, 'metodología de datos nutricionales'],
+    [/\b[\w-]+\.json\b/, 'nombre de archivo interno visible'],
+    [/CC BY|ODbL|FoodData Central/i, 'licencia o fuente técnica en la ficha'],
+    [/de dónde sale cada dato/i, 'trazabilidad técnica del suplemento'],
+  ];
+  const hallazgos = [];
+  for (const [re, que] of patrones) {
+    const m = texto.match(re);
+    if (m) hallazgos.push(`${donde}: ${que} («${m[0]}»)`);
+  }
+  if (/class="[^"]*atribucion-rep/.test(html)) {
+    hallazgos.push(`${donde}: atribución técnica en la ficha de ejercicio`);
+  }
+  return hallazgos;
+}
 
 // =====================================================================
 // Marco de pruebas: cada una con límite; pasa / falla / omitida.
@@ -463,7 +735,7 @@ function fechaHace(dias) {
 }
 
 async function hijo(escenario) {
-  const salida = { escenario, pantallas: [], coach: [], flujos: [], ia: [], dorados: [], historial: null, contrato: null, errores: [] };
+  const salida = { escenario, pantallas: [], coach: [], flujos: [], ia: [], dorados: [], historial: null, contrato: null, cobertura: null, fichas: null, errores: [] };
   // --- DOM simulado mínimo: lo justo para que la app pinte su HTML ---
   class El {
     constructor(t = 'div') {
@@ -549,6 +821,7 @@ async function hijo(escenario) {
       necesitaReaceptacion, registrarConsentimiento, finalidadAutorizada,
       fusionarMedidasGoogle, fusionarActividadGoogle, borrarGoogleHealth,
       entradasParaCopiar, RECETAS, ALIMENTOS, cargarCatalogosAlimentos,
+      generarPlanCarrera, EJERCICIOS_BASE,
       get estado() { return estado; }, setEstado(e) { estado = e; },
       desbloquear() { desbloqueado = true; }, generarPrograma,
       get borrador() { return ui.coachBorrador; } };\n`;
@@ -594,7 +867,24 @@ async function hijo(escenario) {
         },
       };
       e.agua = { [fechaHace(0)]: 4 };
-      e.carrera = { perfil: { objetivo: '10k', nivel: 'intermedio', dias: 3, semanas: 8, inicio: fechaHace(14), ritmo: '5:30', marca: '' }, plan: null, hechas: [{ fecha: fechaHace(3), km: 6.5, seg: 2145, sensacion: 'bien' }] };
+      e.carrera = { perfil: { objetivo: '10k', nivel: 'intermedio', dias: [0, 2, 4], semanas: 8, inicio: fechaHace(14), ritmo: 330, marca: null }, plan: null, hechas: [{ fecha: fechaHace(3), km: 6.5, seg: 2145, sensacion: 'bien' }] };
+      // Entidades reales para las rutas de detalle (fase 1, 2.74): sin
+      // sesión propia, ejercicio propio, receta propia ni plan de
+      // carrera, esas fichas nunca se pintaban y el null contaba como
+      // ok. El plan de carrera lo genera el generador real.
+      e.carrera.plan = P.generarPlanCarrera(e.carrera.perfil);
+      e.misSesiones = [{ nombre: 'Sesión propia de prueba', ejercicios: (e.plan.sesiones[0]?.ejercicios || []).slice(0, 3) }];
+      e.ejerciciosPropios = [{
+        id: 'propio-prueba', nombre: 'Ejercicio propio de prueba', patron: 'empuje_h',
+        musculos: ['pecho'], equipo: ['maquinas'], compuesto: true, tipo: 'reps',
+        desc: 'Ejercicio propio sembrado para pintar su ficha y su edición.',
+      }];
+      e.recetasPropias = [{
+        id: 'propia-prueba', nombre: 'Receta propia de prueba',
+        descripcion: 'Receta propia sembrada para pintar su ficha y su edición.',
+        comidas: ['comida'], raciones: 2, tiempoPrep: 5, tiempoCoccion: 10,
+        ingredientes: [{ id: 'nueces', gramos: 20 }], pasos: ['Mezclar y servir.'],
+      }];
     }
     if (escenario === 'raros') {
       // Datos antiguos/raros que ya rompieron pantallas antes (2.65):
@@ -707,68 +997,212 @@ async function hijo(escenario) {
     P.desbloquear();
 
     // --- Pintar cada ruta como al tocarla en el móvil ---
-    const ejemplo = (re) => {
-      const s = re.source.replace(/^\^/, '').replace(/\$$/, '');
-      return s
-        .replace(/\(\|hoy\|inicio\)/, 'hoy')
-        .replace(/\(\\d\+\)/g, '0')
-        .replace(/\(\[\\w-\]\+\)/g, escenario === 'vacio' ? 'x' : 'sentadilla-con-barra')
-        .replace(/\(ejercicios\|alimentos\|rutinas\|usuarios\)/, 'ejercicios')
-        .replace(/\\\//g, '/');
-    };
+    // Fase 1 (2.74): las rutas con parámetro se pintan con entidades
+    // reales del escenario y del catálogo. Antes el ejemplo sustituía
+    // todo id por «sentadilla-con-barra» (no existe: el real es
+    // «sentadilla-barra») y el null resultante contaba como ok
+    // («redirige»), así que 9 de las 13 rutas de detalle nunca se
+    // pintaban en el escenario con datos y la ficha de receta rota
+    // escapó. Ahora null con entidad real es fallo; solo se omite con
+    // nota cuando la entidad no existe en ese escenario (vacío, recién
+    // creado, datos extremos rotos a propósito) y eso no cuenta como
+    // pintada en la cobertura.
+    if (escenario === 'datos') await P.cargarCatalogosAlimentos();
+    const est = P.estado;
+    const citaReal = est.plan?.agenda?.[0] || null;
+    const ejercicioReal = P.EJERCICIOS_BASE[0]?.id || null;
+    const recetasPorOrigen = [];
+    if (escenario === 'datos') {
+      const vistos = new Set();
+      for (const r of P.RECETAS) {
+        const origen = r.fuente?.nombre || 'Biblioteca DanTal';
+        if (!vistos.has(origen)) { vistos.add(origen); recetasPorOrigen.push({ id: r.id, origen }); }
+      }
+    }
+    // Variantes reales por patrón de ruta: [ruta, argumentos, qué es].
+    // Una ruta con parámetro sin entrada aquí es fallo de la
+    // herramienta (ruta nueva sin entidad), no un ok silencioso.
+    const variantesReales = new Map([
+      ['^programa\\/sesion\\/(\\d+)$', est.plan?.sesiones?.length
+        ? [['programa/sesion/0', ['0'], 'sesión del programa']] : []],
+      ['^programa\\/cita\\/([\\w-]+)(?:\\/(hoy|semana))?$', citaReal
+        ? [[`programa/cita/${citaReal.id}/hoy`, [citaReal.id, 'hoy'], 'cita desde Hoy'],
+           [`programa/cita/${citaReal.id}/semana`, [citaReal.id, 'semana'], 'cita desde Semana']] : []],
+      ['^programa\\/sesion\\/(\\d+)\\/ciencia$', est.plan?.sesiones?.length
+        ? [['programa/sesion/0/ciencia', ['0'], 'ciencia de la sesión']] : []],
+      ['^programa\\/mia\\/(\\d+)$', est.misSesiones?.length
+        ? [['programa/mia/0', ['0'], 'sesión propia']] : []],
+      ['^programa\\/mia\\/(\\d+)\\/ciencia$', est.misSesiones?.length
+        ? [['programa/mia/0/ciencia', ['0'], 'ciencia de la sesión propia']] : []],
+      ['^historial\\/(\\d+)$', est.historial?.length
+        ? [['historial/0', ['0'], 'sesión del historial']] : []],
+      ['^carrera\\/sesion\\/([\\w-]+)$', est.carrera?.plan?.sesiones?.length
+        ? [[`carrera/sesion/${est.carrera.plan.sesiones[0].id}`, [est.carrera.plan.sesiones[0].id], 'sesión de carrera del plan']] : []],
+      ['^nutricion\\/receta\\/([\\w-]+)$', [
+        ...recetasPorOrigen.map(r => [`nutricion/receta/${r.id}`, [r.id], `receta de ${r.origen}`]),
+        ...(est.recetasPropias?.length
+          ? [[`nutricion/receta/${est.recetasPropias[0].id}`, [est.recetasPropias[0].id], 'receta propia']] : []),
+      ]],
+      ['^nutricion\\/receta\\/([\\w-]+)\\/editar$', est.recetasPropias?.length
+        ? [[`nutricion/receta/${est.recetasPropias[0].id}/editar`, [est.recetasPropias[0].id], 'editar receta propia']] : []],
+      ['^ejercicio\\/([\\w-]+)\\/editar$', est.ejerciciosPropios?.length
+        ? [[`ejercicio/${est.ejerciciosPropios[0].id}/editar`, [est.ejerciciosPropios[0].id], 'editar ejercicio propio']] : []],
+      ['^ejercicio\\/([\\w-]+)$', ejercicioReal
+        ? [[`ejercicio/${ejercicioReal}`, [ejercicioReal], 'ejercicio del catálogo']] : []],
+      ['^ajustes\\/admin\\/(ejercicios|alimentos|rutinas|usuarios)$',
+        ['ejercicios', 'alimentos', 'rutinas', 'usuarios']
+          .map(s => [`ajustes/admin/${s}`, [s], `administración: ${s}`])],
+      ['^usuario\\/([\\w-]+)$', [['usuario/u1', ['u1'], 'usuario del dispositivo']]],
+    ]);
+    const ejemploSinParametro = (re) => re.source.replace(/^\^/, '').replace(/\$$/, '')
+      .replace(/\(\|hoy\|inicio\)/, 'hoy')
+      .replace(/\\\//g, '/');
+    // Cobertura de antes, medida ejecutando el hijo «datos» con el
+    // código anterior a esta fase (2026-12-26, antes de tocar nada):
+    // de las 13 rutas con parámetro solo se pintaban 4
+    // (programa/sesion/0, programa/sesion/0/ciencia, historial/0 y
+    // ajustes/admin/ejercicios); las otras 9 devolvían null con el id
+    // inventado o sin entidad sembrada y contaban como ok. No se
+    // reproduce en vivo porque el escenario ya siembra las entidades
+    // que antes faltaban y la cifra saldría inflada.
+    if (escenario === 'datos') {
+      salida.cobertura = {
+        rutasParametro: 13, antesPintadas: 4, despuesPintadas: 0, variantes: 0, detalle: [],
+        antesDetalle: ['programa/sesion/0', 'programa/sesion/0/ciencia', 'historial/0', 'ajustes/admin/ejercicios'],
+      };
+    }
     const rutasVistas = new Set();
     for (const [re, pagina] of (escenario === 'ia' ? [] : P.RUTAS)) {
-      const ruta = ejemplo(re);
-      if (rutasVistas.has(ruta)) continue;
-      // Guardas reales de render(): sin sesión en curso, «sesion»
-      // redirige a Hoy; sin plan, el programa no se alcanza. No es un
-      // fallo que la página suelta no pinte lo inalcanzable.
-      if ((ruta === 'sesion' && !P.estado.enCurso)
-        || (ruta.startsWith('programa') && !P.estado.plan)
-        || (ruta === 'carrera/entreno' && !P.estado.carreraEnCurso)) {
-        salida.pantallas.push({ ruta, ok: true, nota: 'redirige por guarda de render()', ms: 0 });
-        continue;
-      }
-      rutasVistas.add(ruta);
-      const t0 = Date.now();
-      try {
-        const args = ruta.match(re)?.slice(1) || [];
-        const html = pagina(...args);
-        if (html == null) {
-          salida.pantallas.push({ ruta, ok: true, nota: 'redirige (no existe ese elemento)', ms: Date.now() - t0 });
+      const esParametro = re.source.includes('(\\d+)') || re.source.includes('([\\w-]+)') || re.source.includes('(ejercicios|');
+      let variantes;
+      if (esParametro) {
+        if (!variantesReales.has(re.source)) {
+          salida.pantallas.push({
+            ruta: re.source, ok: false, detalle: true, pintada: false, ms: 0,
+            problemas: ['ruta con parámetro sin entidad real en la herramienta: hay que añadirla a variantesReales, no darla por ok'],
+          });
           continue;
         }
-        const texto = textoVisibleDe(html);
-        const problemas = [];
-        const malTexto = texto.match(/.{0,60}\b(?:undefined|NaN)\b.{0,40}|.{0,60}\[object.{0,40}/);
-        if (malTexto) problemas.push(`pinta «…${malTexto[0].trim()}…» en pantalla`);
-        if (/~NaN|× undefined|superado en ~0 kcal/.test(texto)) problemas.push('cifra imposible sin datos');
-        problemas.push(...detectarTablasSinContenedor(html, ruta));
-        for (const b of html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)) {
-          const etiqueta = textoVisibleDe(b[2]).trim();
-          if (!etiqueta && !/aria-label=|title=/.test(b[1])) {
-            problemas.push('botón sin texto ni etiqueta accesible (no se sabe qué hace)');
-            break;
-          }
+        variantes = variantesReales.get(re.source);
+        if (!variantes.length) {
+          salida.pantallas.push({
+            ruta: ejemploSinParametro(re), ok: true, detalle: true, pintada: false, ms: 0,
+            nota: `sin entidad en el escenario «${escenario}»: no cuenta como pintada`,
+          });
+          continue;
         }
-        const enlaces = [...html.matchAll(/href="#([^"]+)"/g)].map(m => m[1]);
-        const destinos = [...html.matchAll(/data-a="ir" data-v="([^"]+)"/g)].map(m => m[1]);
-        for (const d of [...enlaces, ...destinos]) {
-          const limpio = d.replace(/^\//, '');
-          if (limpio && !P.RUTAS.some(([r2]) => r2.test(limpio))) {
-            problemas.push(`enlace a «#${limpio}» que no es ninguna pantalla (botón muerto)`);
-          }
+      } else {
+        variantes = [[ejemploSinParametro(re), [], '']];
+      }
+      for (const [ruta, args, que] of variantes) {
+        if (rutasVistas.has(ruta)) continue;
+        rutasVistas.add(ruta);
+        // Guardas reales de render(): sin sesión en curso, «sesion»
+        // redirige a Hoy; sin plan, el programa no se alcanza; sin
+        // plan de carrera o con bloques rotos, igual. No es un fallo
+        // que la página suelta no pinte lo inalcanzable, pero tampoco
+        // cuenta como pintada.
+        if ((ruta === 'sesion' && !P.estado.enCurso)
+          || (ruta === 'sesion/ciencia' && !P.estado.enCurso)
+          || (ruta.startsWith('programa') && !P.estado.plan)
+          || (ruta === 'carrera/plan' && !P.estado.carrera?.plan?.sesiones?.length)
+          || (ruta === 'carrera/entreno' && !P.estado.carreraEnCurso?.bloques?.length)) {
+          salida.pantallas.push({ ruta, ok: true, pintada: false, nota: 'redirige por guarda de render()', ms: 0 });
+          continue;
         }
-        salida.pantallas.push({
-          ruta, ok: !problemas.length, ms: Date.now() - t0,
-          problemas, texto: texto.slice(0, 4000),
-          acciones: [...html.matchAll(/data-a="([A-Za-z0-9_-]+)"/g)].map(m => m[1]),
-        });
-      } catch (err) {
-        salida.pantallas.push({ ruta, ok: false, ms: Date.now() - t0, problemas: [`se cae al abrir: ${err.message} @ ${(err.stack || '').split('\n')[1]?.trim().replace(/.*probar-app-tmp-\d+\.mjs/, 'js/app.js') || ''}`] });
+        const t0 = Date.now();
+        try {
+          const html = pagina(...args);
+          if (html == null) {
+            salida.pantallas.push({
+              ruta, ok: false, detalle: esParametro, pintada: false, ms: Date.now() - t0,
+              problemas: [esParametro
+                ? `devuelve null con entidad real (${que}): la ficha no se pinta y antes esto contaba como ok`
+                : 'devuelve null sin guarda que lo explique'],
+            });
+            continue;
+          }
+          const texto = textoVisibleDe(html);
+          const problemas = [];
+          const malTexto = texto.match(/.{0,60}\b(?:undefined|NaN)\b.{0,40}|.{0,60}\[object.{0,40}/);
+          if (malTexto) problemas.push(`pinta «…${malTexto[0].trim()}…» en pantalla`);
+          if (/~NaN|× undefined|superado en ~0 kcal/.test(texto)) problemas.push('cifra imposible sin datos');
+          problemas.push(...detectarTablasSinContenedor(html, ruta));
+          // Textos técnicos fuera de las pantallas de uso (2.74): los
+          // créditos viven en Cómo funciona y la política es legal.
+          if (ruta !== 'ajustes/acerca' && !/privacidad/.test(ruta)) {
+            problemas.push(...detectarTextosTecnicos(html, ruta));
+          }
+          for (const b of html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)) {
+            const etiqueta = textoVisibleDe(b[2]).trim();
+            if (!etiqueta && !/aria-label=|title=/.test(b[1])) {
+              problemas.push('botón sin texto ni etiqueta accesible (no se sabe qué hace)');
+              break;
+            }
+          }
+          const enlaces = [...html.matchAll(/href="#([^"]+)"/g)].map(m => m[1]);
+          const destinos = [...html.matchAll(/data-a="ir" data-v="([^"]+)"/g)].map(m => m[1]);
+          for (const d of [...enlaces, ...destinos]) {
+            const limpio = d.replace(/^\//, '');
+            if (limpio && !P.RUTAS.some(([r2]) => r2.test(limpio))) {
+              problemas.push(`enlace a «#${limpio}» que no es ninguna pantalla (botón muerto)`);
+            }
+          }
+          salida.pantallas.push({
+            ruta, ok: !problemas.length, detalle: esParametro, pintada: true, que, ms: Date.now() - t0,
+            problemas, texto: texto.slice(0, 4000),
+            acciones: [...html.matchAll(/data-a="([A-Za-z0-9_-]+)"/g)].map(m => m[1]),
+          });
+          if (salida.cobertura && esParametro) {
+            salida.cobertura.variantes++;
+            salida.cobertura.detalle.push(`${ruta} (${que})`);
+          }
+        } catch (err) {
+          salida.pantallas.push({ ruta, ok: false, detalle: esParametro, pintada: false, ms: Date.now() - t0, problemas: [`se cae al abrir: ${err.message} @ ${(err.stack || '').split('\n')[1]?.trim().replace(/.*probar-app-tmp-\d+\.mjs/, 'js/app.js') || ''}`] });
+        }
+      }
+      if (salida.cobertura && esParametro
+        && salida.pantallas.some(p => p.detalle && p.pintada && variantes.some(v => v[0] === p.ruta))) {
+        salida.cobertura.despuesPintadas++;
       }
     }
     salida.totalRutas = P.RUTAS.length;
+
+    // --- Barrido estructural de todas las fichas (fase 1, 2.74) ---
+    // Las 220 recetas y los 228 ejercicios pintados uno a uno y
+    // pasados por el detector generalizado: tarjeta en flex-fila,
+    // título duplicado y etiquetas sin envolver. Solo en «datos»,
+    // donde el catálogo de recetas está cargado.
+    if (escenario === 'datos') {
+      const t0 = Date.now();
+      const prepCss = prepararCss(leer('css/estilos.css'));
+      const paginaReceta = P.RUTAS.find(([re]) => re.source === '^nutricion\\/receta\\/([\\w-]+)$')?.[1];
+      const paginaEjercicio = P.RUTAS.find(([re]) => re.source === '^ejercicio\\/([\\w-]+)$')?.[1];
+      const hallazgos = [];
+      let recetasPintadas = 0; let ejerciciosPintados = 0;
+      for (const r of P.RECETAS) {
+        try {
+          const html = paginaReceta(r.id);
+          if (html == null) { hallazgos.push(`receta ${r.id} (${r.nombre}): devuelve null, no se pinta`); continue; }
+          recetasPintadas++;
+          hallazgos.push(...detectarFichaDetalle(html, prepCss, { nombre: `receta ${r.id}`, titulo: r.nombre }));
+        } catch (err) { hallazgos.push(`receta ${r.id} (${r.nombre}): se cae al pintar: ${err.message}`); }
+      }
+      for (const e of P.EJERCICIOS_BASE) {
+        try {
+          const html = paginaEjercicio(e.id);
+          if (html == null) { hallazgos.push(`ejercicio ${e.id} (${e.nombre}): devuelve null, no se pinta`); continue; }
+          ejerciciosPintados++;
+          hallazgos.push(...detectarFichaDetalle(html, prepCss, { nombre: `ejercicio ${e.id}`, titulo: e.nombre }));
+        } catch (err) { hallazgos.push(`ejercicio ${e.id} (${e.nombre}): se cae al pintar: ${err.message}`); }
+      }
+      salida.fichas = {
+        recetas: P.RECETAS.length, recetasPintadas,
+        ejercicios: P.EJERCICIOS_BASE.length, ejerciciosPintados,
+        hallazgos: hallazgos.slice(0, 40), totalHallazgos: hallazgos.length,
+        ms: Date.now() - t0,
+      };
+    }
 
     // --- Coach: batería como la de Daniel, con límite por pregunta ---
     const preguntas = escenario === 'ia' ? [] : [
@@ -1031,7 +1465,10 @@ async function hijo(escenario) {
     console.error = errorOriginal;
     try { unlinkSync(tmp); } catch { /* ya borrado */ }
   }
-  process.stdout.write(`\n__RESULTADO__${JSON.stringify(salida)}\n`);
+  // Salir solo cuando la tubería ha vaciado: con más variantes de
+  // detalle el resultado pasa de 140 KB y process.exit() inmediato lo
+  // truncaba a mitad de JSON («resultado ilegible» en el padre, 2.74).
+  await new Promise(resolver => process.stdout.write(`\n__RESULTADO__${JSON.stringify(salida)}\n`, resolver));
   process.exit(0);
 }
 
@@ -1181,6 +1618,61 @@ async function principal() {
     const appAntes = 'function nutricionReceta(id) { return `<div class="tarjeta receta-card">`; }';
     afirmar(detectarFichaEnFila(appAntes, css).length === 1, 'el detector no caza la ficha de la captura');
     return 'ficha vertical · listado intacto · etiquetas y distintivos dentro';
+  });
+
+  await prueba('el detector generalizado caza la ficha anterior a la 2.73 y pasa la actual (2.74)', () => {
+    // HTML/CSS simulados de antes de la 2.73: ficha sobre la celda en
+    // fila del listado, descripción que repite título y preparación y
+    // distintivo largo sin envolver.
+    const cssAntes = [
+      '.tarjeta { display: block; }',
+      '.receta-card { display: flex; align-items: center; gap: 10px; }',
+      '.dieta-badge { display: inline-block; white-space: nowrap; }',
+      '.chip { white-space: nowrap; }',
+    ].join('\n');
+    const htmlAntes = `<div class="tarjeta receta-card">
+      <h2>Batido de proteína con agua de coco y mango</h2>
+      <p>Batido de proteína con agua de coco y mango. Preparación: mezclar todo y servir frío.</p>
+      <div class="chips"><span class="chip">desayunos</span></div>
+      <span class="dieta-badge">Sin gluten: clasificación desconocida por falta de datos</span>
+    </div>`;
+    const cazados = detectarFichaDetalle(htmlAntes, cssAntes,
+      { nombre: 'ficha de antes', titulo: 'Batido de proteína con agua de coco y mango' });
+    afirmar(cazados.length >= 3,
+      `el detector solo caza ${cazados.length} de los fallos de antes: ${cazados.join(' | ')}`);
+    // La misma ficha con el CSS actual y la estructura de la 2.73 pasa.
+    const css = leer('css/estilos.css');
+    const htmlBien = `<div class="tarjeta receta-ficha">
+      <div class="fila receta-ficha-cab"><h2>Batido de proteína con agua de coco y mango</h2><span class="receta-estado calculado">calculado</span></div>
+      <p class="receta-descripcion">Cremoso y frío, para después de entrenar.</p>
+      <div class="chips receta-cats"><span class="chip on">desayunos</span></div>
+      <div class="receta-dietas ficha"><span class="dieta-badge desconocida">Sin gluten: <b>desconocida</b></span></div>
+    </div>`;
+    afirmarSin(detectarFichaDetalle(htmlBien, css,
+      { nombre: 'ficha actual', titulo: 'Batido de proteína con agua de coco y mango' }),
+      'la ficha actual no pasa el detector generalizado');
+    return `${cazados.length} fallos cazados en la ficha de antes (fila, título repetido, distintivo sin envolver) · la actual pasa`;
+  });
+  await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
+    const herramienta = leer('scripts/probar-app.mjs');
+    afirmar(REGISTRO_REGRESIONES.length === 8, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 8`);
+    for (const r of REGISTRO_REGRESIONES) {
+      afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
+      if (r.estado === 'hueco') {
+        afirmar(!r.comprobacion && r.hueco,
+          `«${r.clase}» declarada hueco pero con comprobación inventada o sin fase que la cubra`);
+      } else {
+        afirmar(r.comprobacion && herramienta.includes(r.comprobacion),
+          `«${r.clase}»: la comprobación «${r.comprobacion}» no existe en la herramienta`);
+        if (r.extra) afirmar(herramienta.includes(r.extra),
+          `«${r.clase}»: la comprobación extra «${r.extra}» no existe en la herramienta`);
+        if (r.estado === 'parcial') afirmar(r.hueco, `«${r.clase}» parcial sin declarar su hueco`);
+      }
+    }
+    const automaticas = REGISTRO_REGRESIONES.filter(r => r.estado === 'automática').length;
+    const parciales = REGISTRO_REGRESIONES.filter(r => r.estado === 'parcial').length;
+    const huecos = REGISTRO_REGRESIONES.filter(r => r.estado === 'hueco').length;
+    return `${REGISTRO_REGRESIONES.length} clases: ${automaticas} con comprobación automática, ${parciales} parciales con hueco declarado, ${huecos} hueco conocido (temporizador, fase de navegador)`;
   });
 
   // ---------- 4. Coach: límites en el código ----------
@@ -1790,6 +2282,57 @@ async function principal() {
       return 'sin cuenta responde en local y lo dice';
     });
 
+    grupo('Rutas de detalle y fichas · fase 1 (2.74)');
+    await prueba('las 13 rutas con parámetro se pintan con entidades reales (2.74)', () => {
+      const c = conDatos?.cobertura;
+      afirmar(c, 'el hijo con datos no devolvió la cobertura de rutas de detalle');
+      afirmar(c.rutasParametro === 13, `rutas con parámetro ${c.rutasParametro}, se esperaban 13`);
+      afirmar(c.despuesPintadas === 13,
+        `se pintan ${c.despuesPintadas} de 13 rutas de detalle; detalle: ${c.detalle.join(' · ')}`);
+      afirmar(c.variantes >= 21, `variantes de detalle pintadas ${c.variantes}, se esperaban al menos 21`);
+      const detalleFallidas = (conDatos.pantallas || []).filter(p => p.detalle && !p.ok);
+      afirmarSin(detalleFallidas.map(p => `${p.ruta}: ${(p.problemas || []).join('; ')}`),
+        'rutas de detalle con entidad real que no se pintan');
+      return `antes ${c.antesPintadas}/13 (${c.antesDetalle.join(', ')}) → después ${c.despuesPintadas}/13 rutas y ${c.variantes} variantes con entidad real (receta de cada origen y propia, cita desde Hoy y Semana, administración en sus 4 secciones, ediciones)`;
+    });
+    await prueba('barrido estructural de las 220 recetas y los 228 ejercicios (2.74)', () => {
+      const f = conDatos?.fichas;
+      afirmar(f, 'el hijo con datos no devolvió el barrido de fichas');
+      afirmar(f.recetas === 220 && f.recetasPintadas === 220,
+        `recetas pintadas ${f.recetasPintadas} de ${f.recetas}`);
+      afirmar(f.ejercicios === 228 && f.ejerciciosPintados === 228,
+        `ejercicios pintados ${f.ejerciciosPintados} de ${f.ejercicios}`);
+      afirmarSin(f.hallazgos, `${f.totalHallazgos} ficha(s) con problema estructural`);
+      return `448 fichas pintadas una a una en ${f.ms} ms: ninguna en flex-fila, ningún título duplicado, ninguna etiqueta sin envolver (sin layout real: estructura y CSS, no píxeles)`;
+    });
+
+    await prueba('sin textos técnicos en fichas ni pantallas de uso (2.74)', () => {
+      // Autoprueba con los bloques de la captura de Daniel.
+      const antes = `<div class="tarjeta receta-ficha">
+        <p>Clasificación conservadora: «verificada» exige datos compatibles en todos los ingredientes; «desconocida» no se muestra como apta.</p>
+        <p class="receta-aviso estimado">Valores estimados: la fuente no declara suficientes cantidades o alimentos. Tómalos como orientación, nunca como un dato exacto.</p>
+        <p>Fuente: recetas_210_revisadas.json.</p>
+        <p class="receta-fuente">Datos nutricionales: estimados o incompletos a partir de los ingredientes (USDA FoodData Central, CC0 / Open Food Facts, ODbL). Receta adaptada de recetas_210_revisadas.json (CC BY-SA 4.0).</p>
+      </div>`;
+      afirmar(detectarTextosTecnicos(antes, 'captura').length >= 4,
+        'el detector no caza los textos de la captura');
+      // Todo lo pintado en los escenarios, salvo el sitio de créditos
+      // (Cómo funciona) y la política de privacidad.
+      const hallazgos = [];
+      for (const h of hijos) {
+        for (const pant of h.pantallas || []) {
+          if (!pant.texto || pant.ruta === 'ajustes/acerca' || /privacidad/.test(pant.ruta)) continue;
+          hallazgos.push(...detectarTextosTecnicos(pant.texto, `${h.escenario} · ${pant.ruta}`));
+        }
+      }
+      afirmarSin([...new Set(hallazgos)], 'textos técnicos visibles');
+      // La ficha de suplemento es un modal, no una ruta: se caza en el
+      // código que la pinta.
+      afirmarSin(detectarTextosTecnicos(leer('js/suplementos-ui.js'), 'ficha de suplemento'),
+        'textos técnicos en la ficha de suplemento');
+      return 'captura cazada por el detector · pantallas pintadas limpias · créditos solo en Cómo funciona';
+    });
+
     // Textos visibles de todo lo pintado: jerga sin explicar.
     grupo('Textos en español claro');
     await prueba('ninguna pantalla pinta jerga sin explicar', () => {
@@ -1845,6 +2388,15 @@ async function principal() {
   console.log('Errores históricos (regresión): sombreado de Evoluciona, tabla de');
   console.log('620 px, coach sin límite y «fartlek» visible quedan cazados por la');
   console.log('autoprueba: si volvieran, esta herramienta fallaría antes que Daniel.');
+  console.log('Registro de regresiones por clase (fase 1):');
+  for (const r of REGISTRO_REGRESIONES) {
+    console.log(`  · [${r.estado}] ${r.clase}`);
+    console.log(`      origen: ${r.origen}`);
+    console.log(r.comprobacion
+      ? `      la caza: «${r.comprobacion}»${r.extra ? ` + «${r.extra}»` : ''}`
+      : '      la caza: ninguna comprobación automática en Node');
+    if (r.hueco) console.log(`      hueco: ${r.hueco}`);
+  }
   console.log('Huecos sin móvil/navegador real (no fingidos): deslizar con el dedo,');
   console.log('teclado abierto, micrófono y su permiso, temporizador sobre la serie,');
   console.log('temas renderizados, PWA instalada y la IA real con la sesión de Daniel.');
@@ -1861,8 +2413,8 @@ async function principal() {
 
 if (process.argv[2] === '--hijo') {
   hijo(process.argv[3] || 'datos').catch(e => {
-    process.stdout.write(`\n__RESULTADO__${JSON.stringify({ escenario: process.argv[3], errores: [e.message] })}\n`);
-    process.exit(0);
+    process.stdout.write(`\n__RESULTADO__${JSON.stringify({ escenario: process.argv[3], errores: [e.message] })}\n`,
+      () => process.exit(0));
   });
 } else {
   principal().catch(e => { console.error('La herramienta ha fallado:', e); process.exit(1); });

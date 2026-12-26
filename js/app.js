@@ -6,7 +6,7 @@ import {
 } from './generador.js';
 import { pasosDibujo, guiaEjercicio } from './tecnica.js';
 import { medioOculto, medioLocal, cargarMediosLocales, mediosLocalesListos, estadoMediosLocales, mensajeMediosSinDescargar } from './verificacion-medios.js';
-import { urlGif, GIF_ATRIBUCION, GIF_URL } from './gifs.js';
+import { urlGif } from './gifs.js';
 import { CUERPO_REAL, ZONA_A_GRUPOS, NOMBRES_GRUPOS } from './cuerpo-real.js';
 import { aplicarAyudas, esconder as esconderAyuda } from './ayudas.js';
 import { volumenSesion, mejorSerie, recordAntes, recordsDeSesion, racha, volumenMuscular, recuperacion, volumenSemanas, recuperacionDiaria, historialCSV, TIPOS_SERIE, tipoSerie, esEfectiva, seriesEfectivas, frescuraMuscular } from './stats.js';
@@ -90,7 +90,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.73'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.74'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -5559,7 +5559,7 @@ function elegirAlimento(comida) {
     </div>
     <p id="estadoCatalogo" class="tenue centro">Cargando productos de supermercado…</p>
     <div id="listaAlimentos">${listaAlimentosHTML()}</div>
-    <p class="tenue centro">Incluye marcas de supermercado. Datos: colaboradores de Open Food Facts (ODbL). Comprueba la etiqueta.</p>`);
+    <p class="tenue centro">Incluye marcas de supermercado. Comprueba la etiqueta.</p>`);
   setTimeout(() => $('#listaAlimentos')?.closest('.modal-cont')?.querySelector('input')?.focus(), 50);
   // Fase J: el catálogo completo de alimentos se descarga al abrir el
   // buscador (también desde la estrella en Hoy) y la lista se refresca.
@@ -5619,8 +5619,7 @@ function tablaNutricionFicha(a, det) {
       ${rac ? `<th>por ración<br><small>${esc(rac.base)}</small></th>` : ''}</tr></thead>
       <tbody>${filas}</tbody>
     </table></div>
-    <p class="tenue">${dashFicha} = la etiqueta no declara ese valor; no se ha supuesto cero.
-    La columna por ración solo aparece cuando la fuente la declara.</p>
+    <p class="tenue">${dashFicha} = sin dato en la etiqueta.</p>
   </div>`;
 }
 
@@ -5644,7 +5643,7 @@ function bloqueAlergenos(a) {
     </div>
     <p class="tenue">${presentes || trazas
       ? `Declarados: ${presentes} como ingrediente y ${trazas} como posibles trazas.`
-      : 'La fuente no declara alérgenos presentes.'}
+      : 'Sin alérgenos declarados.'}
     Un alérgeno «sin datos» no significa que no esté: comprueba siempre el envase.</p>
   </div>`;
 }
@@ -5668,18 +5667,13 @@ function fichaComercialHTML(a, det) {
     : (det?.aditivos?.length
       ? `<div class="ficha-bloque"><h3>${ico('cuenco')} Aditivos</h3>${aditivos}</div>`
       : `<div class="ficha-bloque"><h3>${ico('cuenco')} Ingredientes</h3>
-          <p class="tenue">La fuente no publica la lista de ingredientes de este producto.
-          Eso no significa que no los tenga.</p></div>`);
-  const fuente = det
-    ? `<p class="tenue ficha-fuente">Datos: <a href="https://world.openfoodfacts.org/" target="_blank" rel="noopener">Open Food Facts</a> (<a href="https://opendatacommons.org/licenses/odbl/1.0/" target="_blank" rel="noopener">ODbL 1.0</a>) · consulta ${esc(det.fechaConsulta || '')}
-       ${det.actualizadoOFF ? `· última edición en la fuente ${esc(det.actualizadoOFF)}` : ''}
-       · <a href="${esc(det.url)}" target="_blank" rel="noopener">ver ficha original</a>.
-       Comprueba siempre la etiqueta del envase.</p>`
- : `<p class="tenue ficha-fuente">Sin ficha detallada en Open Food Facts. Comprueba siempre la etiqueta.</p>`;
+          <p class="tenue">Sin lista de ingredientes en la ficha. Comprueba el envase.</p></div>`);
+  const fuente = det?.url
+    ? `<p class="tenue ficha-fuente"><a href="${esc(det.url)}" target="_blank" rel="noopener">Ver ficha original</a> · Comprueba siempre la etiqueta del envase.</p>`
+    : `<p class="tenue ficha-fuente">Comprueba siempre la etiqueta del envase.</p>`;
  const avisoRevision = Array.isArray(a.revisar) && a.revisar.length
  ? `<div class="ficha-revision"><b>Revisar en la etiqueta:</b> ${a.revisar.map(x => `<span>${esc(x)}</span>`).join(' ')}
-        La fuente declara valores contradictorios o fuera de rango. Se han conservado o
-        reconciliado solo con otros datos de la propia ficha.</div>`
+        Hay valores contradictorios en la ficha.</div>`
  : '';
  return `${datos.length ? `<p class="ficha-datos">${datos.join(' · ')}</p>` : ''}
     ${avisoRevision}
@@ -5761,19 +5755,10 @@ function recetaMacros(r) {
  try { return resumenRecetaPorRacion(r).total; } catch { return ceroMacros(); }
 }
 const estadoRecetaTexto = estado => ({
- calculado: {
- titulo: 'Calculado con los ingredientes y alimentos verificados de la app',
- aviso: 'Valores calculados a partir de los gramos de cada ingrediente y de la tabla de alimentos verificados (USDA / Open Food Facts).',
- },
- estimado: {
- titulo: 'Estimado: puede diferir del producto real',
- aviso: 'Valores estimados: la fuente no declara suficientes cantidades o alimentos. Tómalos como orientación, nunca como un dato exacto.',
- },
- incompleto: {
- titulo: 'Información incompleta: hay nutrientes desconocidos',
- aviso: 'Información incompleta: falta algún alimento de referencia o la fuente no declaró nutrientes de algún ingrediente. Los valores pueden quedar por debajo de los reales; lo desconocido nunca se cuenta como cero.',
- },
-}[estado] || { titulo: '', aviso: '' });
+ calculado: { titulo: 'Calculado con los ingredientes de la receta' },
+ estimado: { titulo: 'Estimado: puede diferir del plato real' },
+ incompleto: { titulo: 'Información incompleta: hay nutrientes desconocidos' },
+}[estado] || { titulo: '' });
 const CATS_FICHA = ['desayunos', 'comidas', 'snacks', 'antes de entrenar', 'después de entrenar', 'cenas', 'ensaladas', 'platos de cuchara', 'carnes', 'pescados', 'vegetarianas'];
 function categoriasFicha(r) {
  const todas = (r?.categorias || []).filter(c => !/^[A-Z]{2}$/.test(String(c)));
@@ -5848,7 +5833,6 @@ function nutricionPlanificador() {
         <p class="tenue">${objetivos.kcal != null ? `Comparado con tus objetivos personales (${esc(OBJETIVOS_NUTRI[estado.nutricion?.objetivo || 'mantener']?.nombre || 'mantener')}).` : `Sin objetivo calculado: falta declarar ${esc(datosNutricionFaltantes().join(', ') || 'datos del perfil')} en <a class="enlace" href="#nutricion/objetivos">Objetivos</a>.`} Un día sin registros en el diario no es consumo cero.</p>
       </div>
       ${COMIDA_KEYS.map(c => planComidaHTML(c, dia, fSel)).join('')}
-      <p class="tenue centro">Los valores salen de los alimentos verificados de la app (USDA FoodData Central, CC0, y Open Food Facts, ODbL). No es consejo médico.</p>
     `,
  });
 }
@@ -5956,7 +5940,7 @@ function planAddAlimento(fecha, comida) {
     <p class="tenue centro">${cuentaSupermercado().cargado ? `${fmtMiles(cuentaAlimentosAdmin().totalBuscable)} alimentos buscables, supermercado incluido.` : 'Cargando el catálogo completo, supermercado incluido…'}</p>
     <div class="celdas">${lista.map(a => `<button class="celda" data-a="planPonerAlimento" data-f="${fecha}" data-c="${comida}" data-id="${a.id}">
  <span class="ic verde">${ico('ensalada')}</span>
- <span class="celda-t"><b>${esc(a.nombre)}</b><small>${fmtNum(a.kcal)} kcal/100 g · ración ${a.porcion || 100} g${a.fuente ? ' · ' + esc(a.fuente) : ''}</small></span>
+ <span class="celda-t"><b>${esc(a.nombre)}</b><small>${fmtNum(a.kcal)} kcal/100 g · ración ${a.porcion || 100} g</small></span>
  <span class="chev">＋</span></button>`).join('') || '<p class="tenue">Sin resultados.</p>'}</div>
     ${todos.length > lista.length ? `<p class="tenue centro">Mostrando ${lista.length} de ${todos.length} alimentos: busca por nombre para afinar.</p>` : ''}`);
 }
@@ -6242,7 +6226,7 @@ function recetaPanelFiltrosHTML() {
     </aside>`;
 }
 
-const AVISO_RECETAS = '<p class="tenue aviso-recetas">Nutrientes principales <b>por ración</b>. Las etiquetas distinguen lo <b>calculado</b>, lo <b>estimado</b> y la <b>información incompleta</b>: lo desconocido nunca se cuenta como cero. Los filtros dietéticos solo incluyen recetas <b>verificadas</b>; una clasificación <b>desconocida</b> nunca se muestra como apta. Recetas importadas de UniTools (CC BY-SA 4.0) y propuestas de BioMuscleLab documentadas, adaptadas con alimentos verificados de USDA FoodData Central (CC0) y Open Food Facts (ODbL). Las propuestas BML con cantidades o ingredientes pendientes no se publican como recetas completas.</p>';
+const AVISO_RECETAS = '<p class="tenue aviso-recetas">Nutrientes principales <b>por ración</b>.</p>';
 
 function recetasInicioHTML() {
  const todas = todasRecetas();
@@ -6365,7 +6349,6 @@ function nutricionReceta(id) {
  const res = resumenRecetaPorRacion(r, elegidas);
  const propia = recetaEsPropia(r.id);
  const minutos = (Number(r.tiempoPrep) || 0) + (Number(r.tiempoCoccion) || 0);
- const fuente = r.fuente?.nombre || (propia ? 'Creada por ti' : 'Biblioteca DanTal');
  return pagina({
  titulo: 'Receta', padre: 'nutricion/recetas',
  sub: (r.comidas || []).map(c => COMIDAS[c]?.nombre).filter(Boolean).join(' · '),
@@ -6385,8 +6368,6 @@ function nutricionReceta(id) {
             return `<span class="dieta-badge ${estadoDieta}" title="${esc(f.nombre + ': ' + etiquetaDieta(estadoDieta) + ' — ' + motivo)}">${icoDe(f.icono)} ${f.nombre}: <b>${etiquetaDieta(estadoDieta)}</b></span>`;
           }).join('')}
         </div>
-        <p class="tenue">Clasificación conservadora: «verificada» exige datos compatibles en todos los ingredientes; «desconocida» no se muestra como apta.</p>
-        <p class="receta-aviso ${estado}">${aviso.aviso}</p>
         <div class="receta-raciones">
           <span><b>Raciones</b> <small class="tenue">(la receta original da ${racionesFicha(r)})</small></span>
           <span class="contador-raciones">
@@ -6398,8 +6379,7 @@ function nutricionReceta(id) {
           </span>
         </div>
         <div class="receta-macros"><span>${fmtNum(res.total.kcal)} kcal</span><span>${Math.round(res.total.prot)} g proteína</span><span>${Math.round(res.total.carbs)} g hidratos</span><span>${Math.round(res.total.grasa)} g grasas</span><span>${Math.round(res.total.fibra)} g fibra</span></div>
-        <p class="tenue" id="recetaRacionesTotal">Cantidades para ${fmtDec(elegidas)} ración(es). ${minutos ? ` ${minutos} min (${Number(r.tiempoPrep) || 0} de preparación + ${Number(r.tiempoCoccion) || 0} de cocción).` : ''} Fuente: ${esc(fuente)}.</p>
-        <p class="receta-fuente">Datos nutricionales: ${estado === 'calculado' ? 'calculados' : 'estimados o incompletos'} a partir de los ingredientes y de los alimentos verificados de la app (USDA FoodData Central, CC0 / Open Food Facts, ODbL).${estado === 'calculado' ? '' : ' No los trates como valores exactos.'}${r.fuente?.licencia ? ` Receta adaptada de ${esc(r.fuente.nombre)} (${esc(r.fuente.licencia)}).` : ''}${r.creditosImagen?.autor ? ` Foto: ${esc(r.creditosImagen.autor)} (${esc(r.creditosImagen.licencia || '')}).` : ''}</p>
+        <p class="tenue" id="recetaRacionesTotal">Cantidades para ${fmtDec(elegidas)} ración(es). ${minutos ? ` ${minutos} min (${Number(r.tiempoPrep) || 0} de preparación + ${Number(r.tiempoCoccion) || 0} de cocción).` : ''}.</p>
         <p class="tenue">${(r.alergenos || []).length ? `Alérgenos declarados: ${esc(r.alergenos.join(', '))}` : 'Alérgenos: no declarados por la fuente.'}</p>
         <h2>${ico('recibo')} Ingredientes <small class="tenue">para ${fmtDec(elegidas)} ración(es)</small></h2>
         <div class="receta-ing" id="recetaIngredientes">${res.items.map((i, idx) => {
@@ -7214,7 +7194,7 @@ function ejercicioDetalle(id) {
  ui.ejSel = id;
  const puntos = datosEjercicio(id);
  const alt = alternativas(id, estado.perfil).slice(0, 5);
- const enPlan = estado.plan.sesiones.filter(s => !s.oculta && s.ejercicios.some(x => x.id === id)).map(s => s.nombre);
+ const enPlan = (estado.plan?.sesiones || []).filter(s => !s.oculta && s.ejercicios.some(x => x.id === id)).map(s => s.nombre); // sin programa aún, la ficha se pinta igual (2.74)
  return pagina({
  titulo: esc(e.nombre), padre: e.propio ? 'ejercicios/mios' : 'ejercicios', sub: `Entrena · Ejercicios · ${PATRONES[e.patron]}`,
  coachSugerencia: `¿Cómo se hace ${e.nombre} y cuánto peso pongo?`,
@@ -8101,7 +8081,9 @@ function ajAcerca() {
  <div class="tarjeta"><h2>${ico('paleta')} Iconos</h2>
  <p>Los iconos de los avatares y de la interfaz son del set <a href="https://lucide.dev" target="_blank" rel="noopener">Lucide</a> (licencia ISC).</p></div>
  <div class="tarjeta"><h2>${ico('imagen')} Ilustraciones de ejercicios</h2>
- <p>Animaciones anatómicas de ejercicios por <a href="https://github.com/JahelCuadrado/ExerciseGymGifsDB" target="_blank" rel="noopener">Exercise Gym GIFs DB</a>; las miniaturas de inicio y fin salen de esas mismas animaciones o de imágenes anatómicas propias de DanTal.</p></div>
+ <p>Animaciones anatómicas de ejercicios por <a href="https://github.com/JahelCuadrado/ExerciseGymGifsDB" target="_blank" rel="noopener">Exercise Gym GIFs DB</a>; las miniaturas de inicio y fin salen de esas mismas animaciones o de imágenes anatómicas propias de DanTal. Mapa muscular por <a href="https://github.com/Jsplice/MuscleMap" target="_blank" rel="noopener">MuscleMap</a> (MIT).</p></div>
+ <div class="tarjeta"><h2>${ico('recibo')} Datos, recetas y créditos</h2>
+ <p>Datos de alimentos de <a href="https://fdc.nal.usda.gov" target="_blank" rel="noopener">USDA FoodData Central</a> (CC0) y de los colaboradores de <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (<a href="https://opendatacommons.org/licenses/odbl/1.0/" target="_blank" rel="noopener">ODbL 1.0</a>). Recetas adaptadas de UniTools y propuestas de BioMuscleLab (CC BY-SA 4.0), con las fotos acreditadas a sus autores en los datos de cada receta. Los valores marcados como estimados o incompletos son una orientación, no un dato exacto.</p></div>
  <div class="tarjeta"><h2>${ico('correo')} Contacto y privacidad</h2>
  <p>Para dudas, sugerencias o para ejercer tus derechos de privacidad, escribe a <a href="mailto:dantal.admin@gmail.com">dantal.admin@gmail.com</a>. También puedes abrir la <a href="#ajustes/privacidad">política de privacidad</a> desde Perfil.</p></div>
 
@@ -10816,9 +10798,6 @@ function tecnicaHTML(e, { compacta = false } = {}) {
  <div class="badges centro-flex">${etiquetas.map(([nombre, principal]) => `<span class="badge ${principal ? 'prim' : ''}">${esc(nombre)}</span>`).join('')}</div>
  </div>
  </div>` : '';
-  const atribucion = `${gif
-    ? `<p class="atribucion-rep">${GIF_ATRIBUCION} · <a href="${GIF_URL}" target="_blank" rel="noopener">ver fuente</a></p>`
-    : ''}<p class="atribucion-rep">Mapa muscular por <a href="https://github.com/Jsplice/MuscleMap" target="_blank" rel="noopener">MuscleMap (MIT)</a></p>`;
   const figura = (media, postura, pie, n) => `
  <figure>
  ${media ? capaVisor(media, `${n === 1 ? 'Postura inicial' : 'Postura final'} de ${e.nombre}`)
@@ -10849,7 +10828,6 @@ function tecnicaHTML(e, { compacta = false } = {}) {
  </div>
  <p class="tenue centro nota-dibujo">Movimiento en animación e inicio/fin del mismo ejercicio.</p>
  ${zonas}
- ${atribucion}
  ${esTechnogym(e) ? '' : playerVideo(e)}
  </div>
  <div class="tarjeta guia">
@@ -11832,7 +11810,7 @@ function nutricionMenu() {
  <p class="tenue">Hay una sola lista: la de tu planificador${estado.menu ? ', con los ingredientes de este menú guardado plegados dentro' : ''}. ${compra.length ? `Este menú usa ${compra.length} alimentos.` : ''}${estado.menu ? '' : ' Guarda el menú y sus ingredientes aparecerán también en tu lista.'}</p></div>
  <a class="btn sec" href="#nutricion/compra">Ir a mi lista</a></div>
  </div>
- <p class="tenue centro">El menú es una orientación, no un plan rígido. Ajusta las cantidades a tu hambre y a tu entrenamiento. Datos de alimentos: colaboradores de Open Food Facts (ODbL), comprueba la etiqueta.</p>
+ <p class="tenue centro">El menú es una orientación, no un plan rígido. Ajusta las cantidades a tu hambre y a tu entrenamiento. Comprueba la etiqueta.</p>
  `,
   });
 }
@@ -11947,7 +11925,7 @@ function nutricionEscaner() {
  <div class="botones"><button class="btn sec" data-a="limpiarEscaneo">Cancelar</button></div>
  </div>` : ''}
  ${sup ? `<div class="tarjeta escaneado">
- <p class="eyebrow">${ico('pastilla')} Suplemento identificado · ${esc(ident?.fuente || sup.origen || 'catálogo')} · ${esc(ident?.codigo || sup.ean || sup.gtin || '')}</p>
+ <p class="eyebrow">${ico('pastilla')} Suplemento identificado · ${esc(ident?.codigo || sup.ean || sup.gtin || '')}</p>
  <div class="fila"><div>
  <h2>${esc(sup.nombreComercial || sup.nombre)}</h2>
  <p class="tenue">${esc(sup.marca || '')}${sup.cantidadProducto ? ` · ${esc(sup.cantidadProducto)}` : ''}</p>
@@ -11982,7 +11960,7 @@ function nutricionEscaner() {
  </div>
  </div>` : ''}
  ${r ? `<div class="tarjeta escaneado">
- <p class="eyebrow">${ico('ensalada')} Alimento · ${esc(r.fuente || 'Open Food Facts')} · ${esc(r.codigo)}</p>
+ <p class="eyebrow">${ico('ensalada')} Alimento · ${esc(r.codigo)}</p>
  <div class="fila"><div><h2>${r.imagen ? `<img class="mini-producto" src="${esc(r.imagen)}" alt=""> ` : ''}${esc(r.nombre || 'Producto sin nombre')}</h2>
  <p class="tenue">${esc(r.marca || '')}${r.cantidad ? ` · envase ${esc(r.cantidad)}` : ''} · ración ${fmtNum(r.porcion || 100)} g</p></div></div>
  <div class="tiles">
@@ -12050,7 +12028,7 @@ function nutricionEscaner() {
  <button class="enlace" data-a="usarHistorial" data-codigo="${esc(h.codigo)}">Repetir</button>
  </div>`).join('')}
  </div>` : ''}
- <p class="tenue centro">Datos: colaboradores de Open Food Facts (ODbL). Comprueba siempre la etiqueta, sobre todo si tienes alergias o intolerancias.</p>
+ <p class="tenue centro">Comprueba siempre la etiqueta, sobre todo si tienes alergias o intolerancias.</p>
  `,
   });
 }

@@ -1,9 +1,24 @@
 {
-  "appVersion": "2.73",
-  "swVersion": "dantal-v10.51",
+  "appVersion": "2.74",
+  "swVersion": "dantal-v10.52",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.74",
+      "swVersion": "dantal-v10.52",
+      "date": "2026-12-26",
+      "type": "fix",
+      "title": "Las pruebas ahora abren cada ficha de verdad, como tú en el móvil",
+      "changes": [
+        "La ficha de receta rota de la versión anterior escapó porque las pruebas automáticas abrían las pantallas de detalle con un nombre inventado que no existía: la pantalla no se pintaba y aun así contaba como buena. De las 13 pantallas de detalle solo se abrían 4 de verdad.",
+        "Ahora cada pantalla de detalle se abre con algo real: una receta de cada origen y una tuya, un ejercicio, una cita de tu programa desde Hoy y desde Semana, una sesión de carrera, tu usuario, las cuatro secciones de administración y las pantallas de editar. Si una ficha no se pinta, la prueba falla y lo dice.",
+        "Además se pintan una a una las 220 recetas y los 228 ejercicios y se revisa su estructura: ninguna ficha partida en columnas estrechas, ningún título repetido y ninguna etiqueta que se salga de la pantalla. En esta revisión salieron las 448 fichas limpias.",
+        "Al abrir de verdad la ficha de un ejercicio sin tener todavía programa ni perfil, la pantalla se caía: ya se pinta entera y las alternativas salen sin material declarado. Tus datos no cambian.",
+        "Queda un registro de los errores que ya has tenido que señalar (miniaturas mezcladas, temporizador de descanso, botones sin destino, permisos, el coach rechazando preguntas generales, la ficha en columnas y las pantallas sin abrir), cada uno con la prueba que lo caza. Lo que solo se puede ver en un móvil de verdad, como el temporizador sobre la serie, queda declarado como pendiente de la siguiente fase, no dado por probado.",
+        "Y fuera los textos técnicos de las fichas, como pediste al ver la receta del batido: ya no aparecen la explicación de la clasificación dietética, la caja de valores estimados, la metodología de datos ni el nombre del archivo de origen. El distintivo de calculado, estimado o incompleto sigue junto al título, que es lo que importa, y las fuentes y licencias quedan recogidas en un solo sitio, en Perfil, Cómo funciona. Lo mismo en alimentos, suplementos y ejercicios: sin trazabilidad ni atribuciones ocupando la ficha."
+      ]
+    },
     {
       "version": "2.73",
       "swVersion": "dantal-v10.51",

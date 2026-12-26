@@ -677,7 +677,6 @@ body.sin-ayudas .info { display: none; }
 .zonas-rep .zonas-texto { min-width: 0; }
 .zonas-rep p { margin: 0 0 6px; font-size: .78rem; }
 @media (max-width: 420px) { .zonas-rep { flex-direction: column; align-items: flex-start; } }
-.atribucion-rep { margin: 10px 0 0; font-size: .7rem; color: var(--tenue); text-align: center; }
 .atribucion-rep a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .nota-dibujo { margin: 10px 0 0; font-size: .78rem; }
 .guia h2 { margin-top: 16px; }
@@ -1351,9 +1350,6 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .dieta-badge.verificada { border-color: color-mix(in srgb, var(--verde) 45%, var(--borde)); background: color-mix(in srgb, var(--verde) 14%, var(--tarjeta)); color: var(--verde); }
 .dieta-badge.no_apta { border-color: color-mix(in srgb, var(--peligro) 45%, var(--borde)); background: color-mix(in srgb, var(--peligro) 12%, var(--tarjeta)); color: var(--peligro); }
 .dieta-badge.desconocida { opacity: .78; color: var(--tenue); }
-.receta-aviso { border-left: 3px solid var(--verde); background: color-mix(in srgb, var(--verde) 8%, transparent); border-radius: var(--radio-s); padding: 8px 10px; font-size: .8rem; margin: 10px 0; }
-.receta-aviso.estimado { border-left-color: var(--amarillo); background: color-mix(in srgb, var(--amarillo) 12%, transparent); }
-.receta-aviso.incompleto { border-left-color: var(--naranja); background: color-mix(in srgb, var(--naranja) 12%, transparent); }
 .receta-raciones { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 12px 0; padding: 8px 10px; border: 1px solid var(--borde); border-radius: var(--radio-s); }
 .receta-raciones b { font-size: .9rem; }
 .contador-raciones { display: inline-flex; align-items: center; gap: 6px; }
@@ -1375,7 +1371,6 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .receta-estado.calculado { background: color-mix(in srgb, var(--verde) 18%, transparent); color: var(--verde); }
 .receta-estado.estimado { background: color-mix(in srgb, var(--amarillo) 20%, transparent); color: var(--amarillo); }
 .receta-estado.incompleto { background: color-mix(in srgb, var(--naranja) 18%, transparent); color: var(--naranja); }
-.receta-fuente { font-size: .68rem; color: var(--tenue); margin-top: 4px; }
 .receta-ing { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: .86rem; }
 .receta-ing small { color: var(--tenue); font-variant-numeric: tabular-nums; }
 .form-ing { display: grid; grid-template-columns: 1fr 96px; gap: 8px; align-items: end; padding: 8px 0; border-bottom: 1px solid var(--borde); }
