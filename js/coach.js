@@ -57,7 +57,7 @@ export function construirContextoCoach(estado = {}, objetivosNutri = {}, extras 
   const lunesHoy = lunes(hoy);
   const deSemana = hist.filter(h => lunes(iso(new Date(h.fecha))) === lunesHoy);
   const agenda = estado.plan?.agenda || [];
-  const pasadas = agenda.filter(c => c.fecha <= hoy);
+  const pasadas = agenda.filter(c => c.fecha <= hoy && c.estado !== 'saltada');
   const hechas = pasadas.filter(c => c.estado === 'hecha');
   const ult = hist[hist.length - 1] || null;
   const pesos = (estado.medidas || []).filter(m => m?.fecha && Number.isFinite(Number(m.peso))).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
@@ -97,7 +97,7 @@ export function construirContextoCoach(estado = {}, objetivosNutri = {}, extras 
     historial: hist,
     enCurso: extras.enCurso || estado.enCurso || null,
     planSesiones: estado.plan?.sesiones || [],
-    proxima: agenda.filter(c => c.estado !== 'hecha' && c.fecha >= hoy).sort((a, b) => a.fecha.localeCompare(b.fecha))[0] || null,
+    proxima: agenda.filter(c => ['pendiente', 'reorganizada'].includes(c.estado || 'pendiente') && c.fecha >= hoy).sort((a, b) => a.fecha.localeCompare(b.fecha))[0] || null,
     ultima: ult,
     racha: racha(hist),
     sesiones: hist.length,

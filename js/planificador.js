@@ -71,7 +71,7 @@ function cuenta(n, singular, plural) {
 }
 
 function perdida(cita, hoy) {
-  if (!cita || cita.estado === 'hecha') return false;
+  if (!cita || cita.estado === 'hecha' || cita.estado === 'saltada') return false;
   // Una cita ya reorganizada puede volver a recuperarse si tampoco se hizo.
   return cita.estado === 'perdida' || cita.fecha < hoy;
 }
@@ -126,15 +126,15 @@ export function reorganizarSemana(estado, { fecha = new Date() } = {}) {
     fechaSesion.add(`${c.fecha}|${c.sesion}`);
   });
 
-  // Primero la semana actual (solo días futuros) y después las siguientes.
-  const maxSemana = agenda.reduce((m, c) => Math.max(m, Number(c?.semana) || 0), 0);
-  const totalSemanas = Math.min(MAX_SEMANAS_BUSQUEDA, Math.max(12, maxSemana + 2));
+  // Primero la semana actual (solo días futuros) y después las siguientes,
+  // pero nunca fuera del ciclo: antes buscaba un día totalmente libre
+  // hasta 16 semanas y las perdidas acababan en febrero, semana 13,
+  // fuera del ciclo (descartadas en la práctica). Si no hay día libre
+  // dentro del ciclo, se dobla sesión en un día próximo (máx. 2).
+  const finCiclo = sumarDias(base, 12 * 7 - 1);
   const destinos = [];
-  for (let s = 0; s < totalSemanas; s++) {
-    for (const d of dias) {
-      const f = sumarDias(lunActual, s * 7 + d);
-      if (f >= hoy) destinos.push(f);
-    }
+  for (let f = hoy; f <= finCiclo; f = sumarDias(f, 1)) {
+    if (dias.includes(diaSemana(f))) destinos.push(f);
   }
 
   const cambios = [];
@@ -143,13 +143,27 @@ export function reorganizarSemana(estado, { fecha = new Date() } = {}) {
     const permitido = f => f !== desde &&
       (ocupacion.get(f) || 0) < MAX_CITAS_POR_DIA &&
       !fechaSesion.has(`${f}|${cita.sesion}`);
-    // Se prefieren días totalmente libres antes que acumular dos sesiones.
-    const destino = destinos.find(f => permitido(f) && !ocupacion.has(f)) || destinos.find(permitido);
+    // Orden de preferencia: día de entrenamiento libre cercano, descanso
+    // libre cercano (convertirlo en entrenamiento), doblar un día
+    // próximo y, en último caso, un hueco lejano dentro del ciclo.
+    const limiteCercano = sumarDias(hoy, 14);
+    const descansos = [];
+    for (let f = hoy; f <= limiteCercano && f <= finCiclo; f = sumarDias(f, 1)) {
+      if (!dias.includes(diaSemana(f))) descansos.push(f);
+    }
+    const destino =
+      destinos.find(f => f <= limiteCercano && permitido(f) && !ocupacion.has(f)) ||
+      descansos.find(f => permitido(f) && !ocupacion.has(f)) ||
+      destinos.find(f => f <= limiteCercano && permitido(f)) ||
+      destinos.find(f => permitido(f) && !ocupacion.has(f)) ||
+      destinos.find(permitido);
     if (!destino) continue;
 
+    cita.fechaOriginal = cita.fechaOriginal || desde;
     cita.fecha = destino;
     cita.semana = semanaDe(destino, base);
     cita.estado = 'reorganizada';
+    cita.movida = true;
     ocupacion.set(destino, (ocupacion.get(destino) || 0) + 1);
     fechaSesion.add(`${destino}|${cita.sesion}`);
     cambios.push({
@@ -239,4 +253,232 @@ export function huecosLibres(estado, { fecha = new Date() } = {}) {
   return diasDelPerfil(estado?.perfil)
     .map(dia => ({ fecha: sumarDias(lunActual, dia), dia }))
     .filter(hueco => hueco.fecha >= hoy && !ocupadas.has(hueco.fecha));
+}
+
+// =====================================================================
+// Agenda coherente (2.71): próxima, mover, intercambiar, saltar y
+// reparación. Funciones puras: la app, el coach y la herramienta de
+// pruebas leen exactamente el mismo calendario.
+// =====================================================================
+
+export function esPendiente(cita) {
+  return !!cita && ['pendiente', 'reorganizada'].includes(cita.estado || 'pendiente');
+}
+
+// La próxima es la primera cita pendiente de hoy en adelante. Una cita
+// saltada o hecha nunca es «la próxima», aunque esté en el futuro.
+export function proximaCita(agenda, fecha = new Date()) {
+  const hoy = aIso(fecha);
+  return (Array.isArray(agenda) ? agenda : [])
+    .filter(c => esPendiente(c) && parseIso(c.fecha) && c.fecha >= hoy)
+    .sort((a, b) => a.fecha.localeCompare(b.fecha) || String(a.id).localeCompare(String(b.id)))[0] || null;
+}
+
+function baseDe(estado, hoy) {
+  return parseIso(estado?.plan?.base) ? lunes(aIso(estado.plan.base)) : lunes(hoy);
+}
+
+function validarMovible(agenda, id, hoy) {
+  const cita = agenda.find(c => c.id === id);
+  if (!cita) return { error: 'Esa sesión ya no está en tu calendario.' };
+  if (cita.estado === 'hecha') return { error: 'Esa sesión ya está hecha; no se mueve para no tocar tu historial.' };
+  if (cita.estado === 'saltada') return { error: 'Esa sesión está saltada; reactívala antes de moverla.' };
+  return { cita };
+}
+
+/** Mueve una cita a un día libre (también un descanso u otra semana). */
+export function moverCitaAgenda(estado, id, destino, { fecha = new Date() } = {}) {
+  const hoy = aIso(fecha);
+  const agenda = copiar(Array.isArray(estado?.plan?.agenda) ? estado.plan.agenda : []);
+  const { cita, error } = validarMovible(agenda, id, hoy);
+  if (error) return { ok: false, agenda, mensaje: error };
+  if (!parseIso(destino) || destino < hoy) return { ok: false, agenda, mensaje: 'Elige hoy o un día que venga.' };
+  if (agenda.some(c => c.id !== id && c.fecha === destino && esPendiente(c))) {
+    return { ok: false, agenda, mensaje: 'Ese día ya tiene una sesión; intercámbialas si quieres cambiarlas.' };
+  }
+  const desde = cita.fecha;
+  cita.fechaOriginal = cita.fechaOriginal || desde;
+  cita.fecha = destino;
+  cita.semana = semanaDe(destino, baseDe(estado, hoy));
+  cita.movida = true;
+  cita.estado = 'pendiente';
+  return { ok: true, agenda, desde, hasta: destino, mensaje: `Sesión movida al ${DIAS[diaSemana(destino)]} ${destino.slice(8, 10)}/${destino.slice(5, 7)}. El día que dejas queda de descanso.` };
+}
+
+/** Intercambia dos citas pendientes: cada una va al día de la otra. */
+export function intercambiarCitas(estado, idA, idB, { fecha = new Date() } = {}) {
+  const hoy = aIso(fecha);
+  const agenda = copiar(Array.isArray(estado?.plan?.agenda) ? estado.plan.agenda : []);
+  const a = validarMovible(agenda, idA, hoy);
+  const b = validarMovible(agenda, idB, hoy);
+  if (a.error || b.error) return { ok: false, agenda, mensaje: a.error || b.error };
+  if (a.cita.id === b.cita.id) return { ok: false, agenda, mensaje: 'Elige otra sesión para intercambiar.' };
+  const base = baseDe(estado, hoy);
+  const fechaA = a.cita.fecha, fechaB = b.cita.fecha;
+  a.cita.fechaOriginal = a.cita.fechaOriginal || fechaA;
+  b.cita.fechaOriginal = b.cita.fechaOriginal || fechaB;
+  a.cita.fecha = fechaB; b.cita.fecha = fechaA;
+  a.cita.semana = semanaDe(fechaB, base); b.cita.semana = semanaDe(fechaA, base);
+  a.cita.movida = b.cita.movida = true;
+  a.cita.estado = b.cita.estado = 'pendiente';
+  return { ok: true, agenda, mensaje: 'Sesiones intercambiadas. Cada una queda en el día de la otra.' };
+}
+
+/** Salta una cita: queda marcada y la próxima pasa a la siguiente. */
+export function saltarCitaAgenda(estado, id, { fecha = new Date() } = {}) {
+  const agenda = copiar(Array.isArray(estado?.plan?.agenda) ? estado.plan.agenda : []);
+  const cita = agenda.find(c => c.id === id);
+  if (!cita) return { ok: false, agenda, mensaje: 'Esa sesión ya no está en tu calendario.' };
+  if (cita.estado === 'hecha') return { ok: false, agenda, mensaje: 'Esa sesión ya está hecha.' };
+  cita.estado = 'saltada';
+  return { ok: true, agenda, mensaje: 'Sesión saltada. No contará como perdida; puedes reactivarla en Semana.' };
+}
+
+export function reactivarCitaAgenda(estado, id) {
+  const agenda = copiar(Array.isArray(estado?.plan?.agenda) ? estado.plan.agenda : []);
+  const cita = agenda.find(c => c.id === id);
+  if (!cita || cita.estado !== 'saltada') return { ok: false, agenda, mensaje: 'Esa sesión no está saltada.' };
+  cita.estado = 'pendiente';
+  return { ok: true, agenda, mensaje: 'Sesión reactivada en su día.' };
+}
+
+// Qué sesión toca por rotación en una fecha de entrenamiento: se deduce
+// el desplazamiento de la propia agenda (la mayoría manda), así una
+// agenda antigua con otro arranque no se «corrige» a otro patrón.
+function desplazamientoRotacion(agenda, dias, sesiones, base) {
+  const votos = new Map();
+  for (const c of agenda) {
+    if (!parseIso(c.fecha) || c.extra || c.movida || !Number.isInteger(c.sesion)) continue;
+    const idxDia = dias.indexOf(diaSemana(c.fecha));
+    if (idxDia < 0) continue;
+    const secuencia = (semanaDe(c.fecha, base) - 1) * dias.length + idxDia;
+    const off = ((c.sesion - secuencia) % sesiones + sesiones) % sesiones;
+    votos.set(off, (votos.get(off) || 0) + 1);
+  }
+  return [...votos].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
+}
+
+export function sesionEsperada(estado, fechaIso) {
+  const sesiones = estado?.plan?.sesiones?.length || 0;
+  if (!sesiones || !parseIso(fechaIso)) return null;
+  const dias = diasDelPerfil(estado?.perfil);
+  const idxDia = dias.indexOf(diaSemana(fechaIso));
+  if (idxDia < 0) return null;
+  const base = baseDe(estado, fechaIso);
+  const off = desplazamientoRotacion(estado.plan.agenda || [], dias, sesiones, base);
+  const secuencia = (semanaDe(fechaIso, base) - 1) * dias.length + idxDia;
+  return ((off + secuencia) % sesiones + sesiones) % sesiones;
+}
+
+/**
+ * Analiza el calendario día a día y devuelve incoherencias en español.
+ * Lo usa la herramienta de pruebas; la app usa repararAgenda.
+ */
+export function analizarAgenda(estado, { fecha = new Date(), diasVista = 21 } = {}) {
+  const hoy = aIso(fecha);
+  const agenda = Array.isArray(estado?.plan?.agenda) ? estado.plan.agenda : [];
+  const sesiones = estado?.plan?.sesiones || [];
+  const dias = diasDelPerfil(estado?.perfil);
+  const base = baseDe(estado, hoy);
+  const hallazgos = [];
+  const nombre = i => sesiones[i]?.nombre || `sesión ${i + 1}`;
+
+  for (const c of agenda) {
+    if (!parseIso(c.fecha)) { hallazgos.push(`cita ${c.id}: fecha no válida «${c.fecha}»`); continue; }
+    if (c.estado === 'hecha' && c.fecha > hoy) {
+      hallazgos.push(`${c.fecha} ${nombre(c.sesion)}: marcada hecha en el futuro (se adelantó sin traerla al día en que se hizo); ese día queda consumido y la próxima salta al siguiente`);
+    }
+    const sem = semanaDe(c.fecha, base);
+    if (!c.extra && Number(c.semana) !== sem) {
+      hallazgos.push(`${c.fecha} ${nombre(c.sesion)}: dice semana ${c.semana} pero por fecha es la ${sem} (carga/descarga equivocadas)`);
+    }
+  }
+  // Dos pendientes el mismo día sin ser extra.
+  const porDia = new Map();
+  for (const c of agenda.filter(c => esPendiente(c) && !c.extra && c.estado !== 'reorganizada')) {
+    porDia.set(c.fecha, [...(porDia.get(c.fecha) || []), c]);
+  }
+  for (const [f, cs] of porDia) {
+    if (cs.length > 1) hallazgos.push(`${f}: ${cs.length} sesiones pendientes el mismo día (${cs.map(c => nombre(c.sesion)).join(', ')})`);
+  }
+  // Días de entrenamiento próximos sin cita (y sin movimiento explícito
+  // que los haya dejado de descanso a propósito).
+  const ocupados = new Set(agenda.map(c => c.fecha));
+  const dejados = new Set(agenda.filter(c => c.movida && c.fechaOriginal).map(c => c.fechaOriginal));
+  const finCiclo = sumarDias(base, 12 * 7 - 1);
+  for (let i = 0; i < diasVista; i++) {
+    const f = sumarDias(hoy, i);
+    if (f > finCiclo) break; // ciclo terminado: no falta ninguna sesión
+    if (f < base) continue; // el ciclo aún no ha empezado
+    if (!dias.includes(diaSemana(f)) || ocupados.has(f) || dejados.has(f)) continue;
+    const esperada = sesionEsperada(estado, f);
+    hallazgos.push(`${f} es día de entrenamiento y no hay sesión; por rotación tocaba ${esperada == null ? 'una sesión' : nombre(esperada)} y la próxima anunciada lo salta`);
+  }
+  // La próxima anunciada debe ser la primera pendiente desde hoy.
+  const prox = proximaCita(agenda, hoy);
+  const primera = agenda.filter(c => esPendiente(c) && c.fecha >= hoy)
+    .sort((a, b) => a.fecha.localeCompare(b.fecha))[0] || null;
+  if ((prox?.id || null) !== (primera?.id || null)) {
+    hallazgos.push(`la próxima anunciada no es la primera pendiente del calendario`);
+  }
+  return hallazgos;
+}
+
+/**
+ * Repara sin tocar historial ni récords: una cita hecha en el futuro
+ * vuelve al día en que se hizo (su historial) y el día de entrenamiento
+ * que quedó vacío recupera la sesión que tocaba por rotación. Los
+ * movimientos explícitos (movida/fechaOriginal) y las saltadas se
+ * respetan. Devuelve { agenda, cambios[] }.
+ */
+export function repararAgenda(estado, { fecha = new Date() } = {}) {
+  const hoy = aIso(fecha);
+  const agenda = copiar(Array.isArray(estado?.plan?.agenda) ? estado.plan.agenda : []);
+  const sesiones = estado?.plan?.sesiones || [];
+  const dias = diasDelPerfil(estado?.perfil);
+  const base = baseDe(estado, hoy);
+  const historial = Array.isArray(estado?.historial) ? estado.historial : [];
+  const cambios = [];
+  if (!sesiones.length) return { agenda, cambios };
+
+  for (const c of agenda) {
+    if (c.estado === 'hecha' && parseIso(c.fecha) && c.fecha > hoy) {
+      const hist = Number.isInteger(c.hist) ? historial[c.hist] : null;
+      const fechaReal = hist && parseIso(aIso(hist.fecha)) && aIso(hist.fecha) <= hoy ? aIso(hist.fecha) : null;
+      if (fechaReal) {
+        cambios.push(`${sesiones[c.sesion]?.nombre || 'Sesión'} estaba marcada hecha el ${c.fecha}; se hizo el ${fechaReal} y vuelve a ese día`);
+        c.fecha = fechaReal;
+        c.semana = semanaDe(fechaReal, base);
+      } else {
+        cambios.push(`${sesiones[c.sesion]?.nombre || 'Sesión'} del ${c.fecha} estaba marcada hecha sin historial; vuelve a pendiente`);
+        c.estado = 'pendiente';
+        delete c.hist;
+      }
+    }
+    // Semana coherente con la fecha tras movimientos antiguos.
+    if (parseIso(c.fecha) && !c.extra && c.estado !== 'hecha') {
+      const sem = semanaDe(c.fecha, base);
+      if (Number(c.semana) !== sem) { c.semana = sem; }
+    }
+  }
+
+  // Rellenar días de entrenamiento próximos que quedaron sin sesión,
+  // salvo que el usuario los dejara de descanso moviendo a propósito.
+  const ocupados = new Set(agenda.map(c => c.fecha));
+  const dejados = new Set(agenda.filter(c => c.movida && c.fechaOriginal).map(c => c.fechaOriginal));
+  const finCiclo = sumarDias(base, 12 * 7 - 1);
+  for (let f = hoy < base ? base : hoy; f <= finCiclo; f = sumarDias(f, 1)) {
+    if (!dias.includes(diaSemana(f)) || ocupados.has(f) || dejados.has(f)) continue;
+    const esperada = sesionEsperada({ ...estado, plan: { ...estado.plan, agenda } }, f);
+    if (esperada == null) continue;
+    const nueva = {
+      id: `reparada-${f}`, fecha: f, semana: semanaDe(f, base),
+      sesion: esperada, estado: 'pendiente', reparada: true,
+    };
+    agenda.push(nueva);
+    ocupados.add(f);
+    cambios.push(`${f}: faltaba ${sesiones[esperada]?.nombre || 'la sesión'} por rotación y se ha recuperado`);
+  }
+  agenda.sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)) || String(a.id).localeCompare(String(b.id)));
+  return { agenda, cambios };
 }

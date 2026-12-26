@@ -1,9 +1,23 @@
 {
-  "appVersion": "2.70",
-  "swVersion": "dantal-v10.48",
+  "appVersion": "2.71",
+  "swVersion": "dantal-v10.49",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.71",
+      "swVersion": "dantal-v10.49",
+      "date": "2026-12-26",
+      "type": "fix",
+      "title": "Tu próxima sesión es la que toca y puedes moverla de día",
+      "changes": [
+        "Dijiste que en Hoy la próxima te salía Pierna A el martes cuando el lunes te tocaba Torso, y que al darle a Ver entraba en la sesión pero en la pestaña Semana, mezclando cosas. Tenías razón en las dos.",
+        "La causa: si una sesión se hacía por adelantado, quedaba marcada como hecha en su día futuro y ese día quedaba consumido, así que la próxima saltaba al siguiente. Ahora hacer una sesión otro día la trae a hoy (si hoy ya tienes otra, te pregunta si intercambiarlas o hacerla como extra), y al abrir la app se repara un calendario que ya tenga el día consumido, sin tocar tu historial ni tus récords.",
+        "Ver abre esa sesión concreta, con su día y su semana: si vienes de Hoy te quedas en Hoy y volver te devuelve a Hoy; si vienes del calendario de Semana, te quedas en Semana. Las sesiones del programa siguen abriendo su ficha en Semana.",
+        "Mover sesiones ya funciona entero: desde Hoy, desde Semana o desde la propia sesión puedes moverla a un día de descanso o de otra semana (su día queda de descanso), intercambiarla con la de otro día, saltarla sin que cuente como perdida y reactivarla. Todo con Deshacer, y Hoy, Semana y tu coach cuentan lo mismo. Y reorganizar la semana recupera las sesiones perdidas en días cercanos, ya no las manda a febrero fuera de tu ciclo.",
+        "La herramienta de pruebas aprende a analizar el calendario día a día: comprueba tu caso exacto y 600 calendarios generados, el destino y la pestaña de cada botón, y mover, intercambiar y saltar con la próxima recalculada."
+      ]
+    },
     {
       "version": "2.70",
       "swVersion": "dantal-v10.48",

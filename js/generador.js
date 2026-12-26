@@ -394,14 +394,16 @@ export function generarAgenda(plan, perfil) {
   if (!dias.some(d => sumarDias(lun, d) >= inicio)) lun = sumarDias(lun, 7);
   plan.base = lun;
   const agenda = [];
-  let k = 0;
   for (let s = 0; s < SEMANAS_CICLO; s++) {
-    for (const d of dias) {
+    dias.forEach((d, idxDia) => {
       const fecha = sumarDias(lun, s * 7 + d);
-      if (fecha < inicio) continue;
-      agenda.push({ id: `${s + 1}-${d}`, fecha, semana: s + 1, sesion: k % plan.sesiones.length, estado: 'pendiente' });
-      k++;
-    }
+      if (fecha < inicio) return;
+      // La rotación se ancla al día de la semana (lunes = primera sesión
+      // de la división), no a «la primera cita que se genera»: si el plan
+      // empieza un miércoles, el lunes siguiente sigue siendo la primera.
+      const secuencia = s * dias.length + idxDia;
+      agenda.push({ id: `${s + 1}-${d}`, fecha, semana: s + 1, sesion: secuencia % plan.sesiones.length, estado: 'pendiente' });
+    });
   }
   return agenda;
 }

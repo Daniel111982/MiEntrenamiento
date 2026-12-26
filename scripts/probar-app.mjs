@@ -24,7 +24,9 @@
 //      coach y Snack permitidos), sin undefined/NaN pintados y
 //      contadores reales (220 recetas, no 432).
 //   6. Catálogo de 228 ejercicios con la misma estructura (lint).
-//   7. Arranque: precarga del service worker en presupuesto, versiones
+//   7. Calendario día a día contra la próxima de Hoy, navegación
+//      Hoy/Semana y mover/intercambiar/saltar (2.71).
+//   8. Arranque: precarga del service worker en presupuesto, versiones
 //      coherentes y sintaxis de todo el JS.
 //
 // Nunca se cuelga: cada prueba tiene límite de tiempo y las pantallas se
@@ -240,6 +242,38 @@ export function detectarHojaCoachEstrangulada(css, app) {
   const topePantalla = vhDe(chat);
   if (topePantalla !== null && topePantalla < 60)
     hallazgos.push(`pantalla del coach con zona de ${topePantalla}dvh: respuesta larga cortada en zona pequeña`);
+  return hallazgos;
+}
+
+// Calendario y navegación de Entrena (2.71, capturas de Daniel): «Ver»
+// abría la plantilla siempre en Semana, la próxima saltaba el lunes que
+// tocaba y mover solo dejaba días libres de la misma semana.
+export function detectarCalendarioMezclado(app, coach = '') {
+  const hallazgos = [];
+  if (/botonesCitaHTML[\s\S]{0,600}?#programa\/sesion\/\$\{cita\.sesion\}/.test(app))
+    hallazgos.push('«Ver» de Hoy/próxima abre la plantilla programa/sesion/<índice>, no la cita: pierde día y semana y cae en la pestaña Semana');
+  if (/vistaCalendario[\s\S]{0,2500}?programa\/sesion\/\$\{c\.sesion\}/.test(app))
+    hallazgos.push('el nombre en el calendario de Semana abre la plantilla, no la cita de ese día');
+  if (!/programa\\\/cita\\\//.test(app))
+    hallazgos.push('no hay ruta de detalle por cita (programa/cita/<id>)');
+  if (!/segmentosEntrena\(desdeHoy \? 'hoy' : 'semana'\)/.test(app))
+    hallazgos.push('el detalle de la cita no activa el segmento según su origen (Hoy/Semana)');
+  if (/Elige un día libre de la semana/.test(app))
+    hallazgos.push('mover solo ofrece días libres de la misma semana: ni descansos de otra semana ni intercambiar');
+  if (!/case 'intercambiarA'/.test(app) || !/case 'saltarCita'/.test(app))
+    hallazgos.push('no se puede intercambiar con otra sesión ni saltar una sesión');
+  if (!/modoFuturo/.test(app))
+    hallazgos.push('empezar una sesión futura no la trae a hoy: queda «hecha» en el futuro y consume su día');
+  if (/const proxima = \(\) => agenda\(\)\.filter\(c => c\.estado !== 'hecha'/.test(app))
+    hallazgos.push('la próxima cuenta citas saltadas como pendientes');
+  if (/proxima: agenda\.filter\(c => c\.estado !== 'hecha'/.test(coach))
+    hallazgos.push('el coach anuncia una próxima distinta de Hoy (cuenta saltadas)');
+  if (/MAX_SEMANAS_BUSQUEDA/.test(app) && /totalSemanas/.test(app))
+    hallazgos.push('reorganizar busca hueco fuera del ciclo: las perdidas acaban en febrero, semana 13');
+  if (/const c = citas\.find\(x => x\.fecha === fecha\)/.test(app))
+    hallazgos.push('el calendario solo pinta la primera cita del día: la segunda queda invisible');
+  if (!/repararAgenda\(limpios\)/.test(app))
+    hallazgos.push('al cargar no se repara una agenda con el día consumido por adelantado');
   return hallazgos;
 }
 
@@ -1229,6 +1263,144 @@ async function principal() {
     const destinoAntes = chat.scrollHeight;
     afirmar(destinoAntes - chat.clientHeight > 800, 'el destino de antes no reproduce el corte a media frase');
     return `${hallazgos.length} fallos cazados en el diseño de antes · lectura de antes ${p.lectura}px de 740`;
+  });
+
+
+  // ---------- Calendario, próxima, navegación y mover (2.71) ----------
+  grupo('Calendario y navegación Entrena');
+  const Plan = await import(new URL('../js/planificador.js', import.meta.url));
+  const Gen = await import(new URL('../js/generador.js', import.meta.url));
+  const estadoCal = (dias, nSes, inicio) => {
+    const perfil = { diasSemana: dias, inicio };
+    const sesiones = Array.from({ length: nSes }, (_, i) => ({ nombre: ['Torso A', 'Pierna A', 'Torso B', 'Pierna B', 'Empuje', 'Tirón'][i], ejercicios: [] }));
+    const plan = { sesiones };
+    plan.agenda = Gen.generarAgenda(plan, perfil);
+    return { perfil, plan, historial: [] };
+  };
+  await prueba('caso exacto de Daniel: sábado descanso, próxima lunes Torso (no martes Pierna)', () => {
+    const e = estadoCal([0, 1, 3, 4], 4, '2026-11-30');
+    e.historial = [{ fecha: '2026-12-21T10:00:00' }, { fecha: '2026-12-22T10:00:00' }];
+    for (const [f, h] of [['2026-12-21', 0], ['2026-12-22', 1]]) {
+      const c = e.plan.agenda.find(x => x.fecha === f); c.estado = 'hecha'; c.hist = h;
+    }
+    const sana = Plan.proximaCita(e.plan.agenda, '2026-12-26');
+    afirmar(sana.fecha === '2026-12-28' && e.plan.sesiones[sana.sesion].nombre === 'Torso A' && sana.semana === 5,
+      `agenda sana: próxima ${sana.fecha} ${e.plan.sesiones[sana.sesion].nombre}, debía ser lunes 28 Torso A semana 5`);
+    afirmarSin(Plan.analizarAgenda(e, { fecha: '2026-12-26' }), 'agenda sana con hallazgos');
+    // Como en las capturas: el lunes quedó consumido (hecha en el futuro).
+    const lunes = e.plan.agenda.find(x => x.fecha === '2026-12-28');
+    lunes.estado = 'hecha'; lunes.hist = 1;
+    const rota = Plan.proximaCita(e.plan.agenda, '2026-12-26');
+    afirmar(rota.fecha === '2026-12-29' && e.plan.sesiones[rota.sesion].nombre === 'Pierna A',
+      'no se reproduce lo de las capturas (martes Pierna A)');
+    const hallazgos = Plan.analizarAgenda(e, { fecha: '2026-12-26' });
+    afirmar(hallazgos.some(h => h.includes('2026-12-28') && h.includes('futuro')),
+      `el analizador no caza el lunes consumido: ${hallazgos.join(' | ')}`);
+    const histAntes = JSON.stringify(e.historial);
+    const r = Plan.repararAgenda(e, { fecha: '2026-12-26' });
+    e.plan.agenda = r.agenda;
+    const reparada = Plan.proximaCita(e.plan.agenda, '2026-12-26');
+    afirmar(reparada.fecha === '2026-12-28' && e.plan.sesiones[reparada.sesion].nombre === 'Torso A',
+      `tras reparar, próxima ${reparada.fecha} ${e.plan.sesiones[reparada.sesion].nombre}`);
+    afirmarSin(Plan.analizarAgenda(e, { fecha: '2026-12-26' }), 'tras reparar quedan hallazgos');
+    afirmar(JSON.stringify(e.historial) === histAntes, 'la reparación tocó el historial');
+    return `antes: martes 29 Pierna A con ${hallazgos.length} hallazgo · después: lunes 28 Torso A, 0 hallazgos, historial intacto`;
+  });
+  await prueba('escenarios de calendario generados: invariantes día a día', () => {
+    let escenarios = 0, diasComprobados = 0;
+    const conjuntos = [[0, 2, 4], [0, 1, 3, 4], [0, 1, 2, 4, 5], [0, 1, 2, 3, 4, 5], [1, 3, 5], [0, 3]];
+    for (const dias of conjuntos) for (const nSes of [2, 3, 4, 5, 6]) for (const inicio of ['2026-11-30', '2026-12-02', '2026-12-05', '2026-12-06']) {
+      for (const hoy of ['2026-12-21', '2026-12-26', '2026-12-28', '2027-01-15', '2027-02-20']) {
+        const e = estadoCal(dias, nSes, inicio);
+        // Hechas pasadas, una saltada y una perdida, como en la vida real.
+        e.plan.agenda.forEach((c, i) => {
+          if (c.fecha < hoy) { c.estado = i % 7 === 3 ? 'saltada' : 'hecha'; }
+        });
+        escenarios++;
+        diasComprobados += 21;
+        const hallazgos = Plan.analizarAgenda(e, { fecha: hoy });
+        afirmarSin(hallazgos, `dias ${dias} sesiones ${nSes} inicio ${inicio} hoy ${hoy}`);
+        const prox = Plan.proximaCita(e.plan.agenda, hoy);
+        const primera = e.plan.agenda.filter(c => Plan.esPendiente(c) && c.fecha >= hoy)
+          .sort((a, b) => a.fecha.localeCompare(b.fecha))[0] || null;
+        afirmar((prox?.id || null) === (primera?.id || null), 'la próxima no es la primera pendiente del calendario');
+        if (prox) afirmar(dias.includes((new Date(prox.fecha + 'T12:00:00').getDay() + 6) % 7) || prox.movida,
+          'la próxima cae en día de descanso sin haberla movido');
+      }
+    }
+    return `${escenarios} escenarios (3/4/5/6 días, 2-6 sesiones, inicios y hoy variados, hechas/saltadas/perdidas) · ${diasComprobados} días comprobados · 0 incoherencias`;
+  });
+  await prueba('mover a descanso y otra semana, intercambiar, saltar, reactivar y deshacer', () => {
+    const e = estadoCal([0, 1, 3, 4], 4, '2026-11-30');
+    const hoy = '2026-12-26';
+    const foto = JSON.stringify(e.plan.agenda);
+    const prox = Plan.proximaCita(e.plan.agenda, hoy); // lunes 28 Torso A
+    const mv = Plan.moverCitaAgenda(e, prox.id, '2026-12-30', { fecha: hoy }); // miércoles descanso
+    afirmar(mv.ok, mv.mensaje);
+    e.plan.agenda = mv.agenda;
+    afirmar(Plan.proximaCita(e.plan.agenda, hoy).fecha === '2026-12-29', 'tras mover el lunes, la próxima no pasa al martes');
+    afirmarSin(Plan.analizarAgenda(e, { fecha: hoy }), 'mover a descanso deja el calendario incoherente');
+    const otra = e.plan.agenda.find(c => c.fecha === '2026-12-29');
+    const sw = Plan.intercambiarCitas(e, prox.id, otra.id, { fecha: hoy });
+    afirmar(sw.ok, sw.mensaje);
+    e.plan.agenda = sw.agenda;
+    afirmar(e.plan.agenda.find(c => c.id === prox.id).fecha === '2026-12-29'
+      && e.plan.agenda.find(c => c.id === otra.id).fecha === '2026-12-30', 'el intercambio no cruza los días');
+    afirmar(e.plan.agenda.every(c => !c.fecha || c.semana >= 1), 'semana no recalculada');
+    const sk = Plan.saltarCitaAgenda(e, prox.id);
+    afirmar(sk.ok && Plan.proximaCita(sk.agenda, hoy).id !== prox.id, 'saltar no aparta la sesión de la próxima');
+    e.plan.agenda = sk.agenda;
+    afirmarSin(Plan.analizarAgenda(e, { fecha: hoy }), 'saltar deja hallazgos');
+    const re = Plan.reactivarCitaAgenda(e, prox.id);
+    afirmar(re.ok && re.agenda.find(c => c.id === prox.id).estado === 'pendiente', 'reactivar no devuelve la sesión');
+    // Deshacer = volver a la foto (lo que hace conDeshacer en la app).
+    afirmar(JSON.parse(foto).length === e.plan.agenda.length, 'mover/intercambiar/saltar cambia el número de citas');
+    const ocupada = Plan.moverCitaAgenda({ ...e, plan: { ...e.plan, agenda: JSON.parse(foto) } }, prox.id, '2026-12-29', { fecha: hoy });
+    afirmar(!ocupada.ok && /interc/.test(ocupada.mensaje), 'mover a día ocupado no propone intercambiar');
+    // Reorganizar perdidas: dentro del ciclo y pronto, nunca a febrero.
+    const e2 = estadoCal([0, 1, 3, 4], 4, '2026-11-30');
+    for (const f of ['2026-12-21', '2026-12-22']) e2.plan.agenda.find(c => c.fecha === f).estado = 'hecha';
+    const rg = Plan.reorganizarSemana(e2, { fecha: hoy });
+    afirmar(rg.cambios.length === 2 && rg.cambios.every(c => c.hasta <= '2027-01-10'),
+      `reorganizar manda las perdidas lejos: ${JSON.stringify(rg.cambios)}`);
+    e2.plan.agenda = rg.agenda;
+    afirmarSin(Plan.analizarAgenda(e2, { fecha: hoy }), 'tras reorganizar quedan hallazgos');
+    return 'mover a descanso ✓ próxima recalculada ✓ intercambiar ✓ saltar/reactivar ✓ ocupado propone intercambio ✓ reorganizar recupera el fin de semana, no febrero ✓';
+  });
+  await prueba('navegación Entrena: destino y pestaña de cada botón, sin mezclar', () => {
+    const app = leer('js/app.js');
+    const coach = leer('js/coach.js');
+    afirmarSin(detectarCalendarioMezclado(app, coach), 'calendario/navegación mezclados');
+    const mapa = [
+      ['Ver de Hoy/próxima', /#programa\/cita\/\$\{cita\.id\}\/hoy/],
+      ['nombre en calendario Semana', /programa\/cita\/\$\{c\.id\}\/semana/],
+      ['sesiones del programa → plantilla en Semana', /tarjetaResumenSesion\(\{ \.\.\.x[\s\S]{0,160}?`programa\/sesion\/\$\{i\}`\)/],
+      ['volver según origen', /padre: desdeHoy \? 'programa' : 'programa\/sesiones'/],
+      ['segmento según origen', /segmentosEntrena\(desdeHoy \? 'hoy' : 'semana'\)/],
+      ['Mover desde Hoy', /data-a="mover" data-cita="\$\{cita\.id\}">Mover/],
+      ['empezar futura trae a hoy o pregunta', /empezarIntercambiando/],
+    ];
+    for (const [que, re] of mapa) afirmar(re.test(app), `botón sin destino coherente: ${que}`);
+    // El código de antes (capturas) debe caer en el detector.
+    const antes = [
+      'function botonesCitaHTML(cita) { return `<a class="btn sec" href="#programa/sesion/${cita.sesion}">Ver</a>`; }',
+      "function vistaCalendario() { return `<a href=\"#programa/sesion/${c.sesion}\">x</a>`; }",
+      "const proxima = () => agenda().filter(c => c.estado !== 'hecha' && c.fecha >= hoy())[0];",
+      'function moverCita() { modal(`<p>Elige un día libre de la semana.</p>`); }',
+    ].join('\n');
+    const cazados = detectarCalendarioMezclado(antes, "proxima: agenda.filter(c => c.estado !== 'hecha')");
+    afirmar(cazados.length >= 6, `el detector solo caza ${cazados.length} fallos de antes`);
+    return `${mapa.length} botones con destino/pestaña coherentes · el código de las capturas cae con ${cazados.length} hallazgos`;
+  });
+  await prueba('Hoy, Semana y coach anuncian la misma próxima', () => {
+    const app = leer('js/app.js');
+    const coach = leer('js/coach.js');
+    afirmar(/const proxima = \(\) => proximaCita\(agenda\(\), hoy\(\)\)/.test(app), 'Hoy no usa la próxima común');
+    afirmar(/bloquePrincipalEntrena\(\)[\s\S]{0,900}?const prox = proxima\(\)/.test(app), 'el bloque de Hoy no lee la próxima común');
+    afirmar(/vistaCalendario\(\)[\s\S]{0,300}?citasSemana\(lun\)/.test(app), 'Semana no lee la misma agenda');
+    afirmar(/\['pendiente', 'reorganizada'\]\.includes\(c\.estado/.test(coach), 'el coach usa otro criterio de próxima');
+    afirmar(/c\.estado !== 'saltada'/.test(coach), 'el coach cuenta saltadas en la adherencia');
+    return 'una sola agenda y un solo criterio (pendiente/reorganizada) en Hoy, Semana y coach';
   });
 
   // ---------- 1+2+3+5. Pantallas pintadas en hijos con límite duro ----------

@@ -60,7 +60,7 @@ import { generarMenu, listaCompra, textoListaCompra, planAlimentacion, candidata
 import { soportaCodigos, escanearCodigo, historialEscaner, limpiarHistorialEscaner, productoManual, guardarProductoLocal, CLAVES_MICROS } from './escaner.js';
 import { anilloKcal, roscoProgreso, donutMacros, miniMacros, barrasComidas, sparklineKcal, tarjetaEntrada, barraMicro, barrasSemana, barrasComparacion, barrasVolumen, lineaRecuperacion, evolucionFuerza, evolucionMedidas } from './graficos.js';
 import { PASO_VER_MAS, ventanaVerMas, htmlVerMas } from './ver-mas.js';
-import { reorganizarSemana, ajustarSesion, huecosLibres } from './planificador.js';
+import { reorganizarSemana, ajustarSesion, huecosLibres, proximaCita, esPendiente, moverCitaAgenda, intercambiarCitas, saltarCitaAgenda, reactivarCitaAgenda, repararAgenda } from './planificador.js';
 import { POLITICA, politicaHTML, consentimiento, registrarConsentimiento, necesitaReaceptacion, finalidadAutorizada } from './rgpd.js';
 import {
   buscarSuplementos, calcularToma, detectarDuplicados, entradaSuplemento, esSuplemento,
@@ -89,7 +89,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.70'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.71'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -588,7 +588,15 @@ function cargar(id = usuarios.activo) {
       const normal = normalizarRacionesReceta(datos);
       datos.planComidas = normal.planComidas;
       datos.comidas = normal.comidas;
-      return normalizarTextosCarrera(depurarReferenciasRecetas(normalizarSesiones(normalizarDatosRaros(datos))));
+      const limpios = normalizarTextosCarrera(depurarReferenciasRecetas(normalizarSesiones(normalizarDatosRaros(datos))));
+      // 2.71: si una sesión se adelantó y quedó «hecha» en el futuro, ese
+      // día quedaba consumido y la próxima saltaba el lunes que tocaba.
+      // Se repara al cargar sin tocar historial ni récords.
+      if (limpios.plan?.agenda?.length) {
+        const reparacion = repararAgenda(limpios);
+        if (reparacion.cambios.length) limpios.plan.agenda = reparacion.agenda;
+      }
+      return limpios;
     }
   } catch { /* datos corruptos */ }
   return vacio();
@@ -833,10 +841,11 @@ const agenda = () => estado.plan?.agenda || [];
 const hoy = () => hoyIso();
 function estadoCita(c) {
   if (c.estado === 'hecha') return 'hecha';
+  if (c.estado === 'saltada') return 'saltada';
   return c.fecha < hoy() ? 'perdida' : 'pendiente';
 }
 const citasSemana = (lun = lunes(hoy())) => agenda().filter(c => lunes(c.fecha) === lun);
-const proxima = () => agenda().filter(c => c.estado !== 'hecha' && c.fecha >= hoy()).sort((a, b) => a.fecha.localeCompare(b.fecha))[0];
+const proxima = () => proximaCita(agenda(), hoy()) || undefined;
 const perdidasSemana = () => citasSemana().filter(c => estadoCita(c) === 'perdida');
 
 // =====================================================================
@@ -909,6 +918,7 @@ const RUTAS = [
   [/^programa$/, programa, 'programa'],
   [/^programa\/sesiones$/, programaSesiones, 'programa'],
   [/^programa\/sesion\/(\d+)$/, programaSesion, 'programa'],
+  [/^programa\/cita\/([\w-]+)(?:\/(hoy|semana))?$/, programaCita, 'programa'],
   [/^programa\/sesion\/(\d+)\/ciencia$/, programaSesionCiencia, 'programa'],
   [/^programa\/mias$/, programaMias, 'programa'],
   [/^programa\/mia\/(\d+)$/, programaMia, 'programa'],
@@ -1930,10 +1940,13 @@ function resumenCitaHTML(cita) {
       <p class="musculos">${musculosDe(ejs).map(m => MUSCULOS[m]).join(' · ')}</p>`;
 }
 function botonesCitaHTML(cita, etiquetaEmpezar) {
+  // «Ver» abre esta cita concreta (su día y su semana), no la plantilla
+  // genérica en la pestaña Semana: era la mezcla que vio Daniel (2.71).
   return `<div class="botones">
         <button class="btn" data-a="empezar" data-cita="${cita.id}">${ico('play')} ${etiquetaEmpezar}</button>
         <button class="btn sec" data-a="acortar" data-cita="${cita.id}">Acortar</button>
-        <a class="btn sec" href="#programa/sesion/${cita.sesion}">Ver</a>
+        <a class="btn sec" href="#programa/cita/${cita.id}/hoy">Ver</a>
+        <button class="btn sec" data-a="mover" data-cita="${cita.id}">Mover</button>
       </div>`;
 }
 function tarjetaSesion(cita, titulo) {
@@ -1959,9 +1972,9 @@ function bloquePrincipalEntrena() {
       <p>${hechas} series hechas</p>
       <button class="btn" data-a="ir" data-v="sesion">Continuar entrenamiento</button></div>`;
   }
-  const citaHoy = agenda().find(c => c.fecha === hoy());
+  const citaHoy = agenda().find(c => c.fecha === hoy() && c.estado !== 'saltada');
   const prox = proxima();
-  if (citaHoy && citaHoy.estado !== 'hecha') return tarjetaSesion(citaHoy, 'Entrena · Hoy');
+  if (citaHoy && esPendiente(citaHoy)) return tarjetaSesion(citaHoy, 'Entrena · Hoy');
   if (!citaHoy && !prox) return `<div class="hero"><p class="eyebrow">Entrena · Ciclo terminado</p><h2>Has completado tu ciclo de ${SEMANAS_CICLO} semanas</h2>
     <button class="btn" data-a="nuevoCiclo">Empezar un ciclo nuevo</button></div>`;
   const titulo = citaHoy ? 'Sesión completada' : 'Día de descanso';
@@ -2197,20 +2210,31 @@ function vistaCalendario() {
     <div class="semana-lista">
     ${DIAS.map((d, i) => {
       const fecha = sumarDias(lun, i);
-      const c = citas.find(x => x.fecha === fecha);
-      const est = c ? estadoCita(c) : 'libre';
-      return `<div class="dia-fila ${est} ${fecha === hoy() ? 'hoy' : ''}">
+      const delDia = citas.filter(x => x.fecha === fecha);
+      const estDia = delDia.length ? estadoCita(delDia[0]) : 'libre';
+      const filaCita = c => {
+        const est = estadoCita(c);
+        return `<div class="fila">
+          <div class="dia-cont">
+            <a class="enlace fuerte" href="#${est === 'hecha' && c.hist != null ? `historial/${c.hist}` : `programa/cita/${c.id}/semana`}">${esc(estado.plan.sesiones[c.sesion].nombre)}</a><br>
+            <span class="estado-${est}">${{ hecha: '✓ Hecha', perdida: '! Perdida', saltada: 'Saltada', pendiente: fecha === hoy() ? 'Hoy' : 'Pendiente' }[est]}</span>${c.movida ? ' <span class="tenue">· movida</span>' : ''}${c.extra ? ' <span class="tenue">· extra</span>' : ''}
+          </div>
+          <div class="acciones">
+            ${est === 'saltada' ? `<button class="icono" title="Reactivar esta sesión" data-a="reactivarCita" data-cita="${c.id}">↩</button>` : ''}
+            ${est !== 'hecha' && est !== 'saltada' ? `
+              <button class="icono" title="Empezar" data-a="empezar" data-cita="${c.id}">${ico('play')}</button>
+              <button class="icono" title="Mover o intercambiar de día" data-a="mover" data-cita="${c.id}">⇆</button>
+              <button class="icono" title="Saltar esta sesión" data-a="saltarCita" data-cita="${c.id}">✕</button>` : ''}
+          </div>
+        </div>`;
+      };
+      return `<div class="dia-fila ${estDia} ${fecha === hoy() ? 'hoy' : ''}">
         <div class="dia-fecha"><small>${d.slice(0, 3)}</small><b>${deIso(fecha).getDate()}</b></div>
         <div class="dia-cont">
-          ${c ? `<a class="enlace fuerte" href="#${est === 'hecha' && c.hist != null ? `historial/${c.hist}` : `programa/sesion/${c.sesion}`}">${esc(estado.plan.sesiones[c.sesion].nombre)}</a><br>
-            <span class="estado-${est}">${{ hecha: '✓ Hecha', perdida: '! Perdida', pendiente: fecha === hoy() ? 'Hoy' : 'Pendiente' }[est]}</span>`
-            : `<span class="tenue">Descanso</span>`}
+          ${delDia.length ? delDia.map(filaCita).join('') : `<span class="tenue">Descanso</span>`}
         </div>
         <div class="acciones">
-          ${c && est !== 'hecha' ? `
-            <button class="icono" title="Empezar" data-a="empezar" data-cita="${c.id}">${ico('play')}</button>
-            <button class="icono" title="Mover a otro día" data-a="mover" data-cita="${c.id}">⇆</button>` : ''}
-          ${!c && fecha >= hoy() ? `<button class="icono" title="Entrenar este día" data-a="anadirDia" data-f="${fecha}">＋</button>` : ''}
+          ${!delDia.length && fecha >= hoy() ? `<button class="icono" title="Entrenar este día" data-a="anadirDia" data-f="${fecha}">＋</button>` : ''}
         </div>
       </div>`;
     }).join('')}
@@ -2327,6 +2351,49 @@ function programaSesion(i) {
           <button class="btn" data-a="adelantar" data-i="${i}" ${estado.enCurso ? 'disabled' : ''}>${ico('play')} Hacer ahora</button>
           <button class="btn sec" data-a="pdfPlan" data-i="${i}">PDF</button>
         </div>
+      </div>
+      <div class="fila"><h2>Ejercicios</h2><span class="tenue">${ico('rayo')} método · ⇄ cambiar</span></div>
+      <div class="tarjeta">${listaEjercicios(ejs, { editable: true, i })}</div>
+      ${tarjetaCiencia(`programa/sesion/${i}`)}
+    `,
+  });
+}
+
+// Detalle de UNA cita del calendario (2.71): su día, su semana y su carga.
+// El segmento activo y el botón de volver siguen el origen: si vienes de
+// Hoy/próxima, Hoy; si vienes del calendario, Semana. Antes «Ver» abría
+// la plantilla siempre en Semana y mezclaba pestañas.
+function programaCita(id, origen = 'hoy') {
+  const cita = agenda().find(c => c.id === id);
+  if (!cita) return null;
+  const i = cita.sesion;
+  const s = estado.plan.sesiones[i];
+  if (!s) return null;
+  const sem = cita.semana || semanaDe(cita.fecha);
+  const ejs = s.ejercicios.map(e => prescribir(e, sem));
+  const musc = musculosDe(ejs);
+  const desdeHoy = origen !== 'semana';
+  const est = estadoCita(cita);
+  const cuando = cita.fecha === hoy() ? 'Hoy' : fmtFecha(cita.fecha);
+  return pagina({
+    titulo: esc(s.nombre),
+    padre: desdeHoy ? 'programa' : 'programa/sesiones',
+    sub: desdeHoy ? `Entrena · Hoy · ${cuando}` : `Entrena · Semana · ${cuando}`,
+    cuerpo: `
+      ${segmentosEntrena(desdeHoy ? 'hoy' : 'semana')}
+      <div class="hero compacto">
+        <p class="eyebrow">${est === 'hecha' ? 'Sesión hecha' : est === 'saltada' ? 'Sesión saltada' : cita.fecha === hoy() ? 'Tu sesión de hoy' : 'Sesión programada'} · ${fmtFecha(cita.fecha)}</p>
+        <div class="badges"><span class="badge">Semana ${sem} · ${fase(sem).nombre}</span>${fase(sem).descarga ? '<span class="badge aviso-b">Descarga</span>' : ''}<span class="badge">${ico('reloj')} ~${duracionEstimada(ejs)} min</span><span class="badge">${ejs.length} ejercicios</span>${cita.movida ? '<span class="badge">Movida por ti</span>' : ''}</div>
+        <div class="hero-cuerpo">${cuerpoSVG(Object.fromEntries(musc.map(m => [m, '#fff'])), { mini: true })}</div>
+        ${est === 'hecha' ? (cita.hist != null ? `<div class="botones"><a class="btn sec" href="#historial/${cita.hist}">Ver en tu historial</a></div>` : '')
+          : est === 'saltada' ? `<div class="botones"><button class="btn" data-a="reactivarCita" data-cita="${cita.id}">Reactivar esta sesión</button></div>`
+          : `<div class="botones">
+              <button class="btn" data-a="empezar" data-cita="${cita.id}" ${estado.enCurso ? 'disabled' : ''}>${ico('play')} ${cita.fecha > hoy() ? 'Hacerla hoy' : 'Empezar'}</button>
+              <button class="btn sec" data-a="acortar" data-cita="${cita.id}">Acortar</button>
+              <button class="btn sec" data-a="mover" data-cita="${cita.id}">Mover de día</button>
+              <button class="btn sec" data-a="saltarCita" data-cita="${cita.id}">Saltar</button>
+            </div>
+            ${cita.fecha > hoy() ? `<p class="tenue">Si la haces hoy, se mueve a hoy y el ${DIAS[diaSemana(cita.fecha)]} queda de descanso. Si hoy ya tienes otra sesión, te preguntaré si intercambiarlas.</p>` : ''}`}
       </div>
       <div class="fila"><h2>Ejercicios</h2><span class="tenue">${ico('rayo')} método · ⇄ cambiar</span></div>
       <div class="tarjeta">${listaEjercicios(ejs, { editable: true, i })}</div>
@@ -6981,7 +7048,7 @@ function calendarioMes() {
  for (let d = 1; d <= dias; d++) {
  const f = iso(new Date(y, m, d));
  const hs = porDia[f];
- const plan = agenda().find(c => c.fecha === f && c.estado !== 'hecha');
+ const plan = agenda().find(c => c.fecha === f && esPendiente(c));
  celdas.push(hs ? `<a class="si ${f === hoy() ? 'hoy' : ''}" href="#historial/${hs[hs.length - 1]}" title="${esc(estado.historial[hs[hs.length - 1]].nombre)}">${d}</a>`
  : `<span class="${plan && f >= hoy() ? 'plan' : ''} ${f === hoy() ? 'hoy' : ''}">${d}</span>`);
  }
@@ -10775,8 +10842,34 @@ function iniciarSesion({ nombre, ejercicios, semana, citaId = null, faseSes = nu
   ir('sesion');
 }
 
-function empezarCita(citaId, minutos) {
-  const c = agenda().find(x => x.id === citaId);
+function empezarCita(citaId, minutos, modoFuturo = null) {
+  let c = agenda().find(x => x.id === citaId);
+  if (!c) return;
+  // 2.71: empezar una sesión de otro día la trae a hoy. Antes quedaba
+  // marcada «hecha» en su fecha futura, ese día quedaba consumido y la
+  // próxima saltaba el día que tocaba (el lunes de Daniel).
+  if (c.fecha > hoy() && esPendiente(c)) {
+    const deHoy = agenda().find(x => x.fecha === hoy() && esPendiente(x));
+    if (deHoy && !modoFuturo) {
+      modal(`<h2>Hoy ya tienes ${esc(estado.plan.sesiones[deHoy.sesion].nombre)}</h2>
+ <p class="tenue">¿Qué quieres hacer con ${esc(estado.plan.sesiones[c.sesion].nombre)} del ${fmtFecha(c.fecha)}?</p>
+ <button class="tarjeta item" data-a="empezarIntercambiando" data-cita="${c.id}" data-m="${minutos || ''}"><b>Intercambiarlas</b><br><span class="tenue">Hoy haces esta y la de hoy pasa al ${DIAS[diaSemana(c.fecha)].toLowerCase()}.</span></button>
+ <button class="tarjeta item" data-a="empezarExtra" data-cita="${c.id}" data-m="${minutos || ''}"><b>Hacerla hoy como extra</b><br><span class="tenue">La de hoy sigue en su sitio y esta se repite el ${DIAS[diaSemana(c.fecha)].toLowerCase()}.</span></button>
+ <button class="btn sec" data-a="cerrar">Cancelar</button>`);
+      return;
+    }
+    if (deHoy && modoFuturo === 'intercambiar') {
+      const r = intercambiarCitas(estado, c.id, deHoy.id, { fecha: hoy() });
+      if (r.ok) { estado.plan.agenda = r.agenda; c = agenda().find(x => x.id === citaId); }
+    } else if (modoFuturo === 'extra') {
+      const extra = { id: 'x' + Date.now(), fecha: hoy(), semana: semanaDe(hoy()), sesion: c.sesion, estado: 'pendiente', extra: true };
+      estado.plan.agenda.push(extra); c = extra; citaId = extra.id;
+    } else {
+      const r = moverCitaAgenda(estado, c.id, hoy(), { fecha: hoy() });
+      if (r.ok) { estado.plan.agenda = r.agenda; c = agenda().find(x => x.id === citaId); toast(`Movida a hoy; el ${DIAS[diaSemana(r.desde)]} queda de descanso.`); }
+    }
+    guardar();
+  }
   const s = estado.plan.sesiones[c.sesion];
   let ejs = s.ejercicios.map(e => prescribir(e, c.semana));
   if (minutos) ejs = ajustarDuracion(ejs, minutos);
@@ -10856,7 +10949,7 @@ function guardarSesion(valoracion) {
   const idx = estado.historial.length - 1;
   if (s.citaId) {
     const c = agenda().find(x => x.id === s.citaId);
-    if (c) { c.estado = 'hecha'; c.hist = idx; }
+    if (c) { c.estado = 'hecha'; c.hist = idx; if (c.fecha > hoy()) { c.fechaOriginal = c.fechaOriginal || c.fecha; c.fecha = hoy(); c.semana = semanaDe(hoy()); c.movida = true; } }
   }
   estado.enCurso = null;
   pararDescanso();
@@ -10929,17 +11022,26 @@ function pdfHist(i) {
 // =====================================================================
 function moverCita(citaId) {
   const c = agenda().find(x => x.id === citaId);
-  const lun = lunes(c.fecha < hoy() ? hoy() : c.fecha);
-  const ocupados = new Set(citasSemana(lun).map(x => x.fecha));
-  const libres = Array.from({ length: 7 }, (_, i) => sumarDias(lun, i)).filter(f => f >= hoy() && !ocupados.has(f));
-  modal(`<h2>Mover ${esc(estado.plan.sesiones[c.sesion].nombre)}</h2>
- <p class="tenue">Elige un día libre de la semana.</p>
- ${libres.length ? `<div class="chips">${libres.map(f => `<button class="chip" data-a="moverA" data-cita="${c.id}" data-f="${f}">${DIAS[diaSemana(f)]} ${deIso(f).getDate()}</button>`).join('')}</div>`
-      : '<p>No quedan días libres esta semana.</p>'}`);
+  if (!c) return;
+  const nombre = estado.plan.sesiones[c.sesion].nombre;
+  // 21 días desde hoy: descansos y otra semana incluidos. Día libre =
+  // mover (el origen queda descanso); día ocupado = intercambiar.
+  const dias = Array.from({ length: 21 }, (_, i) => sumarDias(hoy(), i));
+  const fila = f => {
+    const otra = agenda().find(x => x.fecha === f && x.id !== c.id && esPendiente(x));
+    const etiqueta = `${DIAS[diaSemana(f)]} ${deIso(f).getDate()}${f === hoy() ? ' · hoy' : ''}`;
+    if (f === c.fecha) return `<div class="fila"><span><b>${etiqueta}</b> <span class="tenue">· ${esc(nombre)} (su día)</span></span></div>`;
+    if (otra) return `<div class="fila"><span>${etiqueta} <span class="tenue">· ${esc(estado.plan.sesiones[otra.sesion].nombre)}</span></span><button class="btn sec peq" data-a="intercambiarA" data-cita="${c.id}" data-otra="${otra.id}">Intercambiar</button></div>`;
+    return `<div class="fila"><span>${etiqueta} <span class="tenue">· descanso</span></span><button class="btn sec peq" data-a="moverA" data-cita="${c.id}" data-f="${f}">Mover aquí</button></div>`;
+  };
+  modal(`<h2>Mover ${esc(nombre)}</h2>
+ <p class="tenue">Está el ${fmtFecha(c.fecha)}. Elige otro día: si está libre se mueve y su día queda de descanso; si tiene otra sesión, se intercambian. Puedes deshacerlo.</p>
+ ${dias.map(fila).join('')}
+ <div class="botones"><button class="btn sec" data-a="saltarCita" data-cita="${c.id}">Saltar esta sesión</button><button class="btn sec" data-a="cerrar">Cancelar</button></div>`);
 }
 
 function anadirDia(fecha) {
-  const opciones = estado.plan.sesiones.map((s, i) => `<button class="tarjeta item" data-a="anadirSes" data-f="${fecha}" data-i="${i}"><b>${esc(s.nombre)}</b></button>`).join('');
+  const opciones = estado.plan.sesiones.map((s, i) => s.oculta ? '' : `<button class="tarjeta item" data-a="anadirSes" data-f="${fecha}" data-i="${i}"><b>${esc(s.nombre)}</b></button>`).join('');
   const mias = estado.misSesiones.map((s, i) => `<button class="tarjeta item" data-a="anadirMia" data-f="${fecha}" data-i="${i}"><b>${esc(s.nombre)}</b> <span class="chip-mini alt">mía</span></button>`).join('');
   modal(`<h2>Entrenar el ${fmtFecha(fecha)}</h2><p class="tenue">Convierte este día de descanso en un día de entrenamiento extra.</p>${opciones}${mias}`);
 }
@@ -12181,31 +12283,63 @@ document.addEventListener('click', async ev => {
     }
     case 'empezarCorta': empezarCita(d.cita, Number(d.m)); break;
     case 'hacerHoy': {
-      // Se pasa a hoy si el día está libre; si no, se hace igualmente y queda en su día original.
+      // Perdida que se hace hoy: si hoy tiene otra, se intercambian los
+      // días para que el calendario siga contando lo mismo que Hoy.
       const c = agenda().find(x => x.id === d.cita);
-      if (!agenda().some(x => x.fecha === hoy())) c.fecha = hoy();
+      const deHoy = agenda().find(x => x.fecha === hoy() && esPendiente(x) && x.id !== c.id);
+      const r = deHoy ? intercambiarCitas(estado, c.id, deHoy.id, { fecha: hoy() })
+        : moverCitaAgenda(estado, c.id, hoy(), { fecha: hoy() });
+      if (r.ok) estado.plan.agenda = r.agenda;
       guardar(); empezarCita(c.id); break;
     }
+    case 'empezarIntercambiando': cerrarModal(); empezarCita(d.cita, Number(d.m) || undefined, 'intercambiar'); break;
+    case 'empezarExtra': cerrarModal(); empezarCita(d.cita, Number(d.m) || undefined, 'extra'); break;
     case 'mover': moverCita(d.cita); break;
     case 'moverA': {
       cerrarModal();
-      conDeshacer(`Sesión movida al ${DIAS[diaSemana(d.f)].toLowerCase()}`, () => { agenda().find(x => x.id === d.cita).fecha = d.f; });
+      const r = moverCitaAgenda(estado, d.cita, d.f, { fecha: hoy() });
+      if (!r.ok) { toast(r.mensaje); break; }
+      conDeshacer(r.mensaje, () => { estado.plan.agenda = r.agenda; });
+      break;
+    }
+    case 'intercambiarA': {
+      cerrarModal();
+      const r = intercambiarCitas(estado, d.cita, d.otra, { fecha: hoy() });
+      if (!r.ok) { toast(r.mensaje); break; }
+      conDeshacer(r.mensaje, () => { estado.plan.agenda = r.agenda; });
+      break;
+    }
+    case 'saltarCita': {
+      cerrarModal();
+      const r = saltarCitaAgenda(estado, d.cita);
+      if (!r.ok) { toast(r.mensaje); break; }
+      conDeshacer(r.mensaje, () => { estado.plan.agenda = r.agenda; });
+      break;
+    }
+    case 'reactivarCita': {
+      const r = reactivarCitaAgenda(estado, d.cita);
+      if (!r.ok) { toast(r.mensaje); break; }
+      conDeshacer(r.mensaje, () => { estado.plan.agenda = r.agenda; });
       break;
     }
     case 'anadirDia': anadirDia(d.f); break;
     case 'anadirSes': case 'anadirMia': {
-      const extra = { id: 'x' + Date.now(), fecha: d.f, semana: semanaDe(d.f), sesion: i, estado: 'pendiente', extra: true };
-      if (d.a === 'anadirMia') {
-        estado.plan.sesiones.push({ ...estado.misSesiones[i], oculta: true });
-        extra.sesion = estado.plan.sesiones.length - 1;
-      }
       cerrarModal();
-      conDeshacer('Sesión añadida al calendario', () => estado.plan.agenda.push(extra));
+      conDeshacer('Sesión añadida al calendario', () => {
+        const extra = { id: 'x' + Date.now(), fecha: d.f, semana: semanaDe(d.f), sesion: i, estado: 'pendiente', extra: true };
+        if (d.a === 'anadirMia') {
+          estado.plan.sesiones.push({ ...estado.misSesiones[i], oculta: true });
+          extra.sesion = estado.plan.sesiones.length - 1;
+        }
+        estado.plan.agenda.push(extra);
+      });
       break;
     }
     case 'adelantar': {
-      // Usa la siguiente cita pendiente de esa sesión y la marca como hecha por adelantado.
-      const c = agenda().filter(x => x.sesion === i && x.estado !== 'hecha' && x.fecha >= hoy()).sort((a, b) => a.fecha.localeCompare(b.fecha))[0];
+      // La siguiente cita pendiente de esa sesión, traída a hoy al empezar
+      // (nunca queda «hecha» en el futuro consumiendo su día).
+      if (estado.enCurso) { ir('sesion'); break; }
+      const c = agenda().filter(x => x.sesion === i && esPendiente(x) && x.fecha >= hoy()).sort((a, b) => a.fecha.localeCompare(b.fecha))[0];
       if (c) empezarCita(c.id);
       else iniciarSesion({ nombre: estado.plan.sesiones[i].nombre, ejercicios: estado.plan.sesiones[i].ejercicios, semana: semanaDe() });
       break;
@@ -12610,7 +12744,7 @@ document.addEventListener('click', async ev => {
       const r = reorganizarSemana(estado);
       if (!r.cambios?.length) { toast(r.mensaje || 'No hay sesiones que reorganizar esta semana.'); break; }
       const si = await confirmar(`${r.mensaje} ¿Aplico los cambios?`, { titulo: 'Reorganizar la semana', ok: 'Reorganizar' });
-      if (si) { estado.plan.agenda = r.agenda; guardar(); render(); toast('Semana reorganizada'); }
+      if (si) conDeshacer('Semana reorganizada', () => { estado.plan.agenda = r.agenda; });
       break;
     }
     case 'contenidoNuevo': ui.contenidoEdit = null; render(); break;
