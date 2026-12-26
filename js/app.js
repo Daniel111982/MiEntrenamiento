@@ -86,7 +86,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.52'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.53'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -6369,7 +6369,7 @@ function ajustes() {
       ${grupo('Datos y privacidad',
         celda('ajustes/datos', ICONO_DATOS, 'Tus datos', 'Copia de seguridad, CSV y borrado', 'azul',
           (modoNube() && usuarioNube()?.id && conflictoNubeDe(usuarioNube().id)) ? '⚠️ conflicto' : '') +
-        celda('ajustes/privacidad', ICONO_ESCUDO, 'Privacidad y RGPD', 'Política, consentimiento y borrado de cuenta', 'verde', consentimiento(estado) ? 'Aceptada' : 'Pendiente') +
+        celda('ajustes/privacidad', ICONO_ESCUDO, 'Privacidad y RGPD', 'Política, consentimiento y borrado de cuenta', 'verde', consentimiento(estado)?.aceptado ? 'Aceptada' : 'Pendiente') +
         (modoNube() ? '' : celda('ajustes/seguridad', ICONO_ESCUDO, 'Seguridad', estado.seguridad?.activa ? 'Bloqueo activo con contraseña' : 'Protege la app con una contraseña', 'violeta')))}
       ${grupo('Ayuda',
         celda('ajustes/avisos', ICONO_CAMPANA, 'Avisos', 'Respuestas a tus ideas y problemas', 'rojo', avisosSinLeer() ? `${avisosSinLeer()} sin leer` : '') +
@@ -6508,7 +6508,7 @@ function sincronizarRegistroNubeUI() {
 
   const submit = document.getElementById('btnRegistroNube');
   if (submit && !enviandoRegistroNube) {
-    submit.disabled = bloqueoEnvio;
+    submit.disabled = bloqueoEnvio || !form.querySelector('[name="aceptaPolitica"]')?.checked;
     submit.textContent = cerrado ? 'Crear cuenta beta' : 'Crear cuenta';
   }
   return true;
@@ -8172,6 +8172,7 @@ async function entrarConNube(sesion) {
   try { perfil = await miPerfilNube(); } catch { perfil = null; }
   if (!perfil) { await new Promise(r => setTimeout(r, 900)); try { perfil = await miPerfilNube(); } catch { /* sigue sin perfil */ } }
   adoptarPerfilNube(uid, perfil, sesion.user);
+  aplicarAceptacionRegistro();
   desbloqueado = true;
   recuperacionProc.ok = false; recuperacionProc.codigo = null; recuperacionProc.usuario = null; ui.recMetodo = null;
   limpiarRecuperacionNube();
@@ -8262,6 +8263,33 @@ async function cargarCatalogos() {
   }
   const r = ruta();
   if (/^ajustes\/admin|^programa\/mias$/.test(r)) render();
+}
+
+// Aceptación obligatoria de la política al crear una cuenta (nube o local).
+// Casilla sin premarcar; la política se lee en una hoja sin perder el formulario.
+// La asistencia con IA es una finalidad opcional separada: no va en esta casilla.
+function aceptaPoliticaHTML(nube) {
+  return `<div class="acepta-politica">
+      <label><input type="checkbox" name="aceptaPolitica" value="si" required>
+      <span>He leído y acepto la <b>política de privacidad</b> (versión ${esc(POLITICA.version)})${nube
+        ? ', incluida la <b>sincronización en la nube</b> de mis datos de salud. Sin aceptarla no se puede crear la cuenta.'
+        : '. Mis datos se guardan solo en este dispositivo; la sincronización en la nube y la asistencia con IA son opcionales y se deciden aparte.'}</span></label>
+      <button type="button" class="enlace" data-a="verPolitica">Leer la política de privacidad</button>
+    </div>`;
+}
+const CLAVE_RGPD_PENDIENTE = 'dantal:rgpd-pendiente';
+// Registra en estado.rgpd la aceptación hecha al crear la cuenta nube, sin
+// pisar un consentimiento ya registrado de la misma versión.
+function aplicarAceptacionRegistro() {
+  let pendiente = null;
+  try { pendiente = JSON.parse(localStorage.getItem(CLAVE_RGPD_PENDIENTE) || 'null'); } catch { pendiente = null; }
+  if (!pendiente || pendiente.version !== POLITICA.version) return;
+  const actual = consentimiento(estado);
+  if (!actual || actual.version !== POLITICA.version || !actual.aceptado) {
+    estado.rgpd = { version: pendiente.version, fecha: pendiente.fecha, aceptado: true, finalidades: ['esencial', 'sincronizacion'] };
+    guardar();
+  }
+  try { localStorage.removeItem(CLAVE_RGPD_PENDIENTE); } catch { /* da igual */ }
 }
 
 // Pantalla de acceso con cuentas reales.
@@ -8365,8 +8393,9 @@ function registroNube() {
       <label class="campo">Repite la contraseña
         <span class="clave-fila"><input type="password" name="clave2" minlength="8" autocomplete="new-password" required>
           <button type="button" class="icono peq" data-a="verClave" data-f="clave2" aria-label="Mostrar u ocultar la contraseña" title="Mostrar u ocultar">${ICO_OJO}</button></span></label>
+      ${aceptaPoliticaHTML(true)}
       <p class="tenue error" id="avisoRegistro"></p>
-      <button class="btn" type="submit" id="btnRegistroNube" ${bloqueoEnvio ? 'disabled' : ''}>${cerrado ? 'Crear cuenta beta' : 'Crear cuenta'}</button>
+      <button class="btn" type="submit" id="btnRegistroNube" disabled>${cerrado ? 'Crear cuenta beta' : 'Crear cuenta'}</button>
     </form>
     <a class="btn sec" href="#login">Volver al acceso</a>
   </div>`;
@@ -8771,10 +8800,11 @@ function formUsuario(u, nuevo) {
       <label class="campo">Tu color personalizado<input type="color" name="colorCustom" data-a="colorCustom" value="${esColorHex(u.color) ? u.color : '#2563eb'}"></label>
     </fieldset>
     ${nuevo ? formMedidasHTML() : ''}
+    ${nuevo ? aceptaPoliticaHTML(false) : ''}
     ${!nuevo && (soyDueno() || !hayDueno()) ? `<label class="interruptor"><span><b>Cuenta de administrador</b><br><small class="tenue">Podrá ver la bandeja de ideas e incidencias de la app</small></span>
       <input type="checkbox" name="admin" value="si" ${esDueno(u) ? 'checked' : ''}></label>` : ''}
     ${!nuevo && soyDueno() ? formBetaUsuarioHTML(u) : ''}
-    <button class="btn" type="submit">${nuevo ? 'Crear cuenta y continuar' : 'Guardar cambios'}</button>
+    <button class="btn" type="submit" ${nuevo ? 'id="btnCrearUsuario" disabled' : ''}>${nuevo ? 'Crear cuenta y continuar' : 'Guardar cambios'}</button>
   </form>`;
 }
 
@@ -8845,13 +8875,14 @@ function menuUsuarios() {
     <div class="botones"><a class="btn sec" href="#usuarios/nuevo" data-a="cerrar">＋ Nuevo</a><a class="btn sec" href="#usuarios" data-a="cerrar">Gestionar</a></div>`);
 }
 
-function crearUsuario({ nombre, avatar, color, nutricion, medidas, seguridad, admin = false, beta = null }) {
+function crearUsuario({ nombre, avatar, color, nutricion, medidas, seguridad, admin = false, beta = null, rgpd = null }) {
   const id = nuevoId();
   usuarios.lista.push({ id, nombre, avatar, color, creado: new Date().toISOString(), ...(admin ? { admin: true } : {}), ...(beta ? { beta } : {}) });
   const datos = vacio();
   if (nutricion) datos.nutricion = { ...NUTRICION_DEF, ...nutricion };
   if (Array.isArray(medidas) && medidas.length) datos.medidas = medidas;
   if (seguridad) datos.seguridad = seguridad;
+  if (rgpd) datos.rgpd = rgpd;
   localStorage.setItem(claveDe(id), JSON.stringify(datos));
   guardarUsuarios();
   return id;
@@ -10637,9 +10668,13 @@ function ajPrivacidad() {
         <div class="fila"><div><h2>🛡️ Tus datos son tuyos</h2>
           <p class="tenue">${c ? `Consentimiento registrado el ${fmtCorta(c.fecha)} · versión ${esc(c.version)}` : 'Aún no has registrado tu consentimiento.'}</p></div>
           <span class="chip">${c?.aceptado ? 'Aceptado' : c ? 'Rechazado' : 'Pendiente'}</span></div>
+        <p class="tenue">Lo esencial funciona siempre. La sincronización y la asistencia con IA son finalidades opcionales y se deciden por separado:</p>
+        <label class="interruptor"><span><b>Sincronización en la nube</b><br><small class="tenue">Tus datos de salud en tu cuenta de Supabase</small></span>
+          <input type="checkbox" id="rgpdSync" ${c?.finalidades?.includes('sincronizacion') ? 'checked' : ''}></label>
+        <label class="interruptor"><span><b>Asistencia con IA</b><br><small class="tenue">Coach IA y foto de comida, solo cuando los usas</small></span>
+          <input type="checkbox" id="rgpdIA" ${c?.finalidades?.includes('analitica_ia') ? 'checked' : ''}></label>
         <div class="botones">
-          <button class="btn" data-a="consentir" data-v="si">✅ Aceptar y continuar</button>
-          <button class="btn sec" data-a="consentir" data-v="no">Solo lo esencial</button>
+          <button class="btn" data-a="consentirGuardar">Guardar mi elección</button>
         </div>
         ${c?.finalidades?.length ? `<p class="tenue">Finalidades aceptadas: ${c.finalidades.map(f => esc(POLITICA.finalidades.find(x => x.id === f)?.titulo || f)).join(', ')}</p>` : ''}
       </div>
@@ -10671,6 +10706,7 @@ document.addEventListener('click', async ev => {
   const i = Number(d.i), k = Number(d.k);
   switch (d.a) {
     case 'ir': cerrarModal(); ir(d.v); break;
+    case 'verPolitica': modal(`<div class="politica">${politicaHTML()}</div><div class="botones"><button class="btn" data-a="cerrar">Cerrar</button></div>`); break;
     case 'registroRapido': registroRapido(); break;
     case 'nutreMas': nutreMas(); break;
     case 'nutriMacrosVista': ui.nutriVistaMacros = d.v === 'consumido' ? 'consumido' : 'restante'; render(); break;
@@ -11284,11 +11320,13 @@ document.addEventListener('click', async ev => {
       toast('Alimento añadido a tu diario. Revisa las cantidades.');
       break;
     }
-    case 'consentir': {
-      const si = d.v === 'si';
-      estado.rgpd = registrarConsentimiento(si, { finalidades: si ? ['sincronizacion', 'analitica_ia'] : [] });
+    case 'consentirGuardar': {
+      const finalidades = [];
+      if (document.getElementById('rgpdSync')?.checked) finalidades.push('sincronizacion');
+      if (document.getElementById('rgpdIA')?.checked) finalidades.push('analitica_ia');
+      estado.rgpd = registrarConsentimiento(finalidades.length > 0, { finalidades });
       guardar(); render();
-      toast(si ? 'Gracias. Consentimiento registrado.' : 'Solo se usarán los datos esenciales.');
+      toast(finalidades.length ? 'Gracias. Consentimiento registrado.' : 'Solo se usarán los datos esenciales.');
       break;
     }
     case 'borrarCuenta':
@@ -11941,6 +11979,14 @@ document.addEventListener('change', async ev => {
 
 // Marcar la compra se guarda al cambiar el checkbox (el clic superficial no basta).
 document.addEventListener('change', ev => {
+  if (ev.target.name === 'aceptaPolitica') {
+    if (ev.target.form?.id === 'formNubeRegistro') sincronizarRegistroNubeUI();
+    if (ev.target.form?.id === 'formUsuario') {
+      const btn = document.getElementById('btnCrearUsuario');
+      if (btn) btn.disabled = !ev.target.checked;
+    }
+    return;
+  }
   const cb = ev.target.closest?.('[data-a="compraMarcar"]');
   if (!cb) return;
   estado.compraMarcados = estado.compraMarcados || {};
@@ -12298,12 +12344,22 @@ document.addEventListener('submit', async ev => {
     }
     if (clave.length < 8) { aviso('Usa al menos 8 caracteres en la contraseña.'); return; }
     if (clave !== clave2) { aviso('Las dos contraseñas no coinciden.'); return; }
+    if (f.get('aceptaPolitica') !== 'si') { aviso('Para crear la cuenta tienes que aceptar la política de privacidad.'); return; }
     aviso(''); // limpia cualquier error beta anterior antes de un envío válido
     enviandoRegistroNube = true;
     const btnRegistro = $('#btnRegistroNube') || ev.submitter;
     if (btnRegistro) { btnRegistro.disabled = true; btnRegistro.textContent = 'Creando cuenta…'; }
     try {
-      const d = await registrarNube(correo, clave, nombre, codigoBeta);
+      const d = await registrarNube(correo, clave, nombre, codigoBeta, {
+        version: POLITICA.version, aceptada: true, fecha: new Date().toISOString(),
+      });
+      // Aceptación registrada con versión y fecha; se aplica a estado.rgpd
+      // al entrar (también si antes hay que confirmar el correo).
+      try {
+        localStorage.setItem(CLAVE_RGPD_PENDIENTE, JSON.stringify({
+          version: POLITICA.version, fecha: new Date().toISOString(),
+        }));
+      } catch { /* el registro en servidor queda como respaldo */ }
       if (d?.requiresEmailConfirmation) {
         aviso('Cuenta creada. Revisa tu correo para confirmarla y luego entra.');
         return;
@@ -12687,12 +12743,14 @@ document.addEventListener('submit', async ev => {
     if (clave !== clave2) { toast('Las dos contraseñas no coinciden'); return; }
     if (!correo) { toast('Escribe tu correo: lo usaré para recuperar tu contraseña'); return; }
     if (usuarios.lista.some(u => normalizarCorreo(datosUsuario(u.id)?.seguridad?.correo) === normalizarCorreo(correo))) { toast('Ya hay una cuenta con ese correo'); return; }
+    if (f.get('aceptaPolitica') !== 'si') { toast('Para crear la cuenta tienes que aceptar la política de privacidad'); return; }
     const nutricion = nutricionDeForm(f);
     if (!nutricion.sexo || !nutricion.peso || !nutricion.altura || !nutricion.edad) { toast('Completa tu sexo, tu peso, tu altura y tu edad'); return; }
     const seguridad = await construirSeguridad({ clave, correo });
     const nuevoId = crearUsuario({
       nombre, avatar, color, nutricion, seguridad,
       medidas: [{ fecha: hoy(), peso: nutricion.peso, nota: 'Peso inicial' }],
+      rgpd: registrarConsentimiento(true),
       admin: !hayDueno(),
     });
     entrarComo(nuevoId);

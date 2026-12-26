@@ -1,9 +1,20 @@
 {
-  "appVersion": "2.52",
-  "swVersion": "dantal-v10.30",
+  "appVersion": "2.53",
+  "swVersion": "dantal-v10.31",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.53",
+      "swVersion": "dantal-v10.31",
+      "date": "2026-12-26",
+      "type": "fix",
+      "title": "Aceptación de la política al crear cuenta",
+      "changes": [
+        "Crear una cuenta (nube, beta o local) exige aceptar la política de privacidad: casilla sin premarcar, botón bloqueado hasta aceptarla y registro con versión y fecha.",
+        "La asistencia con IA sigue siendo opcional y se decide por separado en Perfil · Privacidad y RGPD."
+      ]
+    },
     {
       "version": "2.52",
       "swVersion": "dantal-v10.30",

@@ -88,7 +88,7 @@ export async function peticion(ruta, opciones = {}) {
 
 // ---------------------------------------------------------------- Acceso
 // Registro controlado por Edge Function (FASE 1B). No usa /auth/v1/signup.
-export async function registrarNube(correo, clave, nombre, codigoBeta = '') {
+export async function registrarNube(correo, clave, nombre, codigoBeta = '', politica = null) {
   const cuerpo = {
     email: String(correo || '').trim(),
     password: String(clave || ''),
@@ -96,6 +96,11 @@ export async function registrarNube(correo, clave, nombre, codigoBeta = '') {
   };
   const codigo = String(codigoBeta || '').trim();
   if (codigo) cuerpo.codigoBeta = codigo;
+  // Aceptación de la política (versión, fecha) para que el servidor la
+  // registre junto a la cuenta. PENDIENTE en la Edge Function `registro`:
+  // validar politica.aceptada y persistirla; hasta desplegarlo, el cliente
+  // guarda el registro en estado.rgpd al entrar.
+  if (politica) cuerpo.politica = politica;
   const d = await peticion('/functions/v1/registro', {
     metodo: 'POST', auth: false, cuerpo,
   });

@@ -2,10 +2,16 @@
 
 ## Proyecto y entorno
 - **Proyecto:** DANTAL / MiEntrenamiento (PWA estática en HTML, CSS, JavaScript ES6 y Supabase).
-- **Versión de referencia:** `APP_VERSION` 2.52 · Caché Service Worker `dantal-v10.30` (preparada 2026-12-26, pendiente de autorización expresa para publicar; la publicada es la 2.51 / `dantal-v10.29`, commit `4632a96`).
+- **Versión de referencia:** `APP_VERSION` 2.53 · Caché Service Worker `dantal-v10.31` (preparada 2026-12-26, pendiente de autorización expresa para publicar; la publicada es la 2.52 / `dantal-v10.30`, commit `b0f2140`).
 - **Publicación:** `https://dantal-app.pages.dev/` y GitHub Pages.
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `commit`, `push` ni publicación sin autorización expresa).
 
+
+### Aceptación de la política al crear cuenta (2026-12-26, preparada 2.53, sin publicar)
+- **Decisión:** Daniel pidió revisar que al crear una cuenta se pida aceptar la política de privacidad y que sin aceptarla no se pueda seguir. Auditoría: ninguna vía lo pedía (registro nube/beta y cuenta local sin casilla; el consentimiento solo se registraba a mano en Perfil agrupando sincronización+IA).
+- **Implementado:** casilla sin premarcar y botón bloqueado hasta aceptarla en registro nube/beta (`formNubeRegistro`) y cuenta local nueva (`formUsuario` nuevo), con bloqueo también en el handler de envío y lectura de la política en hoja sin perder el formulario. Registro con versión (v1.2) y fecha en `estado.rgpd`: nube con finalidades esencial+sincronización (se aplica al entrar, también tras confirmar correo en el mismo dispositivo) y local solo esencial. La asistencia con IA queda como finalidad opcional separada en Perfil · Privacidad y RGPD (interruptores independientes; antes un solo botón agrupaba sincronización+IA). Cuentas existentes no bloqueadas; re-aceptación de la v1.2 queda como decisión de Daniel. El cliente envía `politica` {version, aceptada, fecha} a la Edge Function `registro`: **pendiente en servidor** validar y persistir esa aceptación (no desplegado).
+- **Probado:** ver informe de la tarea (node --check, JSON, lint 228/228, lógica de bloqueo en Node, RUTAS 90, servidor local 200). No probado en móvil.
+- **Pendiente / siguiente tarea:** autorización expresa de Daniel para publicar la 2.53; desplegar validación de `politica` en la Edge Function `registro`; decidir re-aceptación v1.2 para cuentas existentes. Después, fase H.
 
 ### Fase G: confianza y errores visibles (2026-12-26, preparada 2.52, sin publicar)
 - **Decisión:** Daniel aprobó el plan de la auditoría completa (`auditoria-completa-dantal.md`) y empezar por la fase G. Sin commit, push ni publicación: publicar la 2.52 necesita autorización expresa nueva.

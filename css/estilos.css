@@ -1780,3 +1780,9 @@ button.enlace { display: inline-flex; align-items: center; min-height: 44px; }
 @keyframes fundido-medios { 0%, 18% { opacity: 0; } 82%, 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .visor-fundido .fundido-b { animation: none; opacity: 1; } }
 .visor-sin-foto { font-size: 3rem; }
+
+/* Aceptación obligatoria de la política al crear cuenta */
+.acepta-politica { margin: 12px 0; }
+.acepta-politica label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.acepta-politica input[type="checkbox"] { width: 22px; height: 22px; flex: none; margin-top: 2px; }
+.acepta-politica .enlace { margin-top: 6px; }
