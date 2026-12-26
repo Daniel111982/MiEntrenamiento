@@ -20,7 +20,7 @@
 // POLITICA.version de js/rgpd.js: al publicar una política nueva hay que
 // actualizar ambas y redesplegar esta función, o el registro rechazará
 // la aceptación de la versión nueva.
-const POLITICA_VERSION_VIGENTE = '1.4';
+const POLITICA_VERSION_VIGENTE = '1.5';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',

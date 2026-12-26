@@ -1,9 +1,23 @@
 {
-  "appVersion": "2.61",
-  "swVersion": "dantal-v10.39",
+  "appVersion": "2.62",
+  "swVersion": "dantal-v10.40",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.62",
+      "swVersion": "dantal-v10.40",
+      "date": "2026-12-26",
+      "type": "feature",
+      "title": "Google Health: tu reloj conectado con DanTal",
+      "changes": [
+        "Nueva pantalla Perfil → Conexiones: conecta Google Health con tu consentimiento y DanTal trae solo tus pasos, distancia, calorías totales, minutos activos, peso, grasa corporal, sueño y pulso en reposo. Solo lectura: DanTal nunca escribe en tu Google Health.",
+        "La primera sincronización trae 30 días; después, lo nuevo con dos días de solape. Lo que apuntes a mano manda: la sincronización no lo pisa. Puedes sincronizar cuando quieras, desconectar y borrar solo lo traído de Google Health.",
+        "El acceso a Google queda cifrado en el servidor y nunca llega a tu móvil. Hace falta tu cuenta de DanTal en la nube. Mientras la conexión esté en modo prueba en Google, el acceso puede caducar a los 7 días y habrá que volver a conectar.",
+        "Actividad diaria muestra también tu sueño y tu pulso en reposo, y tu coach ya puede responder sobre cómo has dormido cuando hay datos, sin inventar cifras.",
+        "Política de privacidad v1.5: nueva finalidad opcional Google Health, con consentimiento explícito antes de conectar y aviso para aceptarla al abrir la app."
+      ]
+    },
     {
       "version": "2.61",
       "swVersion": "dantal-v10.39",

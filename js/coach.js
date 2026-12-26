@@ -74,12 +74,21 @@ export function construirContextoCoach(estado = {}, objetivosNutri = {}, extras 
   const actividadDias = (estado.actividad || []).filter(a => a?.fecha).slice().sort((a, b) => a.fecha.localeCompare(b.fecha));
   const actividadHoy = actividadDias.find(a => a.fecha === hoy) || null;
   const actividad7 = actividadDias.filter(a => a.fecha > sumarDias(hoy, -7) && a.pasos != null);
+  const suenoDias = actividadDias.filter(a => a.suenoMin != null);
+  const sueno7 = suenoDias.filter(a => a.fecha > sumarDias(hoy, -7));
   const actividad = {
     dias: actividadDias.length,
     hoy: actividadHoy,
     ultimo: actividadDias[actividadDias.length - 1] || null,
     media7: actividad7.length ? Math.round(actividad7.reduce((t, a) => t + (Number(a.pasos) || 0), 0) / actividad7.length) : null,
     dias7: actividad7.length,
+    // Sueño y pulso en reposo (Google Health o a mano): solo días con
+    // dato real; sin registro no se inventa ninguna cifra.
+    suenoUltimo: suenoDias[suenoDias.length - 1] || null,
+    suenoMedia7: sueno7.length ? Math.round(sueno7.reduce((t, a) => t + Number(a.suenoMin), 0) / sueno7.length) : null,
+    suenoDias7: sueno7.length,
+    fcReposoUltimo: [...actividadDias].reverse().find(a => a.fcReposo != null) || null,
+    googleHealthConectado: Boolean(estado.saludGoogle?.conectado),
   };
 
   return {
@@ -1386,14 +1395,26 @@ function responderLocal(pregunta, ctx) {
     return respuestaCarga(ctx, itemNombrado);
   }
 
-  // --- Sueño: DanTal no lo registra (respuesta honesta) ---
+  // --- Sueño: con datos si los hay (Google Health o a mano) ---
   if (re(/\b(sueno|dormido|dormi|dormir|descanso nocturno|horas de sueno)\b/)) {
+    const act = ctx.actividad || {};
+    const fmtSueno = min => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
+    if (act.suenoUltimo) {
+      return conEnlaces({
+        titulo: 'Tu sueño',
+        html: `<p>Tu última noche registrada (${esc(act.suenoUltimo.fecha)}) dormiste <b>${fmtSueno(act.suenoUltimo.suenoMin)}</b>${act.suenoMedia7 != null ? `, y tu media de los últimos 7 días con registro es <b>${fmtSueno(act.suenoMedia7)}</b> (${act.suenoDias7} ${act.suenoDias7 === 1 ? 'noche' : 'noches'})` : ''}.</p>
+        <p>Como regla general, dormir 7-9 h y llegar a tu proteína es la base para que el entrenamiento se convierta en músculo. Tu recuperación muscular la estimo además desde tus sesiones.</p>`,
+      }, [
+        { ruta: 'seguimiento/pasos', texto: 'Actividad diaria' },
+        { ruta: 'seguimiento/recuperacion', texto: 'Recuperación muscular' },
+      ]);
+    }
     return conEnlaces({
       titulo: 'Tu sueño',
-      html: `<p>DanTal no registra el sueño, así que no tengo datos de cómo has dormido y no voy a inventarlos. La importación de salud trae peso, medidas y actividad diaria (pasos, distancia, calorías), pero no horas de sueño.</p>
+      html: `<p>Todavía no tengo datos de tu sueño y no voy a inventarlos. Si conectas <b>Google Health</b> en Perfil → Conexiones, traigo tu sueño, pasos, peso y pulso en reposo desde tu reloj; también puedes apuntar el sueño a mano en Actividad diaria.</p>
         <p>Lo que sí estimo es la recuperación muscular desde tus sesiones. Y como regla general: dormir 7-9 h y llegar a tu proteína es la base para que el entrenamiento se convierta en músculo.</p>`,
     }, [
-      { ruta: 'ajustes/salud', texto: 'Datos de salud' },
+      { ruta: 'ajustes/conexiones', texto: 'Conexiones · Google Health' },
       { ruta: 'seguimiento/recuperacion', texto: 'Recuperación muscular' },
     ]);
   }

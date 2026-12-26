@@ -1,0 +1,624 @@
+// =====================================================================
+// Edge Function `google-health` · Conexión de DanTal con Google Health
+// ---------------------------------------------------------------------
+// Paso 4 (2026-12-26). Solo lectura, con los 3 permisos ya configurados
+// en Google Cloud (actividad, métricas de salud y sueño).
+//
+// Acciones (POST con JWT de Supabase, salvo el callback de Google):
+//   { accion: 'estado' }      → ¿conectado?, última sincronización
+//   { accion: 'conectar', retorno } → URL de autorización de Google
+//   { accion: 'sincronizar', desde, hasta } → datos normalizados por día
+//   { accion: 'desconectar' } → revoca en Google y borra la conexión
+// Callback (GET .../google-health/callback?code&state): lo llama Google
+// sin JWT; valida el estado de un solo uso guardado en servidor.
+//
+// Seguridad:
+// - El cliente nunca ve el refresh token ni el secreto de Google.
+// - Refresh token y verificador PKCE cifrados con AES-GCM (clave
+//   derivada por SHA-256 del secreto de cliente guardado en Supabase;
+//   si ese secreto rota, habrá que reconectar: documentado).
+// - Estado OAuth aleatorio, guardado por su hash, caduca en 10 min y
+//   se consume una sola vez. PKCE S256 en el intercambio del código.
+// - Retorno a la app solo a orígenes permitidos (sin redirección abierta).
+// - Tablas privadas sin acceso desde el cliente
+//   (supabase/esquema-google-health.sql, ejecutar antes de desplegar).
+//
+// DESPLIEGUE: crear la función con verify_jwt = false, porque el
+// callback de Google no lleva JWT. La propia función valida el JWT de
+// Supabase en todas las demás acciones contra /auth/v1/user.
+//
+// API verificada en la documentación oficial de Google Health
+// (developers.google.com/health, 2026-12-26): base
+// https://health.googleapis.com/v4, dailyRollUp (rango máx. 14 días
+// para total-calories y active-minutes, 90 para el resto), list con
+// filtro AIP-160 en snake_case, int64 como string, distancia en
+// milímetros, peso en gramos, sueño filtrado por fin de sesión.
+// =====================================================================
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+};
+
+const json = (datos, estado = 200) =>
+  new Response(JSON.stringify(datos), {
+    status: estado,
+    headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' },
+  });
+
+const PERMISOS = [
+  'https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly',
+  'https://www.googleapis.com/auth/googlehealth.health_metrics_and_measurements.readonly',
+  'https://www.googleapis.com/auth/googlehealth.sleep.readonly',
+];
+
+// Solo se vuelve a la app publicada; nunca a una dirección que mande
+// el cliente sin comprobar (redirección abierta).
+const RETORNOS_PERMITIDOS = [
+  'https://daniel111982.github.io/MiEntrenamiento/',
+  'https://dantal-app.pages.dev/',
+];
+const RETORNO_DEFECTO = RETORNOS_PERMITIDOS[0];
+
+const URL_AUTORIZACION = 'https://accounts.google.com/o/oauth2/v2/auth';
+const URL_TOKEN = 'https://oauth2.googleapis.com/token';
+const URL_REVOCAR = 'https://oauth2.googleapis.com/revoke';
+const URL_HEALTH = 'https://health.googleapis.com/v4/users/me/dataTypes';
+
+function entorno(nombre) {
+  const d = globalThis.Deno;
+  if (d?.env?.get) return String(d.env.get(nombre) ?? '');
+  return String(globalThis.process?.env?.[nombre] ?? '');
+}
+
+function config() {
+  return {
+    supabaseUrl: entorno('SUPABASE_URL').replace(/\/$/, ''),
+    serviceKey: entorno('SUPABASE_SERVICE_ROLE_KEY'),
+    anonKey: entorno('SUPABASE_ANON_KEY') || entorno('SUPABASE_PUBLISHABLE_KEY'),
+    clienteId: entorno('GOOGLE_HEALTH_CLIENT_ID'),
+    clienteSecreto: entorno('GOOGLE_HEALTH_CLIENT_SECRET'),
+  };
+}
+
+// La URI de redirección registrada en Google Cloud: se deriva de la
+// URL del proyecto para no duplicarla en un secreto más.
+const uriRedireccion = cfg => `${cfg.supabaseUrl}/functions/v1/google-health/callback`;
+
+// --------------------------- Utilidades ---------------------------
+
+const codificador = new TextEncoder();
+const decodificador = new TextDecoder();
+
+function aBase64Url(bytes) {
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function deBase64Url(texto) {
+  const b64 = String(texto).replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
+  return Uint8Array.from(bin, c => c.charCodeAt(0));
+}
+
+const aleatorio = n => aBase64Url(crypto.getRandomValues(new Uint8Array(n)));
+
+async function sha256Hex(texto) {
+  const resumen = await crypto.subtle.digest('SHA-256', codificador.encode(texto));
+  return [...new Uint8Array(resumen)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// Clave de cifrado derivada del secreto de cliente de Google, que ya
+// vive solo en los secretos de Supabase. Si ese secreto rota, lo
+// guardado deja de poder descifrarse y habrá que reconectar.
+async function claveCifrado(cfg) {
+  const material = await crypto.subtle.digest(
+    'SHA-256', codificador.encode(`dantal-google-health:${cfg.clienteSecreto}`));
+  return crypto.subtle.importKey('raw', material, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+
+async function cifrar(cfg, texto) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cifrado = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv }, await claveCifrado(cfg), codificador.encode(texto));
+  return `v1.${aBase64Url(iv)}.${aBase64Url(new Uint8Array(cifrado))}`;
+}
+
+async function descifrar(cfg, guardado) {
+  const partes = String(guardado || '').split('.');
+  if (partes.length !== 3 || partes[0] !== 'v1') throw new Error('formato');
+  const claro = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv: deBase64Url(partes[1]) },
+    await claveCifrado(cfg), deBase64Url(partes[2]));
+  return decodificador.decode(claro);
+}
+
+const esFecha = f => /^\d{4}-\d{2}-\d{2}$/.test(String(f || ''));
+const sumarDias = (fecha, dias) => {
+  const d = new Date(`${fecha}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+};
+const diasEntre = (desde, hasta) =>
+  Math.round((Date.parse(`${hasta}T12:00:00Z`) - Date.parse(`${desde}T12:00:00Z`)) / 86400000);
+const fechaCivil = civil => {
+  const f = civil?.date;
+  if (!f) return null;
+  return `${f.year}-${String(f.month).padStart(2, '0')}-${String(f.day).padStart(2, '0')}`;
+};
+const entero = v => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.round(n) : null;
+};
+
+// --------------------- Base de datos (servidor) ---------------------
+
+async function bd(cfg, ruta, { metodo = 'GET', cuerpo, prefer } = {}, fetchFn) {
+  const res = await fetchFn(`${cfg.supabaseUrl}/rest/v1/${ruta}`, {
+    method: metodo,
+    headers: {
+      apikey: cfg.serviceKey,
+      Authorization: `Bearer ${cfg.serviceKey}`,
+      'Content-Type': 'application/json',
+      ...(prefer ? { Prefer: prefer } : {}),
+    },
+    body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+  });
+  const texto = await res.text();
+  let datos = null;
+  try { datos = texto ? JSON.parse(texto) : null; } catch { datos = null; }
+  if (!res.ok) throw new Error(`bd ${res.status}`);
+  return datos;
+}
+
+const leerConexion = async (cfg, usuarioId, fetchFn) => {
+  const filas = await bd(cfg,
+    `google_health_conexiones?usuario_id=eq.${encodeURIComponent(usuarioId)}&select=*`,
+    {}, fetchFn);
+  return Array.isArray(filas) && filas.length ? filas[0] : null;
+};
+
+async function usuarioDeLaPeticion(cfg, req, fetchFn) {
+  const auth = req.headers.get('Authorization') || '';
+  if (!/^Bearer\s+\S+$/.test(auth)) return null;
+  const res = await fetchFn(`${cfg.supabaseUrl}/auth/v1/user`, {
+    headers: { apikey: cfg.anonKey, Authorization: auth },
+  });
+  if (!res.ok) return null;
+  const usuario = await res.json().catch(() => null);
+  return usuario?.id ? usuario : null;
+}
+
+// ------------------------------ Google ------------------------------
+
+async function tokenGoogle(cfg, campos, fetchFn) {
+  const res = await fetchFn(URL_TOKEN, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: cfg.clienteId,
+      client_secret: cfg.clienteSecreto,
+      ...campos,
+    }).toString(),
+  });
+  const datos = await res.json().catch(() => null);
+  return { ok: res.ok, estado: res.status, datos };
+}
+
+async function pedirHealth(token, ruta, { metodo = 'GET', cuerpo } = {}, fetchFn) {
+  const res = await fetchFn(`${URL_HEALTH}/${ruta}`, {
+    method: metodo,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(cuerpo ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+  });
+  const datos = await res.json().catch(() => null);
+  if (!res.ok) {
+    const error = new Error(`health ${res.status}`);
+    error.estado = res.status;
+    throw error;
+  }
+  return datos || {};
+}
+
+// Resumen diario (dailyRollUp) en trozos del tamaño que admite cada
+// tipo: 14 días para calorías totales y minutos activos, 90 el resto.
+async function resumenDiario(token, tipo, desde, hasta, maxDias, fetchFn) {
+  const puntos = [];
+  let inicio = desde;
+  while (inicio < hasta) {
+    const fin = sumarDias(inicio, Math.min(maxDias, diasEntre(inicio, hasta)));
+    let pagina = '';
+    do {
+      const datos = await pedirHealth(token, `${tipo}/dataPoints:dailyRollUp`, {
+        metodo: 'POST',
+        cuerpo: {
+          range: {
+            start: { date: partesFecha(inicio) },
+            end: { date: partesFecha(fin) },
+          },
+          windowSizeDays: 1,
+          pageSize: maxDias,
+          ...(pagina ? { pageToken: pagina } : {}),
+        },
+      }, fetchFn);
+      puntos.push(...(datos.rollupDataPoints || []));
+      pagina = datos.nextPageToken || '';
+    } while (pagina);
+    inicio = fin;
+  }
+  return puntos;
+}
+
+const partesFecha = fecha => {
+  const [year, month, day] = fecha.split('-').map(Number);
+  return { year, month, day };
+};
+
+// Lista de puntos con filtro de fechas civiles y paginación acotada.
+async function listar(token, tipo, filtro, pageSize, fetchFn) {
+  const puntos = [];
+  let pagina = '';
+  for (let i = 0; i < 20; i++) {
+    const params = new URLSearchParams({ filter: filtro, pageSize: String(pageSize) });
+    if (pagina) params.set('pageToken', pagina);
+    const datos = await pedirHealth(token, `${tipo}/dataPoints?${params}`, {}, fetchFn);
+    puntos.push(...(datos.dataPoints || []));
+    pagina = datos.nextPageToken || '';
+    if (!pagina) break;
+  }
+  return puntos;
+}
+
+// --------------------------- Acciones ---------------------------
+
+function retornoValido(retorno) {
+  const r = String(retorno || '');
+  return RETORNOS_PERMITIDOS.includes(r) ? r : RETORNO_DEFECTO;
+}
+
+async function accionConectar(cfg, usuario, cuerpo, fetchFn) {
+  const retorno = retornoValido(cuerpo.retorno);
+  const estado = aleatorio(32);
+  const verificador = aleatorio(48);
+  const desafio = aBase64Url(new Uint8Array(
+    await crypto.subtle.digest('SHA-256', codificador.encode(verificador))));
+  // Limpiar estados caducados de esta persona antes de crear otro.
+  await bd(cfg,
+    `google_health_estados_oauth?usuario_id=eq.${encodeURIComponent(usuario.id)}&caduca_en=lt.${encodeURIComponent(new Date().toISOString())}`,
+    { metodo: 'DELETE' }, fetchFn).catch(() => null);
+  await bd(cfg, 'google_health_estados_oauth', {
+    metodo: 'POST',
+    cuerpo: {
+      estado_hash: await sha256Hex(estado),
+      usuario_id: usuario.id,
+      verificador_cifrado: await cifrar(cfg, verificador),
+      retorno,
+      caduca_en: new Date(Date.now() + 10 * 60000).toISOString(),
+    },
+  }, fetchFn);
+  const params = new URLSearchParams({
+    client_id: cfg.clienteId,
+    redirect_uri: uriRedireccion(cfg),
+    response_type: 'code',
+    access_type: 'offline',
+    prompt: 'consent',
+    scope: PERMISOS.join(' '),
+    state: estado,
+    code_challenge: desafio,
+    code_challenge_method: 'S256',
+  });
+  return json({ ok: true, url: `${URL_AUTORIZACION}?${params}` });
+}
+
+async function callback(cfg, url, fetchFn) {
+  const volver = (retorno, resultado) =>
+    new Response(null, {
+      status: 302,
+      headers: { Location: `${retorno}?google-health=${resultado}#ajustes/conexiones` },
+    });
+  const estado = url.searchParams.get('state') || '';
+  const codigo = url.searchParams.get('code') || '';
+  if (!estado) return volver(RETORNO_DEFECTO, 'error');
+  // Consumir el estado: se borra al leerlo, valga o no (un solo uso).
+  let fila = null;
+  try {
+    const filas = await bd(cfg,
+      `google_health_estados_oauth?estado_hash=eq.${await sha256Hex(estado)}&select=*`,
+      {}, fetchFn);
+    fila = Array.isArray(filas) && filas.length ? filas[0] : null;
+    if (fila) {
+      await bd(cfg,
+        `google_health_estados_oauth?estado_hash=eq.${fila.estado_hash}`,
+        { metodo: 'DELETE' }, fetchFn);
+    }
+  } catch { /* abajo se responde error */ }
+  if (!fila || Date.parse(fila.caduca_en) < Date.now()) {
+    return volver(retornoValido(fila?.retorno), 'error');
+  }
+  const retorno = retornoValido(fila.retorno);
+  if (!codigo || url.searchParams.get('error')) return volver(retorno, 'cancelado');
+  let verificador;
+  try { verificador = await descifrar(cfg, fila.verificador_cifrado); }
+  catch { return volver(retorno, 'error'); }
+  const intercambio = await tokenGoogle(cfg, {
+    code: codigo,
+    redirect_uri: uriRedireccion(cfg),
+    grant_type: 'authorization_code',
+    code_verifier: verificador,
+  }, fetchFn);
+  const refresh = intercambio.datos?.refresh_token;
+  if (!intercambio.ok || !refresh) return volver(retorno, 'error');
+  try {
+    await bd(cfg, 'google_health_conexiones?on_conflict=usuario_id', {
+      metodo: 'POST',
+      prefer: 'resolution=merge-duplicates',
+      cuerpo: {
+        usuario_id: fila.usuario_id,
+        refresh_token_cifrado: await cifrar(cfg, refresh),
+        permisos: String(intercambio.datos.scope || ''),
+        estado: 'conectada',
+        conectado_en: new Date().toISOString(),
+        ultimo_error: null,
+        actualizado_en: new Date().toISOString(),
+      },
+    }, fetchFn);
+  } catch { return volver(retorno, 'error'); }
+  return volver(retorno, 'conectado');
+}
+
+async function accionSincronizar(cfg, usuario, cuerpo, fetchFn) {
+  const conexion = await leerConexion(cfg, usuario.id, fetchFn);
+  if (!conexion) return json({ error: 'Google Health no está conectado.' }, 409);
+  const desde = String(cuerpo.desde || '');
+  const hasta = String(cuerpo.hasta || '');
+  if (!esFecha(desde) || !esFecha(hasta) || desde >= hasta || diasEntre(desde, hasta) > 31) {
+    return json({ error: 'Elige un periodo válido de hasta 31 días.' }, 400);
+  }
+  let refresh;
+  try { refresh = await descifrar(cfg, conexion.refresh_token_cifrado); }
+  catch {
+    return json({
+      error: 'La conexión guardada ya no se puede usar. Vuelve a conectar Google Health.',
+      codigo: 'reconectar',
+    }, 401);
+  }
+  const renovado = await tokenGoogle(cfg, {
+    refresh_token: refresh,
+    grant_type: 'refresh_token',
+  }, fetchFn);
+  if (!renovado.ok || !renovado.datos?.access_token) {
+    const caducada = renovado.datos?.error === 'invalid_grant';
+    await bd(cfg,
+      `google_health_conexiones?usuario_id=eq.${encodeURIComponent(usuario.id)}`,
+      {
+        metodo: 'PATCH',
+        cuerpo: {
+          estado: caducada ? 'caducada' : conexion.estado,
+          ultimo_error: caducada
+            ? 'Google ha caducado el acceso (en modo prueba dura 7 días).'
+            : 'Google no ha renovado el acceso.',
+          actualizado_en: new Date().toISOString(),
+        },
+      }, fetchFn).catch(() => null);
+    return json({
+      error: caducada
+        ? 'El acceso a Google Health ha caducado. Vuelve a conectarlo: en modo prueba de Google dura 7 días.'
+        : 'Google no ha renovado el acceso. Inténtalo de nuevo en un rato.',
+      codigo: caducada ? 'reconectar' : 'google',
+    }, caducada ? 401 : 502);
+  }
+  const token = renovado.datos.access_token;
+  // Si Google rota el refresh token, se guarda el nuevo cifrado.
+  if (renovado.datos.refresh_token && renovado.datos.refresh_token !== refresh) {
+    await bd(cfg,
+      `google_health_conexiones?usuario_id=eq.${encodeURIComponent(usuario.id)}`,
+      {
+        metodo: 'PATCH',
+        cuerpo: {
+          refresh_token_cifrado: await cifrar(cfg, renovado.datos.refresh_token),
+          actualizado_en: new Date().toISOString(),
+        },
+      }, fetchFn).catch(() => null);
+  }
+
+  const actividad = new Map();
+  const medidas = new Map();
+  const avisos = [];
+  const dia = fecha => {
+    if (!actividad.has(fecha)) actividad.set(fecha, { fecha });
+    return actividad.get(fecha);
+  };
+  const medida = fecha => {
+    if (!medidas.has(fecha)) medidas.set(fecha, { fecha });
+    return medidas.get(fecha);
+  };
+  // Cada tipo por separado: si falta un permiso, el resto sigue y se
+  // avisa con honestidad en vez de inventar ceros.
+  const intentar = async (nombre, trabajo) => {
+    try { await trabajo(); }
+    catch (e) {
+      avisos.push(e?.estado === 403
+        ? `Sin permiso para leer ${nombre} en Google Health.`
+        : `No se pudo leer ${nombre} de Google Health.`);
+    }
+  };
+
+  await intentar('los pasos', async () => {
+    for (const p of await resumenDiario(token, 'steps', desde, hasta, 90, fetchFn)) {
+      const fecha = fechaCivil(p.civilStartTime);
+      const v = entero(p.steps?.countSum);
+      if (fecha && v != null) dia(fecha).pasos = v;
+    }
+  });
+  await intentar('la distancia', async () => {
+    for (const p of await resumenDiario(token, 'distance', desde, hasta, 90, fetchFn)) {
+      const fecha = fechaCivil(p.civilStartTime);
+      const mm = Number(p.distance?.millimetersSum);
+      if (fecha && Number.isFinite(mm)) dia(fecha).distancia = Math.round(mm / 10000) / 100;
+    }
+  });
+  await intentar('las calorías', async () => {
+    for (const p of await resumenDiario(token, 'total-calories', desde, hasta, 14, fetchFn)) {
+      const fecha = fechaCivil(p.civilStartTime);
+      const v = entero(p.totalCalories?.kcalSum);
+      if (fecha && v != null) dia(fecha).calorias = v;
+    }
+  });
+  await intentar('los minutos activos', async () => {
+    for (const p of await resumenDiario(token, 'active-minutes', desde, hasta, 14, fetchFn)) {
+      const fecha = fechaCivil(p.civilStartTime);
+      const niveles = p.activeMinutes?.activeMinutesRollupByActivityLevel;
+      if (!fecha || !Array.isArray(niveles)) continue;
+      // Minutos activos = moderados + intensos (la actividad ligera no
+      // cuenta, como define Google los minutos activos).
+      let total = 0, hay = false;
+      for (const n of niveles) {
+        if (n.activityLevel !== 'MODERATE' && n.activityLevel !== 'VIGOROUS') continue;
+        const v = entero(n.activeMinutesSum);
+        if (v != null) { total += v; hay = true; }
+      }
+      if (hay) dia(fecha).minutos = total;
+    }
+  });
+  await intentar('el peso', async () => {
+    const filtro = `weight.sample_time.civil_time >= "${desde}" AND weight.sample_time.civil_time < "${hasta}"`;
+    // La lista viene de más reciente a más antiguo: la primera de cada
+    // día es la última pesada de ese día.
+    for (const p of await listar(token, 'weight', filtro, 1000, fetchFn)) {
+      const fecha = fechaCivil(p.weight?.sampleTime?.civilTime);
+      const gramos = Number(p.weight?.weightGrams);
+      if (fecha && Number.isFinite(gramos) && medida(fecha).peso == null) {
+        medida(fecha).peso = Math.round(gramos / 10) / 100;
+      }
+    }
+  });
+  await intentar('la grasa corporal', async () => {
+    const filtro = `body_fat.sample_time.civil_time >= "${desde}" AND body_fat.sample_time.civil_time < "${hasta}"`;
+    for (const p of await listar(token, 'body-fat', filtro, 1000, fetchFn)) {
+      const fecha = fechaCivil(p.bodyFat?.sampleTime?.civilTime);
+      const v = Number(p.bodyFat?.percentage);
+      if (fecha && Number.isFinite(v) && medida(fecha).grasa == null) {
+        medida(fecha).grasa = Math.round(v * 10) / 10;
+      }
+    }
+  });
+  await intentar('el sueño', async () => {
+    const filtro = `sleep.interval.civil_end_time >= "${desde}" AND sleep.interval.civil_end_time < "${hasta}"`;
+    const porDia = new Map();
+    for (const p of await listar(token, 'sleep', filtro, 25, fetchFn)) {
+      const s = p.sleep;
+      const fecha = fechaCivil(s?.interval?.civilEndTime);
+      const minutos = entero(s?.summary?.minutesAsleep);
+      if (!fecha || minutos == null || s?.metadata?.nap) continue;
+      const actual = porDia.get(fecha);
+      // La sesión principal manda; si no hay marca, la más larga.
+      if (!actual || (s.metadata?.mainSleep && !actual.principal)
+        || (!actual.principal && minutos > actual.minutos)) {
+        porDia.set(fecha, { minutos, principal: Boolean(s.metadata?.mainSleep) });
+      }
+    }
+    for (const [fecha, v] of porDia) dia(fecha).suenoMin = v.minutos;
+  });
+  await intentar('la frecuencia cardíaca en reposo', async () => {
+    const filtro = `daily_resting_heart_rate.date >= "${desde}" AND daily_resting_heart_rate.date < "${hasta}"`;
+    for (const p of await listar(token, 'daily-resting-heart-rate', filtro, 1000, fetchFn)) {
+      const fecha = fechaCivil({ date: p.dailyRestingHeartRate?.date });
+      const v = entero(p.dailyRestingHeartRate?.beatsPerMinute);
+      if (fecha && v != null) dia(fecha).fcReposo = v;
+    }
+  });
+
+  const ahora = new Date().toISOString();
+  await bd(cfg,
+    `google_health_conexiones?usuario_id=eq.${encodeURIComponent(usuario.id)}`,
+    {
+      metodo: 'PATCH',
+      cuerpo: {
+        estado: 'conectada',
+        ultima_sincronizacion: ahora,
+        ultimo_error: avisos.length ? avisos.join(' ') : null,
+        actualizado_en: ahora,
+      },
+    }, fetchFn).catch(() => null);
+
+  const ordena = mapa => [...mapa.values()].sort((a, b) => a.fecha.localeCompare(b.fecha));
+  return json({
+    ok: true,
+    desde,
+    hasta,
+    actividad: ordena(actividad),
+    medidas: ordena(medidas),
+    avisos,
+    ultimaSincronizacion: ahora,
+  });
+}
+
+async function accionDesconectar(cfg, usuario, fetchFn) {
+  const conexion = await leerConexion(cfg, usuario.id, fetchFn);
+  let aviso = '';
+  if (conexion) {
+    try {
+      const refresh = await descifrar(cfg, conexion.refresh_token_cifrado);
+      const res = await fetchFn(URL_REVOCAR, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token: refresh }).toString(),
+      });
+      if (!res.ok) aviso = 'Google no confirmó la revocación; la conexión se ha borrado de DanTal igualmente.';
+    } catch {
+      aviso = 'No se pudo avisar a Google; la conexión se ha borrado de DanTal igualmente.';
+    }
+    await bd(cfg,
+      `google_health_conexiones?usuario_id=eq.${encodeURIComponent(usuario.id)}`,
+      { metodo: 'DELETE' }, fetchFn);
+  }
+  return json({ ok: true, aviso });
+}
+
+// --------------------------- Entrada ---------------------------
+
+export async function manejar(req, fetchFn = fetch) {
+  const cfg = config();
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  if (!cfg.supabaseUrl || !cfg.serviceKey || !cfg.clienteId || !cfg.clienteSecreto) {
+    return json({ error: 'La conexión con Google Health no está configurada en el servidor.' }, 503);
+  }
+  const url = new URL(req.url);
+  if (req.method === 'GET' && url.pathname.endsWith('/callback')) {
+    return callback(cfg, url, fetchFn);
+  }
+  if (req.method !== 'POST') return json({ error: 'Método no permitido.' }, 405);
+  const usuario = await usuarioDeLaPeticion(cfg, req, fetchFn);
+  if (!usuario) return json({ error: 'Inicia sesión para usar Google Health.' }, 401);
+  const cuerpo = await req.json().catch(() => ({}));
+  try {
+    switch (cuerpo.accion) {
+      case 'estado': {
+        const c = await leerConexion(cfg, usuario.id, fetchFn);
+        return json({
+          ok: true,
+          conectado: Boolean(c),
+          estado: c?.estado || '',
+          conectadoEn: c?.conectado_en || '',
+          ultimaSincronizacion: c?.ultima_sincronizacion || '',
+          ultimoError: c?.ultimo_error || '',
+        });
+      }
+      case 'conectar': return await accionConectar(cfg, usuario, cuerpo, fetchFn);
+      case 'sincronizar': return await accionSincronizar(cfg, usuario, cuerpo, fetchFn);
+      case 'desconectar': return await accionDesconectar(cfg, usuario, fetchFn);
+      default: return json({ error: 'Acción no reconocida.' }, 400);
+    }
+  } catch {
+    return json({ error: 'Algo ha fallado en el servidor. Inténtalo de nuevo en un rato.' }, 500);
+  }
+}
+
+if (globalThis.Deno?.serve) {
+  Deno.serve(req => manejar(req));
+}

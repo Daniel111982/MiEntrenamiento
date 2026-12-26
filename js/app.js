@@ -28,7 +28,7 @@ import {
   actualizarIncidencia, resolverIncidencia, escalarIncidencia, decidirPermiso,
 } from './incidencias.js';
 import { analizar, promptClasificar, interpretarIA } from './asistente.js';
-import { interpretarSalud, fusionarMedidas, fusionarActividad } from './salud.js';
+import { interpretarSalud, fusionarMedidas, fusionarActividad, fusionarMedidasGoogle, fusionarActividadGoogle, borrarGoogleHealth, hayGoogleHealth } from './salud.js';
 import { htmlCiencia } from './ciencia.js';
 import {
   construirContextoCoach, resumenParaIA, explicarEjercicio, sugerenciaEnVivo, sugerenciasSesion, sugerenciasSemana, preguntasSugeridas, responder, comidaSiguiente,
@@ -51,7 +51,7 @@ import {
   solicitarRecuperacionNube, actualizarClaveRecuperacionNube,
   leerDatosNube, guardarDatosNube, borrarCuentaNube,
   listarContenidosNube, guardarContenidoNube, borrarContenidoNube,
-  listarCatalogoNube, guardarCatalogoNube, borrarCatalogoNube, borrarUsuarioAdminNube,
+  listarCatalogoNube, guardarCatalogoNube, borrarCatalogoNube, borrarUsuarioAdminNube, googleHealthNube,
 } from './nube.js';
 import { LOGROS, RETOS, retoDelMes, calcularLogros, progresoReto } from './logros.js';
 import { informeSemanal, textoInforme } from './informe.js';
@@ -89,7 +89,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.61'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.62'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -144,6 +144,9 @@ const VASO_ML = 250; // capacidad de un vaso de agua
 const vacio = () => ({
   perfil: null, plan: null, historial: [], enCurso: null, misSesiones: [], videos: {}, fotos: {}, medidas: [],
   actividad: [], saludUrl: '', saludSync: '',
+  // Google Health: solo el estado que se ve en Conexiones. El acceso
+  // (refresh token) vive cifrado en el servidor, nunca en estos datos.
+  saludGoogle: { conectado: false, estado: '', conectadoEn: '', ultimaSincronizacion: '', ultimoError: '' },
   nutricion: { ...NUTRICION_DEF },
   ajustes: {
     recordatorio: false, hora: '18:00', avisado: '', ayudas: true, consejoVisto: false,
@@ -374,7 +377,7 @@ function guardarRespaldoConflicto(id, lado, contenido) {
 const ETIQUETAS_DATOS = {
   perfil: 'perfil', plan: 'programa', historial: 'historial', enCurso: 'sesión en curso',
   misSesiones: 'sesiones propias', videos: 'vídeos', fotos: 'fotos', medidas: 'medidas',
-  actividad: 'actividad', saludUrl: 'salud', saludSync: 'salud', nutricion: 'nutrición',
+  actividad: 'actividad', saludUrl: 'salud', saludSync: 'salud', saludGoogle: 'salud', nutricion: 'nutrición',
   ajustes: 'ajustes', comidas: 'diario de comidas', agua: 'hidratación',
   ejerciciosPropios: 'ejercicios propios', avisos: 'avisos', carrera: 'carrera',
   carreraEnCurso: 'carrera en curso', beta: 'acceso de prueba', metaCorporal: 'meta corporal',
@@ -462,6 +465,8 @@ function cargar(id = usuarios.activo) {
         ...vacio(), ...d,
         medidas: Array.isArray(d.medidas) ? d.medidas : [],
         actividad: Array.isArray(d.actividad) ? d.actividad : [],
+        saludGoogle: d.saludGoogle && typeof d.saludGoogle === 'object'
+          ? { ...vacio().saludGoogle, ...d.saludGoogle } : vacio().saludGoogle,
         nutricion: {
           ...NUTRICION_DEF, ...(d.nutricion || {}),
           adaptacion: normalizarAdaptacion(d.nutricion?.adaptacion),
@@ -891,6 +896,7 @@ const RUTAS = [
   [/^ajustes\/admin\/(ejercicios|alimentos|rutinas|usuarios)$/, ajAdmin, 'ajustes'],
   [/^ajustes\/avisos$/, ajAvisos, 'ajustes'],
   [/^ajustes\/salud$/, ajSalud, 'ajustes'],
+  [/^ajustes\/conexiones$/, ajConexiones, 'ajustes'],
   [/^ajustes\/coach$/, ajCoach, 'ajustes'],
   [/^ajustes\/privacidad$/, ajPrivacidad, 'ajustes'],
   [/^privacidad$/, ajPrivacidad, 'ajustes'],
@@ -919,6 +925,7 @@ function pantallaReaceptar() {
   const c = consentimiento(estado);
   const sync = c ? c.finalidades.includes('sincronizacion') : Boolean(usuarioActual()?.nube);
   const ia = Boolean(c?.finalidades?.includes('analitica_ia'));
+  const gh = Boolean(c?.finalidades?.includes('google_health'));
   return `<div class="login reaceptar">
     ${isotipoCuadrado({ tam: 64, clase: 'login-logo' })}
     <h1>Política de privacidad actualizada</h1>
@@ -930,6 +937,8 @@ function pantallaReaceptar() {
         <input type="checkbox" id="reaceptaSync" ${sync ? 'checked' : ''}></label>
       <label class="interruptor"><span><b>Asistencia con IA</b><br><small class="tenue">Coach con IA e incidencias, solo cuando los usas. La foto de comida pide autorización cada vez.</small></span>
         <input type="checkbox" id="reaceptaIA" ${ia ? 'checked' : ''}></label>
+      <label class="interruptor"><span><b>Google Health</b><br><small class="tenue">Solo si conectas tu cuenta de Google en Perfil → Conexiones. Sin conectar, no se lee nada.</small></span>
+        <input type="checkbox" id="reaceptaGoogleHealth" ${gh ? 'checked' : ''}></label>
       <button class="btn" data-a="reaceptarPolitica">Aceptar</button>
       <button class="btn sec" data-a="verPolitica">Leer la política completa</button>
     </div>
@@ -996,6 +1005,7 @@ function render() {
     return;
   }
   capturarRecuperacionNubeDesdeUrl();
+  capturarRetornoGoogleHealth();
   if (debeReaceptar()) {
     document.body.dataset.vista = 'login';
     $('#vista').innerHTML = pantallaReaceptar();
@@ -3592,13 +3602,15 @@ const ACTIVIDAD_CAMPOS = {
   distancia: { nombre: 'Distancia', unidad: 'km', min: 0, max: 500, paso: 0.1 },
   calorias: { nombre: 'Calorías', unidad: 'kcal', min: 0, max: 20000, paso: 1 },
   minutos: { nombre: 'Minutos activos', unidad: 'min', min: 0, max: 1440, paso: 1 },
+  suenoMin: { nombre: 'Sueño', unidad: 'min', min: 0, max: 1440, paso: 1 },
+  fcReposo: { nombre: 'Pulso en reposo', unidad: 'ppm', min: 25, max: 220, paso: 1 },
 };
 
 const actividadDe = () => (estado.actividad || []).slice().sort((a, b) => a.fecha.localeCompare(b.fecha));
 const diaActividad = f => (estado.actividad || []).find(a => a.fecha === f) || null;
 const ultimosDias = n => Array.from({ length: n }, (_, i) => sumarDias(hoy(), i - (n - 1)));
 const fmtFechaHora = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })} · ${d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`; };
-const esEntero = k => k === 'pasos' || k === 'calorias' || k === 'minutos';
+const esEntero = k => ['pasos', 'calorias', 'minutos', 'suenoMin', 'fcReposo'].includes(k);
 const fmtActividad = (k, v) => esEntero(k) ? fmtNum(v) : fmtDec(v);
 
 function segPasos() {
@@ -3615,7 +3627,7 @@ function segPasos() {
   const v = k => edit && edit[k] != null ? edit[k] : '';
   const recientes = lista.slice().reverse().slice(0, 30);
   return pagina({
-    titulo: 'Actividad diaria', padre: 'seguimiento', sub: 'Evoluciona · Cuerpo · Pasos, distancia y calorías, día a día',
+    titulo: 'Actividad diaria', padre: 'seguimiento', sub: 'Evoluciona · Cuerpo · Pasos, distancia, calorías, sueño y pulso en reposo, día a día',
     cuerpo: `${cabeceraEvoluciona('cuerpo', 'seguimiento/pasos')}
       <div class="tiles cuatro">
         ${tile('pasos', hoyD && hoyD.pasos != null ? fmtNum(hoyD.pasos) : '—', 'pasos hoy', 'azul')}
@@ -3653,7 +3665,7 @@ function segPasos() {
           <div class="series-chips">${Object.entries(ACTIVIDAD_CAMPOS).filter(([k]) => d[k] != null && d[k] !== '').map(([k, c]) => `<span><small>${c.nombre}</small>${fmtActividad(k, d[k])} ${c.unidad}</span>`).join('')}</div>
         </div>`).join('')}
       </div>` : ''}
-      <p class="tenue">${ico('candado')} Estos datos se guardan solo en tu dispositivo. Una web no puede leer Google Health directamente, así que los pasos se traen importando un archivo o conectando una hoja publicada.</p>
+      <p class="tenue">${ico('candado')} Estos datos se guardan en tu dispositivo${modoNube() ? ' y en tu cuenta' : ''}. Puedes apuntarlos a mano, importarlos de un archivo, conectar una hoja publicada o conectar Google Health en Perfil → Conexiones.</p>
     `,
   });
 }
@@ -3676,7 +3688,14 @@ function guardarPasos(f) {
   const lista = estado.actividad || (estado.actividad = []);
   const idx = lista.findIndex(a => a.fecha === fecha);
   const actualizada = idx !== -1;
-  if (actualizada) lista[idx] = { ...lista[idx], ...datos };
+  if (actualizada) {
+    // Lo que corriges a mano manda: deja de contar como traído de
+    // Google Health y la sincronización ya no lo pisa.
+    const fuente = { ...(lista[idx].fuente || {}) };
+    for (const k of Object.keys(ACTIVIDAD_CAMPOS)) if (datos[k] != null) delete fuente[k];
+    lista[idx] = { ...lista[idx], ...datos, ...(Object.keys(fuente).length ? { fuente } : {}) };
+    if (!Object.keys(fuente).length) delete lista[idx].fuente;
+  }
   else lista.push(datos);
   lista.sort((a, b) => a.fecha.localeCompare(b.fecha));
   ui.pasoEdit = null;
@@ -3912,8 +3931,12 @@ async function guardarMedida(f, { soloPeso = false } = {}) {
   if (anomalias.length) aplicar.anomalias = anomalias;
   else delete aplicar.anomalias;
 
-  if (anterior) lista[idx] = { ...anterior, ...aplicar };
-  else lista.push(aplicar);
+  if (anterior) {
+    const fuente = { ...(anterior.fuente || {}) };
+    for (const k of Object.keys(campos)) if (r.datos[k] != null) delete fuente[k];
+    lista[idx] = { ...anterior, ...aplicar, ...(Object.keys(fuente).length ? { fuente } : {}) };
+    if (!Object.keys(fuente).length) delete lista[idx].fuente;
+  } else lista.push(aplicar);
   lista.sort((a, b) => a.fecha.localeCompare(b.fecha));
   ui.medidaEdit = null;
   guardar(); render();
@@ -7045,6 +7068,7 @@ function ajustes() {
         celda('ajustes/perfil', ICONO_OBJETIVO, 'Objetivo y programa', 'Objetivo, días, frecuencia, duración, material y enfoque', 'verde') +
         (modoNube() ? '' : celda('usuarios', ICONO_PERSONA, 'Usuarios de este dispositivo', `Activo: ${esc(usuarioActual().nombre)}`, 'azul', usuarios.lista.length)))}
  ${grupo('Conexiones',
+        celda('ajustes/conexiones', ICONO_CORAZON, 'Google Health', estado.saludGoogle?.conectado ? 'Conectado · pasos, sueño, peso y más desde tu reloj' : 'Conecta tu reloj: pasos, sueño, peso y más, sin apuntarlo a mano', 'rojo', estado.saludGoogle?.conectado ? 'Conectado' : '') +
         celda('ajustes/salud', ICONO_CORAZON, 'Datos de salud', 'Importar peso, medidas y actividad, o sincronizar una hoja', 'rojo') +
         celda('coach', ICONO_ESTRELLA, 'Preguntar a tu coach', 'Pregúntale lo que quieras: entrenamiento, nutrición y la app', 'violeta') +
         celda('ajustes/coach', ICONO_AYUDA, 'Configuración de tu coach con IA', (motorCoach().tipo === 'clave' ? 'IA conectada' : motorCoach().tipo === 'servidor' ? 'IA de DanTal · incluida' : 'Respuesta sin conexión siempre activa') + ' · clave y vía de respuesta, no es la conversación', 'violeta', motorCoach().tipo === 'local' ? '' : 'IA'))}
@@ -7871,6 +7895,234 @@ async function importarSalud(file) {
   } catch {
     toast('No he podido leer ese archivo.');
   }
+}
+
+// =====================================================================
+// Perfil → Conexiones · Google Health (paso 4, 2.62)
+// ---------------------------------------------------------------------
+// La conexión vive en el servidor (Edge Function `google-health`): el
+// acceso a Google nunca llega a este dispositivo. Aquí solo se guarda
+// el estado visible (conectado, última sincronización) y los datos ya
+// traídos, fusionados con js/salud.js sin pisar lo apuntado a mano.
+// =====================================================================
+let googleHealthEnCurso = false;
+
+function guardarEstadoGoogleHealth(datos) {
+  estado.saludGoogle = { ...vacio().saludGoogle, ...(estado.saludGoogle || {}), ...datos };
+  guardar();
+}
+
+async function refrescarEstadoGoogleHealth() {
+  if (!modoNube() || !haySesionNube() || googleHealthEnCurso) return;
+  googleHealthEnCurso = true;
+  try {
+    const r = await googleHealthNube('estado');
+    guardarEstadoGoogleHealth({
+      conectado: Boolean(r.conectado),
+      estado: r.estado || '',
+      conectadoEn: r.conectadoEn || '',
+      ultimaSincronizacion: r.ultimaSincronizacion || '',
+      ultimoError: r.ultimoError || '',
+    });
+    if (ruta() === 'ajustes/conexiones' || ruta() === 'ajustes') render();
+  } catch { /* sin conexión: se muestra el último estado conocido */ }
+  finally { googleHealthEnCurso = false; }
+}
+
+// Al volver de Google, la dirección trae ?google-health=…: se limpia y
+// se avisa. Si antes toca aceptar la política nueva, el aviso espera.
+function capturarRetornoGoogleHealth() {
+  const params = new URLSearchParams(location.search || '');
+  const resultado = params.get('google-health');
+  if (resultado) {
+    ui.avisoGoogleHealth = resultado;
+    params.delete('google-health');
+    const resto = params.toString();
+    history.replaceState(null, '', location.pathname + (resto ? `?${resto}` : '') + location.hash);
+  }
+  if (ui.avisoGoogleHealth && !debeReaceptar() && desbloqueado) {
+    const r = ui.avisoGoogleHealth;
+    ui.avisoGoogleHealth = '';
+    if (r === 'conectado') {
+      toast('Google Health conectado. Traigo tus últimos 30 días…', { ms: 6000 });
+      refrescarEstadoGoogleHealth().then(() => sincronizarGoogleHealth());
+    } else if (r === 'cancelado') {
+      toast('Conexión cancelada: no se ha conectado nada.', { ms: 6000 });
+    } else {
+      toast('No se pudo conectar Google Health. Inténtalo de nuevo.', { ms: 7000 });
+    }
+  }
+}
+
+async function conectarGoogleHealth() {
+  if (!document.getElementById('ghConsentimiento')?.checked) {
+    toast('Marca primero la casilla: sin tu consentimiento no se conecta nada.', { ms: 7000 });
+    return;
+  }
+  // Consentimiento explícito de la finalidad, registrado antes de salir
+  // hacia Google. Las demás finalidades elegidas se conservan.
+  const c = consentimiento(estado);
+  const finalidades = [...new Set([...(c?.finalidades || []), 'google_health'])];
+  estado.rgpd = registrarConsentimiento(true, { finalidades });
+  guardar();
+  try {
+    const r = await googleHealthNube('conectar', { retorno: location.origin + location.pathname });
+    if (!r?.url) throw new Error('sin url');
+    location.href = r.url;
+  } catch (e) {
+    toast(e?.message && e.message !== 'sin url' ? e.message
+      : 'No se pudo empezar la conexión. Revisa tu conexión e inténtalo de nuevo.', { ms: 7000 });
+  }
+}
+
+async function sincronizarGoogleHealth() {
+  if (googleHealthEnCurso) return;
+  if (!finalidadAutorizada(estado, 'google_health')) {
+    toast('La finalidad Google Health está apagada en Privacidad: no se lee nada de Google. Vuelve a autorizarla en Conexiones o desconecta.', { ms: 8000 });
+    render();
+    return;
+  }
+  googleHealthEnCurso = true;
+  try {
+    const hoyF = hoy();
+    const ultima = estado.saludGoogle?.ultimaSincronizacion;
+    // Primera vez: 30 días. Después: desde 2 días antes de la última
+    // sincronización (solape para días que el reloj completa tarde),
+    // sin pasar de 31 días por petición.
+    let desde = ultima ? sumarDias(ultima.slice(0, 10), -2) : sumarDias(hoyF, -29);
+    const minimo = sumarDias(hoyF, -30);
+    if (desde < minimo) desde = minimo;
+    const r = await googleHealthNube('sincronizar', { desde, hasta: sumarDias(hoyF, 1) });
+    const rm = fusionarMedidasGoogle(estado.medidas || (estado.medidas = []), r.medidas || []);
+    const ra = fusionarActividadGoogle(estado.actividad || (estado.actividad = []), r.actividad || []);
+    estado.medidas.sort((a, b) => a.fecha.localeCompare(b.fecha));
+    estado.actividad.sort((a, b) => a.fecha.localeCompare(b.fecha));
+    guardarEstadoGoogleHealth({
+      conectado: true, estado: 'conectada',
+      ultimaSincronizacion: r.ultimaSincronizacion || new Date().toISOString(),
+      ultimoError: (r.avisos || []).join(' '),
+    });
+    const dias = rm.nuevas + rm.actualizadas + ra.nuevas + ra.actualizadas;
+    const respetados = rm.respetadas + ra.respetadas;
+    toast(dias
+      ? `Google Health sincronizado: ${dias} ${dias === 1 ? 'día' : 'días'} con datos nuevos o actualizados${respetados ? `; ${respetados} valores tuyos se han respetado` : ''}.`
+      : 'Google Health sincronizado: sin datos nuevos.', { ms: 7000 });
+    if (r.avisos?.length) setTimeout(() => toast(r.avisos.join(' '), { ms: 9000 }), 600);
+    render();
+  } catch (e) {
+    if (e?.message?.includes('caducado')) {
+      guardarEstadoGoogleHealth({ estado: 'caducada', ultimoError: e.message });
+    }
+    toast(e?.message || 'No se pudo sincronizar Google Health.', { ms: 8000 });
+    render();
+  } finally { googleHealthEnCurso = false; }
+}
+
+function autorizarGoogleHealth() {
+  if (!document.getElementById('ghConsentimiento')?.checked) {
+    toast('Marca primero la casilla: sin tu consentimiento no se lee nada de Google.', { ms: 7000 });
+    return;
+  }
+  const c = consentimiento(estado);
+  const finalidades = [...new Set([...(c?.finalidades || []), 'google_health'])];
+  estado.rgpd = registrarConsentimiento(true, { finalidades });
+  guardar();
+  sincronizarGoogleHealth();
+}
+
+async function desconectarGoogleHealth() {
+  if (!await confirmar('Se cortará el acceso de DanTal a tu Google Health y se borrará la conexión del servidor. Los datos ya traídos se quedan en DanTal hasta que los borres tú.',
+    { titulo: '¿Desconectar Google Health?', ok: 'Desconectar' })) return;
+  try {
+    const r = await googleHealthNube('desconectar');
+    guardarEstadoGoogleHealth({ conectado: false, estado: '', conectadoEn: '', ultimoError: '' });
+    toast(r?.aviso || 'Google Health desconectado.', { ms: 7000 });
+  } catch (e) {
+    toast(e?.message || 'No se pudo desconectar. Inténtalo de nuevo.', { ms: 7000 });
+  }
+  render();
+}
+
+async function borrarImportadoGoogleHealth() {
+  if (!await confirmar('Se borrarán solo los valores traídos de Google Health (pasos, sueño, peso…). Lo que apuntaste a mano o importaste de un archivo no se toca.',
+    { titulo: '¿Borrar lo traído de Google Health?', ok: 'Borrar', peligro: true })) return;
+  const r = borrarGoogleHealth(estado.medidas || [], estado.actividad || []);
+  guardar();
+  toast(r.campos
+    ? `Borrados ${r.campos} valores de Google Health${r.dias ? ` (${r.dias} días que solo tenían esos datos)` : ''}.`
+    : 'No había datos de Google Health que borrar.', { ms: 7000 });
+  render();
+}
+
+function ajConexiones() {
+  if (modoNube() && haySesionNube()
+    && Date.now() - (ui.ghEstadoPedido || 0) > 30000) {
+    ui.ghEstadoPedido = Date.now();
+    refrescarEstadoGoogleHealth();
+  }
+  const g = estado.saludGoogle || vacio().saludGoogle;
+  const autorizado = finalidadAutorizada(estado, 'google_health');
+  const hayImportado = hayGoogleHealth(estado.medidas, estado.actividad);
+  let cuerpo;
+  if (!modoNube() || !haySesionNube()) {
+    cuerpo = `<div class="tarjeta">
+ <h2>${ico('corazon')} Google Health</h2>
+ <p>Para conectar tu reloj hace falta tu <b>cuenta de DanTal en la nube</b>: la conexión con Google se guarda en el servidor, nunca en este dispositivo, y así tus datos llegan a cualquier móvil donde entres.</p>
+ <p class="tenue">Sin cuenta también puedes traer datos importando un archivo en «Datos de salud».</p>
+ <div class="botones"><a class="btn" href="#login">Entrar con mi cuenta</a>
+ <a class="btn sec" href="#ajustes/salud">Datos de salud</a></div>
+ </div>`;
+  } else if (g.conectado) {
+    cuerpo = `<div class="tarjeta">
+ <div class="fila"><div><h2>${ico('corazon')} Google Health</h2>
+ <p class="tenue">${g.estado === 'caducada'
+    ? 'El acceso ha caducado: vuelve a conectarlo para seguir trayendo datos.'
+    : 'Conectado. DanTal solo lee: nunca escribe en tu Google Health.'}</p></div>
+ <span class="chip">${g.estado === 'caducada' ? 'Caducado' : 'Conectado'}</span></div>
+ <p class="tenue">Última sincronización: ${g.ultimaSincronizacion ? fmtFechaHora(g.ultimaSincronizacion) : 'todavía no'}.</p>
+ ${g.ultimoError ? `<p class="aviso" role="status">${esc(g.ultimoError)}</p>` : ''}
+ <div class="botones">
+ ${g.estado !== 'caducada' && !autorizado
+    ? `<p class="aviso" role="status">La finalidad Google Health está apagada en Privacidad, así que no se lee nada de Google. Puedes volver a autorizarla aquí o desconectar.</p>
+ <label class="interruptor"><span><b>Consiento leer mis datos de Google Health</b><br><small class="tenue">Pasos, distancia, calorías, minutos activos, peso, grasa, sueño y pulso en reposo, solo en lectura.</small></span>
+ <input type="checkbox" id="ghConsentimiento"></label>
+ <button class="btn" data-a="ghAutorizar">${ico('sincronizar')} Autorizar y sincronizar</button>`
+    : g.estado === 'caducada'
+    ? `<label class="interruptor"><span><b>Consiento conectar Google Health</b><br><small class="tenue">Leer pasos, distancia, calorías, minutos activos, peso, grasa, sueño y pulso en reposo.</small></span>
+ <input type="checkbox" id="ghConsentimiento" ${autorizado ? 'checked' : ''}></label>
+ <button class="btn" data-a="ghConectar">${ico('repetir')} Volver a conectar</button>`
+    : `<button class="btn" data-a="ghSincronizar">${ico('sincronizar')} Sincronizar ahora</button>`}
+ <button class="btn sec" data-a="ghDesconectar">Desconectar</button>
+ ${hayImportado ? '<button class="btn sec" data-a="ghBorrarImportado">Borrar lo traído de Google Health</button>' : ''}
+ </div>
+ </div>
+ <div class="tarjeta">
+ <h2>${ico('brujula')} Qué se trae</h2>
+ <p class="tenue">Pasos, distancia, calorías totales del día (incluyen el gasto en reposo que estima Google), minutos activos (actividad moderada e intensa), peso, grasa corporal, sueño de la noche y pulso en reposo. La primera vez se traen 30 días; después, lo nuevo con dos días de solape. Lo que apuntes a mano manda: la sincronización no lo pisa. Las sesiones de ejercicio del reloj no se traen, para no duplicar tus entrenamientos.</p>
+ <p class="tenue">Mientras la conexión esté en modo prueba en Google, el acceso puede caducar a los 7 días: si pasa, aquí podrás volver a conectar en un toque.</p>
+ </div>`;
+  } else {
+    cuerpo = `<div class="tarjeta">
+ <h2>${ico('corazon')} Conecta Google Health</h2>
+ <p>Si usas un reloj con Google Health, DanTal puede traer solo tus <b>pasos, distancia, calorías, minutos activos, peso, grasa, sueño y pulso en reposo</b>, sin apuntarlos a mano. Solo lectura: DanTal nunca escribe en tu Google Health.</p>
+ <p class="tenue">La primera sincronización trae 30 días. Lo que apuntes a mano manda y no se pisa. Podrás desconectar y borrar lo traído cuando quieras, desde esta misma pantalla.</p>
+ <p class="tenue">Mientras la conexión esté en modo prueba en Google, el acceso puede caducar a los 7 días y habrá que volver a conectar.</p>
+ <label class="interruptor"><span><b>Consiento conectar Google Health</b><br><small class="tenue">Autorizo a DanTal a leer esos datos de mi cuenta de Google para mostrarlos en la app, como explica la <a href="#ajustes/privacidad">política de privacidad</a>. Puedo retirar este consentimiento desconectando aquí o en Privacidad.</small></span>
+ <input type="checkbox" id="ghConsentimiento" ${autorizado ? 'checked' : ''}></label>
+ <div class="botones"><button class="btn" data-a="ghConectar">${ico('repetir')} Conectar con Google</button>
+ ${hayImportado ? '<button class="btn sec" data-a="ghBorrarImportado">Borrar lo traído de Google Health</button>' : ''}</div>
+ <p class="tenue">${ico('candado')} Google te pedirá permiso en su pantalla. El acceso queda guardado cifrado en el servidor de DanTal; nunca llega a este dispositivo.</p>
+ </div>`;
+  }
+  return pagina({
+    titulo: 'Conexiones', padre: 'ajustes', sub: 'Google Health y tus datos de salud',
+    cuerpo: `${cuerpo}
+ <div class="tarjeta">
+ <h2>${ico('bandeja')} Otras formas de traer datos</h2>
+ <p class="tenue">Importar un archivo CSV o JSON, o sincronizar una hoja publicada, sigue en «Datos de salud».</p>
+ <div class="botones"><a class="btn sec" href="#ajustes/salud">Datos de salud</a></div>
+ </div>`,
+  });
 }
 
 // =====================================================================
@@ -11394,11 +11646,13 @@ function ajPrivacidad() {
  <div class="fila"><div><h2>${ico('escudo')} Tus datos son tuyos</h2>
  <p class="tenue">${c ? `Consentimiento registrado el ${fmtCorta(c.fecha)} · versión ${esc(c.version)}` : 'Aún no has registrado tu consentimiento.'}</p></div>
  <span class="chip">${c?.aceptado ? 'Aceptado' : c ? 'Rechazado' : 'Pendiente'}</span></div>
- <p class="tenue">Lo esencial funciona siempre. La sincronización y la asistencia con IA son finalidades opcionales y se deciden por separado:</p>
+ <p class="tenue">Lo esencial funciona siempre. La sincronización, la asistencia con IA y Google Health son finalidades opcionales y se deciden por separado:</p>
  <label class="interruptor"><span><b>Sincronización en la nube</b><br><small class="tenue">Tus datos de salud en tu cuenta de Supabase</small></span>
  <input type="checkbox" id="rgpdSync" ${c?.finalidades?.includes('sincronizacion') ? 'checked' : ''}></label>
  <label class="interruptor"><span><b>Asistencia con IA</b><br><small class="tenue">Coach con IA y foto de comida, solo cuando los usas</small></span>
  <input type="checkbox" id="rgpdIA" ${c?.finalidades?.includes('analitica_ia') ? 'checked' : ''}></label>
+ <label class="interruptor"><span><b>Google Health</b><br><small class="tenue">Leer pasos, sueño, peso y más de tu cuenta de Google, solo si conectas</small></span>
+ <input type="checkbox" id="rgpdGoogleHealth" ${c?.finalidades?.includes('google_health') ? 'checked' : ''}></label>
  <div class="botones">
  <button class="btn" data-a="consentirGuardar">Guardar mi elección</button>
  </div>
@@ -11436,6 +11690,7 @@ document.addEventListener('click', async ev => {
       const finalidades = [];
       if (document.getElementById('reaceptaSync')?.checked) finalidades.push('sincronizacion');
       if (document.getElementById('reaceptaIA')?.checked) finalidades.push('analitica_ia');
+      if (document.getElementById('reaceptaGoogleHealth')?.checked) finalidades.push('google_health');
       estado.rgpd = registrarConsentimiento(true, { finalidades });
       guardar(); render();
       toast('Gracias. Política aceptada.');
@@ -11695,6 +11950,11 @@ document.addEventListener('click', async ev => {
       if (ui.pasoEdit === d.f) ui.pasoEdit = null;
     }); break;
     case 'syncSalud': sincronizarSalud({}); break;
+    case 'ghConectar': conectarGoogleHealth(); break;
+    case 'ghSincronizar': sincronizarGoogleHealth(); break;
+    case 'ghAutorizar': autorizarGoogleHealth(); break;
+    case 'ghDesconectar': desconectarGoogleHealth(); break;
+    case 'ghBorrarImportado': borrarImportadoGoogleHealth(); break;
     case 'usarUltimoPeso': estado.nutricion.peso = null; guardar(); render(); toast('Usando tu último peso registrado'); break;
     case 'verDia': {
       const c = agenda().find(x => x.fecha === d.f);
@@ -12129,6 +12389,7 @@ document.addEventListener('click', async ev => {
       const finalidades = [];
       if (document.getElementById('rgpdSync')?.checked) finalidades.push('sincronizacion');
       if (document.getElementById('rgpdIA')?.checked) finalidades.push('analitica_ia');
+      if (document.getElementById('rgpdGoogleHealth')?.checked) finalidades.push('google_health');
       estado.rgpd = registrarConsentimiento(true, { finalidades });
       guardar(); render();
       toast(finalidades.length ? 'Gracias. Consentimiento registrado.' : 'Solo se usarán los datos esenciales.');

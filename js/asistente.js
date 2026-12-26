@@ -272,11 +272,28 @@ export const CASOS = [
       { ruta: 'seguimiento/medidas', texto: 'Peso y medidas' },
     ],
     claves: [
-      'importar salud', 'importar datos de salud', 'datos de salud', 'google health', 'health connect', 'google fit',
-      'importar el peso', 'importar mi peso', 'traer mi peso', 'pixel watch', 'mi reloj', 'importar pasos',
+      'importar salud', 'importar datos de salud', 'datos de salud', 'health connect', 'google fit',
+      'importar el peso', 'importar mi peso', 'traer mi peso', 'importar pasos',
       'traer los pasos', 'archivo csv de salud', 'sincronizar una hoja', 'hoja de google',
     ],
-    respuesta: 'En Perfil → Conexiones → «Datos de salud» importas un archivo CSV (hoja de cálculo) o JSON (archivos de datos de otra aplicación) exportado de Google Fit, Health Connect, tu reloj u otra app: DanTal lee el peso, la grasa, los perímetros y la actividad diaria que encuentre, y te pide confirmación antes de guardar. Una web no puede leer Google Health directamente; para los pasos también puedes conectar una hoja publicada y se leerá sola.',
+    respuesta: 'En Perfil → Conexiones → «Datos de salud» importas un archivo CSV (hoja de cálculo) o JSON (archivos de datos de otra aplicación) exportado de Google Fit, Health Connect, tu reloj u otra app: DanTal lee el peso, la grasa, los perímetros y la actividad diaria que encuentre, y te pide confirmación antes de guardar. Y si usas Google Health, puedes conectarlo en Perfil → Conexiones para que pasos, sueño, peso y pulso en reposo lleguen solos.',
+  },
+  {
+    id: 'google_health',
+    nombre: 'Conectar Google Health',
+    corto: 'Google Health',
+    paraQue: 'reloj y sueño',
+    accion: 'responder', soloChat: true,
+    enlaces: [
+      { ruta: 'ajustes/conexiones', texto: 'Conexiones · Google Health' },
+      { ruta: 'seguimiento/pasos', texto: 'Actividad diaria' },
+    ],
+    claves: [
+      'google health', 'conectar google health', 'conectar mi reloj', 'conecto mi reloj', 'mi reloj', 'pixel watch', 'fitbit',
+      'sincronizar google health', 'desconectar google health', 'borrar lo importado',
+      'pasos del reloj', 'sueno del reloj', 'pulso en reposo', 'frecuencia cardiaca en reposo',
+    ],
+    respuesta: 'En Perfil → Conexiones conectas Google Health con tu consentimiento: DanTal lee, solo en lectura, tus pasos, distancia, calorías, minutos activos, peso, grasa, sueño y pulso en reposo (la primera vez, 30 días). Lo que apuntes a mano manda y no se pisa. Desde la misma pantalla sincronizas cuando quieras, desconectas y borras lo traído. Hace falta tu cuenta de DanTal en la nube, porque el acceso a Google se guarda cifrado en el servidor, nunca en tu móvil. Mientras la conexión esté en modo prueba en Google, el acceso puede caducar a los 7 días y habrá que volver a conectar.',
   },
   {
     id: 'tu_gimnasio',
@@ -694,7 +711,7 @@ export function mapaDanTalParaIA() {
   return [
     'MAPA DE DANTAL (solo estas pantallas existen; enlaza solo estas rutas):',
     entradas.join(' · ') + '.',
-    'No registra el sueño. REGLA: no inventes pantallas ni funciones fuera del mapa; si algo no está, dilo y ofrece la ruta real más cercana.',
+    'El sueño y el pulso en reposo solo existen si la persona conectó Google Health (Perfil → Conexiones) o los apuntó a mano; sin dato, no inventes cifras. REGLA: no inventes pantallas ni funciones fuera del mapa; si algo no está, dilo y ofrece la ruta real más cercana.',
   ].join('\n');
 }
 

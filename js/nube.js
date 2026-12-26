@@ -96,10 +96,9 @@ export async function registrarNube(correo, clave, nombre, codigoBeta = '', poli
   };
   const codigo = String(codigoBeta || '').trim();
   if (codigo) cuerpo.codigoBeta = codigo;
-  // Aceptación de la política (versión, fecha) para que el servidor la
-  // registre junto a la cuenta. PENDIENTE en la Edge Function `registro`:
-  // validar politica.aceptada y persistirla; hasta desplegarlo, el cliente
-  // guarda el registro en estado.rgpd al entrar.
+  // Aceptación de la política (versión, fecha): la Edge Function
+  // `registro` la valida y la guarda junto a la cuenta (desplegado el
+  // 2026-12-26). El cliente también guarda el registro en estado.rgpd.
   if (politica) cuerpo.politica = politica;
   const d = await peticion('/functions/v1/registro', {
     metodo: 'POST', auth: false, cuerpo,
@@ -302,3 +301,12 @@ export async function borrarCuentaNube() {
   await peticion('/rest/v1/rpc/borrar_mi_cuenta', { metodo: 'POST', cuerpo: {} });
   guardarSesion(null);
 }
+
+// Google Health: todo pasa por la Edge Function `google-health`. El
+// cliente nunca ve el refresh token ni el secreto de Google; solo
+// recibe el estado de la conexión o los datos ya normalizados por día.
+export const googleHealthNube = (accion, extra = {}) =>
+  peticion('/functions/v1/google-health', {
+    metodo: 'POST',
+    cuerpo: { accion, ...extra },
+  });

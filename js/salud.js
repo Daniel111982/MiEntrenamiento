@@ -25,17 +25,19 @@ const CAMPOS = {
   distancia: ['distancia', 'distance', 'distancia recorrida', 'recorrido'],
   calorias: ['calorias', 'calories', 'calorias quemadas', 'calories burned', 'energia', 'energy', 'calorias activas'],
   minutos: ['minutos', 'minutes', 'minutos activos', 'active minutes', 'move minutes', 'minutos de movimiento', 'minutos de actividad'],
+  suenoMin: ['sueno', 'sleep', 'minutos de sueno', 'sleep minutes'],
+  fcReposo: ['fc reposo', 'frecuencia cardiaca en reposo', 'resting heart rate', 'pulso en reposo'],
 };
 
 // Campos de medida (sin la fecha), en el orden en que se muestran.
 export const MEDIDA_KEYS = ['peso', 'grasa', 'cintura', 'pecho', 'cadera', 'brazo', 'muslo'];
 // Campos de actividad diaria (sin la fecha).
-export const ACTIVIDAD_KEYS = ['pasos', 'distancia', 'calorias', 'minutos'];
+export const ACTIVIDAD_KEYS = ['pasos', 'distancia', 'calorias', 'minutos', 'suenoMin', 'fcReposo'];
 
 // Rangos razonables; los mismos que usa la app al guardar a mano.
 const LIMITES = {
   peso: [20, 400], grasa: [1, 75], cintura: [30, 250], pecho: [30, 250], cadera: [30, 250], brazo: [10, 100], muslo: [20, 150],
-  pasos: [0, 200000], distancia: [0, 500], calorias: [0, 20000], minutos: [0, 1440],
+  pasos: [0, 200000], distancia: [0, 500], calorias: [0, 20000], minutos: [0, 1440], suenoMin: [0, 1440], fcReposo: [25, 220],
 };
 
 const p2 = n => String(n).padStart(2, '0');
@@ -90,7 +92,7 @@ export function aNumero(valor) {
 
 // Los campos enteros (pasos, calorías, minutos) admiten «11.500» o
 // «11,500» como separador de miles, no como decimales.
-const CAMPOS_ENTEROS = ['pasos', 'calorias', 'minutos'];
+const CAMPOS_ENTEROS = ['pasos', 'calorias', 'minutos', 'suenoMin', 'fcReposo'];
 function aEntero(valor) {
   if (valor == null) return null;
   if (typeof valor === 'number') return Number.isFinite(valor) ? valor : null;
@@ -309,3 +311,76 @@ export function fusionarActividad(actividad, filas) {
   }
   return { nuevas, actualizadas, campos: [...campos] };
 }
+
+// ----------------- Google Health (origen marcado) --------------------
+// Lo que trae la sincronización con Google Health se marca por campo
+// en `fuente` ({ pasos: 'google-health', … }) dentro del mismo registro
+// de medidas/actividad de siempre: sin almacén paralelo. Así la
+// sincronización actualiza lo suyo sin pisar lo apuntado a mano (o
+// importado de un archivo), y «borrar lo importado» solo toca lo
+// marcado. Un valor sin marca se trata como manual: no se pisa.
+export const FUENTE_GOOGLE_HEALTH = 'google-health';
+
+function fusionarGoogle(registros, filas, claves) {
+  const porFecha = new Map((registros || []).map(r => [r.fecha, r]));
+  let nuevas = 0, actualizadas = 0, respetadas = 0;
+  const campos = new Set();
+  for (const f of filas || []) {
+    if (!f?.fecha) continue;
+    const valores = claves.filter(k => f[k] != null && valida(k, f[k]) != null);
+    if (!valores.length) continue;
+    let r = porFecha.get(f.fecha);
+    const esNueva = !r;
+    if (esNueva) { r = { fecha: f.fecha }; porFecha.set(f.fecha, r); registros.push(r); }
+    let cambio = false;
+    for (const k of valores) {
+      const v = valida(k, f[k]);
+      if (r[k] == null || r[k] === '' || r.fuente?.[k] === FUENTE_GOOGLE_HEALTH) {
+        if (r[k] !== v) { r[k] = v; cambio = true; campos.add(k); }
+        r.fuente = { ...(r.fuente || {}), [k]: FUENTE_GOOGLE_HEALTH };
+      } else {
+        respetadas++;
+      }
+    }
+    if (esNueva) nuevas++;
+    else if (cambio) actualizadas++;
+  }
+  return { nuevas, actualizadas, respetadas, campos: [...campos] };
+}
+
+export const fusionarMedidasGoogle = (medidas, filas) => fusionarGoogle(medidas, filas, MEDIDA_KEYS);
+export const fusionarActividadGoogle = (actividad, filas) => fusionarGoogle(actividad, filas, ACTIVIDAD_KEYS);
+
+// Borra solo los campos marcados como traídos de Google Health. Si un
+// día se queda sin datos (y sin nota), el registro desaparece; lo
+// manual y lo importado de archivos no se toca.
+export function borrarGoogleHealth(medidas, actividad) {
+  let campos = 0, dias = 0;
+  const limpia = (registros, claves) => {
+    for (let i = (registros || []).length - 1; i >= 0; i--) {
+      const r = registros[i];
+      let toco = false;
+      for (const k of claves) {
+        if (r.fuente?.[k] === FUENTE_GOOGLE_HEALTH) {
+          delete r[k];
+          delete r.fuente[k];
+          campos++;
+          toco = true;
+        }
+      }
+      if (r.fuente && !Object.keys(r.fuente).length) delete r.fuente;
+      if (toco && !claves.some(k => r[k] != null && r[k] !== '') && !r.nota) {
+        registros.splice(i, 1);
+        dias++;
+      }
+    }
+  };
+  limpia(medidas, MEDIDA_KEYS);
+  limpia(actividad, ACTIVIDAD_KEYS);
+  return { campos, dias };
+}
+
+// ¿Hay algo traído de Google Health que se pueda borrar?
+export const hayGoogleHealth = (medidas, actividad) =>
+  [...(medidas || []), ...(actividad || [])]
+    .some(r => Object.values(r.fuente || {}).includes(FUENTE_GOOGLE_HEALTH));
