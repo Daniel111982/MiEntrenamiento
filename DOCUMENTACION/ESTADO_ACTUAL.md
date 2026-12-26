@@ -2,9 +2,14 @@
 
 ## Proyecto y entorno
 - **Proyecto:** DANTAL / MiEntrenamiento (PWA estática en HTML, CSS, JavaScript ES6 y Supabase).
-- **Versión de referencia:** `APP_VERSION` 2.61 · Caché Service Worker `dantal-v10.39` · `?v=10.39` (preparada 2026-12-26 en local, catálogo de alimentos con básicos de hoy y «Fartlek» corregido también en planes guardados, sin publicar; publicar necesita autorización expresa de Daniel para esta versión. La publicada y en vivo es la 2.60 / `dantal-v10.38`, commit `2d031a1`). Resto sin publicar conocido: texto del prompt en `supabase/functions/coach-ia/index.ts` sin desplegar (no tocar en esta fase).
+- **Versión de referencia:** `APP_VERSION` 2.61 · Caché Service Worker `dantal-v10.39` · `?v=10.39` (publicada y en vivo el 2026-12-26, commit `63775ea`). Ajuste del coach en servidor: el texto del prompt de `supabase/functions/coach-ia/index.ts` («coach personal») queda publicado en el repo el 2026-12-26; **despliegue de la Edge Function pendiente del acceso de Daniel a Supabase** (sin conector ni CLI con sesión en este entorno; el coach desplegado sigue funcionando con el texto anterior).
 - **Publicación:** `https://dantal-app.pages.dev/` y GitHub Pages.
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `commit`, `push` ni publicación sin autorización expresa).
+
+### Ajuste del coach en el servidor (publicado en repo, despliegue pendiente, 2026-12-26)
+- **Decisión:** Daniel autorizó realizar el ajuste fino sin desplegar citado en la hoja de ruta. Verificado en código: en `supabase/` el único cambio local era una línea del prompt de `coach-ia` («entrenador personal» → «coach personal», de la revisión de lenguaje claro de la 2.54); el archivo remoto en la 2.61 coincidía con la base local. Sin otros cambios de servidor.
+- **Publicado:** `supabase/functions/coach-ia/index.ts` y este documento en `main` sobre la 2.61. La app no cambia de versión (2.61 en vivo tal cual); sin tocar datos ni otras Edge Functions.
+- **Pendiente:** desplegar la Edge Function `coach-ia` en Supabase con `verify_jwt = true` (Dashboard → Edge Functions → coach-ia → desplegar el archivo del repo, o `supabase functions deploy coach-ia` con sesión de Daniel). Hasta entonces el coach en producción sigue con el prompt anterior y funciona igual.
 
 
 ### Catálogo de alimentos: básicos y consumo real + «Fartlek» en planes guardados (preparada 2.61, sin publicar, 2026-12-26)
