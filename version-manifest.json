@@ -1,9 +1,20 @@
 {
-  "appVersion": "2.62",
-  "swVersion": "dantal-v10.40",
+  "appVersion": "2.63",
+  "swVersion": "dantal-v10.41",
   "releaseDate": "2026-12-26",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.63",
+      "swVersion": "dantal-v10.41",
+      "date": "2026-12-26",
+      "type": "fix",
+      "title": "Google Health: aviso claro si el servidor no reconoce la conexión",
+      "changes": [
+        "Al pulsar «Conectar con Google» ya no sale el aviso interno «Acción desconocida»: si la función del servidor es de otra versión que la app, DanTal lo dice con claridad y confirma que tus datos no se han tocado. La conexión sigue necesitando que el servidor tenga la misma versión que la app.",
+        "Revisadas todas las acciones de los botones de la app: cada una tiene su respuesta, también conectar, sincronizar, desconectar y borrar lo traído de Google Health."
+      ]
+    },
     {
       "version": "2.62",
       "swVersion": "dantal-v10.40",

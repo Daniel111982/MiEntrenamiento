@@ -305,8 +305,22 @@ export async function borrarCuentaNube() {
 // Google Health: todo pasa por la Edge Function `google-health`. El
 // cliente nunca ve el refresh token ni el secreto de Google; solo
 // recibe el estado de la conexión o los datos ya normalizados por día.
-export const googleHealthNube = (accion, extra = {}) =>
-  peticion('/functions/v1/google-health', {
-    metodo: 'POST',
-    cuerpo: { accion, ...extra },
-  });
+// Acciones del contrato: estado | conectar | sincronizar | desconectar
+// (las mismas que el switch de supabase/functions/google-health).
+// Si el servidor desplegado es de otra versión y no reconoce la acción,
+// se dice con claridad en vez de enseñar su error interno tal cual
+// («Acción desconocida», visto en el móvil el 2026-12-26 con la 2.62:
+// la función desplegada no era la del repositorio).
+export async function googleHealthNube(accion, extra = {}) {
+  try {
+    return await peticion('/functions/v1/google-health', {
+      metodo: 'POST',
+      cuerpo: { accion, ...extra },
+    });
+  } catch (e) {
+    if (/acci[oó]n (desconocida|no reconocida)/i.test(e?.message || '')) {
+      throw new Error('El servidor de DanTal no reconoce la conexión de Google Health: la función del servidor es de otra versión que la app y hay que actualizarla en Supabase. Tus datos no se han tocado.');
+    }
+    throw e;
+  }
+}
