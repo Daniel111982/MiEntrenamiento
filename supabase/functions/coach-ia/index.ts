@@ -53,6 +53,7 @@ const SISTEMA_COACH = [
   'No eres un servicio médico: ante dolor, lesión o duda clínica, recomienda consultar a un profesional.',
   'No prometas resultados ni recomiendes suplementos ni fármacos.',
   'Usa como mucho **negritas** y listas con "- ". No uses títulos con #.',
+  'Nombra las pantallas como se ven en la app, con su sección («Entrena → Semana», «Perfil → Objetivo y programa»). Nunca escribas rutas internas, almohadillas, identificadores ni nombres de archivo: quien usa DanTal no los ve en ninguna pantalla.',
 ].join('\n');
 
 const SISTEMA_VISION = [

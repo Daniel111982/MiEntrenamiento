@@ -101,8 +101,17 @@ a { color: inherit; }
 .barra-tit .tenue { margin: 2px 0 0; }
 .barra-tit .tenue::first-letter { text-transform: uppercase; }
 .barra.con-atras h1 { font-size: 1.35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.atras { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; text-decoration: none; font-size: 1.6rem; line-height: 1;
-  background: var(--tarjeta); border: 1px solid var(--borde); padding-bottom: 3px; }
+/* Atrás/adelante (2.76): píldora con el nombre del destino, mismo
+   patrón en toda la app; adelante solo cuando hay adelante real. */
+.atras { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 44px; max-width: 38vw;
+  padding: 6px 12px 6px 8px; border-radius: 99px; text-decoration: none; cursor: pointer;
+  font: inherit; font-size: .92rem; font-weight: 800; line-height: 1; color: var(--acento);
+  background: color-mix(in srgb, var(--acento) 8%, var(--tarjeta));
+  border: 1px solid color-mix(in srgb, var(--acento) 35%, var(--borde)); }
+.atras > span[aria-hidden] { font-size: 1.35rem; line-height: 1; }
+.atras-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.atras.adelante { padding: 6px 8px 6px 12px; }
+.atras:focus-visible { outline: 3px solid color-mix(in srgb, var(--acento) 45%, transparent); outline-offset: 2px; }
 .barra .icono { text-decoration: none; display: grid; place-items: center; }
 .racha { text-decoration: none; background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 99px; padding: 6px 14px; font-weight: 800; }
 
@@ -587,7 +596,8 @@ dialog::backdrop { background: rgba(3, 6, 20, .65); backdrop-filter: blur(3px); 
 dialog[open] { animation: entrar .2s ease-out; }
 .modal-cont { padding: 20px; position: relative; }
 .modal-cont .tarjeta.item.activo { border-color: var(--acento); }
-.cerrar-x { position: sticky; top: 0; float: right; margin: -6px -6px 0 8px; width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--borde); background: var(--tarjeta); color: var(--texto); cursor: pointer; font-size: 1rem; z-index: 1; }
+/* Cierre de hoja/modal (2.76): «✕ Cerrar», distinto de volver. */
+.cerrar-x { position: sticky; top: 0; float: right; margin: -6px -6px 0 8px; min-height: 44px; padding: 6px 14px; border-radius: 99px; border: 1px solid var(--borde); background: var(--tarjeta); color: var(--texto); cursor: pointer; font: inherit; font-size: .92rem; font-weight: 800; z-index: 1; }
 .confirmar { width: min(420px, calc(100% - 32px)); }
 .confirmar p { color: var(--tenue); }
 
@@ -1758,7 +1768,7 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 /* ---------- Fase 5: pulido, accesibilidad y móvil estrecho ---------- */
 .icono { min-width: 44px; min-height: 44px; }
 .icono.peq { min-width: 44px; min-height: 44px; }
-.cerrar-x { width: 44px; height: 44px; }
+.cerrar-x { min-height: 44px; }
 .avatar-btn { min-width: 44px; min-height: 44px; place-items: center; }
 .subnav a { display: inline-flex; align-items: center; min-height: 44px; }
 button.enlace { display: inline-flex; align-items: center; min-height: 44px; }
@@ -1858,14 +1868,9 @@ dialog.coach-hoja-dialog .coach-dictado-aviso { flex: none; }
 .chat-enlace:active { transform: scale(.98); }
 .chat-enlace:focus-visible { outline: 3px solid color-mix(in srgb, var(--acento) 45%, transparent); outline-offset: 2px; }
 
-/* Vuelta clara desde la pantalla del coach a la pantalla anterior. */
-.coach-volver { display: inline-flex; align-items: center; gap: 4px; min-height: 44px;
-  margin: 0 0 8px; padding: 8px 12px 8px 8px; border-radius: 99px;
-  color: var(--acento); font-weight: 800; text-decoration: none;
-  background: color-mix(in srgb, var(--acento) 8%, transparent);
-  border: 1px solid color-mix(in srgb, var(--acento) 35%, var(--borde)); }
-.coach-volver span { font-size: 1.25rem; line-height: 1; }
-.coach-volver:focus-visible { outline: 3px solid color-mix(in srgb, var(--acento) 45%, transparent); outline-offset: 2px; }
+/* La vuelta del coach usa el patrón único .atras de la cabecera
+   (2.76); la antigua píldora .coach-volver bajo la cabecera ya no
+   existe para no tener dos patrones de vuelta. */
 
 /* Re-aceptación bloqueante de la política de privacidad */
 .reaceptar { max-width: 520px; }
@@ -2011,8 +2016,8 @@ body { font-variant-numeric: tabular-nums; }
 .btn, .btn.peq { min-height: 44px; }
 .icono { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; }
 .icono.peq { min-width: 44px; min-height: 44px; }
-.atras { width: 44px; height: 44px; }
-.cerrar-x { width: 44px; height: 44px; }
+.atras { min-height: 44px; }
+.cerrar-x { min-height: 44px; }
 .info { width: 44px; height: 44px; margin: -11px 0 -11px 2px; }
 .chip { min-height: 44px; }
 .dia { min-height: 56px; }

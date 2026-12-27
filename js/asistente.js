@@ -426,6 +426,7 @@ export const CASOS = [
     id: 'sesion_carta',
     nombre: 'Sesión a la carta y mis sesiones',
     corto: 'Sesión a la carta',
+    paraQue: 'montar una sesión a tu gusto',
     accion: 'responder', soloChat: true,
     enlaces: [
       { ruta: 'programa/carta', texto: 'Sesión a la carta' },
@@ -437,6 +438,31 @@ export const CASOS = [
       'guardar una sesion', 'sesion personalizada', 'empezar a entrenar', 'sesion de hoy',
     ],
     respuesta: 'En Entrena → Semana → «Sesión a la carta» montas una sesión a tu gusto y la empiezas al momento o la guardas en «Mis sesiones» para repetirla. Tu sesión programada de hoy está en Entrena → Hoy.',
+  },
+  {
+    // 2.76: mover un descanso o una sesión no estaba en la base y la IA
+    // lo mandaba a «Sesión a la carta», que no mueve nada. El camino
+    // real desde la 2.71 es el botón ⇆ de Semana (o «Mover de día» en
+    // Hoy): día libre = mover y el origen queda descanso; día ocupado
+    // = intercambiar; también saltar, todo con Deshacer.
+    id: 'mover_sesion',
+    nombre: 'Mover una sesión o un descanso',
+    corto: 'Mover sesión/descanso',
+    paraQue: 'mover, intercambiar o saltar sesiones y descansos de la semana',
+    accion: 'responder', soloChat: true,
+    enlaces: [
+      { ruta: 'programa/sesiones', texto: 'Entrena · Semana' },
+      { ruta: 'programa', texto: 'Entrena · Hoy' },
+    ],
+    claves: [
+      'mover un descanso', 'mover el descanso', 'mover una sesion', 'mover la sesion', 'mover mi sesion',
+      'mover una sesion de la semana', 'mover un descanso o una sesion', 'cambiar una sesion de dia',
+      'cambiar la sesion de dia', 'cambiar el dia de entrenamiento', 'cambiar de dia una sesion',
+      'intercambiar sesiones', 'intercambiar una sesion', 'saltar una sesion', 'saltar la sesion',
+      'mover mi entrenamiento', 'pasar la sesion a otro dia', 'pasar el descanso a otro dia',
+      'reorganizar mi semana', 'reorganizar la semana',
+    ],
+    respuesta: 'En Entrena → Semana, toca el botón ⇆ junto a la sesión pendiente y elige el día: si está libre se mueve ahí y su día queda de descanso (así mueves también el descanso); si ese día tiene otra sesión, se intercambian. En la misma ventana puedes saltar la sesión, y todo se puede deshacer. La sesión de hoy también se mueve desde Entrena → Hoy con «Mover de día».',
   },
   {
     id: 'running_app',
@@ -707,10 +733,136 @@ export function buscarTemaApp(pregunta) {
 }
 
 // ---------------------------------------------------------------------
-// Mapa de DanTal para la IA: ruta → nombre → para qué, generado desde
+// Nombre visible de cada pantalla, tal como la ve quien usa la app.
+// 2.76: el mapa para la IA mandaba las rutas internas («#programa/
+// carta») y la IA las repetía en la respuesta (captura de Daniel,
+// 2026-12-27), de la misma clase que los textos técnicos retirados
+// en la 2.74. La ruta interna es para los botones de la app, nunca
+// para el texto: a la IA se le dan nombres visibles y, por si aun
+// así escribe una ruta, limpiarRutasCoach() la traduce al mostrarla.
+// ---------------------------------------------------------------------
+const NOMBRE_VISIBLE_EXTRA = {
+  inicio: 'Hoy',
+  programa: 'Entrena → Hoy',
+  'programa/sesiones': 'Entrena → Semana',
+  'programa/carta': 'Entrena → Semana → Sesión a la carta',
+  'programa/mias': 'Entrena → Semana → Mis sesiones',
+  'programa/cita': 'Entrena → Semana',
+  ejercicios: 'Entrena → Ejercicios',
+  ejercicio: 'Entrena → Ejercicios',
+  sesion: 'Sesión en curso',
+  carrera: 'Entrena → Running',
+  nutricion: 'Nutre → Diario',
+  'nutricion/receta': 'Nutre → Recetas',
+  seguimiento: 'Evoluciona',
+  historial: 'Evoluciona → Historial de sesiones',
+  ajustes: 'Perfil',
+  'ajustes/perfil': 'Perfil → Objetivo y programa',
+  coach: 'Tu coach',
+  ciencia: 'Ciencia en claro',
+  'ajustes/recordatorios': 'Perfil → Recordatorios',
+  'ajustes/datos': 'Perfil → Datos y privacidad → Tus datos',
+  'ajustes/acerca': 'Perfil → Ayuda → Cómo funciona',
+  'ajustes/salud': 'Perfil → Conexiones → Datos de salud',
+  'ajustes/conexiones': 'Perfil → Conexiones',
+  'ajustes/privacidad': 'Perfil → Datos y privacidad',
+  'ajustes/coach': 'Perfil → Conexiones → Coach con IA',
+  'nutricion/foto-comida': 'Nutre → Cámara mágica',
+  'nutricion/escaner': 'Nutre → Escáner',
+  'nutricion/planificador': 'Nutre → Plan → Planificador',
+  'nutricion/suplementos': 'Nutre → Más → Suplementos',
+  'nutricion/hidratacion': 'Nutre → Más → Agua',
+  'nutricion/objetivos': 'Nutre → Más → Objetivos',
+  'nutricion/recetas': 'Nutre → Recetas',
+  'nutricion/compra': 'Nutre → Plan → Lista de la compra',
+  'seguimiento/medidas': 'Evoluciona → Cuerpo → Peso y medidas',
+  'seguimiento/records': 'Evoluciona → Récords',
+  'seguimiento/calculadora': 'Evoluciona → Calculadoras',
+  'ejercicios/nuevo': 'Entrena → Ejercicios → Crear ejercicio',
+  login: 'Iniciar sesión',
+  beta: 'Acceso de prueba',
+  usuarios: 'Perfil → Usuarios de este dispositivo',
+};
+
+export const NOMBRE_VISIBLE_RUTA = (() => {
+  const mapa = { ...NOMBRE_VISIBLE_EXTRA };
+  for (const caso of CASOS) {
+    for (const e of caso.enlaces || []) {
+      if (e.ruta && e.texto && !mapa[e.ruta]) mapa[e.ruta] = e.texto;
+    }
+  }
+  return mapa;
+})();
+
+// Nombre visible de una ruta interna (con parámetros vale el prefijo
+// conocido más largo: nutricion/receta/pos_012 → Nutre → Recetas).
+export function nombreVisibleRuta(ruta) {
+  const limpia = String(ruta || '').replace(/^#/, '').replace(/\/+$/, '');
+  if (!limpia) return null;
+  if (NOMBRE_VISIBLE_RUTA[limpia]) return NOMBRE_VISIBLE_RUTA[limpia];
+  const partes = limpia.split('/');
+  for (let n = partes.length - 1; n >= 1; n--) {
+    const prefijo = partes.slice(0, n).join('/');
+    if (NOMBRE_VISIBLE_RUTA[prefijo]) return NOMBRE_VISIBLE_RUTA[prefijo];
+  }
+  return null;
+}
+
+// Saneado de la respuesta del coach antes de mostrarla y de guardarla:
+// ninguna ruta interna, identificador ni nombre de archivo llega a la
+// pantalla, venga de la IA, de una clave externa o del historial
+// guardado por versiones anteriores. Las rutas conocidas se traducen
+// a su nombre visible; las desconocidas se retiran sin romper la frase.
+export function limpiarRutasCoach(texto) {
+  let t = String(texto ?? '');
+  if (!t) return t;
+  // Enlaces markdown a rutas internas: se queda el texto visible.
+  t = t.replace(/\[([^\]]+)\]\(#[^)]*\)/g, '$1');
+  // Títulos markdown con almohadilla: fuera la marca, se queda el texto.
+  t = t.replace(/^#{1,6}\s+/gm, '');
+  const traducir = (ruta, resto) => {
+    const nombre = nombreVisibleRuta(ruta);
+    if (!nombre) return '';
+    // «#programa/carta (Sesión a la carta)»: el paréntesis ya lo dice
+    // el nombre visible; no se duplica.
+    const parentesis = resto.match(/^[\s*]*\(([^)]{2,60})\)/);
+    if (parentesis && nombre.toLowerCase().includes(parentesis[1].trim().toLowerCase())) {
+      // Se conserva el cierre de negrita que iba tras la ruta.
+      return nombre + (resto.startsWith('**') ? '**' : '');
+    }
+    return nombre + resto;
+  };
+  // Rutas con almohadilla, con o sin paréntesis detrás (la negrita de
+  // la captura iba entre la ruta y el paréntesis: **#ruta** (Nombre)).
+  t = t.replace(/#([\w-]+(?:\/[\w-]+)*)(\**\s*\([^)]{2,60}\))?/g,
+    (todo, ruta, parentesis) => traducir(ruta, parentesis || ''));
+  // Rutas conocidas sin almohadilla («ve a programa/carta»).
+  const conocidas = Object.keys(NOMBRE_VISIBLE_RUTA)
+    .filter(r => r.includes('/'))
+    .sort((a, b) => b.length - a.length);
+  for (const ruta of conocidas) {
+    const re = new RegExp(`(^|[\\s«"'(])${ruta.replace(/[/-]/g, '\\$&')}(?=$|[\\s.,;:!?)»"'])`, 'g');
+    t = t.replace(re, (todo, antes) => antes + NOMBRE_VISIBLE_RUTA[ruta]);
+  }
+  // Identificadores internos y nombres de archivo sueltos.
+  t = t.replace(/\b[\w-]+\.(?:json|js|html|css|ts)\b/g, '');
+  t = t.replace(/\b[a-z]{2,}_\d+\b/g, '');
+  // Limpieza de los huecos que deja retirar una ruta desconocida.
+  t = t.replace(/[ \t]{2,}/g, ' ')
+    .replace(/\b(en|a|desde|hasta|de|y|o)\s*([.,;:])/gi, '$2')
+    .replace(/\s+([.,;:!?])/g, '$1')
+    .replace(/\(\s*\)/g, '')
+    .replace(/\s+\b(en|a|desde|hasta|de|y)\s*$/i, '')
+    .trim();
+  return t;
+}
+
+// ---------------------------------------------------------------------
+// Mapa de DanTal para la IA: nombre visible → para qué, generado desde
 // la misma base. Compacto a propósito (el resumen que viaja a la IA
-// tiene límite): una entrada por ruta principal, temas que comparten
-// ruta agrupados con «/».
+// tiene límite): una entrada por pantalla principal, temas que
+// comparten pantalla agrupados. Sin rutas internas (2.76): la IA
+// nombra las pantallas como se ven en la app.
 // ---------------------------------------------------------------------
 export function mapaDanTalParaIA() {
   const porRuta = new Map();
@@ -720,12 +872,15 @@ export function mapaDanTalParaIA() {
     if (!porRuta.has(ruta)) porRuta.set(ruta, []);
     porRuta.get(ruta).push(caso);
   }
-  const entradas = [...porRuta.entries()].map(([ruta, casos]) =>
-    `#${ruta} ${casos.map(c => c.corto || c.nombre).join('/')}${casos.some(c => c.paraQue) ? ` (${casos.map(c => c.paraQue).filter(Boolean).join('; ')})` : ''}`);
+  const entradas = [...porRuta.entries()].map(([ruta, casos]) => {
+    const nombre = nombreVisibleRuta(ruta) || casos[0].corto || casos[0].nombre;
+    const paraQue = casos.map(c => c.paraQue).filter(Boolean).join('; ');
+    return `«${nombre}»${paraQue ? ` (${paraQue})` : ''}`;
+  });
   return [
-    'MAPA DE DANTAL (solo estas pantallas existen; enlaza solo estas rutas):',
+    'MAPA DE DANTAL (solo estas pantallas existen; nómbralas tal como se ven en la app, con su sección):',
     entradas.join(' · ') + '.',
-    'El sueño y el pulso en reposo solo existen si la persona conectó Google Health (Perfil → Conexiones) o los apuntó a mano; sin dato, no inventes cifras. REGLA: no inventes pantallas ni funciones fuera del mapa; si algo no está, dilo y ofrece la ruta real más cercana.',
+    'El sueño y el pulso en reposo solo existen si la persona conectó Google Health (Perfil → Conexiones) o los apuntó a mano; sin dato, no inventes cifras. REGLA: nunca escribas rutas internas, almohadillas, identificadores ni nombres de archivo; no inventes pantallas ni funciones fuera del mapa, y si algo no está, dilo y ofrece la pantalla real más cercana por su nombre visible.',
   ].join('\n');
 }
 

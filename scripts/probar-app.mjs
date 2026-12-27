@@ -653,6 +653,18 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'las 13 rutas con parámetro se pintan con entidades reales (2.74)',
     estado: 'automática',
   },
+  {
+    clase: 'El coach enseña rutas internas con almohadilla',
+    origen: 'Captura de Daniel, 2026-12-27: «ve a #programa/carta» y «desde #ajustes/perfil» en la respuesta de la IA',
+    comprobacion: 'ninguna respuesta del coach enseña rutas internas (2.76)',
+    estado: 'automática',
+  },
+  {
+    clase: 'No se sabe cómo volver atrás; atrás y adelante incoherentes',
+    origen: 'Daniel, 2026-12-27: flecha sin texto a padre fijo, scroll perdido y píldora distinta en el coach; «atrás y adelante tiene que ser coherente»',
+    comprobacion: 'atrás y adelante coherentes con destino y punto restaurado (2.76)',
+    estado: 'automática',
+  },
 ];
 
 const textoVisibleDe = html => html
@@ -686,6 +698,62 @@ export function detectarTextosTecnicos(html, donde = 'pantalla') {
   }
   if (/class="[^"]*atribucion-rep/.test(html)) {
     hallazgos.push(`${donde}: atribución técnica en la ficha de ejercicio`);
+  }
+  return hallazgos;
+}
+
+// Rutas internas en respuestas del coach (captura de Daniel,
+// 2026-12-27): la IA repetía «#programa/carta» y «#ajustes/perfil»
+// porque el mapa que recibía era la lista de rutas. El coach nombra
+// las pantallas como se ven; ninguna almohadilla con ruta, ningún
+// identificador interno ni nombre de archivo en su texto visible.
+export function detectarRutasCoach(texto, donde = 'respuesta del coach') {
+  const visible = textoVisibleDe(String(texto ?? ''));
+  const hallazgos = [];
+  for (const m of visible.matchAll(/#[\w-]+(?:\/[\w-]+)*/g)) {
+    hallazgos.push(`${donde}: ruta interna visible «${m[0]}»`);
+  }
+  for (const m of visible.matchAll(/\b[a-z]{2,}_\d+\b/g)) {
+    hallazgos.push(`${donde}: identificador interno visible «${m[0]}»`);
+  }
+  for (const m of visible.matchAll(/\b[\w-]+\.(?:json|js|html|css|ts)\b/g)) {
+    hallazgos.push(`${donde}: nombre de archivo visible «${m[0]}»`);
+  }
+  return hallazgos;
+}
+
+// Navegación atrás/adelante (2.76, Daniel: «en muchas pantallas es
+// difícil saber cómo volver atrás» y «atrás y adelante tiene que ser
+// coherente»): toda pantalla secundaria pintada lleva el control de
+// vuelta único con el nombre del destino; la flecha sola sin texto y
+// la píldora vieja del coach bajo la cabecera son la clase a cazar.
+// Las pantallas raíz de sección (Hoy, Entrena, Nutre, Evoluciona,
+// Perfil y sus segmentos) se mueven con la barra inferior y los
+// segmentos, y sesión/carrera en curso salen con «‹ Salir».
+const RUTAS_RAIZ_NAV = new Set(['', 'hoy', 'inicio', 'programa', 'programa/sesiones',
+  'seguimiento', 'nutricion', 'nutricion/diario', 'nutricion/recetas', 'ajustes',
+  'ejercicios', 'carrera', 'coach', 'bienvenida', 'login', 'registro', 'beta',
+  'beta/fin', 'recuperar', 'recuperar-clave', 'recuperar-clave/nueva',
+  // Cámara mágica pinta la raíz Nutre y abre su hoja: la vuelta es el
+  // cierre de la hoja, no una flecha sobre la raíz.
+  'nutricion/foto-comida']);
+export function detectarVuelta(html, ruta = 'pantalla') {
+  const hallazgos = [];
+  if (/class="coach-volver"/.test(html)) {
+    hallazgos.push(`${ruta}: píldora de vuelta vieja del coach bajo la cabecera (dos patrones de vuelta)`);
+  }
+  const control = html.match(/<(a|button)\b[^>]*class="atras[^"]*"[^>]*>([\s\S]*?)<\/\1>/);
+  if (control) {
+    const texto = textoVisibleDe(control[2]).replace(/[‹›]/g, '').trim();
+    if (!texto) hallazgos.push(`${ruta}: flecha de vuelta sin nombre de destino (no se sabe adónde vuelves)`);
+    if (!/aria-label="Volver a [^"]+"/.test(control[0])) {
+      hallazgos.push(`${ruta}: control de vuelta sin «Volver a …» accesible`);
+    }
+    return hallazgos;
+  }
+  if (/data-a="(salirSesion|carSalir)"/.test(html)) return hallazgos;
+  if (!RUTAS_RAIZ_NAV.has(ruta)) {
+    hallazgos.push(`${ruta}: pantalla secundaria sin control de vuelta visible`);
   }
   return hallazgos;
 }
@@ -824,6 +892,8 @@ async function hijo(escenario) {
       generarPlanCarrera, EJERCICIOS_BASE,
       get estado() { return estado; }, setEstado(e) { estado = e; },
       desbloquear() { desbloqueado = true; }, generarPrograma,
+      get navActual() { return navActual; }, nombreRutaNav,
+      reiniciarNav() { pilaNav.length = 0; indiceNav = -1; posicionesNav.clear(); },
       get borrador() { return ui.coachBorrador; } };\n`;
     writeFileSync(tmp, leer('js/app.js') + gancho);
     const mod = await import(tmp);
@@ -1134,6 +1204,9 @@ async function hijo(escenario) {
           if (ruta !== 'ajustes/acerca' && !/privacidad/.test(ruta)) {
             problemas.push(...detectarTextosTecnicos(html, ruta));
           }
+          // Vuelta clara y única (2.76): secundaria sin control con
+          // destino, flecha sola o píldora vieja del coach = fallo.
+          problemas.push(...detectarVuelta(html, ruta));
           for (const b of html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)) {
             const etiqueta = textoVisibleDe(b[2]).trim();
             if (!etiqueta && !/aria-label=|title=/.test(b[1])) {
@@ -1205,6 +1278,67 @@ async function hijo(escenario) {
       };
     }
 
+    // --- Atrás/adelante coherentes (2.76): viaje real con render() ---
+    // A→B→atrás→A→adelante→B conservando el punto (scroll) en ambos
+    // sentidos, cambio de sección sin romper la cadena y paso nuevo
+    // que corta el adelante, como el historial del navegador.
+    if (escenario === 'datos') {
+      const problemas = [];
+      const pasos = [];
+      let scrollDestino = null;
+      globalThis.scrollTo = (x, y) => { scrollDestino = y; };
+      const irA = (hash, scrollY) => {
+        globalThis.scrollY = scrollY;
+        globalThis.location.hash = `#${hash}`;
+        P.render();
+        pasos.push(`${hash} (${P.navActual.movimiento})`);
+        return vista.innerHTML;
+      };
+      try {
+        P.reiniciarNav();
+        let html = irA('nutricion/recetas', 0);
+        html = irA('nutricion/receta/pos_012', 640);
+        if (!/data-a="navAtras"[^>]*>[\s\S]*?Recetas/.test(html)) {
+          problemas.push('la ficha de receta no ofrece «‹ Recetas» recorriendo el historial');
+        }
+        if (/data-a="navAdelante"/.test(html)) problemas.push('adelante visible sin adelante real en la ficha');
+        html = irA('nutricion/recetas', 300); // atrás
+        if (P.navActual.movimiento !== 'atras') problemas.push(`volver a Recetas no se registra como atrás (${P.navActual.movimiento})`);
+        if (scrollDestino !== 640) problemas.push(`atrás no restaura el punto de Recetas (scroll ${scrollDestino}, era 640)`);
+        if (!/data-a="navAdelante"[^>]*>[\s\S]*?Receta/.test(html)) {
+          problemas.push('tras atrás, Recetas no ofrece adelante a la receta con el mismo patrón');
+        }
+        html = irA('nutricion/receta/pos_012', 0); // adelante
+        if (P.navActual.movimiento !== 'adelante') problemas.push(`rehacer a la receta no se registra como adelante (${P.navActual.movimiento})`);
+        if (scrollDestino !== 300) problemas.push(`adelante no restaura el punto de la receta (scroll ${scrollDestino}, era 300)`);
+        // Coach desde la ficha y vuelta al punto exacto.
+        html = irA('coach', 300);
+        if (!/class="atras"[^>]*>[\s\S]*?Receta/.test(html)) problemas.push('el coach no vuelve con el patrón único «‹ Receta»');
+        if (/coach-volver/.test(html)) problemas.push('el coach sigue con su píldora vieja bajo la cabecera');
+        html = irA('nutricion/receta/pos_012', 0); // atrás desde coach
+        if (scrollDestino !== 300) problemas.push(`volver del coach pierde el punto de la receta (scroll ${scrollDestino})`);
+        // Cambio de sección con la barra inferior: paso nuevo de la
+        // cadena, corta el adelante (coach) sin romper atrás.
+        html = irA('seguimiento', 0);
+        if (/data-a="navAdelante"/.test(html)) problemas.push('cambiar de sección no corta el adelante anterior');
+        html = irA('nutricion/receta/pos_012', 0); // atrás de navegador
+        if (P.navActual.movimiento !== 'atras') problemas.push('atrás tras cambiar de sección no vuelve a la ficha');
+        if (!/data-a="navAdelante"[^>]*>[\s\S]*?Evoluciona/.test(html)) {
+          problemas.push('tras atrás desde Evoluciona, la ficha no ofrece adelante a Evoluciona');
+        }
+        // Perfil → Conexiones: destino con nombre, no padre fijo ciego.
+        P.reiniciarNav();
+        irA('ajustes', 0);
+        html = irA('ajustes/conexiones', 120);
+        if (!/data-a="navAtras"[^>]*>[\s\S]*?Perfil/.test(html)) {
+          problemas.push('Conexiones no ofrece «‹ Perfil»');
+        }
+      } catch (err) {
+        problemas.push(`el viaje atrás/adelante se cae: ${err.message}`);
+      }
+      salida.navegacion = { pasos, problemas };
+    }
+
     // --- Coach: batería como la de Daniel, con límite por pregunta ---
     const preguntas = escenario === 'ia' ? [] : [
       'Sabes algo de la canela de ceylan y la canela casia',
@@ -1215,6 +1349,7 @@ async function hijo(escenario) {
       '¿Cómo he dormido?',
       '¿Estoy progresando?',
       'Añade al desayuno 20 g de nueces, un yogur natural, un kéfir, un puñado de frutos rojos, un kiwi y una cuchara pequeña de semillas de chia',
+      'Si quiero mover un descanso o una sesión de la semana',
       '¿Cuál es la capital de Francia?',
     ];
     for (const q of preguntas) {
@@ -1231,6 +1366,10 @@ async function hijo(escenario) {
         if (P.ui.coachPensando) problemas.push('sigue «pensando» al terminar');
         if (!respuestas.length) problemas.push('no llegó ninguna respuesta');
         if (/\bundefined\b|\bNaN\b|\[object/.test(texto)) problemas.push('respuesta con undefined/NaN');
+        problemas.push(...detectarRutasCoach(texto, `respuesta a «${q}»`));
+        if (/mover un descanso/.test(q) && !/Entrena → Semana/.test(texto)) {
+          problemas.push('mover una sesión no se explica por su camino real (Entrena → Semana, botón ⇆)');
+        }
         if (escenario === 'vacio' && /0 kg|te faltan 0|0 kcal de objetivo/.test(texto)) problemas.push('cifra inventada sin datos');
         salida.coach.push({ q, ok: !problemas.length, ms: Date.now() - t0, problemas, borrador: P.borrador, texto: texto.slice(0, 300) });
       } catch (err) {
@@ -1353,8 +1492,11 @@ async function hijo(escenario) {
         }
         peticiones.push({ url: u, metodo: opciones.method || 'GET',
           cabeceras: opciones.headers || {}, cuerpo: opciones.body || '' });
+        // La IA simulada responde como la de la captura de Daniel
+        // (2026-12-27): con rutas internas. El saneado debe traducirlas
+        // antes de enseñarlas; si alguna llega a la burbuja, falla.
         return { ok: true, status: 200,
-          text: async () => JSON.stringify({ texto: 'Respuesta de la IA de prueba.' }) };
+          text: async () => JSON.stringify({ texto: 'Respuesta de la IA de prueba. Ve a **#programa/carta** (Sesión a la carta) o gestiónalo desde #ajustes/perfil y #ruta/inventada.' }) };
       };
       const dorados = [
         // La pregunta exacta de Daniel y su familia: nunca un ejercicio.
@@ -1375,6 +1517,7 @@ async function hijo(escenario) {
         ['¿Para qué sirve el press de banca?', 'local', null],
         ['¿Qué músculos puedo entrenar hoy?', 'local', null],
         ['¿Cómo conecto Google Health?', 'local', null],
+        ['Si quiero mover un descanso o una sesión de la semana', 'local', null],
         ['¿Cuánta proteína me falta hoy?', 'local', null],
         ['¿Cómo he dormido?', 'local', null],
       ];
@@ -1399,6 +1542,7 @@ async function hijo(escenario) {
           if (via === 'ia' && !/Respuesta de la IA de prueba/.test(texto)) problemas.push('no se mostró la respuesta de la IA');
           if (via === 'local' && hechas !== 0) problemas.push(`respuesta local segura pero llamó a la IA ${hechas} vez/veces`);
           if (prohibido && texto.includes(prohibido)) problemas.push(`responde «${prohibido}» a una pregunta que no es de ese ejercicio`);
+          problemas.push(...detectarRutasCoach(texto, `respuesta a «${q}»`));
           if (P.ui.coachPensando) problemas.push('sigue «pensando»');
           salida.dorados.push({ q, via, ok: !problemas.length, ms: Date.now() - t0, problemas, peticiones: hechas });
         } catch (err) {
@@ -1436,7 +1580,7 @@ async function hijo(escenario) {
       // --- IA simulada: éxito, error, espera agotada, sin red, sin sesión ---
       const llm = await import(new URL('./llm.js', `file://${join(RAIZ, 'js')}/`).href);
       const casosIA = [
-        ['éxito del servidor', async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ texto: 'La de Ceilán tiene menos cumarina que la casia.' }) }), r => r.ok && /Ceilán/.test(r.texto)],
+        ['éxito del servidor', async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ texto: 'La de Ceilán tiene menos cumarina que la casia. Míralo en #nutricion/receta/pos_012.' }) }), r => r.ok && /Ceilán/.test(r.texto) && !detectarRutasCoach(r.texto).length],
         ['error HTTP 502', async () => ({ ok: false, status: 502, text: async () => JSON.stringify({ error: 'La IA no está disponible ahora.' }) }), r => !r.ok && Boolean(r.error)],
         ['respuesta rara sin texto', async () => ({ ok: true, status: 200, text: async () => '{"otra":1}' }), r => !r.ok && /no ha devuelto/.test(r.error)],
         ['espera agotada (abortada)', async () => { const e = new Error('aborted'); e.name = 'AbortError'; throw e; }, r => !r.ok && /tardado demasiado/.test(r.error)],
@@ -1656,7 +1800,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 8, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 8`);
+    afirmar(REGISTRO_REGRESIONES.length === 10, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 10`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -2275,6 +2419,62 @@ async function principal() {
       afirmar(c.mensajes && c.contexto, 'cuerpo sin mensajes {rol,texto} o sin contexto');
       afirmar(c.maxMensajes <= 12, `se envían ${c.maxMensajes} mensajes a la IA; el contexto debe ser el reciente`);
       return 'POST con autorización, mensajes recientes y contexto, como espera la función';
+    });
+    await prueba('ninguna respuesta del coach enseña rutas internas (2.76)', async () => {
+      // Autoprueba con la respuesta exacta de la captura: el detector
+      // la caza y el saneado la deja en nombres visibles.
+      const captura = 'Para mover una sesión o un día de descanso en tu planificación semanal, ve a **#programa/carta** (Sesión a la carta). Si necesitas revisar la estructura general de tu programa, puedes gestionarlo desde #ajustes/perfil.';
+      afirmar(detectarRutasCoach(captura).length === 2,
+        `el detector caza ${detectarRutasCoach(captura).length} rutas en la captura y eran 2`);
+      const asistente = await import(new URL('./asistente.js', `file://${join(RAIZ, 'js')}/`).href);
+      const limpia = asistente.limpiarRutasCoach(captura);
+      afirmarSin(detectarRutasCoach(limpia), 'la respuesta de la captura sigue enseñando rutas tras el saneado');
+      afirmar(/Entrena → Semana → Sesión a la carta/.test(limpia) && /Perfil → Objetivo y programa/.test(limpia),
+        `el saneado no traduce a nombres visibles: «${limpia}»`);
+      afirmar(!/\(Sesión a la carta\)/.test(limpia), 'el saneado duplica el nombre entre paréntesis');
+      // El mapa que recibe la IA ya no es la lista de rutas.
+      const mapa = asistente.mapaDanTalParaIA();
+      afirmarSin(detectarRutasCoach(mapa, 'mapa para la IA'), 'el mapa para la IA sigue mandando rutas internas');
+      afirmar(/«Entrena → Semana» \(mover, intercambiar o saltar/.test(mapa),
+        'el mapa no enseña dónde se mueve una sesión con su nombre visible');
+      // Ninguna respuesta local de la base de conocimiento las enseña.
+      for (const caso of asistente.CASOS) {
+        afirmarSin(detectarRutasCoach(`${caso.respuesta || ''} ${caso.respuestaChat || ''}`, `tema ${caso.id}`),
+          'respuesta local con ruta interna');
+      }
+      // La instrucción a la IA, en cliente y en servidor, lo prohíbe.
+      for (const archivo of ['js/llm.js', 'supabase/functions/coach-ia/index.ts']) {
+        afirmar(/Nunca escribas rutas internas/.test(leer(archivo)),
+          `${archivo} no instruye a la IA a nombrar pantallas visibles`);
+      }
+      // Y al pintar la burbuja se sanea el historial guardado antiguo.
+      afirmar(/limpiarRutasCoach\(m\.texto\)/.test(leer('js/app.js')),
+        'la burbuja del coach no sanea el historial guardado');
+      return 'captura cazada y traducida · mapa sin rutas · 36 temas locales limpios · instrucción en cliente y servidor';
+    });
+    await prueba('atrás y adelante coherentes con destino y punto restaurado (2.76)', () => {
+      // Autoprueba con el patrón anterior a la 2.76: flecha sola,
+      // secundaria sin vuelta y píldora vieja del coach se cazan; la
+      // píldora con destino pasa.
+      afirmar(detectarVuelta('<a class="atras" href="#nutricion/recetas" aria-label="Volver">‹</a>', 'nutricion/receta/pos_012').length >= 1,
+        'la flecha sola sin destino de antes no se caza');
+      afirmar(detectarVuelta('<div>sin vuelta</div>', 'ajustes/conexiones').length === 1,
+        'la secundaria sin control de vuelta no se caza');
+      afirmar(detectarVuelta('<a class="coach-volver" href="#hoy">‹ Volver a donde estabas</a>', 'coach').length === 1,
+        'la píldora vieja del coach no se caza');
+      afirmarSin(detectarVuelta('<button class="atras" data-a="navAtras" aria-label="Volver a Recetas"><span aria-hidden="true">‹</span><span class="atras-txt">Recetas</span></button>', 'nutricion/receta/pos_012'),
+        'la píldora con destino no pasa el detector');
+      // Viaje real A→B→atrás→A→adelante→B en el hijo con datos.
+      const nav = conDatos?.navegacion;
+      afirmar(nav, 'el hijo con datos no devolvió el viaje atrás/adelante');
+      afirmarSin(nav.problemas, 'viaje atrás/adelante incoherente');
+      // Toda pantalla secundaria pintada en los escenarios lleva el
+      // control único (el barrido ya lo exige pantalla a pantalla).
+      const sinVuelta = hijos.flatMap(h => (h.pantallas || [])
+        .filter(p => p.pintada && (p.problemas || []).some(x => /vuelta|flecha/.test(x)))
+        .map(p => `${h.escenario}/${p.ruta}`));
+      afirmarSin(sinVuelta, 'pantallas pintadas sin vuelta clara');
+      return `autoprueba caza flecha sola, sin vuelta y píldora vieja · viaje ${nav.pasos.join(' → ')} conservando el punto en ambos sentidos`;
     });
     await prueba('IA sin sesión: aviso claro, no cuelgue', () => {
       const llm = leer('js/llm.js');

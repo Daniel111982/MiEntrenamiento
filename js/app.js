@@ -27,7 +27,7 @@ import {
   contarNuevas, contarEscaladas, contarPendientes, nuevaIncidencia, nombreCategoria, textoIncidencia,
   actualizarIncidencia, resolverIncidencia, escalarIncidencia, decidirPermiso,
 } from './incidencias.js';
-import { analizar, promptClasificar, interpretarIA } from './asistente.js';
+import { analizar, promptClasificar, interpretarIA, limpiarRutasCoach } from './asistente.js';
 import { interpretarSalud, fusionarMedidas, fusionarActividad, fusionarMedidasGoogle, fusionarActividadGoogle, borrarGoogleHealth, hayGoogleHealth } from './salud.js';
 import { htmlCiencia, htmlCienciaEnClaro, htmlPiezaCiencia, piezaCiencia, PIEZAS_CIENCIA } from './ciencia.js';
 import {
@@ -90,7 +90,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.75'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.76'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1015,6 +1015,83 @@ const RUTAS = [
 const ruta = () => decodeURIComponent(location.hash.slice(1)).replace(/^\/+|\/+$/g, '');
 function ir(v) { if (ruta() === v) render(); else location.hash = v; }
 window.addEventListener('hashchange', render);
+
+// Atrás y adelante coherentes (2.76, petición de Daniel): la app lleva
+// su propia pila espejo del historial del navegador. Volver usa
+// history.back() y adelante history.forward(), así el botón de la
+// cabecera, el atrás/adelante del móvil y el del navegador recorren la
+// misma cadena sin bucles ni saltos a destinos fijos. El destino de
+// «atrás» es la pantalla real de la que venías (el padre declarado
+// solo manda en entrada directa, sin origen), con su nombre visible, y
+// cada pantalla recuerda su posición de scroll para restaurarla en
+// ambos sentidos. Cambiar de sección en la barra inferior es un paso
+// más de la misma cadena, no la rompe.
+const pilaNav = [];
+let indiceNav = -1;
+const posicionesNav = new Map();
+let navActual = { ruta: null, origen: null, adelante: null, movimiento: 'nueva' };
+// Pantallas transitorias o formularios: nunca son destino de «atrás»
+// (volver a un formulario ya enviado o al acceso no aporta nada).
+const esOrigenNavValido = r => Boolean(r)
+  && !/^(login|registro|beta|beta\/fin|recuperar|recuperar-clave|recuperar-clave\/nueva|bienvenida)$/.test(r)
+  && !/(^|\/)(nueva|nuevo|editar)$/.test(r);
+// Nombre visible de cada pantalla para el control de vuelta: lo que
+// Daniel lee en la app, nunca la ruta interna.
+function nombreRutaNav(r) {
+  const exactos = {
+    '': 'Hoy', hoy: 'Hoy', inicio: 'Hoy', programa: 'Entrena',
+    'programa/sesiones': 'Semana', 'programa/mias': 'Mis sesiones',
+    'programa/carta': 'Sesión a la carta', sesion: 'Sesión',
+    'sesion/ciencia': 'Sesión', coach: 'Tu coach', ciencia: 'Ciencia en claro',
+    seguimiento: 'Evoluciona', 'seguimiento/historial': 'Historial',
+    carrera: 'Running', 'carrera/plan': 'Plan de running',
+    'carrera/historial': 'Historial', nutricion: 'Nutre',
+    'nutricion/diario': 'Diario', 'nutricion/recetas': 'Recetas',
+    'nutricion/menu': 'Plan', 'nutricion/planificador': 'Planificador',
+    'nutricion/suplementos': 'Suplementos', ejercicios: 'Ejercicios',
+    'ejercicios/mios': 'Mis ejercicios', ajustes: 'Perfil',
+    'ajustes/conexiones': 'Conexiones', 'ajustes/perfil': 'Perfil',
+    'ajustes/coach': 'Tu coach', usuarios: 'Usuarios',
+  };
+  if (exactos[r]) return exactos[r];
+  const prefijos = [
+    [/^programa\/(sesion|cita|mia)\//, 'Sesión'], [/^ciencia\//, 'Ciencia en claro'],
+    [/^seguimiento\//, 'Evoluciona'], [/^historial\//, 'Historial'],
+    [/^nutricion\/receta\//, 'Receta'], [/^nutricion\//, 'Nutre'],
+    [/^ejercicio\//, 'Ejercicio'], [/^ajustes\/admin/, 'Administración'],
+    [/^ajustes\//, 'Perfil'], [/^usuario\//, 'Usuarios'],
+    [/^carrera\//, 'Running'],
+  ];
+  for (const [re, nombre] of prefijos) if (re.test(r)) return nombre;
+  return 'Atrás';
+}
+function registrarRutaNav(r) {
+  if (pilaNav[indiceNav] === r) {
+    navActual = { ruta: r, origen: pilaNav[indiceNav - 1] || null, adelante: pilaNav[indiceNav + 1] || null, movimiento: 'misma' };
+    return navActual;
+  }
+  let movimiento = 'nueva';
+  if (pilaNav[indiceNav - 1] === r) { indiceNav--; movimiento = 'atras'; }
+  else if (pilaNav[indiceNav + 1] === r) { indiceNav++; movimiento = 'adelante'; }
+  else {
+    // Paso nuevo (enlace, barra inferior, coach…): corta el «adelante»
+    // que hubiera, igual que hace el historial del navegador.
+    pilaNav.length = indiceNav + 1;
+    pilaNav.push(r);
+    indiceNav = pilaNav.length - 1;
+  }
+  navActual = { ruta: r, origen: pilaNav[indiceNav - 1] || null, adelante: pilaNav[indiceNav + 1] || null, movimiento };
+  return navActual;
+}
+// Si la pantalla no existe (html null) y se redirige, ese paso no
+// queda en la cadena: atrás no debe volver a un callejón.
+function deshacerRegistroNav(r) {
+  if (navActual.movimiento === 'nueva' && pilaNav[indiceNav] === r) {
+    pilaNav.pop();
+    indiceNav = pilaNav.length - 1;
+    navActual = { ruta: pilaNav[indiceNav] || null, origen: pilaNav[indiceNav - 1] || null, adelante: null, movimiento: 'misma' };
+  }
+}
 // Tocar el destino en el que ya estás (o al que el hash ya apunta tras un
 // fallo) no dispara hashchange: sin esto el botón parece no funcionar.
 document.addEventListener('click', ev => {
@@ -1153,6 +1230,13 @@ function render() {
     ui.coachOrigen = render.ultima === '' ? 'hoy' : render.ultima;
   }
   const [re, pagina, tab] = entrada;
+  // 2.76: antes de salir de la pantalla anterior se guarda su posición
+  // y se registra el paso en la cadena atrás/adelante, para que la
+  // cabecera sepa el origen real y el adelante real al pintarse.
+  if (render.ultima && render.ultima !== r) {
+    posicionesNav.set(render.ultima, window.scrollY || 0);
+  }
+  const nav = registrarRutaNav(r);
   // 2.64: si una pantalla falla al pintarse (p. ej. con datos recién
   // sincronizados), el hash ya cambió y sin esto la app se quedaba en la
   // pantalla anterior y el botón parecía muerto: volver a tocarlo no
@@ -1167,13 +1251,17 @@ function render() {
       <div class="tarjeta"><p>Prueba de nuevo o vuelve a Hoy. Si se repite, díselo a tu coach o revisa la pantalla desde otro destino de la barra inferior.</p>
       <div class="botones"><button class="btn" data-a="ir" data-v="${r}">Reintentar</button><a class="btn sec" href="#hoy">Ir a Hoy</a></div></div>`;
   }
-  if (html == null) { ir('hoy'); return; } // p. ej. una sesión o ejercicio que ya no existe
+  if (html == null) { deshacerRegistroNav(r); ir('hoy'); return; } // p. ej. una sesión o ejercicio que ya no existe
   document.body.dataset.vista = tab;
   const v = $('#vista');
   v.innerHTML = avisoCatalogosDiferidos(r) + html;
   asegurarCatalogos(r);
   if (render.ultima !== r) {
-    window.scrollTo(0, 0);
+    // Atrás/adelante restaura el punto exacto donde estabas en esa
+    // pantalla; un paso nuevo empieza arriba, como siempre.
+    const destinoScroll = (nav.movimiento === 'atras' || nav.movimiento === 'adelante')
+      ? (posicionesNav.get(r) || 0) : 0;
+    window.scrollTo(0, destinoScroll);
     v.classList.remove('entra'); void v.offsetWidth; v.classList.add('entra');
   }
   render.ultima = r;
@@ -1252,12 +1340,32 @@ function botonCoachFijo(sugerencia = '') {
 }
 const coachFijoVisible = () => desbloqueado && Boolean(estado.plan && estado.perfil) && !debeReaceptar();
 function pagina({ titulo, padre = null, sub = '', extra = '', cuerpo, sinCoach = false, coachSugerencia = '' }) {
-  return `<header class="barra ${padre ? 'con-atras' : ''}">
+  // Patrón único de vuelta (2.76): mismo sitio y aspecto en toda la
+  // app, con el nombre de adónde vuelves. Si hay origen real en la
+  // cadena, el control recorre el historial (history.back) para que
+  // atrás y adelante sean simétricos; en entrada directa enlaza al
+  // padre declarado. Adelante solo aparece cuando hay adelante real,
+  // con el mismo patrón visual.
+  const enRutaActual = Boolean(navActual.ruta) && navActual.ruta === ruta();
+  const origenReal = enRutaActual && esOrigenNavValido(navActual.origen) ? navActual.origen : null;
+  const destinoAtras = padre ? (origenReal || padre) : null;
+  const nombreAtras = destinoAtras ? nombreRutaNav(destinoAtras) : '';
+  const controlAtras = !destinoAtras ? ''
+    : origenReal
+      ? `<button type="button" class="atras" data-a="navAtras" aria-label="Volver a ${esc(nombreAtras)}"><span aria-hidden="true">‹</span><span class="atras-txt">${esc(nombreAtras)}</span></button>`
+      : `<a class="atras" href="#${esc(destinoAtras)}" aria-label="Volver a ${esc(nombreAtras)}"><span aria-hidden="true">‹</span><span class="atras-txt">${esc(nombreAtras)}</span></a>`;
+  const adelanteReal = enRutaActual && esOrigenNavValido(navActual.adelante) ? navActual.adelante : null;
+  const nombreAdelante = adelanteReal ? nombreRutaNav(adelanteReal) : '';
+  const controlAdelante = adelanteReal
+    ? `<button type="button" class="atras adelante" data-a="navAdelante" aria-label="Adelante a ${esc(nombreAdelante)}"><span class="atras-txt">${esc(nombreAdelante)}</span><span aria-hidden="true">›</span></button>`
+    : '';
+  return `<header class="barra ${destinoAtras ? 'con-atras' : ''}">
       <div class="barra-fila">
-        ${padre ? `<a class="atras" href="#${padre}" aria-label="Volver">‹</a>` : ''}
+        ${controlAtras}
         <div class="barra-tit"><h1>${titulo}</h1>${sub ? `<p class="tenue">${sub}</p>` : ''}</div>
         <span class="estado-conexion" id="estadoConexion" role="status" aria-live="polite">${textoIndicadorConexion()}</span>
         ${extra}
+        ${controlAdelante}
       </div>
       ${!sinCoach && coachFijoVisible() ? botonCoachFijo(coachSugerencia) : ''}
     </header>
@@ -2920,7 +3028,7 @@ function pintarCoachHoja() {
   // cierra y la hoja recupera toda su altura para leer la respuesta
   // desde el principio. Tocar el campo vuelve a escribir cuando quiera.
   const leerRespuesta = ui.coachLeerRespuesta;
-  cont.innerHTML = `<button class="cerrar-x" data-a="cerrar" aria-label="Cerrar">✕</button>${coachHojaHTML()}`;
+  cont.innerHTML = `<button class="cerrar-x" data-a="cerrar" aria-label="Cerrar"><span aria-hidden="true">✕</span> Cerrar</button>${coachHojaHTML()}`;
   ajustarHojaCoachAlTeclado();
   desplazarCoachAlInicio($('#coachChat'));
   if (focoEnCampo && !leerRespuesta) {
@@ -2966,7 +3074,9 @@ function burbujaChat(m, extraClase = '') {
   let cuerpo;
   if (m.error) cuerpo = `<p class="chat-error">${ico('aviso')} ${esc(m.texto)}</p>`;
   else if (m.html) cuerpo = m.html;
-  else cuerpo = markdownSeguro(m.texto);
+  // 2.76: también al pintar, para que el historial guardado por
+  // versiones anteriores no siga enseñando rutas internas.
+  else cuerpo = markdownSeguro(limpiarRutasCoach(m.texto));
   const enlaces = enlacesCoachValidos(m.enlaces);
   const enlacesHTML = enlaces.length ? `<span class="chat-enlaces">${enlaces.map(e =>
     `<button type="button" class="chat-enlace" data-a="coachEnlace" data-v="${esc(e.ruta)}">${esc(e.texto)}<span aria-hidden="true">›</span></button>`).join('')}</span>` : '';
@@ -3135,11 +3245,14 @@ function coach() {
         <span class="celda-t"><b>¿Quieres conversar con un IA externa?</b><small>Conecta tu clave de OpenAI, Gemini o Claude. Es opcional.</small></span><span class="chev">›</span></a>`;
   return pagina({
     titulo: 'Tu coach',
+    // Mismo patrón de vuelta que el resto de la app (2.76): la cabecera
+    // dice adónde vuelves; el origen real manda y Hoy es el padre en
+    // entrada directa.
+    padre: ui.coachOrigen || 'hoy',
     sinCoach: true,
     sub,
     extra: `<button class="icono" data-a="ir" data-v="ajustes/coach" title="Configuración de tu coach con IA" aria-label="Configuración de tu coach con IA">${ico('ajustes')}</button>`,
     cuerpo: `
-      ${ui.coachOrigen ? `<a class="coach-volver" href="#${esc(ui.coachOrigen)}"><span aria-hidden="true">‹</span> Volver a donde estabas</a>` : ''}
       ${avisoCoachOffline(motor)}
       ${ui.coachChat.length ? '' : periodoCoachHTML(integral) + faltantesCoachHTML(integral)}
       <div class="coach-chat" id="coachChat">
@@ -10397,7 +10510,10 @@ function modal(html, { cerrar = true, clase = '' } = {}) {
   d.className = clase;
   if (clase === 'coach-hoja-dialog') escucharTecladoHojaCoach();
   else { d.style.removeProperty('--coach-vv-h'); d.style.transform = ''; }
-  d.innerHTML = `<div class="modal-cont">${cerrar ? '<button class="cerrar-x" data-a="cerrar" aria-label="Cerrar">✕</button>' : ''}${html}</div>`;
+  // Cierre claro y distinto de volver (2.76): píldora «✕ Cerrar», no
+  // una flecha; la hoja es transitoria y no entra en la cadena
+  // atrás/adelante de pantallas.
+  d.innerHTML = `<div class="modal-cont">${cerrar ? '<button class="cerrar-x" data-a="cerrar" aria-label="Cerrar"><span aria-hidden="true">✕</span> Cerrar</button>' : ''}${html}</div>`;
   if (cerrar) delete d.dataset.fija; else d.dataset.fija = '1';
   if (!d.open) d.showModal();
   d.scrollTop = 0;
@@ -11537,7 +11653,8 @@ function carreraNueva() {
   const chk = (a, b) => String(a) === String(b) ? 'checked' : '';
   return pagina({
     titulo: estado.carrera?.plan ? 'Cambiar el plan' : 'Nuevo plan de running',
-    padre: estado.carrera?.plan ? 'carrera' : null,
+    // Vuelta siempre visible (2.76): también sin plan todavía.
+    padre: 'carrera',
     sub: 'Entrena · Running · Responde y te preparo el plan',
     cuerpo: `${segmentosEntrena('semana')}<form id="formCarrera" novalidate>
  <fieldset>
@@ -12148,6 +12265,10 @@ document.addEventListener('click', async ev => {
   const i = Number(d.i), k = Number(d.k);
   switch (d.a) {
     case 'ir': cerrarModal(); ir(d.v); break;
+    // Atrás/adelante de la cabecera: recorren el historial real, igual
+    // que los botones del móvil y del navegador (2.76).
+    case 'navAtras': history.back(); break;
+    case 'navAdelante': history.forward(); break;
     case 'reaceptarPolitica': {
       const finalidades = [];
       if (document.getElementById('reaceptaSync')?.checked) finalidades.push('sincronizacion');

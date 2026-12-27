@@ -10,6 +10,7 @@
 // si no, la respuesta sin conexión (js/coach.js). Así siempre hay respuesta.
 // =====================================================================
 import { consultarCoachIA, haySesionNube } from './nube.js';
+import { limpiarRutasCoach } from './asistente.js';
 
 export const CLAVE_IA = 'mientrenamiento:coachIA';
 
@@ -114,6 +115,7 @@ export function instrucciones(contexto = '') {
     '- No eres un servicio médico: si hay dolor, lesión o un tema clínico, recomienda parar y consultar a un profesional.',
     '- No prometas resultados ni recomiendes suplementos ni fármacos.',
     '- Usa como mucho **negritas** y listas con "- ". No uses títulos con #.',
+    '- Nombra las pantallas como se ven en la app, con su sección («Entrena → Semana», «Perfil → Objetivo y programa»). Nunca escribas rutas internas, almohadillas, identificadores ni nombres de archivo: quien usa DanTal no los ve en ninguna pantalla.',
     '',
     'DATOS ACTUALES DEL USUARIO:',
     contexto || '(sin datos todavía)',
@@ -185,7 +187,9 @@ async function pedir(cfg, mensajes, { system, timeoutMs = 45000 } = {}) {
     if (p.tipo === 'gemini') salida = datos?.candidates?.[0]?.content?.parts?.map(x => x.text).join('') || '';
     else if (p.tipo === 'anthropic') salida = datos?.content?.map(x => x.text).join('') || '';
     else salida = datos?.choices?.[0]?.message?.content || '';
-    salida = String(salida).trim();
+    // 2.76: ninguna ruta interna llega a la pantalla aunque el modelo
+    // la escriba; se traduce a su nombre visible al salir de aquí.
+    salida = limpiarRutasCoach(String(salida).trim());
     if (!salida) throw new Error('El modelo no devolvió texto.');
     return salida;
   } catch (e) {
@@ -233,7 +237,7 @@ export async function chatear({ mensajes, contexto = '', cfg = leerConfig() } = 
             () => rechazar(new Error('La IA ha tardado demasiado en responder. Inténtalo de nuevo.')), 65000);
         }),
       ]).finally(() => clearTimeout(temporizador));
-      return { ok: true, texto, fuente: 'servidor' };
+      return { ok: true, texto: limpiarRutasCoach(texto), fuente: 'servidor' };
     } catch (e) {
       errorServidor = /failed to fetch|networkerror/i.test(e?.message || '')
         ? 'No he podido conectar con la IA de DanTal: puede ser tu conexión o el servidor. Inténtalo de nuevo.'

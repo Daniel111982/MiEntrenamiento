@@ -1,9 +1,24 @@
 {
-  "appVersion": "2.75",
-  "swVersion": "dantal-v10.53",
+  "appVersion": "2.76",
+  "swVersion": "dantal-v10.54",
   "releaseDate": "2026-12-27",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.76",
+      "swVersion": "dantal-v10.54",
+      "date": "2026-12-27",
+      "type": "fix",
+      "title": "Tu coach ya no enseña rutas internas y atrás/adelante son coherentes",
+      "changes": [
+        "Tu coach nombra las pantallas como se ven en la app, con su sección («Entrena → Semana», «Perfil → Objetivo y programa»), en vez de enseñar direcciones internas con almohadilla que no aportan nada a quien usa DanTal.",
+        "Si la IA escribe una de esas direcciones, DanTal la traduce al nombre visible antes de enseñártela, también en la conversación guardada de versiones anteriores.",
+        "Mover un descanso o una sesión de la semana ya se explica bien: en Entrena → Semana, el botón ⇆ junto a la sesión elige el día libre, intercambia con otra sesión o salta, con Deshacer.",
+        "Volver atrás ya se entiende en toda la app: arriba a la izquierda, una píldora con el nombre de adónde vuelves («‹ Recetas», «‹ Perfil», «‹ Entrena»), siempre en el mismo sitio y con el mismo aspecto, también en tu coach.",
+        "Atrás y adelante recorren el mismo camino que has hecho, igual que los botones del móvil: vuelves a la pantalla real de la que venías, en el punto exacto donde estabas, y cuando hay adelante aparece «Receta ›» con el mismo patrón para rehacer el camino.",
+        "Las hojas que se abren sobre una pantalla se cierran con «✕ Cerrar», distinto de volver, para no confundir cerrar con retroceder."
+      ]
+    },
     {
       "version": "2.75",
       "swVersion": "dantal-v10.53",

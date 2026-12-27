@@ -10,7 +10,7 @@
 // «Dato real» (lo registrado) de la «Estimación» (lo calculado).
 // =====================================================================
 import { porId, MUSCULOS, EJERCICIOS } from './ejercicios.js';
-import { buscarTemaApp, mapaDanTalParaIA, normalizar } from './asistente.js';
+import { buscarTemaApp, mapaDanTalParaIA, nombreVisibleRuta, normalizar } from './asistente.js';
 import { OBJETIVOS, METODOS, SEMANAS_CICLO, fase, descansoRecomendado, unoRM, lunes, hoyIso, iso, sumarDias, alternativas, EQUIPAMIENTO, EQUIPAMIENTO_EXTRAS } from './generador.js';
 import { racha, volumenSesion, volumenMuscular, recuperacion, mejorSerie } from './stats.js';
 import { guiaEjercicio } from './tecnica.js';
@@ -266,7 +266,9 @@ export function resumenParaIA(ctx) {
   // 6000 caracteres del servicio no se lo coma.
   const pantallaRuta = typeof ctx.pantalla === 'string' ? ctx.pantalla : ctx.pantalla?.ruta;
   const pantallaNombre = typeof ctx.pantalla === 'object' ? ctx.pantalla?.nombre : null;
-  if (pantallaRuta) l.push(`Pantalla actual: #${pantallaRuta}${pantallaNombre ? ` (${pantallaNombre})` : ''}. El usuario pregunta desde ahí.`);
+  // 2.76: a la IA va el nombre visible de la pantalla, nunca su ruta
+  // interna, para que no la repita en la respuesta.
+  if (pantallaRuta) l.push(`Pantalla actual: ${pantallaNombre || nombreVisibleRuta(pantallaRuta) || 'una pantalla de DanTal'}. El usuario pregunta desde ahí.`);
   const ejActualNombre = typeof ctx.ejercicioActual === 'string' ? ctx.ejercicioActual : ctx.ejercicioActual?.nombre;
   const ses = ctx.sesionEnCurso;
   if (ses) {
