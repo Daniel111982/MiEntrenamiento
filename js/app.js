@@ -90,7 +90,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.77'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.78'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1303,6 +1303,9 @@ function render() {
   gancho('pantallaEncendida', pantallaEncendida);
   gancho('consejoAyudas', () => consejoAyudas(tab));
   gancho('conexion', actualizarIndicadorConexion);
+  // 2.78: si el aviso de actualización esperaba por el entrenamiento,
+  // al pintar ya sin sesión/running en curso reaparece solo.
+  gancho('avisoActualizacion', revisarAvisoActualizacion);
 }
 
 // Insignia sobre el avatar de Hoy (antes sobre «Ajustes» en la barra
@@ -2093,8 +2096,14 @@ function bloquePrincipalEntrena() {
   if (citaHoy && esPendiente(citaHoy)) return tarjetaSesion(citaHoy, 'Entrena · Hoy');
   if (!citaHoy && !prox) return `<div class="hero"><p class="eyebrow">Entrena · Ciclo terminado</p><h2>Has completado tu ciclo de ${SEMANAS_CICLO} semanas</h2>
     <button class="btn" data-a="nuevoCiclo">Empezar un ciclo nuevo</button></div>`;
-  const titulo = citaHoy ? 'Sesión completada' : 'Día de descanso';
-  const texto = citaHoy ? 'Descansa y recupérate para la siguiente.' : 'La recuperación también es entrenamiento.';
+  // 2.78: si hoy toca carrera, Hoy no dice «Día de descanso» a secas:
+  // el running de hoy se enseña en su tarjeta (runningHoyEnHoy) y esta
+  // principal habla de la fuerza sin taparlo.
+  const carreraHoy = Boolean(estado.carreraEnCurso) || proximaCarrera(carPlan())?.fecha === hoy();
+  const titulo = citaHoy ? 'Sesión completada' : carreraHoy ? 'Hoy toca running' : 'Día de descanso';
+  const texto = citaHoy ? 'Descansa y recupérate para la siguiente.'
+    : carreraHoy ? 'Sin fuerza hoy: tu carrera está justo debajo.'
+      : 'La recuperación también es entrenamiento.';
   if (!prox) return `<div class="hero"><p class="eyebrow">Entrena · Hoy</p><h2>${titulo}</h2><p>${texto}</p></div>`;
   const s = estado.plan.sesiones[prox.sesion];
   return `<div class="hero">
@@ -2157,10 +2166,23 @@ function inicio() {
       ${perdidas.map(c => `<div class="fila"><span>${esc(estado.plan.sesiones[c.sesion].nombre)} · ${DIAS[diaSemana(c.fecha)]}</span>
         <span><button class="enlace" data-a="hacerHoy" data-cita="${c.id}">Hacer hoy</button> · <button class="enlace" data-a="mover" data-cita="${c.id}">Mover</button></span></div>`).join('')}
     </div>` : ''}
+    ${runningHoyEnHoy()}
     ${filasVerbosHoy()}
-    ${recomendacionCoachHoy()}
     ${tarjetaCienciaEnClaro()}
   `;
+}
+
+// 2.78: el running de hoy también vive en Hoy (antes solo en Entrena y
+// Hoy decía «Día de descanso» un día de carrera). Reutiliza la misma
+// tarjeta de Entrena · Hoy sin duplicarla; solo aparece cuando hoy toca
+// carrera o hay una en curso, para no cargar Hoy los demás días. La
+// tarjeta del coach sale de Hoy en la misma versión: el botón fijo
+// «Preguntar a tu coach» ya está siempre arriba y la recomendación
+// semanal sigue en la pantalla del coach. Hoy no gana bloques netos.
+function runningHoyEnHoy() {
+  if (estado.carreraEnCurso) return bloqueRunningHoy();
+  const prox = proximaCarrera(carPlan());
+  return prox && prox.fecha === hoy() ? bloqueRunningHoy() : '';
 }
 
 // Las tres filas de Hoy con datos reales ya calculados por la app. Sin
@@ -2168,9 +2190,10 @@ function inicio() {
 function filasVerbosHoy() {
   const hechasSemana = citasSemana().filter(c => c.estado === 'hecha').length;
   const totalSemana = citasSemana().length;
-  const prox = proxima();
+  // 2.78: la fila Entrena ya no repite la próxima sesión (está en la
+  // tarjeta principal de arriba); se queda en progreso semanal.
   const textoEntrena = totalSemana
-    ? `${hechasSemana} de ${totalSemana} sesiones esta semana${prox ? ` · próxima: ${esc(estado.plan.sesiones[prox.sesion].nombre)}` : ''}`
+    ? `${hechasSemana} de ${totalSemana} sesiones esta semana`
     : 'Sin sesiones esta semana';
 
   const metas = metasNutricion();
@@ -2206,22 +2229,17 @@ function filasVerbosHoy() {
       valor: hechasSemana, meta: totalSemana, centro: `${hechasSemana}/${totalSemana}`,
       aria: `Entrena: ${hechasSemana} de ${totalSemana} sesiones esta semana`,
     } : null)}
-    ${filaVerbo('nutricion', ICONO_NUTRE, 'Nutre', textoNutre, progresoNutre)}
+    <div class="verbo verbo-nutre">
+      <a class="verbo-enlace" href="#nutricion">
+        ${progresoNutre
+          ? `<span class="verbo-rosco">${roscoProgreso({ valor: progresoNutre.valor, meta: progresoNutre.meta, tam: 52, grosor: 6, centro: progresoNutre.centro, aria: progresoNutre.aria })}</span>`
+          : `<span class="verbo-ic" aria-hidden="true">${icoDe(ICONO_NUTRE)}</span>`}
+        <span class="verbo-t"><b>Nutre</b><small>${textoNutre}</small></span>
+      </a>
+      <button type="button" class="btn sec verbo-registrar" data-a="registroComidaDirecto">＋ Registrar comida</button>
+    </div>
     ${filaVerbo('seguimiento', ICONO_EVOLUCIONA, 'Evoluciona', textoEvoluciona)}
   </section>`;
-}
-
-// Tarjeta de tu entrenador en Hoy, siempre visible (fase H): con la recomendación
-// semanal dla respuesta sin conexión existente si la hay, y si no, como acceso directo
-// a preguntar. Un toque al chat, sin coste ni llamadas nuevas.
-function recomendacionCoachHoy() {
-  const ctx = coachContexto();
-  const sug = sugerenciasSemana(ctx).find(x => !ui.coachIgnorados.includes(x.id));
-  return `<a class="coach-hoy" href="#coach">
-    <span class="coach-hoy-estrella" aria-hidden="true">✦</span>
-    <span><b>${sug ? 'Tu coach' : 'Preguntar a tu coach'}</b><small>${esc(sug ? sug.texto : 'Entrenamiento, nutrición o cómo funciona DanTal')}</small></span>
-    <span class="chev" aria-hidden="true">›</span>
-  </a>`;
 }
 
 // «Ciencia en claro» (2.75): tarjeta en Hoy con la pieza más reciente y
@@ -2230,10 +2248,11 @@ function recomendacionCoachHoy() {
 function tarjetaCienciaEnClaro() {
   const p = PIEZAS_CIENCIA[0];
   if (!p) return '';
-  return `<a class="tarjeta enlace-tarjeta" href="#ciencia/${p.id}">
-    <p class="eyebrow">Ciencia en claro</p>
-    <h2>${esc(p.titulo)}</h2>
-    <p class="tenue">${esc(p.resumen)}</p>
+  // 2.78: compacta en Hoy (una fila, sin resumen); la pieza entera, el
+  // buscador y los filtros siguen en su sección.
+  return `<a class="ciencia-hoy" href="#ciencia/${p.id}">
+    <span class="ciencia-hoy-t"><small>Ciencia en claro</small><b>${esc(p.titulo)}</b></span>
+    <span class="chev" aria-hidden="true">›</span>
   </a>`;
 }
 function cienciaEnClaro() {
@@ -9788,12 +9807,19 @@ function aplicarAceptacionRegistro() {
   try { localStorage.removeItem(CLAVE_RGPD_PENDIENTE); } catch { /* da igual */ }
 }
 
-// Pantalla de acceso con cuentas reales.
+// Pantalla de acceso con cuentas reales. 2.78: lo primero que ve quien
+// llega sin cuenta es la identidad de DanTal y el camino a crear su
+// plan (el registro de siempre, con su política y su edad); entrar con
+// una cuenta que ya existe queda justo debajo, visible. Sin cuestionario
+// ni datos de salud antes de crear la cuenta.
 function loginNube() {
   return `<div class="login">
  ${isotipoCuadrado({ tam: 72, clase: 'login-logo' })}
  <h1>${MARCA.nombre}</h1>
- <p class="tenue">Entra con tu cuenta.</p>
+ <p class="login-eslogan">${MARCA.eslogan}</p>
+ <p class="tenue">${MARCA.frase}</p>
+ <a class="btn" href="#registro">Crear mi plan personalizado</a>
+ <p class="tenue centro" style="margin:18px 0 0">¿Ya tienes cuenta? Entra:</p>
  <form id="formNubeLogin" class="tarjeta" novalidate>
  <label class="campo">Correo
  <input type="email" name="correo" autocomplete="email" required autofocus spellcheck="false" autocapitalize="off" placeholder="tucorreo@ejemplo.com"></label>
@@ -9804,7 +9830,6 @@ function loginNube() {
  <button class="btn" type="submit">${ico('candado-abierto')} Entrar</button>
  <p class="centro" style="margin:8px 0 0"><a class="enlace" href="#recuperar-clave">¿Has olvidado tu contraseña?</a></p>
  </form>
- <a class="btn sec" href="#registro">＋ Crear cuenta</a>
  <p class="tenue centro">Tu cuenta se guarda en la nube. Tus datos de entrenamiento siguen en este dispositivo.</p>
  </div>`;
 }
@@ -9949,10 +9974,12 @@ function login() {
   return `<div class="login">
  ${isotipoCuadrado({ tam: 72, clase: 'login-logo' })}
  <h1>${MARCA.nombre}</h1>
- <p class="tenue">${lista.length > 1 ? 'Escribe tu usuario y tu contraseña para entrar.' : (tieneClave ? 'Entra con tu contraseña.' : 'Crea tu contraseña de acceso.')}</p>
+ <p class="login-eslogan">${MARCA.eslogan}</p>
+ <p class="tenue">${MARCA.frase}</p>
+ <a class="btn" href="#usuarios/nuevo">Crear mi plan personalizado</a>
+ <p class="tenue centro" style="margin:18px 0 0">${lista.length > 1 ? '¿Ya tienes cuenta? Escribe tu usuario y tu contraseña:' : (tieneClave ? '¿Ya tienes cuenta? Entra con tu contraseña:' : '¿Ya tienes cuenta? Crea tu contraseña de acceso:')}</p>
  ${formulario}
  <a class="btn sec" href="#beta">${ico('entrada')} Tengo un código de invitación</a>
- <a class="btn sec" href="#usuarios/nuevo">＋ Crear cuenta nueva</a>
  <p class="tenue centro">Tus datos se guardan solo en este dispositivo.</p>
  </div>`;
 }
@@ -10533,6 +10560,7 @@ $('#modal').addEventListener('close', () => {
   d.className = '';
   d.style.removeProperty('--coach-vv-h');
   d.style.transform = '';
+  revisarAvisoActualizacion(); // 2.78: al cerrar la ventana, el aviso en espera reaparece
 });
 const cerrarModal = () => $('#modal').open && $('#modal').close();
 
@@ -10571,9 +10599,9 @@ function confirmar(texto, { titulo = '¿Seguro?', ok = 'Aceptar', peligro = fals
   return new Promise(res => {
     d.onclick = e => {
       const b = e.target.closest('button');
-      if (b || e.target === d) { d.close(); if (focoPrevio?.isConnected) focoPrevio.focus(); res(b?.value === 'si'); }
+      if (b || e.target === d) { d.close(); if (focoPrevio?.isConnected) focoPrevio.focus(); res(b?.value === 'si'); revisarAvisoActualizacion(); }
     };
-    d.oncancel = () => { if (focoPrevio?.isConnected) focoPrevio.focus(); res(false); };
+    d.oncancel = () => { if (focoPrevio?.isConnected) focoPrevio.focus(); res(false); revisarAvisoActualizacion(); };
   });
 }
 
@@ -10661,6 +10689,26 @@ function puedeAvisarActualizacion() {
   return true;
 }
 
+// 2.78: el aviso de actualización no compite con el entrenamiento. Con
+// sesión en curso, descanso activo (en grande o minimizado), running en
+// curso o una ventana abierta, el aviso espera en silencio y reaparece
+// al terminar o cerrar, respetando el «Más tarde» de 24 h. La puerta es
+// única: todas las vías (service worker, recuperar conexión, arranque,
+// comprobación manual) pasan por avisarActualizacion().
+function avisoActualizacionEnEspera() {
+  if (estado?.enCurso || estado?.carreraEnCurso) return true;
+  if (temporizador.id && temporizador.fin > Date.now()) return true;
+  return Boolean($('#modal')?.open || $('#confirmar')?.open || $('#descanso')?.open);
+}
+function revisarAvisoActualizacion() {
+  if (!VERSIONES._avisoPendiente) return;
+  if (avisoActualizacionEnEspera()) return;
+  if (VERSIONES._diferidaHasta && Date.now() < VERSIONES._diferidaHasta && !esActualizacionObligatoria()) return;
+  const version = VERSIONES._avisoPendiente === true ? undefined : VERSIONES._avisoPendiente;
+  VERSIONES._avisoPendiente = null;
+  avisarActualizacion(version);
+}
+
 function diferirAvisoActualizacion(horas = 24) {
   VERSIONES._diferidaHasta = Date.now() + horas * 60 * 60 * 1000;
 }
@@ -10698,6 +10746,20 @@ function textoNovedades(entradas, max = 5) {
 
 // ---------- Aviso de actualización mejorado ----------
 function avisarActualizacion(version) {
+  // Entrenando o con una ventana abierta: no se pinta; queda pendiente y
+  // revisarAvisoActualizacion() lo enseña al terminar (2.78). El
+  // «Más tarde» de 24 h también manda aquí, venga por la vía que venga.
+  if (avisoActualizacionEnEspera()) {
+    VERSIONES._avisoPendiente = version || true;
+    const bEspera = document.getElementById('avisoActualizacion');
+    if (bEspera) bEspera.hidden = true;
+    return;
+  }
+  if (VERSIONES._diferidaHasta && Date.now() < VERSIONES._diferidaHasta && !esActualizacionObligatoria()) {
+    VERSIONES._avisoPendiente = version || true;
+    return;
+  }
+  VERSIONES._avisoPendiente = null;
   const b = document.getElementById('avisoActualizacion');
   if (!b) return;
 
@@ -14727,9 +14789,11 @@ function empezarDescanso(seg, siguiente, etiqueta = 'Descanso', deshacer = null)
 }
 function pararDescanso() {
   clearInterval(temporizador.id);
+  temporizador.id = null;
   const d = $('#descanso');
   if (d.open) d.close();
   ocultarMiniDescanso();
+  revisarAvisoActualizacion(); // 2.78: sin descanso ni sesión, el aviso en espera reaparece
 }
 function tic() {
   const quedan = Math.max(0, (temporizador.fin - Date.now()) / 1000);

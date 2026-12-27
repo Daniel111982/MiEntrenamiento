@@ -1,9 +1,22 @@
 {
-  "appVersion": "2.77",
-  "swVersion": "dantal-v10.55",
+  "appVersion": "2.78",
+  "swVersion": "dantal-v10.56",
   "releaseDate": "2026-12-27",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.78",
+      "swVersion": "dantal-v10.56",
+      "date": "2026-12-27",
+      "type": "feat",
+      "title": "Hoy más ligera, running en Hoy y aviso que no interrumpe",
+      "changes": [
+        "El aviso de nueva versión ya no aparece en mitad de una sesión, un descanso o una carrera, ni con una ventana abierta: espera en silencio y sale al terminar. «Más tarde» sigue aplazándolo 24 horas.",
+        "Si hoy toca running, Hoy lo enseña con su tarjeta para empezar la carrera; ya no dice «Día de descanso» un día de carrera. Si hay fuerza y carrera el mismo día, se ven las dos.",
+        "Hoy se aligera sin quitar nada: la fila Entrena deja de repetir la próxima sesión, la tarjeta del coach sale porque el botón «Preguntar a tu coach» ya está siempre arriba, «Ciencia en claro» queda en una fila compacta y Nutre gana un botón directo de registrar comida.",
+        "Quien llega sin cuenta ve primero DanTal con su eslogan «Entrena · Nutre · Evoluciona» y el botón «Crear mi plan personalizado»; entrar con una cuenta que ya existe sigue justo debajo."
+      ]
+    },
     {
       "version": "2.77",
       "swVersion": "dantal-v10.55",

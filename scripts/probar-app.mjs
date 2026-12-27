@@ -671,6 +671,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'flechas y controles de paso visibles en claro y oscuro (2.77)',
     estado: 'automática',
   },
+  {
+    clase: 'Aviso de actualización en mitad del entrenamiento y Hoy que no enseña el running',
+    origen: 'Revisión del texto externo que Daniel pegó, 2026-12-27: el aviso no se silenciaba con sesión, descanso o running en curso y Hoy decía «Día de descanso» un día de carrera',
+    comprobacion: 'aviso de actualización espera durante el entrenamiento y reaparece al terminar (2.78)',
+    estado: 'automática',
+    extra: 'Hoy ligera: running visible, sin duplicados y registro directo (2.78)',
+  },
 ];
 
 const textoVisibleDe = html => html
@@ -856,6 +863,31 @@ export function detectarContrasteFlechas(css) {
   return hallazgos;
 }
 
+
+// Aviso de actualización compitiendo con el entrenamiento (2.78): la
+// puerta debe estar dentro de avisarActualizacion() —por donde pasan
+// service worker, recuperar conexión, arranque y comprobación manual—
+// antes de pintar, y la reaparición enganchada a render y al cierre de
+// ventanas. Sin puerta, el aviso salía en mitad de la sesión.
+export function detectarAvisoCompite(app) {
+  const hallazgos = [];
+  const cuerpo = app.match(/function avisarActualizacion\(version\) \{([\s\S]*?)\n\}\n/);
+  if (!cuerpo) return ['no se encuentra avisarActualizacion()'];
+  const puerta = cuerpo[1].indexOf('avisoActualizacionEnEspera()');
+  const pinta = cuerpo[1].indexOf('b.hidden = false');
+  if (puerta < 0 || (pinta >= 0 && puerta > pinta)) {
+    hallazgos.push('avisarActualizacion pinta sin mirar si se está entrenando o hay ventana abierta');
+  }
+  if (!/_avisoPendiente/.test(cuerpo[1])) hallazgos.push('el aviso en espera no queda pendiente para reaparecer');
+  if (!/function avisoActualizacionEnEspera\(\) \{[\s\S]*?enCurso[\s\S]*?carreraEnCurso[\s\S]*?temporizador[\s\S]*?#modal/.test(app)) {
+    hallazgos.push('la espera no cubre sesión, running, descanso y ventana abierta');
+  }
+  if (!/gancho\('avisoActualizacion', revisarAvisoActualizacion\)/.test(app)) {
+    hallazgos.push('sin reaparición al pintar ya sin entrenamiento en curso');
+  }
+  return hallazgos;
+}
+
 // =====================================================================
 // Marco de pruebas: cada una con límite; pasa / falla / omitida.
 // =====================================================================
@@ -960,7 +992,7 @@ async function hijo(escenario) {
       return padre ? fijos.get(padre) : null;
     },
     querySelectorAll() { return []; },
-    getElementById() { return null; },
+    getElementById(id) { return fijos.get(`#${id}`) || null; },
     createElement(t) { return new El(t); },
     addEventListener() {}, removeEventListener() {},
   };
@@ -992,6 +1024,8 @@ async function hijo(escenario) {
       desbloquear() { desbloqueado = true; }, generarPrograma,
       get navActual() { return navActual; }, nombreRutaNav,
       reiniciarNav() { pilaNav.length = 0; indiceNav = -1; posicionesNav.clear(); },
+      inicio, loginNube, registroNube, avisarActualizacion, revisarAvisoActualizacion,
+      diferirAvisoActualizacion, VERSIONES, temporizador,
       get borrador() { return ui.coachBorrador; } };\n`;
     writeFileSync(tmp, leer('js/app.js') + gancho);
     const mod = await import(tmp);
@@ -1646,6 +1680,135 @@ async function hijo(escenario) {
         const ids = new Set(P.ALIMENTOS.map(a => a.id));
         afirmarH(ids.size === P.ALIMENTOS.length, 'alimentos con id duplicado');
       });
+      await flujo('aviso de actualización espera durante el entrenamiento y reaparece al terminar (2.78)', () => {
+        const aviso = document.getElementById('avisoActualizacion');
+        const modalEl = document.querySelector('#modal');
+        const copia = {
+          enCurso: P.estado.enCurso, carreraEnCurso: P.estado.carreraEnCurso,
+          disponible: P.VERSIONES.disponible, diferida: P.VERSIONES._diferidaHasta,
+        };
+        try {
+          P.estado.enCurso = null; P.estado.carreraEnCurso = null;
+          P.temporizador.id = null; P.temporizador.fin = 0; modalEl.open = false;
+          P.VERSIONES.disponible = '2.79'; P.VERSIONES._diferidaHasta = 0; P.VERSIONES._avisoPendiente = null;
+          aviso.hidden = true; P.avisarActualizacion('2.79');
+          afirmarH(!aviso.hidden, 'sin entrenar, el aviso no sale');
+          const esperaYReaparece = (que, activar, desactivar) => {
+            aviso.hidden = true; activar();
+            P.avisarActualizacion('2.79');
+            afirmarH(aviso.hidden, `con ${que} el aviso se pinta en mitad del entrenamiento`);
+            P.revisarAvisoActualizacion();
+            afirmarH(aviso.hidden, `con ${que} el aviso reaparece antes de terminar`);
+            desactivar(); P.revisarAvisoActualizacion();
+            afirmarH(!aviso.hidden, `al terminar ${que} el aviso en espera no reaparece`);
+          };
+          esperaYReaparece('sesión en curso',
+            () => { P.estado.enCurso = { nombre: 'Empuje A', ejercicios: [] }; },
+            () => { P.estado.enCurso = null; });
+          esperaYReaparece('running en curso',
+            () => { P.estado.carreraEnCurso = { nombre: 'Carrera suave', bloques: [] }; },
+            () => { P.estado.carreraEnCurso = null; });
+          esperaYReaparece('descanso activo',
+            () => { P.temporizador.id = 1; P.temporizador.fin = Date.now() + 60000; },
+            () => { P.temporizador.id = null; P.temporizador.fin = 0; });
+          esperaYReaparece('ventana abierta',
+            () => { modalEl.open = true; },
+            () => { modalEl.open = false; });
+          // «Más tarde» difiere 24 h por cualquier vía y luego reaparece.
+          aviso.hidden = true; P.diferirAvisoActualizacion(24);
+          P.avisarActualizacion('2.79'); P.revisarAvisoActualizacion();
+          afirmarH(aviso.hidden, '«Más tarde» no difiere el aviso');
+          afirmarH(P.VERSIONES._diferidaHasta > Date.now() + 23 * 3600000, 'el diferido no es de unas 24 h');
+          P.VERSIONES._diferidaHasta = 0; P.revisarAvisoActualizacion();
+          afirmarH(!aviso.hidden, 'pasado el diferido el aviso no reaparece');
+        } finally {
+          P.estado.enCurso = copia.enCurso; P.estado.carreraEnCurso = copia.carreraEnCurso;
+          P.VERSIONES.disponible = copia.disponible; P.VERSIONES._diferidaHasta = copia.diferida;
+          P.VERSIONES._avisoPendiente = null; P.temporizador.id = null; P.temporizador.fin = 0;
+          modalEl.open = false; aviso.hidden = true;
+        }
+      });
+      await flujo('Hoy ligera: running visible, sin duplicados y registro directo (2.78)', () => {
+        const hoyStr = fechaHace(0), futuro = fechaHace(-2);
+        const copia = {
+          agenda: P.estado.plan.agenda, carrera: P.estado.carrera,
+          enCurso: P.estado.enCurso, carreraEnCurso: P.estado.carreraEnCurso,
+          nutricion: P.estado.nutricion,
+        };
+        const cita = (fecha, estadoCita) => ({ id: `c-${fecha}-${estadoCita}`, fecha, sesion: 0, semana: 1, estado: estadoCita });
+        const carreraEn = fecha => ({ perfil: copia.carrera?.perfil || null, hechas: [],
+          plan: { sesiones: [{ id: 'r-prueba', fecha, nombre: 'Carrera suave de prueba', desc: 'Suave', min: 30, km: 5, estado: 'pendiente' }] } });
+        const bloques = html => (html.match(/class="hero"/g) || []).length
+          + (html.match(/class="verbos"/g) || []).length
+          + (html.match(/class="ciencia-hoy"/g) || []).length
+          + (html.match(/Running de hoy|Running en curso/g) || []).length;
+        const comun = (html, que) => {
+          afirmarH(bloques(html) <= 4, `${que}: Hoy gana bloques (${bloques(html)})`);
+          afirmarH(!html.includes('class="coach-hoy"'), `${que}: la tarjeta del coach sigue duplicando el botón fijo`);
+          afirmarH(html.includes('Preguntar a tu coach'), `${que}: sin botón fijo del coach`);
+          afirmarH(html.includes('data-a="registroComidaDirecto"'), `${que}: sin botón directo de registrar comida`);
+          afirmarH(html.includes('ciencia-hoy'), `${que}: Ciencia en claro no queda compacta en Hoy`);
+          afirmarH(!/próxima:/i.test(html), `${que}: la fila Entrena repite la próxima sesión`);
+        };
+        try {
+          P.estado.enCurso = null; P.estado.carreraEnCurso = null;
+          // Sesión hoy
+          P.estado.plan.agenda = [cita(hoyStr, 'pendiente')]; P.estado.carrera = carreraEn(futuro);
+          let html = P.inicio(); comun(html, 'sesión hoy');
+          afirmarH(html.includes('Entrena · Hoy') && !html.includes('Running de hoy'), 'sesión hoy mal pintada');
+          // Descanso
+          P.estado.plan.agenda = [cita(futuro, 'pendiente')];
+          html = P.inicio(); comun(html, 'descanso');
+          afirmarH(html.includes('Día de descanso') && !html.includes('Running de hoy'), 'descanso mal pintado');
+          // Hecha
+          P.estado.plan.agenda = [cita(hoyStr, 'hecha'), cita(futuro, 'pendiente')];
+          html = P.inicio(); comun(html, 'hecha');
+          afirmarH(html.includes('Sesión completada'), 'sesión hecha no se anuncia');
+          // En curso
+          P.estado.enCurso = { nombre: 'Empuje A', ejercicios: [{ series: [{ hecho: true }] }] };
+          html = P.inicio(); comun(html, 'en curso');
+          afirmarH(html.includes('Continuar entrenamiento'), 'en curso no ofrece continuar');
+          P.estado.enCurso = null;
+          // Carrera hoy sin fuerza: no es «Día de descanso»
+          P.estado.plan.agenda = [cita(futuro, 'pendiente')]; P.estado.carrera = carreraEn(hoyStr);
+          html = P.inicio(); comun(html, 'carrera hoy');
+          afirmarH(html.includes('Hoy toca running') && html.includes('Running de hoy')
+            && html.includes('Empezar la carrera') && !html.includes('Día de descanso'),
+            'carrera hoy no se ve en Hoy o sigue diciendo descanso');
+          // Fuerza + carrera el mismo día: las dos, sin competir
+          P.estado.plan.agenda = [cita(hoyStr, 'pendiente')];
+          html = P.inicio(); comun(html, 'fuerza+carrera');
+          afirmarH(html.includes('Entrena · Hoy') && html.includes('Empezar la carrera'),
+            'fuerza y carrera el mismo día no se ven las dos');
+          // Sin metas de nutrición: sin cifra inventada y con registro directo
+          P.estado.nutricion = {};
+          html = P.inicio(); comun(html, 'sin metas');
+          afirmarH(!/Te quedan/.test(html), 'sin metas inventa un restante');
+        } finally {
+          P.estado.plan.agenda = copia.agenda; P.estado.carrera = copia.carrera;
+          P.estado.enCurso = copia.enCurso; P.estado.carreraEnCurso = copia.carreraEnCurso;
+          P.estado.nutricion = copia.nutricion;
+        }
+      });
+      await flujo('acceso con identidad y registro con política y edad sin premarcar (2.78)', () => {
+        const acceso = P.loginNube();
+        afirmarH(acceso.includes('Entrena · Nutre · Evoluciona'), 'el acceso no enseña el eslogan');
+        afirmarH(acceso.includes('Tu entrenamiento. Tu alimentación. Tu evolución.'), 'el acceso no enseña la frase de marca');
+        afirmarH(/class="btn" href="#registro">Crear mi plan personalizado</.test(acceso),
+          'sin botón principal «Crear mi plan personalizado» al registro de siempre');
+        afirmarH(acceso.includes('id="formNubeLogin"') && acceso.includes('Entrar'),
+          'entrar con cuenta existente no queda visible');
+        afirmarH(acceso.indexOf('Crear mi plan personalizado') < acceso.indexOf('formNubeLogin'),
+          'el formulario frío sigue siendo lo primero');
+        const registro = P.registroNube();
+        afirmarH(registro.includes('name="aceptaPolitica"') && registro.includes('name="declaraMayorEdad"'),
+          'el registro pierde política o declaración de edad');
+        afirmarH(!/name="(aceptaPolitica|declaraMayorEdad)"[^>]*checked/.test(registro),
+          'política o edad vienen premarcadas');
+        afirmarH(registro.includes('versión 1.5') && registro.includes('18 años o más'),
+          'el registro no enseña política v1.5 y edad 18');
+        afirmarH(/id="btnRegistroNube" disabled/.test(registro), 'crear cuenta no nace deshabilitado hasta aceptar');
+      });
 
     }
     if (escenario === 'ia') {
@@ -1971,7 +2134,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 11, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 11`);
+    afirmar(REGISTRO_REGRESIONES.length === 12, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 12`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -2762,6 +2925,17 @@ async function principal() {
       afirmar(cazados.length >= 6,
         `el estilo de la captura solo caza ${cazados.length} hallazgos: ${cazados.join(' | ')}`);
       return `contraste calculado en claro y oscuro · el estilo de la captura caza ${cazados.length} hallazgos`;
+    });
+    grupo('Hoy y aviso de actualización (2.78)');
+    await prueba('el aviso no compite con el entrenamiento: puerta única y reaparición', () => {
+      const app = leer('js/app.js');
+      afirmarSin(detectarAvisoCompite(app), 'aviso compitiendo con el entrenamiento');
+      // Antes (2.77): sin puerta, avisarActualizacion pintaba siempre.
+      const antes = app.replace(/  if \(avisoActualizacionEnEspera\(\)\) \{[\s\S]*?\n  \}\n/, '');
+      afirmar(antes !== app, 'no se pudo reconstruir el aviso de antes');
+      const cazados = detectarAvisoCompite(antes);
+      afirmar(cazados.length >= 1, 'el detector no caza el aviso sin puerta de la 2.77');
+      return `puerta única antes de pintar · el código de antes caza ${cazados.length} hallazgo(s)`;
     });
     grupo('Ciencia en claro (2.75)');
     await prueba('toda pieza tiene fuente, enlace, fecha, evidencia y categoría', async () => {
