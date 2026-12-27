@@ -387,7 +387,7 @@ export function explicarEjercicio(item, perfil = {}, semana = 1, ctx = null) {
   if (f.clave === 'Acumulación') por.push('Estás en la fase de <b>base</b>: toca más trabajo total (repeticiones algo más altas y descansos más cortos) para construir base.');
   if (f.clave === 'Realización') por.push('Estás en la fase de <b>rendimiento máximo</b>: menos repeticiones y más descanso para mover la carga más alta con buena técnica.');
   if (f.descarga) por.push('Esta semana es de <b>descarga</b>: una serie menos a propósito, para disipar la fatiga.');
-  if (item.descanso != null && item.descanso !== rec && item.metodo !== 'tabata') por.push(`El descanso recomendado para este ejercicio y tu objetivo «${esc(obj.nombre)}» es de <b>${rec} s</b>; tú tienes ${item.descanso} s.`);
+  if (item.descanso != null && item.descanso !== rec && item.metodo !== 'tabata') por.push(`Para este ejercicio y tu objetivo «${esc(obj.nombre)}», DanTal te sugiere <b>${rec} s</b> de descanso como punto de partida (no hay una cifra única demostrada); tú tienes ${item.descanso} s. Si la siguiente serie sale con el peso previsto, vas bien.`);
 
   const ult = ctx ? ultimoDe(ctx, item.id) : null;
   if (ult) {

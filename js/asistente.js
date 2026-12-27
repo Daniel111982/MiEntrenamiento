@@ -261,6 +261,20 @@ export const CASOS = [
 
   // --- Temas de la app para el chat de tu entrenador (soloChat) ---
   {
+    id: 'ciencia_en_claro',
+    nombre: 'Ciencia en claro',
+    corto: 'Ciencia en claro',
+    paraQue: 'noticias y datos con estudios detrás',
+    accion: 'responder', soloChat: true,
+    enlaces: [{ ruta: 'ciencia', texto: 'Ciencia en claro' }],
+    claves: [
+      'ciencia en claro', 'noticias de entrenamiento', 'noticias de nutricion', 'datos interesantes',
+      'que dice la ciencia', 'estudios de entrenamiento', 'estudios de nutricion', 'seccion de noticias',
+      'donde estan las noticias', 'articulos de ciencia', 'evidencia cientifica',
+    ],
+    respuesta: '«Ciencia en claro» es la sección de DanTal con noticias y datos de entrenamiento, nutrición, suplementos y descanso, solo cuando hay estudios serios detrás. Cada pieza dice qué se encontró, qué significa para ti, el matiz y la fuente original. La tienes en Hoy y en Perfil → Ayuda.',
+  },
+  {
     id: 'importar_salud',
     nombre: 'Importar datos de salud',
     corto: 'Importar salud',

@@ -109,8 +109,8 @@ export const EQUIPAMIENTO = {
   },
   basico: {
     nombre: 'Básico',
-    desc: 'Barra, mancuernas, banco, máquinas guiadas, polea, barra de dominadas y bandas. Sin multipower (Smith), sin barra Z y sin pesa rusa (kettlebell).',
-    equipo: ['barra', 'mancuernas', 'banco', 'maquinas', 'polea', 'dominadas', 'bandas'],
+    desc: 'Barra, mancuernas, banco, máquinas guiadas, polea, barra de dominadas, paralelas y bandas. Sin multipower (Smith), sin barra Z y sin pesa rusa (kettlebell).',
+    equipo: ['barra', 'mancuernas', 'banco', 'maquinas', 'polea', 'dominadas', 'bandas', 'paralelas'],
     implementosExcluidos: ['smith', 'barra-z'], maneralesExcluidos: [],
   },
   casa: {
@@ -131,6 +131,7 @@ export const EQUIPAMIENTO_EXTRAS = {
   'barra-z': 'Barra Z', smith: 'Multipower (Smith)', kettlebell: 'Pesa rusa (kettlebell)',
   maquinas: 'Máquinas guiadas', polea: 'Polea', barra: 'Barra y discos',
   dominadas: 'Barra de dominadas', bandas: 'Bandas elásticas',
+  paralelas: 'Barras paralelas', rueda: 'Rueda abdominal', comba: 'Comba',
 };
 
 const presetDe = perfil => EQUIPAMIENTO[perfil?.equipamiento] || null;

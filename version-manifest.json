@@ -1,9 +1,24 @@
 {
-  "appVersion": "2.74",
-  "swVersion": "dantal-v10.52",
-  "releaseDate": "2026-12-26",
+  "appVersion": "2.75",
+  "swVersion": "dantal-v10.53",
+  "releaseDate": "2026-12-27",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.75",
+      "swVersion": "dantal-v10.53",
+      "date": "2026-12-27",
+      "type": "feature",
+      "title": "Ciencia en claro: noticias y datos con estudios serios detrás",
+      "changes": [
+        "Nueva sección «Ciencia en claro» con noticias y datos de entrenamiento, nutrición, suplementos y descanso, solo cuando hay estudios serios detrás. La tienes en Hoy y en Perfil, con buscador y filtro por categoría.",
+        "Cada pieza dice qué se encontró, qué significa para ti, el matiz que limita la conclusión, el nivel de evidencia en palabras claras y la fuente original enlazada. Nada de titulares sin leer el estudio.",
+        "Empieza con 13 piezas verificadas: creatina, proteína y omega-3 según el objetivo; cuánta proteína, proteína en déficit y cuánta fibra; series y frecuencia por músculo; cercanía al fallo; descansos entre series; cafeína; sueño y pasos diarios.",
+        "La más reciente: pasadas unas 11 series por músculo en una sesión, el beneficio extra apenas se detecta. Si una sesión de tu programa amontona más, Equilibrio muscular te avisa y te enlaza la pieza, sin tocar tu programa.",
+        "Cada pieza enlaza al módulo de DanTal que la aprovecha (Suplementos, Nutre, Entrena, Evoluciona) y tu coach sabe explicarte qué es la sección y llevarte a ella.",
+        "El generador ya no propone ejercicios sin todo su material: fondos en paralelas, rueda abdominal y salto a la comba piden ese material (declarable en «Tu gimnasio»), 6 ejercicios que necesitan banco lo declaran, y cada ficha con mancuernas o pesa rusa dice si hace falta una o dos."
+      ]
+    },
     {
       "version": "2.74",
       "swVersion": "dantal-v10.52",

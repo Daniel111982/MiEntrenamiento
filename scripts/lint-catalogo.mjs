@@ -5,7 +5,7 @@
 // medio verificado (nombre de archivo del GIF anatómico registrado).
 // Fase D: ya no hay excepciones conocidas; toda discrepancia es error.
 import { readFileSync } from 'node:fs';
-import { EJERCICIOS, TECNICA_VOCAB } from '../js/ejercicios.js';
+import { EJERCICIOS, EQUIPOS, TECNICA_VOCAB } from '../js/ejercicios.js';
 import { SIN_GIF_EN_REPO, ANATOMICOS_CREADOS, VIDEOS_RETIRADOS } from '../js/verificacion-medios.js';
 
 const errores = [];
@@ -32,7 +32,7 @@ for (const e of base) {
   const mal = msg => errores.push(`${e.id}: ${msg}`);
   if (!t) { mal('sin campo tecnica'); continue; }
   for (const campo of Object.keys(t)) {
-    if (!['implemento', 'posicion', 'inclinacion', 'agarre', 'maneral', 'alturaPolea', 'lado', 'apoyo', 'nota'].includes(campo)) {
+    if (!['implemento', 'unidades', 'posicion', 'inclinacion', 'agarre', 'maneral', 'alturaPolea', 'lado', 'apoyo', 'nota'].includes(campo)) {
       mal(`campo de tecnica desconocido: ${campo}`);
     }
   }
@@ -57,6 +57,24 @@ for (const e of base) {
   }
   if (t.implemento === 'corporal' && e.equipo.some(q => ['barra', 'mancuernas', 'polea', 'maquinas', 'kettlebell', 'bandas'].includes(q))) {
     mal(`implemento corporal con equipo de carga [${e.equipo.join(', ')}]`);
+  }
+  // Equipo completo (idea MoveKit, 2.75): todo el material que la técnica
+  // exige va en equipo, no solo la pieza principal; si no, el generador
+  // puede proponer un ejercicio imposible con el material declarado.
+  for (const q of e.equipo) if (!EQUIPOS[q]) mal(`equipo desconocido: ${q}`);
+  if (t.apoyo === 'banco' && !e.equipo.includes('banco') && !e.equipo.includes('maquinas')) {
+    mal(`apoyo en banco sin banco en equipo [${e.equipo.join(', ')}]`);
+  }
+  if (typeof t.inclinacion === 'number' && !e.equipo.includes('banco')) mal('inclinación de banco sin banco en equipo');
+  if (t.posicion === 'colgado' && !e.equipo.includes('dominadas')) mal('colgado sin barra de dominadas en equipo');
+  if (t.maneral && !e.equipo.some(q => ['polea', 'maquinas'].includes(q))) mal('maneral sin polea ni máquina en equipo');
+  if (['mancuernas', 'kettlebell'].includes(t.implemento) && ![1, 2].includes(t.unidades)) {
+    mal(`sin unidades (una o dos) para ${t.implemento}`);
+  }
+  if (!['mancuernas', 'kettlebell'].includes(t.implemento) && t.unidades) mal('unidades en implemento que no las usa');
+  const MATERIAL_PROPIO = { 'fondos-paralelas': 'paralelas', 'rueda-abdominal': 'rueda', 'salto-comba': 'comba' };
+  if (MATERIAL_PROPIO[e.id] && !e.equipo.includes(MATERIAL_PROPIO[e.id])) {
+    mal(`necesita ${MATERIAL_PROPIO[e.id]} y no va en equipo [${e.equipo.join(', ')}]`);
   }
 
   // Coherencia con el medio verificado: el nombre del GIF describe la variante.

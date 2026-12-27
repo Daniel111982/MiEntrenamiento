@@ -255,3 +255,284 @@ export function htmlCiencia(sesion, perfil = {}, semana = null) {
     <p class="tenue">Esta sección es divulgativa y no sustituye el consejo de un profesional sanitario.</p>
   </section>`;
 }
+
+// =====================================================================
+// «Ciencia en claro» (2.75): noticias y datos con base científica.
+// ---------------------------------------------------------------------
+// Seguimiento curado a mano: cada pieza sale de una fuente primaria,
+// una revisión de estudios o una guía oficial, verificada antes de
+// entrar. Nada de titulares de prensa sin leer el estudio.
+//
+// Cómo añadir una pieza nueva:
+//   1. Lee el estudio original (no el resumen de un medio) y comprueba
+//      autores, revista, año y PMID en PubMed.
+//   2. Añade un objeto a PIEZAS_CIENCIA con todos los campos: qué se
+//      encontró, qué significa para ti, el matiz que limita la
+//      conclusión, el nivel de evidencia en palabras claras y la fecha
+//      de publicación del estudio.
+//   3. Valora si alimenta otro módulo (coach, suplementos, generador,
+//      nutrición…): si es viable, enlázalo en `dantal` sin duplicar
+//      datos; si no, deja el motivo en `noViable`.
+//   4. Ejecuta `node scripts/probar-app.mjs`: exige fuente, enlace,
+//      fecha, evidencia, categoría y destinos internos existentes.
+// Criterio de fiabilidad: revisión de estudios o guía oficial primero;
+// un solo estudio solo entra si es grande y se dice que es uno solo.
+// Sin promesas médicas: esto informa, no diagnostica ni trata.
+// =====================================================================
+export const CATEGORIAS_CIENCIA = [
+  ['entrenamiento', 'Entrenamiento'],
+  ['nutricion', 'Nutrición'],
+  ['suplementos', 'Suplementos'],
+  ['salud', 'Salud y descanso'],
+];
+const nombreCategoria = c => CATEGORIAS_CIENCIA.find(([k]) => k === c)?.[1] || c;
+
+export const PIEZAS_CIENCIA = [
+  {
+    id: 'series-por-sesion-rendimiento-decreciente',
+    categoria: 'entrenamiento',
+    titulo: 'Pasadas unas 11 series por músculo en una sesión, el extra apenas se detecta',
+    resumen: 'Repartir el volumen en la semana rinde más que amontonarlo en un día.',
+    encontrado: 'Un análisis conjunto de estudios de volumen por sesión vio que más series en una sesión dan más crecimiento, pero cada serie extra aporta menos que la anterior. Pasadas unas 11 series por músculo en la misma sesión, el beneficio extra ya era tan pequeño que los datos no podían detectarlo. En ese recuento, una serie donde el músculo solo ayuda (por ejemplo, el tríceps en el press de banca) vale media serie, y solo suman las series duras, cercanas al fallo.',
+    significa: 'Si tu semana suma muchas series de un músculo, repártelas en dos días antes de amontonarlas en uno. DanTal te avisa en Equilibrio muscular si una sesión de tu programa pasa de unas 11 series de un mismo músculo.',
+    matiz: 'Es un solo análisis, muy reciente, y el «11» no es un techo: hay pocos datos con volúmenes altísimos por sesión y el valor de media serie para el músculo que ayuda es una suposición del modelo, no una medida. Léelo como «a partir de ahí, el extra cuesta detectarlo», no como «a partir de ahí pierdes».',
+    evidencia: 'Media',
+    evidenciaTxt: 'Un análisis conjunto reciente; el umbral exacto es una estimación.',
+    fecha: '2026-12-08',
+    fuente: { autores: 'Remmert JF, Pelland JC, Robinson ZP, et al.', titulo: 'Is There Too Much of a Good Thing? Meta-regressions of the Effect of Per-Session Volume on Hypertrophy and Strength', revista: 'Sports Medicine', anio: 2026, pmid: '43155272' },
+    dantal: { modulo: 'Equilibrio muscular', ruta: 'seguimiento/equilibrio', texto: 'En Evoluciona · Equilibrio muscular ves tus series por músculo (los secundarios cuentan media serie) y el aviso si una sesión se amontona.' },
+  },
+  {
+    id: 'creatina-proteina-omega3-por-objetivo',
+    categoria: 'suplementos',
+    titulo: 'Creatina, proteína y omega-3: cada uno gana en un objetivo distinto',
+    resumen: 'No hay un suplemento ganador para todo: según lo que busques, el orden cambia.',
+    encontrado: 'Una revisión que juntó 35 ensayos con 1.211 personas que entrenaban comparó creatina, proteína y omega-3. La creatina salió primera para ganar fuerza, la proteína para el rendimiento de resistencia y el omega-3 para recuperarse mejor entre sesiones.',
+    significa: 'Elige por tu objetivo, no por moda: fuerza → creatina; aguantar más → proteína suficiente; llegar recuperado a la siguiente sesión → omega-3 puede ayudar un poco.',
+    matiz: 'Casi ningún ensayo comparó los tres suplementos entre sí: cada uno se midió contra placebo y el orden entre ellos es una estimación indirecta, con certeza baja. Es una guía de orden, no un veredicto.',
+    evidencia: 'Media',
+    evidenciaTxt: 'Revisión de 35 ensayos; la comparación entre suplementos es indirecta.',
+    fecha: '2026-03-13',
+    fuente: { autores: 'Wang Z, Qin G, Kim BM', titulo: 'Comparative Effects of Dietary Protein, Creatine, and Omega-3 Supplementation on Muscle Strength, Endurance, and Recovery in Trained Athletes', revista: 'Nutrients', anio: 2026, pmid: '41901084' },
+    dantal: { modulo: 'Suplementos', ruta: 'nutricion/suplementos', texto: 'En DanTal los suplementos se ordenan por objetivo, como sugiere este estudio. Míralos en Suplementos.' },
+  },
+  {
+    id: 'creatina-el-suplemento-con-mas-respaldo',
+    categoria: 'suplementos',
+    titulo: 'La creatina es el suplemento con más respaldo para fuerza y músculo',
+    resumen: 'Cientos de estudios la apoyan: 3–5 g al día, sin necesidad de fase de carga.',
+    encontrado: 'La sociedad internacional de nutrición deportiva revisó más de 500 estudios y concluyó que la creatina monohidrato es el suplemento con más respaldo para rendir en esfuerzos intensos y ganar masa muscular entrenando, y que es segura en personas sanas en las dosis habituales.',
+    significa: 'Si tomas un solo suplemento, este es el candidato: 3–5 g diarios a cualquier hora. La fase de carga solo acelera unas semanas; no es necesaria.',
+    matiz: 'El efecto es modesto y varía entre personas: ayuda a entrenar un poco más, no sustituye al entrenamiento ni a comer suficiente. Si tienes una enfermedad renal o tomas medicación, coméntalo antes con tu médico.',
+    evidencia: 'Alta',
+    evidenciaTxt: 'Posición oficial basada en cientos de estudios.',
+    fecha: '2017-06-13',
+    fuente: { autores: 'Kreider RB, Kalman DS, Antonio J, et al.', titulo: 'International Society of Sports Nutrition position stand: safety and efficacy of creatine supplementation in exercise, sport, and medicine', revista: 'Journal of the International Society of Sports Nutrition', anio: 2017, pmid: '28615996' },
+    dantal: { modulo: 'Suplementos', ruta: 'nutricion/suplementos', texto: 'Busca «creatina» en Suplementos y registra tu toma diaria.' },
+  },
+  {
+    id: 'cafeina-antes-de-entrenar',
+    categoria: 'suplementos',
+    titulo: 'La cafeína antes de entrenar ayuda un poco, y la dosis importa',
+    resumen: 'Entre 3 y 6 mg por kilo, una hora antes, mejora el rendimiento en muchos estudios.',
+    encontrado: 'La sociedad internacional de nutrición deportiva concluyó que la cafeína mejora de forma pequeña o moderada la fuerza, la resistencia muscular y, sobre todo, el rendimiento aeróbico, con dosis de 3 a 6 mg por kilo de peso tomadas unos 60 minutos antes.',
+    significa: 'Para una persona de 80 kg son unos 240–480 mg, como dos o tres cafés cargados. Empieza por abajo: más dosis no da más beneficio y sí más efectos molestos.',
+    matiz: 'La respuesta varía mucho entre personas y puede empeorar el sueño si entrenas tarde, lo que sale más caro que lo que gana. No es para todo el mundo: si te da palpitaciones o ansiedad, no compensa.',
+    evidencia: 'Alta',
+    evidenciaTxt: 'Posición oficial tras revisar la literatura disponible.',
+    fecha: '2021-01-02',
+    fuente: { autores: 'Guest NS, VanDusseldorp TA, Nelson MT, et al.', titulo: 'International society of sports nutrition position stand: caffeine and exercise performance', revista: 'Journal of the International Society of Sports Nutrition', anio: 2021, pmid: '33388079' },
+    dantal: { modulo: 'Suplementos', ruta: 'nutricion/suplementos', texto: 'La cafeína está en el catálogo de Suplementos para registrarla como toma.' },
+  },
+  {
+    id: 'proteina-cuanta-para-ganar-musculo',
+    categoria: 'nutricion',
+    titulo: 'Cuánta proteína necesitas para ganar músculo: unos 1,6 g por kilo',
+    resumen: 'Por encima de ahí, añadir más proteína aporta cada vez menos.',
+    encontrado: 'Una revisión de 49 estudios con 1.863 personas vio que la proteína extra ayuda a ganar masa y fuerza entrenando, y que el beneficio se aplana alrededor de 1,6 g de proteína por kilo de peso al día.',
+    significa: 'Para 80 kg son unos 128 g diarios. DanTal calcula tu objetivo y te dice cuánto te queda cada día en Nutre.',
+    matiz: 'Es una media: quien entrena muy fuerte o está en déficit puede beneficiarse de algo más. Y la proteína sola no hace nada sin entrenamiento y energía suficiente.',
+    evidencia: 'Alta',
+    evidenciaTxt: 'Revisión y análisis conjunto de 49 estudios.',
+    fecha: '2018-03-01',
+    fuente: { autores: 'Morton RW, Murphy KT, et al.', titulo: 'A systematic review, meta-analysis and meta-regression of the effect of protein supplementation on resistance training-induced gains in muscle mass and strength in healthy adults', revista: 'British Journal of Sports Medicine', anio: 2018, pmid: '28698222' },
+    dantal: { modulo: 'Nutre', ruta: 'nutricion', texto: 'Tu objetivo de proteína y lo que te queda hoy están en Nutre.' },
+  },
+  {
+    id: 'proteina-en-deficit-efecto-modesto',
+    categoria: 'nutricion',
+    titulo: 'En déficit, más proteína protege el músculo, pero el efecto es modesto',
+    resumen: 'Ayuda real, sin escudo total: unos 0,26 kg de masa libre de grasa preservados.',
+    encontrado: 'Una revisión de 33 ensayos con 2.135 adultos con sobrepeso u obesidad que perdían peso comiendo menos calorías comparó una proteína más alta (de media, unos 1,25 g por kilo al día) con una normal (unos 0,79 g por kilo). Con más proteína se preservaron unos 0,26 kg más de masa libre de grasa y se perdió algo más de grasa (unos 0,69 kg más).',
+    significa: 'Si estás en déficit, subir la proteína merece la pena, pero espera una ayuda pequeña, no un escudo total del músculo. En Nutre ves tu objetivo y lo que te queda cada día.',
+    matiz: 'El margen del efecto es ancho (entre 0,04 y 0,48 kg) y los estudios diferían bastante entre sí. Era gente con sobrepeso en déficit, no personas entrenadas ganando músculo: no contradice la pieza de los 1,6 g por kilo, habla de otro contexto. En un análisis exploratorio, hacer ejercicio sumó protección, sobre todo en menores de 60 años, pero eso aún no es concluyente.',
+    evidencia: 'Media',
+    evidenciaTxt: 'Revisión de 33 ensayos; efecto pequeño y con margen ancho.',
+    fecha: '2026-11-12',
+    fuente: { autores: 'Belfield AE, Korzepa M, Waddell A, et al.', titulo: 'A higher dietary protein intake preserves fat-free mass during energy restriction-induced weight loss in individuals with overweight or obesity: a systematic review, meta-analysis, and meta-regression', revista: 'American Journal of Clinical Nutrition', anio: 2026, pmid: '43119536' },
+    dantal: { modulo: 'Nutre', ruta: 'nutricion', texto: 'Tu objetivo de proteína y lo que te queda hoy están en Nutre.' },
+  },
+  {
+    id: 'fibra-25-gramos',
+    categoria: 'nutricion',
+    titulo: 'Llegar a 25–29 g de fibra al día se asocia a mejor salud',
+    resumen: 'Legumbres, verdura, fruta y cereales integrales: la fibra es la señal que mejor predice.',
+    encontrado: 'Una revisión enorme (185 estudios de seguimiento y 58 ensayos) encontró que quienes más fibra comían tenían entre un 15 % y un 30 % menos de mortalidad y de varias enfermedades que quienes menos, con el mayor beneficio entre 25 y 29 g diarios.',
+    significa: 'No hace falta un suplemento: lentejas, garbanzos, avena, verdura y fruta con piel suman rápido. En Nutre ves tu fibra del día junto al resto de nutrientes.',
+    matiz: 'Gran parte es observación: quien come más fibra suele cuidarse en más cosas, así que no todo el beneficio es de la fibra sola. Sube la cantidad poco a poco para que el estómago se adapte.',
+    evidencia: 'Media-alta',
+    evidenciaTxt: 'Revisión muy amplia; certeza moderada para la fibra.',
+    fecha: '2019-02-02',
+    fuente: { autores: 'Reynolds A, Mann J, Cummings J, et al.', titulo: 'Carbohydrate quality and human health: a series of systematic reviews and meta-analyses', revista: 'The Lancet', anio: 2019, pmid: '30638909' },
+    dantal: { modulo: 'Nutre', ruta: 'nutricion', texto: 'El rosco de fibra de hoy está en Nutre, junto a proteína, hidratos y grasa.' },
+  },
+  {
+    id: 'series-semanales-por-musculo',
+    categoria: 'entrenamiento',
+    titulo: 'Más series semanales por músculo, más crecimiento (hasta un punto)',
+    resumen: 'El volumen semanal es la palanca principal; pasarse solo añade fatiga.',
+    encontrado: 'Una revisión de 15 estudios vio una relación clara: a más series semanales por músculo, más crecimiento, con ganancias que se van aplanando al subir mucho el volumen.',
+    significa: 'Por eso tu programa reparte las series de la semana y las sube poco a poco en vez de machacar un día y olvidar el músculo el resto de la semana.',
+    matiz: 'La cifra ideal depende de tu nivel, tu descanso y tu comida. Más no siempre es mejor: si el rendimiento cae semana tras semana, sobra volumen o falta recuperación.',
+    evidencia: 'Media-alta',
+    evidenciaTxt: 'Revisión y análisis conjunto de 15 estudios.',
+    fecha: '2017-06-01',
+    fuente: { autores: 'Schoenfeld BJ, Ogborn D, Krieger JW', titulo: 'Dose-response relationship between weekly resistance training volume and increases in muscle mass: A systematic review and meta-analysis', revista: 'Journal of Sports Sciences', anio: 2017, pmid: '27433992' },
+    dantal: { modulo: 'Evoluciona', ruta: 'seguimiento/equilibrio', texto: 'Tus series por músculo de la semana están en Evoluciona · Equilibrio muscular.' },
+  },
+  {
+    id: 'frecuencia-dos-veces-por-semana',
+    categoria: 'entrenamiento',
+    titulo: 'Entrenar cada músculo dos veces por semana funciona mejor que una',
+    resumen: 'Repartir el mismo trabajo en dos días rinde más que concentrarlo en uno.',
+    encontrado: 'Una revisión de 25 estudios comparó entrenar cada músculo una o varias veces por semana con el mismo volumen total: dos veces por semana dio más crecimiento que una, y subir a tres no aportó ventaja clara.',
+    significa: 'Es la razón de que los programas de DanTal repitan torso y pierna dos veces por semana en vez de un día maratoniano por músculo.',
+    matiz: 'Si solo puedes entrenar dos días, un cuerpo completo bien hecho sigue funcionando: la frecuencia ayuda, pero lo que manda es el total semanal y la constancia.',
+    evidencia: 'Media-alta',
+    evidenciaTxt: 'Revisión y análisis conjunto de 25 estudios.',
+    fecha: '2019-01-01',
+    fuente: { autores: 'Schoenfeld BJ, Grgic J, Krieger J', titulo: 'How many times per week should a muscle be trained to maximize muscle hypertrophy? A systematic review and meta-analysis', revista: 'Journal of Sports Sciences', anio: 2019, pmid: '30558493' },
+    dantal: { modulo: 'Entrena', ruta: 'programa/sesiones', texto: 'Mira cómo tu semana reparte cada músculo en Entrena · Semana.' },
+  },
+  {
+    id: 'cerca-del-fallo-sin-llegar',
+    categoria: 'entrenamiento',
+    titulo: 'Quedarte a 1–3 repeticiones del fallo estimula casi igual que llegar',
+    resumen: 'Cerca del fallo sí; al fallo siempre, no hace falta y fatiga mucho más.',
+    encontrado: 'Una revisión de estudios sobre cercanía al fallo vio que entrenar quedándote a pocas repeticiones de no poder más produce un crecimiento parecido a llegar al fallo, con mucha menos fatiga acumulada.',
+    significa: 'En tus series, apunta a terminar pensando «me quedaban una o dos». DanTal te propone el objetivo de cada serie con esa idea.',
+    matiz: 'Estimar cuánto te queda cuesta al principio y en ejercicios compuestos conviene dejar más margen por técnica y seguridad. La última serie de un ejercicio seguro sí puede ir al fallo de vez en cuando.',
+    evidencia: 'Media-alta',
+    evidenciaTxt: 'Revisión y análisis conjunto de estudios de entrenamiento.',
+    fecha: '2023-03-01',
+    fuente: { autores: 'Refalo MC, Helms ER, et al.', titulo: 'Influence of Resistance Training Proximity-to-Failure on Skeletal Muscle Hypertrophy: A Systematic Review with Meta-analysis', revista: 'Sports Medicine', anio: 2023, pmid: '36334240' },
+    dantal: { modulo: 'Entrena', ruta: 'programa', texto: 'El objetivo sugerido de cada serie está en tu sesión de Entrena.' },
+  },
+  {
+    id: 'descansos-largos-entre-series',
+    categoria: 'entrenamiento',
+    titulo: 'Descansos entre series: más no siempre es más, y no hay una cifra mágica',
+    resumen: 'En ejercicios grandes no recortes por prisa; pero ningún descanso único está demostrado como el mejor.',
+    encontrado: 'Dos miradas que se complementan. En un estudio con hombres entrenados, descansar 3 minutos entre series produjo más fuerza y más crecimiento que descansar 1 minuto durante 8 semanas. Pero una revisión de 2026 que juntó 21 ensayos aleatorizados no encontró una ventaja clara de descansar más para la fuerza máxima (lo que levantas una sola vez), ni en tren superior ni en pierna.',
+    significa: 'El temporizador de DanTal te propone un descanso según el ejercicio y tu objetivo, y aparece en grande al marcar cada serie. Úsalo como punto de partida: lo que manda es que la siguiente serie salga con el peso y las repeticiones previstos. Si no sale, descansa un poco más; si sale sobrada y vas justo de tiempo, puedes recortar.',
+    matiz: 'La revisión de 2026 tiene certeza baja: pocos ensayos por resultado y cada uno definía «corto» y «largo» a su manera (de 20 segundos a 5 minutos), así que no demuestra que dé igual, solo que no hay un descanso óptimo único demostrado. Y el estudio de 2016 midió también crecimiento muscular, donde descansar más ayuda a completar más trabajo total; en aislamiento o con poco peso, descansos cortos ahorran tiempo sin perder apenas nada.',
+    evidencia: 'Media',
+    evidenciaTxt: 'Un ensayo clásico y una revisión de 21 ensayos con certeza baja para fuerza máxima.',
+    fecha: '2026-12-01',
+    fuente: { autores: 'Men M, Wang D, Tian S, Xiong Z', titulo: 'Longer versus shorter interset rest for strength adaptation during resistance training: a systematic review and meta-analysis of randomized trials', revista: 'Frontiers in Physiology', anio: 2026, pmid: '43194899' },
+    fuente2: { autores: 'Schoenfeld BJ, Pope ZK, et al.', titulo: 'Longer Interset Rest Periods Enhance Muscle Strength and Hypertrophy in Resistance-Trained Men', revista: 'Journal of Strength and Conditioning Research', anio: 2016, pmid: '26605807' },
+    dantal: { modulo: 'Entrena', ruta: 'programa', texto: 'Marca una serie en tu sesión y el descanso salta en grande, sin deslizar.' },
+  },
+  {
+    id: 'dormir-poco-rinde-menos',
+    categoria: 'salud',
+    titulo: 'Dormir poco una noche ya baja tu rendimiento al día siguiente',
+    resumen: 'La falta de sueño recorta fuerza, resistencia y técnica de forma medible.',
+    encontrado: 'Una revisión de estudios sobre pérdida aguda de sueño encontró bajadas claras de rendimiento físico al día siguiente, sobre todo en esfuerzos de resistencia y en tareas que piden precisión.',
+    significa: 'Si has dormido mal, ese día baja un poco la carga o el volumen y no te castigues: no es falta de forma, es falta de sueño. Tu sueño de Google Health se ve en Evoluciona.',
+    matiz: 'El efecto depende de cuánto sueño pierdas y de la persona; una mala noche no arruina tu progreso, pero encadenarlas sí frena la recuperación.',
+    evidencia: 'Media-alta',
+    evidenciaTxt: 'Revisión y análisis conjunto de estudios de sueño.',
+    fecha: '2022-11-01',
+    fuente: { autores: 'Craven J, McCartney D, et al.', titulo: 'Effects of Acute Sleep Loss on Physical Performance: A Systematic and Meta-Analytical Review', revista: 'Sports Medicine', anio: 2022, pmid: '35708888' },
+    dantal: { modulo: 'Evoluciona', ruta: 'seguimiento/medidas', texto: 'Tu sueño y tu actividad diaria están en Evoluciona · Cuerpo.' },
+  },
+  {
+    id: 'pasos-diarios-salud',
+    categoria: 'salud',
+    titulo: 'Más pasos al día, mejor salud: el beneficio se aplana sobre 8.000–10.000',
+    resumen: 'No hacen falta 10.000 exactos: subir desde poco ya cuenta mucho.',
+    encontrado: 'Un análisis de 15 estudios con 47.471 adultos vio que caminar más pasos al día se asociaba a menor mortalidad, con el beneficio aplanándose entre 6.000 y 8.000 pasos en mayores de 60 años y entre 8.000 y 10.000 en menores de 60.',
+    significa: 'Si hoy haces 4.000, pasar a 7.000 ya es un salto grande. Tus pasos de Google Health se registran solos en DanTal.',
+    matiz: 'Es observación, no un ensayo: quien camina más suele estar más sano por más motivos. Aun así, caminar es de lo más seguro y barato que puedes añadir.',
+    evidencia: 'Media-alta',
+    evidenciaTxt: 'Análisis conjunto de 15 estudios de seguimiento.',
+    fecha: '2022-03-01',
+    fuente: { autores: 'Paluch AE, Bajpai S, Bassett DR, et al.', titulo: 'Daily steps and all-cause mortality: a meta-analysis of 15 international cohorts', revista: 'The Lancet Public Health', anio: 2022, pmid: '35247352' },
+    dantal: { modulo: 'Evoluciona', ruta: 'seguimiento/pasos', texto: 'Tus pasos de cada día están en Evoluciona.' },
+  },
+];
+
+const fechaCorta = iso => {
+  const [a, m, d] = String(iso || '').split('-').map(Number);
+  const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  return a && m ? `${d ? `${d} de ` : ''}${meses[m - 1]} de ${a}` : '';
+};
+const sinAcentosCiencia = t => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+// Lista de «Ciencia en claro»: buscador y filtro por categoría son
+// enlaces y un campo que app.js cablea; aquí solo se pinta.
+export function htmlCienciaEnClaro({ categoria = '', q = '' } = {}) {
+  const texto = sinAcentosCiencia(q).trim();
+  const piezas = PIEZAS_CIENCIA.filter(p =>
+    (!categoria || p.categoria === categoria) &&
+    (!texto || sinAcentosCiencia(`${p.titulo} ${p.resumen} ${p.encontrado}`).includes(texto)));
+  const chips = [['', 'Todo'], ...CATEGORIAS_CIENCIA].map(([k, nombre]) =>
+    `<button type="button" class="chip ${categoria === k ? 'on' : ''}" data-a="cienciaCat" data-v="${k}" aria-pressed="${categoria === k}">${nombre}</button>`).join('');
+  return `
+  <p class="tenue">Noticias y datos de entrenamiento, nutrición y salud, solo cuando hay estudios serios detrás. Cada pieza dice qué se encontró, qué significa para ti y qué no se puede afirmar todavía.</p>
+  <div class="buscador"><span>${ico('buscar')}</span><input type="search" placeholder="Buscar: creatina, sueño, fibra…" value="${esc(q)}" data-a="cienciaBuscar" class="buscar-ciencia" aria-label="Buscar en Ciencia en claro"></div>
+  <div class="chips" role="group" aria-label="Categorías">${chips}</div>
+  ${piezas.length ? piezas.map(p => `
+  <a class="tarjeta enlace-tarjeta" href="#ciencia/${p.id}">
+    <div class="badges"><span class="badge prim">${esc(nombreCategoria(p.categoria))}</span><span class="badge">Evidencia ${esc(p.evidencia.toLowerCase())}</span><span class="badge">${esc(fechaCorta(p.fecha))}</span></div>
+    <h2>${esc(p.titulo)}</h2>
+    <p class="tenue">${esc(p.resumen)}</p>
+  </a>`).join('') : `<div class="tarjeta"><h2>Sin resultados</h2><p class="tenue">Ninguna pieza coincide con esa búsqueda. Prueba con otra palabra o quita el filtro.</p></div>`}
+  <p class="tenue">Esto es información general con base científica, no consejo médico. Si algo te afecta a la salud, coméntalo con un profesional sanitario.</p>`;
+}
+
+export function htmlPiezaCiencia(id) {
+  const p = PIEZAS_CIENCIA.find(x => x.id === id);
+  if (!p) return null;
+  const f = p.fuente;
+  return `
+  <div class="badges"><span class="badge prim">${esc(nombreCategoria(p.categoria))}</span><span class="badge">Evidencia ${esc(p.evidencia.toLowerCase())}</span><span class="badge">${esc(fechaCorta(p.fecha))}</span></div>
+  <section class="tarjeta">
+    <h2>Qué se encontró</h2>
+    <p>${esc(p.encontrado)}</p>
+  </section>
+  <section class="tarjeta">
+    <h2>Qué significa para ti</h2>
+    <p>${esc(p.significa)}</p>
+  </section>
+  <section class="tarjeta">
+    <h2>El matiz</h2>
+    <p>${esc(p.matiz)}</p>
+    <p class="tenue"><b>Nivel de evidencia: ${esc(p.evidencia.toLowerCase())}.</b> ${esc(p.evidenciaTxt)}</p>
+  </section>
+  ${p.dantal ? `<section class="tarjeta">
+    <h2>En DanTal</h2>
+    <p>${esc(p.dantal.texto)}</p>
+    <a class="btn sec" href="#${esc(p.dantal.ruta)}">Ir a ${esc(p.dantal.modulo)}</a>
+  </section>` : ''}
+  <section class="tarjeta">
+    <h2>Fuente</h2>
+    <p class="tenue">${esc(f.autores)} (${f.anio}). ${esc(f.titulo)}. <i>${esc(f.revista)}</i>.</p>
+    <a class="btn sec" href="${urlEstudio(f.pmid)}" target="_blank" rel="noopener noreferrer">Leer el estudio original</a>
+    ${p.fuente2 ? `<p class="tenue">${esc(p.fuente2.autores)} (${p.fuente2.anio}). ${esc(p.fuente2.titulo)}. <i>${esc(p.fuente2.revista)}</i>.</p>
+    <a class="btn sec" href="${urlEstudio(p.fuente2.pmid)}" target="_blank" rel="noopener noreferrer">Leer el otro estudio</a>` : ''}
+  </section>`;
+}
+
+export const piezaCiencia = id => PIEZAS_CIENCIA.find(x => x.id === id) || null;

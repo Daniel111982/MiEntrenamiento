@@ -29,7 +29,7 @@ import {
 } from './incidencias.js';
 import { analizar, promptClasificar, interpretarIA } from './asistente.js';
 import { interpretarSalud, fusionarMedidas, fusionarActividad, fusionarMedidasGoogle, fusionarActividadGoogle, borrarGoogleHealth, hayGoogleHealth } from './salud.js';
-import { htmlCiencia } from './ciencia.js';
+import { htmlCiencia, htmlCienciaEnClaro, htmlPiezaCiencia, piezaCiencia, PIEZAS_CIENCIA } from './ciencia.js';
 import {
   construirContextoCoach, resumenParaIA, explicarEjercicio, sugerenciaEnVivo, sugerenciasSesion, sugerenciasSemana, preguntasSugeridas, responder, comidaSiguiente,
 } from './coach.js';
@@ -90,7 +90,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.74'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.75'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -748,6 +748,7 @@ const UI_INICIAL = {
   informeNutriDesde: '', informeNutriHasta: '',
   escanerResultado: null, escanerComida: 'comida', escanerNuevo: false, escanerManual: null,
   escanerCodigo: null, escanerIdentidad: null, escanerCandidatos: [], escanerSuplemento: null, menuSemilla: 0,
+  cienciaCat: '', cienciaQ: '',
   ultimaEntrada: null, // gráfico de la comida recién añadida al diario
   propuestaPendiente: null, // propuesta inicial de la Parte 2, pendiente de aceptar
   contenidos: [], contenidosEstado: 'inicial', contenidoEdit: null,
@@ -928,6 +929,8 @@ const RUTAS = [
   [/^sesion$/, sesion, 'sesion'],
   [/^sesion\/ciencia$/, sesionCiencia, 'sesion'],
   [/^coach$/, coach, 'coach'],
+  [/^ciencia$/, cienciaEnClaro, 'inicio'],
+  [/^ciencia\/([\w-]+)$/, cienciaPieza, 'inicio'],
   [/^seguimiento$/, seguimiento, 'seguimiento'],
   [/^seguimiento\/actividad$/, segActividad, 'seguimiento'],
   [/^seguimiento\/recuperacion$/, segRecuperacion, 'seguimiento'],
@@ -2044,6 +2047,7 @@ function inicio() {
     </div>` : ''}
     ${filasVerbosHoy()}
     ${recomendacionCoachHoy()}
+    ${tarjetaCienciaEnClaro()}
   `;
 }
 
@@ -2106,6 +2110,35 @@ function recomendacionCoachHoy() {
     <span><b>${sug ? 'Tu coach' : 'Preguntar a tu coach'}</b><small>${esc(sug ? sug.texto : 'Entrenamiento, nutrición o cómo funciona DanTal')}</small></span>
     <span class="chev" aria-hidden="true">›</span>
   </a>`;
+}
+
+// «Ciencia en claro» (2.75): tarjeta en Hoy con la pieza más reciente y
+// sección propia con buscador y categorías. El contenido vive en
+// js/ciencia.js, junto a «Entender tu sesión», sin sistema paralelo.
+function tarjetaCienciaEnClaro() {
+  const p = PIEZAS_CIENCIA[0];
+  if (!p) return '';
+  return `<a class="tarjeta enlace-tarjeta" href="#ciencia/${p.id}">
+    <p class="eyebrow">Ciencia en claro</p>
+    <h2>${esc(p.titulo)}</h2>
+    <p class="tenue">${esc(p.resumen)}</p>
+  </a>`;
+}
+function cienciaEnClaro() {
+  return pagina({
+    titulo: 'Ciencia en claro', padre: 'hoy',
+    sub: 'Entrena · Nutre · Evoluciona, con estudios detrás',
+    cuerpo: htmlCienciaEnClaro({ categoria: ui.cienciaCat, q: ui.cienciaQ }),
+  });
+}
+function cienciaPieza(id) {
+  const p = piezaCiencia(id);
+  if (!p) return null;
+  return pagina({
+    titulo: p.titulo, padre: 'ciencia',
+    sub: 'Ciencia en claro',
+    cuerpo: htmlPiezaCiencia(id),
+  });
 }
 
 // Registro rápido de la estrella central: accesos a funciones existentes.
@@ -3579,6 +3612,29 @@ function segRecuperacion() {
   });
 }
 
+// Aviso «Ciencia en claro» (2.75): sesiones del programa con más de
+// unas 11 series de un mismo músculo (secundarios = media serie),
+// donde el beneficio extra apenas se detecta (Remmert 2026). Solo
+// avisa y enlaza la pieza; no toca programas guardados ni el generador.
+function avisoSeriesPorSesion() {
+  const sesiones = estado.plan?.sesiones || [];
+  const avisos = [];
+  for (const ses of sesiones) {
+    const cuenta = {};
+    for (const e of ses.ejercicios || []) {
+      const ej = porId[e.id];
+      if (!ej?.musculos?.length) continue;
+      ej.musculos.forEach((m, i) => { cuenta[m] = (cuenta[m] || 0) + (e.series || 0) * (i === 0 ? 1 : 0.5); });
+    }
+    for (const [m, v] of Object.entries(cuenta)) {
+      if (v > 11) avisos.push(`${esc(ses.nombre)}: ${Math.round(v * 10) / 10} series de ${esc(MUSCULOS[m] || m)} en una sesión`);
+    }
+  }
+  if (!avisos.length) return '';
+  return `<div class="alerta"><b>Mucho volumen amontonado en un día</b>
+    ${avisos.map(a => `<p>${a}</p>`).join('')}
+    <p class="tenue">Pasadas unas 11 series por músculo en una sesión, el beneficio extra apenas se detecta: suele rendir más repartirlas en la semana. <a class="enlace" href="#ciencia/series-por-sesion-rendimiento-decreciente">Leerlo en Ciencia en claro</a></p></div>`;
+}
 function segEquilibrio() {
   const vol = volumenMuscular(estado.historial);
   const frescura = frescuraMuscular(estado.historial);
@@ -3593,6 +3649,7 @@ function segEquilibrio() {
   return pagina({
     titulo: 'Equilibrio muscular', padre: 'seguimiento', sub: 'Evoluciona · Fuerza · Series efectivas por músculo y frescura',
     cuerpo: `${cabeceraEvoluciona('fuerza', 'seguimiento/equilibrio')}
+      ${avisoSeriesPorSesion()}
       ${hayHistorial ? `
       <div class="tarjeta">${cuerpoSVG(Object.fromEntries(Object.entries(vol).map(([m, v]) => [m, color(v)])))}
         <p class="leyenda centro"><i class="lg" style="background:var(--acento2)"></i>menos de 10 <i class="lg" style="background:var(--acento)"></i>10-20 <i class="lg" style="background:var(--amarillo)"></i>más de 20</p></div>
@@ -7419,6 +7476,7 @@ function ajustes() {
         celda('ajustes/avisos', ICONO_CAMPANA, 'Avisos', 'Respuestas a tus ideas y problemas', 'rojo', avisosSinLeer() ? `${avisosSinLeer()} sin leer` : '') +
         `<label class="celda"><span class="ic violeta">${ICONO_AYUDA}</span><span class="celda-t"><b>Iconos de ayuda ⓘ</b><small>Explicaciones en las zonas importantes</small></span>
  <span class="interruptor solo"><input type="checkbox" role="switch" data-a="ayudas" ${estado.ajustes.ayudas !== false ? 'checked' : ''} aria-label="Mostrar iconos de ayuda"></span></label>` +
+        celda('ciencia', ICONO_ESTRELLA, 'Ciencia en claro', 'Noticias y datos con estudios serios detrás', 'verde', PIEZAS_CIENCIA.length) +
         celda('ajustes/idea', ICONO_ESTRELLA, '¿Una idea o un problema?', 'Cuéntame qué mejorar o qué no funciona', 'amarillo') +
         celda('ajustes/acerca', ICONO_AYUDA, 'Cómo funciona', 'Ciclos, fases y cargas sugeridas', 'violeta') +
         celda('ajustes/versiones', ICONO_LISTA, 'Información y versión', 'Versión instalada, actualizaciones y novedades', 'azul'))}
@@ -8083,7 +8141,7 @@ function ajAcerca() {
  <div class="tarjeta"><h2>${ico('imagen')} Ilustraciones de ejercicios</h2>
  <p>Animaciones anatómicas de ejercicios por <a href="https://github.com/JahelCuadrado/ExerciseGymGifsDB" target="_blank" rel="noopener">Exercise Gym GIFs DB</a>; las miniaturas de inicio y fin salen de esas mismas animaciones o de imágenes anatómicas propias de DanTal. Mapa muscular por <a href="https://github.com/Jsplice/MuscleMap" target="_blank" rel="noopener">MuscleMap</a> (MIT).</p></div>
  <div class="tarjeta"><h2>${ico('recibo')} Datos, recetas y créditos</h2>
- <p>Datos de alimentos de <a href="https://fdc.nal.usda.gov" target="_blank" rel="noopener">USDA FoodData Central</a> (CC0) y de los colaboradores de <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (<a href="https://opendatacommons.org/licenses/odbl/1.0/" target="_blank" rel="noopener">ODbL 1.0</a>). Recetas adaptadas de UniTools y propuestas de BioMuscleLab (CC BY-SA 4.0), con las fotos acreditadas a sus autores en los datos de cada receta. Los valores marcados como estimados o incompletos son una orientación, no un dato exacto.</p></div>
+ <p>Datos de alimentos de <a href="https://fdc.nal.usda.gov" target="_blank" rel="noopener">USDA FoodData Central</a> (CC0), de los colaboradores de <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (<a href="https://opendatacommons.org/licenses/odbl/1.0/" target="_blank" rel="noopener">ODbL 1.0</a>) y, en algunos alimentos españoles, de AESAN/BEDCA Base de Datos Española de Composición de Alimentos v1.0 (2010). Recetas adaptadas de UniTools y propuestas de BioMuscleLab (CC BY-SA 4.0), con las fotos acreditadas a sus autores en los datos de cada receta. Los valores marcados como estimados o incompletos son una orientación, no un dato exacto.</p></div>
  <div class="tarjeta"><h2>${ico('correo')} Contacto y privacidad</h2>
  <p>Para dudas, sugerencias o para ejercer tus derechos de privacidad, escribe a <a href="mailto:dantal.admin@gmail.com">dantal.admin@gmail.com</a>. También puedes abrir la <a href="#ajustes/privacidad">política de privacidad</a> desde Perfil.</p></div>
 
@@ -12105,6 +12163,7 @@ document.addEventListener('click', async ev => {
     case 'registroRapido': registroRapido(); break;
     case 'recordGrafica': ui.fuerzaSel = d.id; ir('seguimiento/rendimiento'); break;
     case 'nutreMas': nutreMas(); break;
+    case 'cienciaCat': ui.cienciaCat = d.v || ''; render(); break;
     case 'nutriMacrosVista': ui.nutriVistaMacros = d.v === 'consumido' ? 'consumido' : 'restante'; render(); break;
     case 'equipamiento': {
       if (!estado.perfil) break;
@@ -13377,6 +13436,11 @@ document.addEventListener('input', ev => {
     actualizarCalculadora();
   } else if (d.a === 'objetivo') {
     actualizarObjetivos(); // vista previa; NO guarda hasta pulsar «Guardar»
+  } else if (d.a === 'cienciaBuscar') {
+    ui.cienciaQ = t.value;
+    const pos = t.selectionStart;
+    render();
+    const inp = $('.buscar-ciencia'); inp.focus(); inp.setSelectionRange(pos, pos);
   } else if (d.a === 'buscar') {
     ui.q = t.value;
     const pos = t.selectionStart;

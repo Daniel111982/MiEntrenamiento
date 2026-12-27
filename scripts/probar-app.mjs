@@ -1053,6 +1053,7 @@ async function hijo(escenario) {
         ['ejercicios', 'alimentos', 'rutinas', 'usuarios']
           .map(s => [`ajustes/admin/${s}`, [s], `administración: ${s}`])],
       ['^usuario\\/([\\w-]+)$', [['usuario/u1', ['u1'], 'usuario del dispositivo']]],
+      ['^ciencia\\/([\\w-]+)$', [['ciencia/series-por-sesion-rendimiento-decreciente', ['series-por-sesion-rendimiento-decreciente'], 'pieza de Ciencia en claro']]],
     ]);
     const ejemploSinParametro = (re) => re.source.replace(/^\^/, '').replace(/\$$/, '')
       .replace(/\(\|hoy\|inicio\)/, 'hoy')
@@ -1067,7 +1068,7 @@ async function hijo(escenario) {
     // que antes faltaban y la cifra saldría inflada.
     if (escenario === 'datos') {
       salida.cobertura = {
-        rutasParametro: 13, antesPintadas: 4, despuesPintadas: 0, variantes: 0, detalle: [],
+        rutasParametro: 14, antesPintadas: 4, despuesPintadas: 0, variantes: 0, detalle: [],
         antesDetalle: ['programa/sesion/0', 'programa/sesion/0/ciencia', 'historial/0', 'ajustes/admin/ejercicios'],
       };
     }
@@ -2286,14 +2287,14 @@ async function principal() {
     await prueba('las 13 rutas con parámetro se pintan con entidades reales (2.74)', () => {
       const c = conDatos?.cobertura;
       afirmar(c, 'el hijo con datos no devolvió la cobertura de rutas de detalle');
-      afirmar(c.rutasParametro === 13, `rutas con parámetro ${c.rutasParametro}, se esperaban 13`);
-      afirmar(c.despuesPintadas === 13,
-        `se pintan ${c.despuesPintadas} de 13 rutas de detalle; detalle: ${c.detalle.join(' · ')}`);
+      afirmar(c.rutasParametro === 14, `rutas con parámetro ${c.rutasParametro}, se esperaban 14`);
+      afirmar(c.despuesPintadas === 14,
+        `se pintan ${c.despuesPintadas} de 14 rutas de detalle; detalle: ${c.detalle.join(' · ')}`);
       afirmar(c.variantes >= 21, `variantes de detalle pintadas ${c.variantes}, se esperaban al menos 21`);
       const detalleFallidas = (conDatos.pantallas || []).filter(p => p.detalle && !p.ok);
       afirmarSin(detalleFallidas.map(p => `${p.ruta}: ${(p.problemas || []).join('; ')}`),
         'rutas de detalle con entidad real que no se pintan');
-      return `antes ${c.antesPintadas}/13 (${c.antesDetalle.join(', ')}) → después ${c.despuesPintadas}/13 rutas y ${c.variantes} variantes con entidad real (receta de cada origen y propia, cita desde Hoy y Semana, administración en sus 4 secciones, ediciones)`;
+      return `antes ${c.antesPintadas}/13 (${c.antesDetalle.join(', ')}) → después ${c.despuesPintadas}/14 rutas y ${c.variantes} variantes con entidad real (receta de cada origen y propia, cita desde Hoy y Semana, administración en sus 4 secciones, ediciones)`;
     });
     await prueba('barrido estructural de las 220 recetas y los 228 ejercicios (2.74)', () => {
       const f = conDatos?.fichas;
@@ -2361,6 +2362,45 @@ async function principal() {
       const mins = [...css.matchAll(/min-height:\s*(\d+)px/g)].map(m => Number(m[1]));
       afirmar(mins.some(v => v >= 44), 'ningún min-height de 44 px para tocar cómodo');
       return 'objetivos táctiles de 44 px en el sistema visual';
+    });
+    grupo('Ciencia en claro (2.75)');
+    await prueba('toda pieza tiene fuente, enlace, fecha, evidencia y categoría', async () => {
+      const { PIEZAS_CIENCIA, CATEGORIAS_CIENCIA, htmlCienciaEnClaro, htmlPiezaCiencia } = await import('../js/ciencia.js');
+      afirmar(PIEZAS_CIENCIA.length >= 8, `solo ${PIEZAS_CIENCIA.length} piezas`);
+      const cats = new Set(CATEGORIAS_CIENCIA.map(([k]) => k));
+      const ids = new Set();
+      for (const p of PIEZAS_CIENCIA) {
+        afirmar(!ids.has(p.id), `id repetido ${p.id}`); ids.add(p.id);
+        afirmar(cats.has(p.categoria), `${p.id}: categoría desconocida ${p.categoria}`);
+        afirmar(p.titulo && p.resumen && p.encontrado && p.significa && p.matiz, `${p.id}: falta texto`);
+        afirmar(['Alta', 'Media-alta', 'Media', 'Baja'].includes(p.evidencia) && p.evidenciaTxt, `${p.id}: evidencia sin nivel claro`);
+        afirmar(/^\d{4}-\d{2}-\d{2}$/.test(p.fecha), `${p.id}: fecha mala ${p.fecha}`);
+        afirmar(p.fuente?.autores && p.fuente?.titulo && p.fuente?.revista && /^\d+$/.test(p.fuente?.pmid || ''), `${p.id}: fuente incompleta`);
+        afirmar(p.dantal?.ruta || p.noViable, `${p.id}: ni alimenta un módulo ni dice por qué no`);
+        const html = htmlPiezaCiencia(p.id);
+        afirmar(html.includes(`pubmed.ncbi.nlm.nih.gov/${p.fuente.pmid}/`), `${p.id}: sin enlace a la fuente`);
+        afirmarSin(detectarJerga(html.replace(/<[^>]+>/g, ' '), p.id), 'jerga en pieza');
+        afirmarSin(detectarTextosTecnicos(html, p.id), 'textos técnicos en pieza');
+      }
+      // Acceso universal: la lista sin filtro enseña el total y cada
+      // categoría filtra sin esconder piezas de otra.
+      const lista = htmlCienciaEnClaro({});
+      for (const p of PIEZAS_CIENCIA) afirmar(lista.includes(`#ciencia/${p.id}`), `${p.id} no sale en la lista completa`);
+      for (const [k] of CATEGORIAS_CIENCIA) {
+        const filtrada = htmlCienciaEnClaro({ categoria: k });
+        for (const p of PIEZAS_CIENCIA) {
+          afirmar(filtrada.includes(`#ciencia/${p.id}`) === (p.categoria === k), `filtro ${k} mal con ${p.id}`);
+        }
+      }
+      afirmar(htmlCienciaEnClaro({ q: 'creatina' }).includes('#ciencia/creatina'), 'el buscador no encuentra creatina');
+      return `${PIEZAS_CIENCIA.length} piezas verificadas con fuente enlazada; lista completa y filtros cuadran`;
+    });
+    await prueba('el coach sabe qué es Ciencia en claro y lleva a ella', async () => {
+      const { CASOS } = await import('../js/asistente.js');
+      const caso = CASOS.find(c => c.id === 'ciencia_en_claro');
+      afirmar(caso, 'sin tema del coach para Ciencia en claro');
+      afirmar(caso.enlaces.some(e => e.ruta === 'ciencia'), 'el tema no enlaza a la sección');
+      return 'tema del coach con enlace a #ciencia';
     });
     grupo('Rendimiento');
     await prueba('con historial largo ninguna pantalla tarda demasiado', () => {
