@@ -678,6 +678,12 @@ export const REGISTRO_REGRESIONES = [
     estado: 'automática',
     extra: 'Hoy ligera: running visible, sin duplicados y registro directo (2.78)',
   },
+  {
+    clase: 'Texto aplastado letra a letra en una columna estrechísima',
+    origen: 'Captura de Daniel, 2026-12-27: tarjeta Nutre de Hoy en vertical, «Salió mal busca soluciones» (regresión de la 2.78)',
+    comprobacion: 'ninguna tarjeta de Hoy aplasta su texto letra a letra (2.79)',
+    estado: 'automática',
+  },
 ];
 
 const textoVisibleDe = html => html
@@ -781,6 +787,32 @@ export function detectarVuelta(html, ruta = 'pantalla', { conOrigen = false } = 
     hallazgos.push(`${ruta}: con origen real en la cadena no enseña «‹ Destino» (raíz sin atrás, como Recetas en la captura)`);
   } else if (!RUTAS_RAIZ_NAV.has(ruta)) {
     hallazgos.push(`${ruta}: pantalla secundaria sin control de vuelta visible`);
+  }
+  return hallazgos;
+}
+
+// Texto aplastado letra a letra (2.79, captura de Daniel en Hoy,
+// 2026-12-27: «Nutre / Te quedan 2506…» en vertical). Causa: la
+// tarjeta Nutre era flex en fila y su botón heredaba width:100% de
+// .btn con flex:none, ocupando todo el ancho y dejando el enlace en
+// una columna de un carácter. Sin layout en Node se caza por
+// estructura CSS; el navegador real lo mide por bounding box en
+// todas las pantallas (detector de aplastados de dantal-visual).
+export function detectarTextoAplastado(css) {
+  const hallazgos = [];
+  const regla = sel => {
+    const m = css.match(new RegExp('(?:^|\\n)' + sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{([^}]*)\\}'));
+    return m ? m[1] : '';
+  };
+  const nutre = regla('.verbo-nutre');
+  if (!/flex-direction:\s*column/.test(nutre)) {
+    hallazgos.push('tarjeta Nutre de Hoy en fila: el botón con width:100% aplasta el texto letra a letra');
+  }
+  if (/flex:\s*none/.test(regla('.verbo-registrar'))) {
+    hallazgos.push('.verbo-registrar con flex:none y width:100% heredado de .btn: ocupa la fila entera');
+  }
+  if (/\.hero \.botones \.btn \{[^}]*min-width:\s*0/.test(css)) {
+    hallazgos.push('botones del héroe con min-width:0 en móvil: parten «Empezar» a mitad de palabra en vez de envolver');
   }
   return hallazgos;
 }
@@ -2134,7 +2166,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 12, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 12`);
+    afirmar(REGISTRO_REGRESIONES.length === 13, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 13`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -2925,6 +2957,21 @@ async function principal() {
       afirmar(cazados.length >= 6,
         `el estilo de la captura solo caza ${cazados.length} hallazgos: ${cazados.join(' | ')}`);
       return `contraste calculado en claro y oscuro · el estilo de la captura caza ${cazados.length} hallazgos`;
+    });
+    await prueba('ninguna tarjeta de Hoy aplasta su texto letra a letra (2.79)', () => {
+      const css = leer('css/estilos.css');
+      afirmarSin(detectarTextoAplastado(css), 'texto aplastado en Hoy');
+      // Autoprueba con el CSS de la 2.78 de la captura: tarjeta en
+      // fila, botón flex:none con width:100% heredado y héroe con
+      // min-width:0 deben cazarse los tres.
+      const cssAntes = css
+        .replace(/\.verbo-nutre \{[^}]*\}/, '.verbo-nutre { gap: 10px; }')
+        .replace(/\.verbo-registrar \{[^}]*\}/, '.verbo-registrar { flex: none; min-height: 44px; }')
+        .replace(/\.hero \.botones \.btn \{[^}]*\}/, '.hero .botones .btn { min-width: 0; }');
+      const cazados = detectarTextoAplastado(cssAntes);
+      afirmar(cazados.length === 3,
+        `el CSS de la captura caza ${cazados.length} hallazgos, se esperaban 3: ${cazados.join(' | ')}`);
+      return 'tarjeta Nutre en columna y héroe que envuelve · el CSS de la captura caza 3 hallazgos';
     });
     grupo('Hoy y aviso de actualización (2.78)');
     await prueba('el aviso no compite con el entrenamiento: puerta única y reaparición', () => {

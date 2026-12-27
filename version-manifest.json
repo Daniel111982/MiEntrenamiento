@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.78",
-  "swVersion": "dantal-v10.56",
+  "appVersion": "2.79",
+  "swVersion": "dantal-v10.57",
   "releaseDate": "2026-12-27",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.79",
+      "swVersion": "dantal-v10.57",
+      "date": "2026-12-27",
+      "type": "fix",
+      "title": "La tarjeta Nutre de Hoy se lee entera, sin letra a letra",
+      "changes": [
+        "Enseñaste Hoy con la tarjeta Nutre aplastada: «Nutre» y «Te quedan…» salían letra a letra en vertical y el botón de registrar comida flotaba encima. Era un fallo de la versión anterior al añadir ese botón.",
+        "Ahora la tarjeta va como las demás de Hoy: el rosco, el título y tu restante a ancho completo, y el botón «Registrar comida» debajo, sin aplastar nada. Los botones de la sesión de hoy también dejan de partirse a mitad de palabra en pantallas estrechas.",
+        "La herramienta de supervisión aprende esta clase: en cada pasada mide en el navegador real si algún texto sale aplastado en una columna estrechísima en cualquier pantalla, y falla si aparece."
+      ]
+    },
     {
       "version": "2.78",
       "swVersion": "dantal-v10.56",
