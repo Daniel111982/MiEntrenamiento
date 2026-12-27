@@ -106,11 +106,16 @@ a { color: inherit; }
 .atras { flex: none; display: inline-flex; align-items: center; gap: 2px; min-height: 44px; max-width: 38vw;
   padding: 6px 12px 6px 8px; border-radius: 99px; text-decoration: none; cursor: pointer;
   font: inherit; font-size: .92rem; font-weight: 800; line-height: 1; color: var(--acento);
-  background: color-mix(in srgb, var(--acento) 8%, var(--tarjeta));
-  border: 1px solid color-mix(in srgb, var(--acento) 35%, var(--borde)); }
+  background: color-mix(in srgb, var(--acento) 12%, var(--tarjeta));
+  border: 1.5px solid color-mix(in srgb, var(--acento) 75%, var(--borde)); }
 .atras > span[aria-hidden] { font-size: 1.35rem; line-height: 1; }
 .atras-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .atras.adelante { padding: 6px 8px 6px 12px; }
+/* Con atrás y adelante a la vez (raíz tras volver del coach), el
+   título no debe estrangularse: «En línea» baja a su fila. */
+.barra.con-adelante .barra-fila { flex-wrap: wrap; row-gap: 8px; }
+.barra.con-adelante .barra-tit { flex: 1 1 110px; }
+.barra.con-adelante .estado-conexion { order: 5; margin-left: auto; }
 .atras:focus-visible { outline: 3px solid color-mix(in srgb, var(--acento) 45%, transparent); outline-offset: 2px; }
 .barra .icono { text-decoration: none; display: grid; place-items: center; }
 .racha { text-decoration: none; background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 99px; padding: 6px 14px; font-weight: 800; }
@@ -136,7 +141,9 @@ a { color: inherit; }
 button.tarjeta { cursor: pointer; }
 .tarjeta.activo { border-color: var(--acento); }
 .tarjeta.completo { opacity: .55; }
-.chev { color: var(--tenue); font-size: 1.4rem; line-height: 1; }
+/* Chevrones de filas y coach (2.77): en acento y con peso, que en
+   tenue se confundían con el fondo (captura de Daniel). */
+.chev { color: var(--acento); font-size: 1.4rem; font-weight: 800; line-height: 1; flex: none; }
 
 .hero { position: relative; overflow: hidden; border-radius: 26px; padding: 20px; margin: 0 0 14px; color: #fff; box-shadow: var(--sombra); background: var(--grad); }
 .hero::after { content: "✦"; position: absolute; right: -14px; top: -44px; font-size: 138px; line-height: 1; color: rgba(255, 255, 255, .13); pointer-events: none; }
@@ -181,9 +188,23 @@ button.tarjeta { cursor: pointer; }
 .btn.peligro:hover { background: color-mix(in srgb, var(--peligro) 10%, transparent); filter: none; }
 .btn.rojo { background: #c23333; color: #fff; }
 .btn:disabled { opacity: .45; cursor: default; box-shadow: none; filter: none; transform: none; }
-.icono { background: var(--tarjeta2); border: 1px solid var(--borde); color: var(--texto); border-radius: 12px; min-width: 40px; height: 40px; cursor: pointer; font-size: 1rem; padding: 0 10px; transition: background .12s, border-color .12s; }
-.icono:hover { background: var(--tarjeta); border-color: color-mix(in srgb, var(--acento) 40%, var(--borde)); }
-.icono:disabled { opacity: .3; }
+/* Botones de icono y de paso ‹ › (2.77, captura de Daniel en el
+   selector de fecha de Nutre): fondo casi igual al de la pantalla,
+   borde pálido y flecha fina hacían que apenas se vieran, y el
+   desactivado con opacidad desaparecía. Ahora flecha grande en
+   acento sobre fondo teñido con borde claro en ambos temas, sin
+   llegar a botón principal; el desactivado pasa a gris visible
+   (se distingue del activado sin borrarse). */
+.icono { background: color-mix(in srgb, var(--acento) 12%, var(--tarjeta));
+  border: 1.5px solid color-mix(in srgb, var(--acento) 75%, var(--borde));
+  color: var(--acento); border-radius: 12px; min-width: 40px; height: 40px; cursor: pointer;
+  font-size: 1.3rem; font-weight: 800; line-height: 1; padding: 0 10px;
+  transition: background .12s, border-color .12s; }
+.icono:hover { background: color-mix(in srgb, var(--acento) 20%, var(--tarjeta)); border-color: var(--acento); }
+.icono:focus-visible { outline: 3px solid color-mix(in srgb, var(--acento) 45%, transparent); outline-offset: 2px; }
+.icono:disabled { opacity: 1; cursor: default; color: var(--tenue);
+  background: color-mix(in srgb, var(--tenue) 12%, var(--tarjeta));
+  border-color: color-mix(in srgb, var(--tenue) 60%, var(--borde)); }
 .icono.peq { min-width: 32px; height: 32px; border-radius: 50%; padding: 0; font-weight: 800; }
 .enlace { background: none; border: 0; padding: 4px 0; color: var(--acento); font: inherit; cursor: pointer; text-align: left; text-decoration: none; font-weight: 600; }
 .enlace.fuerte { color: var(--texto); font-weight: 700; }
@@ -390,7 +411,7 @@ legend { font-weight: 800; margin-bottom: 6px; font-size: 1.08rem; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 .chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 12px; padding: 0 16px 4px; }
 .chips.scroll::-webkit-scrollbar { display: none; }
-.chip { display: inline-flex; align-items: center; gap: 6px; padding: 9px 15px; border: 1px solid var(--borde); border-radius: 99px; background: var(--tarjeta); color: var(--texto);
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 9px 15px; border: 1.5px solid color-mix(in srgb, var(--acento) 45%, var(--borde)); border-radius: 99px; background: var(--tarjeta); color: var(--texto);
   cursor: pointer; font: inherit; font-size: .9rem; white-space: nowrap; position: relative; transition: background .12s, border-color .12s; }
 .chip input { position: absolute; opacity: 0; pointer-events: none; }
 .chip:has(input:checked), .chip.on { background: var(--acento); border-color: var(--acento); color: var(--sobre-acento); font-weight: 700; }

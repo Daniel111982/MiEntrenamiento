@@ -660,9 +660,15 @@ export const REGISTRO_REGRESIONES = [
     estado: 'automática',
   },
   {
-    clase: 'No se sabe cómo volver atrás; atrás y adelante incoherentes',
-    origen: 'Daniel, 2026-12-27: flecha sin texto a padre fijo, scroll perdido y píldora distinta en el coach; «atrás y adelante tiene que ser coherente»',
-    comprobacion: 'atrás y adelante coherentes con destino y punto restaurado (2.76)',
+    clase: 'No se sabe cómo volver atrás; atrás y adelante incoherentes; raíces sin atrás con origen',
+    origen: 'Daniel, 2026-12-27: flecha sin texto a padre fijo, scroll perdido y píldora distinta en el coach; «atrás y adelante tiene que ser coherente»; después, captura de Recetas sin píldora de atrás en la 2.76',
+    comprobacion: 'atrás y adelante coherentes con destino y punto restaurado (2.76, raíces 2.77)',
+    estado: 'automática',
+  },
+  {
+    clase: 'Flechas y controles de paso que apenas se ven contra el fondo',
+    origen: 'Captura de Daniel, 2026-12-27: selector de fecha de Nutre → Diario, «estas flechas apenas se ven, no se distingue del fondo»',
+    comprobacion: 'flechas y controles de paso visibles en claro y oscuro (2.77)',
     estado: 'automática',
   },
 ];
@@ -724,12 +730,16 @@ export function detectarRutasCoach(texto, donde = 'respuesta del coach') {
 
 // Navegación atrás/adelante (2.76, Daniel: «en muchas pantallas es
 // difícil saber cómo volver atrás» y «atrás y adelante tiene que ser
-// coherente»): toda pantalla secundaria pintada lleva el control de
-// vuelta único con el nombre del destino; la flecha sola sin texto y
-// la píldora vieja del coach bajo la cabecera son la clase a cazar.
-// Las pantallas raíz de sección (Hoy, Entrena, Nutre, Evoluciona,
-// Perfil y sus segmentos) se mueven con la barra inferior y los
-// segmentos, y sesión/carrera en curso salen con «‹ Salir».
+// coherente»; raíces en la 2.77, captura en Recetas sin píldora):
+// toda pantalla pintada lleva el control de vuelta único con el
+// nombre del destino; la flecha sola sin texto y la píldora vieja
+// del coach bajo la cabecera son la clase a cazar. Las pantallas
+// raíz y de pestaña (Hoy, Entrena, Nutre y sus pestañas, Recetas,
+// Evoluciona, Perfil…) solo quedan sin atrás en entrada directa sin
+// origen: con origen real en la cadena también enseñan «‹ Destino»,
+// igual que las secundarias. Sesión/carrera en curso salen con
+// «‹ Salir». El barrido pinta cada pantalla suelta (sin origen), así
+// que las raíces se exigen con origen simulado en el viaje real.
 const RUTAS_RAIZ_NAV = new Set(['', 'hoy', 'inicio', 'programa', 'programa/sesiones',
   'seguimiento', 'nutricion', 'nutricion/diario', 'nutricion/recetas', 'ajustes',
   'ejercicios', 'carrera', 'coach', 'bienvenida', 'login', 'registro', 'beta',
@@ -737,23 +747,111 @@ const RUTAS_RAIZ_NAV = new Set(['', 'hoy', 'inicio', 'programa', 'programa/sesio
   // Cámara mágica pinta la raíz Nutre y abre su hoja: la vuelta es el
   // cierre de la hoja, no una flecha sobre la raíz.
   'nutricion/foto-comida']);
-export function detectarVuelta(html, ruta = 'pantalla') {
+export function detectarVuelta(html, ruta = 'pantalla', { conOrigen = false } = {}) {
   const hallazgos = [];
   if (/class="coach-volver"/.test(html)) {
     hallazgos.push(`${ruta}: píldora de vuelta vieja del coach bajo la cabecera (dos patrones de vuelta)`);
   }
-  const control = html.match(/<(a|button)\b[^>]*class="atras[^"]*"[^>]*>([\s\S]*?)<\/\1>/);
-  if (control) {
-    const texto = textoVisibleDe(control[2]).replace(/[‹›]/g, '').trim();
+  // Atrás y adelante comparten clase; el adelante solo no cuenta
+  // como vuelta (así se veía Recetas en la captura: «Receta ›» sin
+  // «‹ Nutre»).
+  const controles = [...html.matchAll(/<(a|button)\b[^>]*class="(atras[^"]*)"[^>]*>([\s\S]*?)<\/\1>/g)];
+  const atras = controles.find(c => !/\badelante\b/.test(c[2]));
+  const adelante = controles.find(c => /\badelante\b/.test(c[2]));
+  if (adelante && !/aria-label="Adelante a [^"]+"/.test(adelante[0])) {
+    hallazgos.push(`${ruta}: control de adelante sin «Adelante a …» accesible`);
+  }
+  if (atras) {
+    const texto = textoVisibleDe(atras[3]).replace(/[‹›]/g, '').trim();
     if (!texto) hallazgos.push(`${ruta}: flecha de vuelta sin nombre de destino (no se sabe adónde vuelves)`);
-    if (!/aria-label="Volver a [^"]+"/.test(control[0])) {
+    if (!/aria-label="Volver a [^"]+"/.test(atras[0])) {
       hallazgos.push(`${ruta}: control de vuelta sin «Volver a …» accesible`);
     }
     return hallazgos;
   }
   if (/data-a="(salirSesion|carSalir)"/.test(html)) return hallazgos;
-  if (!RUTAS_RAIZ_NAV.has(ruta)) {
+  if (conOrigen) {
+    hallazgos.push(`${ruta}: con origen real en la cadena no enseña «‹ Destino» (raíz sin atrás, como Recetas en la captura)`);
+  } else if (!RUTAS_RAIZ_NAV.has(ruta)) {
     hallazgos.push(`${ruta}: pantalla secundaria sin control de vuelta visible`);
+  }
+  return hallazgos;
+}
+
+// Flechas y controles de paso visibles (2.77, captura de Daniel en
+// el selector de fecha de Nutre → Diario: «estas flechas apenas se
+// ven, no se distingue del fondo»). Contraste calculado desde el
+// CSS real, en claro y oscuro: la flecha contra su fondo y el borde
+// contra el fondo de pantalla deben llegar a 3:1 (componente de
+// interfaz), el desactivado debe seguir viéndose (≥3:1 la flecha,
+// ≥2:1 el borde) distinguiéndose del activado, y el chevrón de
+// filas contra la tarjeta ≥3:1. El estilo de la captura (fondo
+// tarjeta2, borde pálido, desactivado con opacidad .3) no pasa.
+export function detectarContrasteFlechas(css) {
+  const hallazgos = [];
+  const varsDe = bloque => Object.fromEntries(
+    [...bloque.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})\b/g)].map(m => [m[1], m[2]]));
+  const claro = varsDe(css.match(/:root \{([\s\S]*?)\n\}/)?.[1] || '');
+  const oscuro = { ...claro, ...varsDe(css.match(/:root\[data-tema="oscuro"\] \{([\s\S]*?)\n\}/)?.[1] || '') };
+  const regla = sel => css.match(new RegExp(`(?:^|\\n)\\${sel} \\{([^}]*)\\}`))?.[1] || '';
+  const decl = (cuerpo, prop) => cuerpo.match(new RegExp(`(?:^|;)\\s*${prop}:\\s*([^;]+);`))?.[1]?.trim() || '';
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const mezcla = (a, b, p) => `#${rgb(a).map((v, i) => Math.round(v * p + rgb(b)[i] * (1 - p)).toString(16).padStart(2, '0')).join('')}`;
+  const resuelve = (valor, vars) => {
+    const mix = valor.match(/color-mix\(in srgb,\s*var\(--([\w-]+)\)\s*([\d.]+)%,\s*var\(--([\w-]+)\)\)/);
+    if (mix) return mezcla(vars[mix[1]], vars[mix[3]], Number(mix[2]) / 100);
+    const v = valor.match(/var\(--([\w-]+)\)/);
+    if (v) return vars[v[1]];
+    return valor.match(/#[0-9a-fA-F]{6}/)?.[0] || null;
+  };
+  const luminancia = hex => {
+    const [r, g, b] = rgb(hex).map(v => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contraste = (a, b) => {
+    const [x, y] = [luminancia(a), luminancia(b)];
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  };
+  const bordeDe = cuerpo => decl(cuerpo, 'border').replace(/^[\d.]+px\s+solid\s+/, '');
+  for (const [tema, vars] of [['claro', claro], ['oscuro', oscuro]]) {
+    const exige = (que, valor, minimo) => {
+      if (!(valor >= minimo)) {
+        hallazgos.push(`${tema}: ${que} con contraste ${valor?.toFixed(2) ?? '?'}, mínimo ${minimo} (apenas se ve, como en la captura)`);
+      }
+    };
+    for (const sel of ['.icono', '.atras']) {
+      const cuerpo = regla(sel);
+      const fondo = resuelve(decl(cuerpo, 'background'), vars);
+      const flecha = resuelve(decl(cuerpo, 'color'), vars);
+      const borde = resuelve(bordeDe(cuerpo), vars);
+      if (!fondo || !flecha || !borde) { hallazgos.push(`${tema}: ${sel} sin colores resolubles en el CSS`); continue; }
+      exige(`${sel} flecha contra su fondo`, contraste(flecha, fondo), 3);
+      exige(`${sel} borde contra el fondo de pantalla`, contraste(borde, vars.fondo), 3);
+    }
+    const des = regla('.icono:disabled');
+    const opacidad = Number(decl(des, 'opacity') || 1);
+    if (opacidad < 1) {
+      hallazgos.push(`${tema}: .icono:disabled con opacidad ${opacidad}: el desactivado desaparece contra el fondo`);
+    } else {
+      const fondo = resuelve(decl(des, 'background'), vars);
+      const flecha = resuelve(decl(des, 'color'), vars);
+      const borde = resuelve(decl(des, 'border-color'), vars);
+      if (!fondo || !flecha || !borde) hallazgos.push(`${tema}: .icono:disabled sin colores resolubles`);
+      else {
+        exige('.icono:disabled flecha contra su fondo', contraste(flecha, fondo), 3);
+        exige('.icono:disabled borde contra el fondo de pantalla', contraste(borde, vars.fondo), 2);
+        if (flecha === vars.acento) hallazgos.push(`${tema}: .icono:disabled con el mismo color que el activado (no se distingue)`);
+      }
+    }
+    const chev = resuelve(decl(regla('.chev'), 'color'), vars);
+    if (!chev) hallazgos.push(`${tema}: .chev sin color resoluble`);
+    else exige('.chev contra la tarjeta', contraste(chev, vars.tarjeta), 3);
+    const chipBorde = resuelve(bordeDe(regla('.chip')), vars);
+    if (!chipBorde) hallazgos.push(`${tema}: .chip sin borde resoluble`);
+    else exige('.chip borde contra el fondo de pantalla', contraste(chipBorde, vars.fondo), 2);
   }
   return hallazgos;
 }
@@ -1295,8 +1393,56 @@ async function hijo(escenario) {
         return vista.innerHTML;
       };
       try {
+        // Raíces con origen real (2.77, captura de Daniel en
+        // Recetas): llegar a una raíz o pestaña desde otra pantalla
+        // enseña «‹ Destino» igual que una secundaria, y volver del
+        // coach a Recetas conserva atrás y adelante a la vez.
         P.reiniciarNav();
-        let html = irA('nutricion/recetas', 0);
+        irA('hoy', 0);
+        let html = irA('nutricion/recetas', 500);
+        if (!/data-a="navAtras"[^>]*>[\s\S]*?Hoy/.test(html)) {
+          problemas.push('Recetas llegada desde Hoy no ofrece «‹ Hoy» (captura de Daniel)');
+        }
+        problemas.push(...detectarVuelta(html, 'nutricion/recetas', { conOrigen: true }));
+        if (/data-a="navAdelante"/.test(html)) problemas.push('adelante visible sin adelante real en Recetas');
+        html = irA('coach', 640);
+        if (!/data-a="navAtras"[^>]*>[\s\S]*?Recetas/.test(html)) {
+          problemas.push('el coach llegado desde Recetas no ofrece «‹ Recetas»');
+        }
+        html = irA('nutricion/recetas', 0); // atrás desde el coach
+        if (scrollDestino !== 640) problemas.push(`volver del coach a Recetas pierde el punto (scroll ${scrollDestino}, era 640)`);
+        if (!/data-a="navAtras"[^>]*>[\s\S]*?Hoy/.test(html)) {
+          problemas.push('tras volver del coach, Recetas pierde su «‹ Hoy»');
+        }
+        if (!/data-a="navAdelante"[^>]*>[\s\S]*?Tu coach/.test(html)) {
+          problemas.push('tras volver del coach, Recetas no ofrece adelante «Tu coach ›»');
+        }
+        html = irA('coach', 0); // adelante
+        if (P.navActual.movimiento !== 'adelante') problemas.push('rehacer al coach no se registra como adelante');
+        // Todas las raíces y pestañas sin padre, una a una desde Hoy.
+        for (const raiz of ['programa', 'programa/sesiones', 'seguimiento', 'nutricion',
+          'nutricion/recetas', 'ejercicios', 'ajustes', 'carrera']) {
+          P.reiniciarNav();
+          irA('hoy', 0);
+          html = irA(raiz, 0);
+          if (!/data-a="navAtras"[^>]*>[\s\S]*?Hoy/.test(html)) {
+            problemas.push(`la raíz ${raiz} llegada desde Hoy no ofrece «‹ Hoy»`);
+          }
+          problemas.push(...detectarVuelta(html, raiz, { conOrigen: true }));
+        }
+        // Y Hoy llegada desde otra raíz también vuelve.
+        P.reiniciarNav();
+        irA('nutricion/recetas', 0);
+        html = irA('hoy', 0);
+        if (!/data-a="navAtras"[^>]*>[\s\S]*?Recetas/.test(html)) {
+          problemas.push('Hoy llegado desde Recetas no ofrece «‹ Recetas»');
+        }
+        // Entrada directa a Recetas: sin origen no se inventa atrás.
+        P.reiniciarNav();
+        html = irA('nutricion/recetas', 0);
+        if (/data-a="navAtras"/.test(html)) problemas.push('entrada directa a Recetas inventa un atrás falso');
+        if (/data-a="navAdelante"/.test(html)) problemas.push('entrada directa a Recetas inventa un adelante falso');
+        html = irA('nutricion/receta/pos_012', 640);
         html = irA('nutricion/receta/pos_012', 640);
         if (!/data-a="navAtras"[^>]*>[\s\S]*?Recetas/.test(html)) {
           problemas.push('la ficha de receta no ofrece «‹ Recetas» recorriendo el historial');
@@ -1336,7 +1482,32 @@ async function hijo(escenario) {
       } catch (err) {
         problemas.push(`el viaje atrás/adelante se cae: ${err.message}`);
       }
-      salida.navegacion = { pasos, problemas };
+      // Supervisión permanente (2.77, petición expresa de Daniel):
+      // TODAS las pantallas pintadas en este escenario, raíces y
+      // pestañas incluidas, alcanzadas con origen real por render():
+      // atrás visible con destino y adelante solo si hay adelante
+      // real (un paso nuevo no lo hay). Se cuentan además los
+      // controles de flecha/paso pintados en el barrido.
+      const supervision = { pantallas: 0, controlesFlecha: 0, problemas: [], excluidas: [] };
+      try {
+        const transitorias = /^(login|registro|beta|beta\/fin|recuperar|recuperar-clave|recuperar-clave\/nueva|bienvenida|nutricion\/foto-comida)$/;
+        const rutas = [...new Set(salida.pantallas.filter(p => p.pintada).map(p => p.ruta))];
+        for (const rutaSup of rutas) {
+          if (transitorias.test(rutaSup)) { supervision.excluidas.push(rutaSup); continue; }
+          P.reiniciarNav();
+          irA(rutaSup === 'hoy' ? 'nutricion/recetas' : 'hoy', 0);
+          const htmlSup = irA(rutaSup, 0);
+          supervision.pantallas++;
+          supervision.controlesFlecha += (htmlSup.match(/class="(?:icono|atras|chev)[ "]/g) || []).length;
+          supervision.problemas.push(...detectarVuelta(htmlSup, rutaSup, { conOrigen: true }));
+          if (/data-a="navAdelante"/.test(htmlSup)) {
+            supervision.problemas.push(`${rutaSup}: adelante visible sin adelante real al llegar con paso nuevo`);
+          }
+        }
+      } catch (err) {
+        supervision.problemas.push(`la supervisión de navegación se cae: ${err.message}`);
+      }
+      salida.navegacion = { pasos, problemas, supervision };
     }
 
     // --- Coach: batería como la de Daniel, con límite por pregunta ---
@@ -1800,7 +1971,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 10, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 10`);
+    afirmar(REGISTRO_REGRESIONES.length === 11, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 11`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -2452,10 +2623,12 @@ async function principal() {
         'la burbuja del coach no sanea el historial guardado');
       return 'captura cazada y traducida · mapa sin rutas · 36 temas locales limpios · instrucción en cliente y servidor';
     });
-    await prueba('atrás y adelante coherentes con destino y punto restaurado (2.76)', () => {
+    await prueba('atrás y adelante coherentes con destino y punto restaurado (2.76, raíces 2.77)', () => {
       // Autoprueba con el patrón anterior a la 2.76: flecha sola,
       // secundaria sin vuelta y píldora vieja del coach se cazan; la
-      // píldora con destino pasa.
+      // píldora con destino pasa. Y el caso de la captura de la 2.77:
+      // Recetas con origen real y sin píldora (o solo con adelante)
+      // se caza; en entrada directa sin origen no se exige atrás.
       afirmar(detectarVuelta('<a class="atras" href="#nutricion/recetas" aria-label="Volver">‹</a>', 'nutricion/receta/pos_012').length >= 1,
         'la flecha sola sin destino de antes no se caza');
       afirmar(detectarVuelta('<div>sin vuelta</div>', 'ajustes/conexiones').length === 1,
@@ -2464,17 +2637,27 @@ async function principal() {
         'la píldora vieja del coach no se caza');
       afirmarSin(detectarVuelta('<button class="atras" data-a="navAtras" aria-label="Volver a Recetas"><span aria-hidden="true">‹</span><span class="atras-txt">Recetas</span></button>', 'nutricion/receta/pos_012'),
         'la píldora con destino no pasa el detector');
+      afirmar(detectarVuelta('<header class="barra"><h1>Recetas</h1></header>', 'nutricion/recetas', { conOrigen: true }).length === 1,
+        'Recetas con origen real y sin píldora (captura de Daniel) no se caza');
+      afirmar(detectarVuelta('<button class="atras adelante" data-a="navAdelante" aria-label="Adelante a Receta"><span class="atras-txt">Receta</span><span aria-hidden="true">›</span></button>', 'nutricion/recetas', { conOrigen: true }).length === 1,
+        'Recetas solo con adelante y sin atrás no se caza');
+      afirmarSin(detectarVuelta('<header class="barra"><h1>Recetas</h1></header>', 'nutricion/recetas'),
+        'en entrada directa sin origen se exige un atrás inventado');
       // Viaje real A→B→atrás→A→adelante→B en el hijo con datos.
       const nav = conDatos?.navegacion;
       afirmar(nav, 'el hijo con datos no devolvió el viaje atrás/adelante');
       afirmarSin(nav.problemas, 'viaje atrás/adelante incoherente');
+      // Supervisión permanente: todas las pantallas con origen real.
+      afirmar(nav.supervision?.pantallas >= 80,
+        `supervisión de navegación solo barre ${nav.supervision?.pantallas} pantallas con origen`);
+      afirmarSin(nav.supervision.problemas, 'pantallas con origen sin atrás visible o con adelante inventado');
       // Toda pantalla secundaria pintada en los escenarios lleva el
       // control único (el barrido ya lo exige pantalla a pantalla).
       const sinVuelta = hijos.flatMap(h => (h.pantallas || [])
         .filter(p => p.pintada && (p.problemas || []).some(x => /vuelta|flecha/.test(x)))
         .map(p => `${h.escenario}/${p.ruta}`));
       afirmarSin(sinVuelta, 'pantallas pintadas sin vuelta clara');
-      return `autoprueba caza flecha sola, sin vuelta y píldora vieja · viaje ${nav.pasos.join(' → ')} conservando el punto en ambos sentidos`;
+      return `autoprueba caza flecha sola, sin vuelta, píldora vieja y raíz sin atrás · supervisión: ${nav.supervision.pantallas} pantallas con origen real, ${nav.supervision.controlesFlecha} controles de flecha contados, excluidas ${nav.supervision.excluidas.length} transitorias · viaje ${nav.pasos.join(' → ')} conservando el punto en ambos sentidos`;
     });
     await prueba('IA sin sesión: aviso claro, no cuelgue', () => {
       const llm = leer('js/llm.js');
@@ -2562,6 +2745,23 @@ async function principal() {
       const mins = [...css.matchAll(/min-height:\s*(\d+)px/g)].map(m => Number(m[1]));
       afirmar(mins.some(v => v >= 44), 'ningún min-height de 44 px para tocar cómodo');
       return 'objetivos táctiles de 44 px en el sistema visual';
+    });
+    await prueba('flechas y controles de paso visibles en claro y oscuro (2.77)', () => {
+      const css = leer('css/estilos.css');
+      afirmarSin(detectarContrasteFlechas(css), 'flechas que apenas se ven');
+      // Autoprueba con el estilo de la captura: fondo casi igual al
+      // de pantalla, borde pálido, chevrón tenue y desactivado con
+      // opacidad .3 deben cazarse en ambos temas.
+      const cssAntes = css
+        .replace(/\n\.icono \{[^}]*\}/, '.icono { background: var(--tarjeta2); border: 1px solid var(--borde); color: var(--texto); }')
+        .replace(/\n\.icono:disabled \{[^}]*\}/, '.icono:disabled { opacity: .3; }')
+        .replace(/\n\.chev \{[^}]*\}/, '.chev { color: var(--tenue); }')
+        .replace(/\n\.atras \{[^}]*\}/, '.atras { background: color-mix(in srgb, var(--acento) 8%, var(--tarjeta)); border: 1px solid color-mix(in srgb, var(--acento) 35%, var(--borde)); color: var(--acento); }')
+        .replace(/\n\.chip \{[^}]*\}/, '.chip { border: 1px solid var(--borde); background: var(--tarjeta); color: var(--texto); }');
+      const cazados = detectarContrasteFlechas(cssAntes);
+      afirmar(cazados.length >= 6,
+        `el estilo de la captura solo caza ${cazados.length} hallazgos: ${cazados.join(' | ')}`);
+      return `contraste calculado en claro y oscuro · el estilo de la captura caza ${cazados.length} hallazgos`;
     });
     grupo('Ciencia en claro (2.75)');
     await prueba('toda pieza tiene fuente, enlace, fecha, evidencia y categoría', async () => {

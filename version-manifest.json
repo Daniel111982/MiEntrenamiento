@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.76",
-  "swVersion": "dantal-v10.54",
+  "appVersion": "2.77",
+  "swVersion": "dantal-v10.55",
   "releaseDate": "2026-12-27",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.77",
+      "swVersion": "dantal-v10.55",
+      "date": "2026-12-27",
+      "type": "fix",
+      "title": "Atrás también en Recetas y en las pantallas principales",
+      "changes": [
+        "Recetas y las demás pantallas principales y de pestaña (Hoy, Entrena, Nutre, Evoluciona, Perfil…) ya enseñan la píldora «‹ Destino» cuando llegas a ellas desde otra pantalla, igual que el resto de la app: en Recetas ya se ve cómo volver.",
+        "Atrás y adelante siguen recorriendo el mismo camino que has hecho, conservando tu punto en cada pantalla; si abres DanTal directamente en una pantalla principal, no aparece un atrás inventado.",
+        "Las flechas de los selectores de fecha, semana y mes ya se distinguen del fondo en claro y en oscuro, y la que no se puede usar se ve en gris sin desaparecer."
+      ]
+    },
     {
       "version": "2.76",
       "swVersion": "dantal-v10.54",

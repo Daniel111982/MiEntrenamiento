@@ -90,7 +90,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.76'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.77'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1340,15 +1340,19 @@ function botonCoachFijo(sugerencia = '') {
 }
 const coachFijoVisible = () => desbloqueado && Boolean(estado.plan && estado.perfil) && !debeReaceptar();
 function pagina({ titulo, padre = null, sub = '', extra = '', cuerpo, sinCoach = false, coachSugerencia = '' }) {
-  // Patrón único de vuelta (2.76): mismo sitio y aspecto en toda la
-  // app, con el nombre de adónde vuelves. Si hay origen real en la
-  // cadena, el control recorre el historial (history.back) para que
-  // atrás y adelante sean simétricos; en entrada directa enlaza al
-  // padre declarado. Adelante solo aparece cuando hay adelante real,
-  // con el mismo patrón visual.
+  // Patrón único de vuelta (2.76, raíces incluidas en la 2.77): mismo
+  // sitio y aspecto en toda la app, con el nombre de adónde vuelves.
+  // Si hay origen real en la cadena, el control recorre el historial
+  // (history.back) para que atrás y adelante sean simétricos, también
+  // en las pantallas raíz y de pestaña (Recetas, Hoy, Entrena…), que
+  // no declaran padre y antes quedaban sin atrás aunque vinieras de
+  // otra pantalla (captura de Daniel en Recetas, 2026-12-27). En
+  // entrada directa sin origen enlaza al padre declarado si lo hay;
+  // una raíz sin origen no inventa un atrás falso. Adelante solo
+  // aparece cuando hay adelante real, con el mismo patrón visual.
   const enRutaActual = Boolean(navActual.ruta) && navActual.ruta === ruta();
   const origenReal = enRutaActual && esOrigenNavValido(navActual.origen) ? navActual.origen : null;
-  const destinoAtras = padre ? (origenReal || padre) : null;
+  const destinoAtras = origenReal || padre;
   const nombreAtras = destinoAtras ? nombreRutaNav(destinoAtras) : '';
   const controlAtras = !destinoAtras ? ''
     : origenReal
@@ -1359,7 +1363,7 @@ function pagina({ titulo, padre = null, sub = '', extra = '', cuerpo, sinCoach =
   const controlAdelante = adelanteReal
     ? `<button type="button" class="atras adelante" data-a="navAdelante" aria-label="Adelante a ${esc(nombreAdelante)}"><span class="atras-txt">${esc(nombreAdelante)}</span><span aria-hidden="true">›</span></button>`
     : '';
-  return `<header class="barra ${destinoAtras ? 'con-atras' : ''}">
+  return `<header class="barra ${destinoAtras ? 'con-atras' : ''} ${adelanteReal ? 'con-adelante' : ''}">
       <div class="barra-fila">
         ${controlAtras}
         <div class="barra-tit"><h1>${titulo}</h1>${sub ? `<p class="tenue">${sub}</p>` : ''}</div>
