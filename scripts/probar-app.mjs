@@ -1119,6 +1119,20 @@ export function detectarEditarPerfilNube(app) {
   return hallazgos;
 }
 
+
+// Tanda del cuestionario (2026-12-28, vista por Daniel en su móvil):
+// «robot» como palabra, marca descuadrada y objetivo mal nombrado.
+export function detectarCuestionarioTanda(app, generador, css) {
+  const hallazgos = [];
+  if (/k === 'auto' \? 'robot'/.test(app)) hallazgos.push('la frecuencia automática pinta la palabra «robot» en vez del icono');
+  if (!/k === 'auto' \? ico\('robot'\)/.test(app)) hallazgos.push('la frecuencia automática no usa el icono de robot');
+  if (!/logoDantal\(\{ variante: 'color', conEslogan: true \}\)/.test(app)) hallazgos.push('la cabecera del cuestionario no usa la marca en color (quedaba en blanco sobre claro)');
+  if (/‹ Usuarios/.test(app)) hallazgos.push('«‹ Usuarios» sigue compitiendo con la marca en la cabecera');
+  if (!/\.bienvenida \.marca-logo-t small \{[^}]*letter-spacing: \.22em/.test(css)) hallazgos.push('el eslogan de la cabecera no va espaciado ni con importancia');
+  if (!/recomp: \{ nombre: 'Recomposición corporal'/.test(generador)) hallazgos.push('el objetivo recomp no se llama «Recomposición corporal»');
+  return hallazgos;
+}
+
 // =====================================================================
 // Marco de pruebas: cada una con límite; pasa / falla / omitida.
 // =====================================================================
@@ -2454,6 +2468,16 @@ async function principal() {
     afirmar(detectarEditarPerfilNube(antes).length >= 2,
       'el detector no caza el código de antes sin entrada ni guardado en perfiles');
     return 'entrada «Editar perfil» en nube, editor sin controles locales y PATCH a perfiles; el código de antes caza hallazgos';
+  });
+
+
+  await prueba('cuestionario: icono robot, marca centrada y «Recomposición corporal»', () => {
+    const app = leer('js/app.js');
+    afirmarSin(detectarCuestionarioTanda(app, leer('js/generador.js'), leer('css/estilos.css')), 'tanda del cuestionario rota');
+    const antes = app.replace("k === 'auto' ? ico('robot')", "k === 'auto' ? 'robot'");
+    afirmar(detectarCuestionarioTanda(antes, leer('js/generador.js'), leer('css/estilos.css')).length >= 1,
+      'el detector no caza la palabra «robot» de antes');
+    return 'icono en vez de palabra, marca en color centrada y objetivo renombrado; el código de antes caza hallazgos';
   });
 
   // ---------- 4. Coach: límites en el código ----------

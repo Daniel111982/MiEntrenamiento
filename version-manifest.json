@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.83",
-  "swVersion": "dantal-v10.61",
+  "appVersion": "2.84",
+  "swVersion": "dantal-v10.62",
   "releaseDate": "2026-12-28",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.84",
+      "swVersion": "dantal-v10.62",
+      "date": "2026-12-28",
+      "type": "fix",
+      "title": "Cuestionario: marca como debe y «Recomposición corporal»",
+      "changes": [
+        "En la frecuencia automática salía la palabra «robot» en vez del icono; ya sale el icono.",
+        "La cabecera del cuestionario quedaba descuadrada y el nombre en blanco sobre fondo claro: ahora la marca DanTal va grande, centrada y en color, con el eslogan debajo, y «Usuarios» queda como flecha pequeña en la esquina.",
+        "El objetivo «Ganar músculo y perder grasa» se llama ahora «Recomposición corporal»."
+      ]
+    },
     {
       "version": "2.83",
       "swVersion": "dantal-v10.61",

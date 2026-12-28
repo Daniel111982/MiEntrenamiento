@@ -90,7 +90,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.83'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.84'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -10497,7 +10497,7 @@ function formPerfil(asistente) {
  ${radio('nivel', 'avanzado', '<span class="op-ic">' + ico('arbol') + '</span><span><b>Avanzado</b><small>Más de 2 años de forma constante</small></span>', 'grande fila-op')}</div>`)}
  ${paso(2, '¿Qué días puedes entrenar?', 'Elige entre 1 y 6 días. Repartiré las sesiones en esos días.', `<div class="chips dias-sel">${DIAS.map((d, i) => check('diasSemana', i, d.slice(0, 3))).join('')}</div><p class="tenue" id="avisoDias"></p>`)}
  ${paso(3, '¿Cuántas veces por semana quieres trabajar cada músculo?', 'Es la frecuencia de entrenamiento. No puede ser mayor que los días que entrenas.', `<div class="opciones col">
- ${Object.entries(FRECUENCIAS).map(([k, f]) => radio('frecuencia', k, `<span class="op-ic">${k === 'auto' ? 'robot' : `${k}×`}</span><span><b>${f.nombre}</b><small>${f.desc}</small></span>`, 'grande fila-op')).join('')}</div>
+ ${Object.entries(FRECUENCIAS).map(([k, f]) => radio('frecuencia', k, `<span class="op-ic">${k === 'auto' ? ico('robot') : `${k}×`}</span><span><b>${f.nombre}</b><small>${f.desc}</small></span>`, 'grande fila-op')).join('')}</div>
  <p class="tenue" id="avisoFrec"></p>`)}
  ${paso(4, '¿Cuánto tiempo tienes por sesión?', 'Incluye unos 5 minutos de calentamiento.', `<div class="opciones cinco">${[30, 45, 60, 75, 90].map(d => radio('duracion', d, `<b class="op-num">${d}</b><small>min</small>`, 'grande')).join('')}</div>`)}
  ${paso(5, '¿Dónde entrenas?', '', `<div class="opciones">${radio('lugar', 'gimnasio', '<span class="op-ic">' + ico('edificio') + '</span>Gimnasio', 'grande')}${radio('lugar', 'casa', '<span class="op-ic">' + ico('casa') + '</span>Casa', 'grande')}</div>
@@ -10522,8 +10522,8 @@ function bienvenida() {
   const primerUsuario = usuarios.lista.length === 1 && usuarioActual().nombre === 'Usuario 1';
   return `
  <div class="bienvenida">
- ${usuarios.lista.length > 1 ? '<a class="enlace usuarios-link" href="#usuarios">‹ Usuarios</a>' : ''}
- ${logoDantal({ conEslogan: true })}
+ ${usuarios.lista.length > 1 ? '<a class="usuarios-link" href="#usuarios" aria-label="Usuarios">‹</a>' : ''}
+ ${logoDantal({ variante: 'color', conEslogan: true })}
  ${primerUsuario ? '' : `<div class="usuario-prev">${avatarHTML(usuarioActual(), 'enorme')}</div>`}
  <h1>${primerUsuario ? 'Entrenamiento y nutrición' : `Programa de ${esc(usuarioActual().nombre)}`}</h1>
  <p class="tenue">${estado.perfil ? 'Revisa tus respuestas para crear tu programa.' : '8 preguntas y tendrás tu programa personalizado.'}</p>
