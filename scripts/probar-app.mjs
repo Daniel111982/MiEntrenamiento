@@ -684,6 +684,12 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'ninguna tarjeta de Hoy aplasta su texto letra a letra (2.79)',
     estado: 'automática',
   },
+  {
+    clase: 'Texto que no se lee sobre superficies de color (héroe teal, distintivos)',
+    origen: 'Captura de Daniel, 2026-12-27: sesión Torso A, «No se lee bien este testo» — aviso en gris sobre teal y Frente/Espalda apenas visibles; ESTIMADO a 2,44:1 en claro',
+    comprobacion: 'texto legible sobre el héroe y los distintivos en claro y oscuro (2.80)',
+    estado: 'automática',
+  },
 ];
 
 const textoVisibleDe = html => html
@@ -895,6 +901,76 @@ export function detectarContrasteFlechas(css) {
   return hallazgos;
 }
 
+
+
+// Texto legible sobre superficies de color (2.80, captura de Daniel
+// en la sesión Torso A: «No se lee bien este testo»). El aviso
+// «Si la haces hoy…» iba en .tenue (gris de tarjeta) sobre el teal
+// del héroe, Frente/Espalda al 75 % y el degradado terminaba en un
+// turquesa claro donde el blanco daba 2,11:1. El navegador real lo
+// mide en todas las capturas con el degradado por su peor parada
+// (dantal-visual, bloqueante); aquí se caza por estructura CSS:
+// paradas del degradado contra blanco, texto secundario del héroe
+// en blanco pleno con selector que gane a .cuerpo figcaption, y
+// colores de texto de distintivos/tenue/acento contra su fondo en
+// claro y oscuro (ESTIMADO daba 2,44:1 en claro).
+export function detectarContrasteTexto(css) {
+  const hallazgos = [];
+  const varsDe = bloque => Object.fromEntries(
+    [...bloque.matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})\b/g)].map(m => [m[1], m[2]]));
+  const claro = varsDe(css.match(/:root \{([\s\S]*?)\n\}/)?.[1] || '');
+  const oscuro = { ...claro, ...varsDe(css.match(/:root\[data-tema="oscuro"\] \{([\s\S]*?)\n\}/)?.[1] || '') };
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const mezcla = (a, b, p) => `#${rgb(a).map((v, i) => Math.round(v * p + rgb(b)[i] * (1 - p)).toString(16).padStart(2, '0')).join('')}`;
+  const luminancia = hex => {
+    const [r, g, b] = rgb(hex).map(v => {
+      const c = v / 255;
+      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contraste = (a, b) => {
+    const [x, y] = [luminancia(a), luminancia(b)];
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  };
+  const exige = (que, valor, minimo = 4.5) => {
+    if (!(valor >= minimo)) {
+      hallazgos.push(`${que} con contraste ${valor?.toFixed(2) ?? '?'}, mínimo ${minimo} (no se lee, como en la captura)`);
+    }
+  };
+  // Degradado de marca: texto blanco sobre cualquier parada.
+  const grad = css.match(/--grad:\s*linear-gradient\(([^;]+)\);/)?.[1] || '';
+  const paradas = [...grad.matchAll(/#[0-9a-fA-F]{6}/g)].map(m => m[0]);
+  if (paradas.length < 2) hallazgos.push('degradado de marca sin paradas resolubles en el CSS');
+  for (const parada of paradas) exige(`blanco sobre la parada ${parada} del degradado`, contraste('#ffffff', parada));
+  // Texto secundario del héroe en blanco pleno, nunca gris de tarjeta.
+  if (!/\.hero \.tenue[^}]*color:\s*(#fff|#ffffff|white)\b/.test(css)) {
+    hallazgos.push('.hero .tenue sin blanco pleno: el aviso de la sesión vuelve al gris sobre teal');
+  }
+  if (!/\.hero \.hero-cuerpo figcaption \{[^}]*color:\s*(#fff|#ffffff|white)\b/.test(css)) {
+    hallazgos.push('Frente/Espalda del héroe sin blanco pleno con selector que gane a .cuerpo figcaption');
+  }
+  if (/\.hero \.btn\.sec \{[^}]*background:\s*rgba\(255, 255, 255/.test(css)) {
+    hallazgos.push('botón secundario del héroe con fondo blanco translúcido: aclara el teal y el texto blanco se pierde');
+  }
+  for (const [tema, vars] of [['claro', claro], ['oscuro', oscuro]]) {
+    for (const nombre of ['tenue', 'acento-texto']) {
+      if (!vars[nombre]) { hallazgos.push(`${tema}: falta --${nombre}`); continue; }
+      exige(`${tema}: --${nombre} sobre el fondo`, contraste(vars[nombre], vars.fondo));
+      exige(`${tema}: --${nombre} sobre la tarjeta`, contraste(vars[nombre], vars.tarjeta));
+    }
+    // Distintivos: texto sobre su tinte (color vivo 12-20 % sobre tarjeta).
+    for (const [vivo, texto, tinte] of [
+      ['amarillo', 'amarillo-texto', 0.20], ['verde', 'verde-texto', 0.18],
+      ['peligro', 'peligro-texto', 0.12], ['naranja', 'naranja-texto', 0.18],
+    ]) {
+      if (!vars[vivo] || !vars[texto]) { hallazgos.push(`${tema}: falta --${texto}`); continue; }
+      exige(`${tema}: distintivo --${texto} sobre su tinte`,
+        contraste(vars[texto], mezcla(vars[vivo], vars.tarjeta, tinte)));
+    }
+  }
+  return hallazgos;
+}
 
 // Aviso de actualización compitiendo con el entrenamiento (2.78): la
 // puerta debe estar dentro de avisarActualizacion() —por donde pasan
@@ -2166,7 +2242,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 13, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 13`);
+    afirmar(REGISTRO_REGRESIONES.length === 14, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 14`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -2972,6 +3048,23 @@ async function principal() {
       afirmar(cazados.length === 3,
         `el CSS de la captura caza ${cazados.length} hallazgos, se esperaban 3: ${cazados.join(' | ')}`);
       return 'tarjeta Nutre en columna y héroe que envuelve · el CSS de la captura caza 3 hallazgos';
+    });
+    await prueba('texto legible sobre el héroe y los distintivos en claro y oscuro (2.80)', () => {
+      const css = leer('css/estilos.css');
+      afirmarSin(detectarContrasteTexto(css), 'texto que no se lee sobre superficies de color');
+      // Autoprueba con el CSS de la captura: degradado con extremo
+      // turquesa claro, sin blanco pleno en el héroe y distintivos
+      // con el color vivo como texto deben cazarse.
+      const cssAntes = css
+        .replace(/#0d6e7e 100%/, '#42c4c5 100%')
+        .replace(/\.hero \.tenue, \.hero small, \.hero h3 \{[^}]*\}/, '')
+        .replace(/\.hero \.hero-cuerpo figcaption \{[^}]*\}/, '.hero-cuerpo figcaption { color: rgba(255, 255, 255, .75); }')
+        .replace(/--amarillo-texto: #8a5a00;/, '--amarillo-texto: #d99a1f;')
+        .replace(/--tenue: #47616e;/, '--tenue: #5c7480;');
+      const cazados = detectarContrasteTexto(cssAntes);
+      afirmar(cazados.length >= 4,
+        `el CSS de la captura solo caza ${cazados.length} hallazgos: ${cazados.join(' | ')}`);
+      return `degradado, héroe y distintivos calculados en claro y oscuro · el CSS de la captura caza ${cazados.length} hallazgos`;
     });
     grupo('Hoy y aviso de actualización (2.78)');
     await prueba('el aviso no compite con el entrenamiento: puerta única y reaparición', () => {

@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.79",
-  "swVersion": "dantal-v10.57",
+  "appVersion": "2.80",
+  "swVersion": "dantal-v10.58",
   "releaseDate": "2026-12-27",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.80",
+      "swVersion": "dantal-v10.58",
+      "date": "2026-12-27",
+      "type": "fix",
+      "title": "El texto sobre la tarjeta teal se lee",
+      "changes": [
+        "Enseñaste la sesión Torso A con el aviso «Si la haces hoy…» en gris sobre el fondo teal, casi ilegible, y «Frente» y «Espalda» apenas visibles bajo las figuras.",
+        "Ahora todo el texto de esa tarjeta va en blanco pleno sobre un teal algo más oscuro, y los distintivos como ESTIMADO también se leen en tema claro. El aviso se queda porque explica qué pasa si mueves la sesión, pero legible.",
+        "La herramienta de supervisión aprende esta clase: mide el contraste de todo el texto en el navegador real, degradados incluidos, y falla si algo queda por debajo del mínimo."
+      ]
+    },
     {
       "version": "2.79",
       "swVersion": "dantal-v10.57",
