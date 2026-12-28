@@ -630,6 +630,21 @@ const usuarioActual = () => usuarios.lista.find(u => u.id === usuarios.activo) |
 const esImagenAvatar = a => /^(data:image\/|https?:\/\/|blob:)/i.test(String(a || ''));
 const esIconoAvatar = a => /^ico:/.test(String(a || ''));
 const esColorHex = c => /^#[0-9a-fA-F]{3,8}$/.test(String(c || ''));
+// perfiles.color es un entero (índice de la paleta). El color personalizado
+// (#rrggbb) viaja en ese mismo entero con un desplazamiento por encima de
+// cualquier índice, sin cambiar el esquema: 0x1000000 + 0xrrggbb. Un cliente
+// antiguo lo lee como un índice más (otro color de la paleta, sin romperse)
+// y al entrar se decodifica aquí de vuelta a #rrggbb.
+const COLOR_NUBE_BASE = 0x1000000;
+const colorParaNube = c => {
+  if (!esColorHex(c)) return Number(c) || 0;
+  let hex = String(c).slice(1);
+  if (hex.length === 3) hex = [...hex].map(x => x + x).join('');
+  return COLOR_NUBE_BASE + (parseInt(hex.slice(0, 6), 16) || 0);
+};
+const colorDesdeNube = c => (Number(c) >= COLOR_NUBE_BASE
+  ? '#' + (Number(c) - COLOR_NUBE_BASE).toString(16).padStart(6, '0')
+  : c);
 // u.color puede ser un índice de la paleta (datos antiguos) o un color CSS directo.
 const colorAvatar = c => {
   const s = String(c ?? '');
@@ -7584,7 +7599,9 @@ function ajustes() {
  </div>
  ${grupo('Objetivo y programa',
         celda('ajustes/perfil', ICONO_OBJETIVO, 'Objetivo y programa', 'Objetivo, días, frecuencia, duración, material y enfoque', 'verde') +
-        (modoNube() ? '' : celda('usuarios', ICONO_PERSONA, 'Usuarios de este dispositivo', `Activo: ${esc(usuarioActual().nombre)}`, 'azul', usuarios.lista.length)))}
+        (modoNube()
+          ? celda(`usuario/${usuarioActual().id}`, ICONO_PERSONA, 'Editar perfil', 'Nombre, icono, foto y color de tu cuenta', 'azul')
+          : celda('usuarios', ICONO_PERSONA, 'Usuarios de este dispositivo', `Activo: ${esc(usuarioActual().nombre)}`, 'azul', usuarios.lista.length)))}
  ${grupo('Conexiones',
         celda('ajustes/conexiones', ICONO_CORAZON, 'Google Health', estado.saludGoogle?.conectado ? 'Conectado · pasos, sueño, peso y más desde tu reloj' : 'Conecta tu reloj: pasos, sueño, peso y más, sin apuntarlo a mano', 'rojo', estado.saludGoogle?.conectado ? 'Conectado' : '') +
         celda('ajustes/salud', ICONO_CORAZON, 'Datos de salud', 'Importar peso, medidas y actividad, o sincronizar una hoja', 'rojo') +
@@ -8187,8 +8204,8 @@ function modalUsuarioAdmin(id) {
  <p class="tenue">${esc(p.correo || '')}</p>
  <form id="formAdminUsuario" data-id="${esc(p.id)}">
  <label class="campo">Nombre<input type="text" name="nombre" maxlength="24" value="${esc(p.nombre || '')}" required></label>
- <label class="campo">Avatar (emoji o <code>ico:nombre</code>)<input type="text" name="avatar" maxlength="60" value="${esc(p.avatar || '🙂')}"></label>
- <label class="campo">Color<select name="color">${COLORES.map((c, i) => `<option value="${i}" ${Number(p.color) === i ? 'selected' : ''}>Color ${i + 1}</option>`).join('')}</select></label>
+ <label class="campo">Avatar (emoji o <code>ico:nombre</code>)<input type="text" name="avatar" maxlength="60" value="${/^data:image\//i.test(String(p.avatar || '')) ? '' : esc(p.avatar || '🙂')}" placeholder="${/^data:image\//i.test(String(p.avatar || '')) ? 'Foto subida por la persona: se conserva si lo dejas vacío' : ''}"></label>
+ <label class="campo">Color<select name="color">${Number(p.color) >= COLOR_NUBE_BASE ? `<option value="${Number(p.color)}" selected>Color personalizado</option>` : ''}${COLORES.map((c, i) => `<option value="${i}" ${Number(p.color) === i ? 'selected' : ''}>Color ${i + 1}</option>`).join('')}</select></label>
  <label class="campo">Plan<select name="plan"><option value="gratis" ${p.plan !== 'premium' ? 'selected' : ''}>Gratis</option><option value="premium" ${p.plan === 'premium' ? 'selected' : ''}>Premium</option></select></label>
  <label class="interruptor"><span><b>Cuenta de administrador</b><br><small class="tenue">Podrá gestionar catálogos y cuentas</small></span>
  <input type="checkbox" name="admin" value="si" ${p.admin ? 'checked' : ''} ${p.admin && p.id === usuarioNube()?.id ? 'disabled' : ''}></label>
@@ -9109,13 +9126,13 @@ function adoptarPerfilNube(uid, perfil, authUser) {
       usuarios.lista = usuarios.lista.filter(x => x.id !== hereda.id);
       try { localStorage.removeItem(claveDe(hereda.id)); } catch { /* da igual */ }
     }
-    u = { id: uid, nombre, avatar: p.avatar || hereda?.avatar || '🙂', color: p.color ?? hereda?.color ?? 0, creado: p.creado || new Date().toISOString(), nube: true };
+    u = { id: uid, nombre, avatar: p.avatar || hereda?.avatar || '🙂', color: colorDesdeNube(p.color ?? hereda?.color ?? 0), creado: p.creado || new Date().toISOString(), nube: true };
     usuarios.lista.push(u);
   } else {
     u.nube = true;
     if (p.nombre) u.nombre = p.nombre;
     if (p.avatar) u.avatar = p.avatar;
-    if (p.color !== undefined && p.color !== null) u.color = p.color;
+    if (p.color !== undefined && p.color !== null) u.color = colorDesdeNube(p.color);
   }
   u.admin = Boolean(p.admin);
   u.beta = p.beta
@@ -10306,7 +10323,7 @@ function gestorUsuarios() {
   });
 }
 
-function formUsuario(u, nuevo) {
+function formUsuario(u, nuevo, { nube = false } = {}) {
   return `<form id="formUsuario" class="tarjeta" data-id="${nuevo ? '' : u.id}">
  <div class="usuario-prev">${avatarHTML(u, 'enorme')}</div>
  <label class="campo">Nombre<input type="search" name="nombre" value="${esc(nuevo ? '' : u.nombre)}" maxlength="24" placeholder="Por ejemplo: Ana" required autocomplete="off"></label>
@@ -10342,9 +10359,10 @@ function formUsuario(u, nuevo) {
  </fieldset>
  ${nuevo ? formMedidasHTML() : ''}
  ${nuevo ? aceptaPoliticaHTML(false) : ''}
- ${!nuevo && (soyDueno() || !hayDueno()) ? `<label class="interruptor"><span><b>Cuenta de administrador</b><br><small class="tenue">Podrá ver la bandeja de ideas e incidencias de la app</small></span>
+ ${nube ? '<p class="tenue">Al guardar, tu nombre, tu icono o foto y tu color se guardan en tu cuenta y los verás en tus otros dispositivos.</p>' : ''}
+ ${!nuevo && !nube && (soyDueno() || !hayDueno()) ? `<label class="interruptor"><span><b>Cuenta de administrador</b><br><small class="tenue">Podrá ver la bandeja de ideas e incidencias de la app</small></span>
  <input type="checkbox" name="admin" value="si" ${esDueno(u) ? 'checked' : ''}></label>` : ''}
- ${!nuevo && soyDueno() ? formBetaUsuarioHTML(u) : ''}
+ ${!nuevo && !nube && soyDueno() ? formBetaUsuarioHTML(u) : ''}
  <button class="btn" type="submit" ${nuevo ? 'id="btnCrearUsuario" disabled' : ''}>${nuevo ? 'Crear cuenta y continuar' : 'Guardar cambios'}</button>
  </form>`;
 }
@@ -10397,6 +10415,16 @@ function usuarioNuevo() {
 function usuarioEditar(id) {
   const u = usuarios.lista.find(x => x.id === id);
   if (!u) return null;
+  // Cuenta en la nube: el mismo editor de siempre, pero solo para tu propio
+  // perfil y sin los controles de este dispositivo (administrador, prueba,
+  // exportar o borrar usuario), que en la nube no aplican o van por su sitio.
+  if (modoNube() && u.nube && id === usuarioActual().id) {
+    return pagina({
+      titulo: 'Editar perfil', padre: 'ajustes',
+      sub: 'Nombre, icono, foto y color de tu cuenta',
+      cuerpo: formUsuario(u, false, { nube: true }),
+    });
+  }
   const r = resumenUsuario(u);
   return pagina({
     titulo: esc(u.nombre), padre: 'usuarios', sub: `Creado el ${fmtCorta(u.creado)} · ${r.sesiones} sesiones`,
@@ -14062,7 +14090,7 @@ document.addEventListener('submit', async ev => {
     const nombre = String(f.get('nombre') || '').trim();
     if (!nombre) { toast('Escribe el nombre.'); return; }
     const campos = {
-      nombre, avatar: String(f.get('avatar') || '🙂').trim() || '🙂',
+      nombre, avatar: String(f.get('avatar') || '').trim() || p.avatar || '🙂',
       color: Number(f.get('color')) || 0,
       plan: String(f.get('plan') || 'gratis') === 'premium' ? 'premium' : 'gratis',
     };
@@ -14613,7 +14641,29 @@ document.addEventListener('submit', async ev => {
           delete u.beta;
         }
       }
-      guardarUsuarios(); ir('usuarios'); toast('Usuario actualizado');
+      guardarUsuarios();
+      // Cuenta en la nube: el perfil también se guarda en el servidor
+      // (perfiles), si no al volver a entrar se recuperaba el anterior y
+      // el cambio de icono, foto o color se perdía.
+      if (modoNube() && u.nube && u.id === usuarioNube()?.id) {
+        const campos = { nombre, color: colorParaNube(color) };
+        // La foto subida ya viene reducida a 256 px; aun así, si el texto
+        // de la imagen es enorme no se sube y se avisa, sin perderla aquí.
+        const fotoEnorme = /^data:image\//i.test(avatar) && avatar.length > 300000;
+        if (!fotoEnorme) campos.avatar = avatar;
+        try {
+          await actualizarMiPerfilNube(campos);
+          ir('ajustes');
+          toast(fotoEnorme
+            ? 'Perfil guardado, pero la foto es demasiado grande para tu cuenta: se queda solo en este dispositivo y al volver a entrar puede volver el icono anterior. Elige una foto más sencilla o un icono.'
+            : 'Perfil guardado en tu cuenta', { ms: fotoEnorme ? 9000 : undefined });
+        } catch (e) {
+          ir('ajustes');
+          toast(`Guardado en este dispositivo, pero no en tu cuenta: ${traducirErrorNube(e.message)} Al volver a entrar puede volver el perfil anterior; inténtalo de nuevo con conexión.`, { ms: 9000 });
+        }
+        return;
+      }
+      ir('usuarios'); toast('Usuario actualizado');
       return;
     }
     // Cuenta nueva: contraseña, correo y medidas obligatorias.

@@ -744,6 +744,13 @@ export const REGISTRO_REGRESIONES = [
     extra: 'códigos y registro con fetch simulado: 401/403/400/503 legibles con CORS',
     hueco: 'el detector lee el repo, no lo desplegado: tras redesplegar hay que verificar en los registros de Supabase que ya no cae (fase de verificación del despliegue real)',
   },
+  {
+    clase: 'Editar el icono/perfil se pierde en modo nube: sin entrada en Perfil y guardado solo en el dispositivo',
+    origen: 'Daniel, 2026-12-28, tras registrarse con código: en versiones anteriores se podía editar el icono del perfil con imágenes, iconos y colores, y en algún momento se perdió',
+    comprobacion: 'editar perfil en modo nube: entrada visible y guardado en perfiles',
+    estado: 'parcial',
+    hueco: 'el detector es estructural sobre js/app.js; el guardado real contra Supabase y ver el icono en otro dispositivo se prueban en vivo tras publicar',
+  },
 ];
 
 const textoVisibleDe = html => html
@@ -1076,6 +1083,38 @@ export function detectarAvisoNoLlega(app) {
   }
   if (!/COMPROBACION_MINIMA/.test(app) || !/_ultimoIntento/.test(app)) {
     hallazgos.push('sin freno entre comprobaciones automáticas (martilleo al cambiar de app)');
+  }
+  return hallazgos;
+}
+
+// Editar el icono/perfil se perdió en modo nube: el editor existía, pero
+// solo se llegaba desde «Usuarios de este dispositivo» (oculto con cuenta
+// en la nube) y al guardar solo guardaba en el dispositivo, así que al
+// volver a entrar el perfil del servidor pisaba el cambio. Debe haber
+// entrada «Editar perfil» en Perfil también en modo nube, el editor en
+// nube sin controles de este dispositivo y el guardado hacia perfiles.
+export function detectarEditarPerfilNube(app) {
+  const hallazgos = [];
+  if (!/modoNube\(\)\s*\?\s*celda\(`usuario\/\$\{usuarioActual\(\)\.id\}`, ICONO_PERSONA, 'Editar perfil'/.test(app)) {
+    hallazgos.push('Perfil no ofrece «Editar perfil» en modo nube');
+  }
+  if (!/function usuarioEditar\(id\) \{[\s\S]*?modoNube\(\) && u\.nube && id === usuarioActual\(\)\.id[\s\S]*?formUsuario\(u, false, \{ nube: true \}\)/.test(app)) {
+    hallazgos.push('el editor de la cuenta en la nube no reutiliza formUsuario en modo nube');
+  }
+  if (!/!nuevo && !nube && \(soyDueno\(\) \|\| !hayDueno\(\)\)/.test(app)
+    || !/!nuevo && !nube && soyDueno\(\) \? formBetaUsuarioHTML/.test(app)) {
+    hallazgos.push('el editor en nube enseña controles de administrador o de prueba que no aplican');
+  }
+  if (!/await actualizarMiPerfilNube\(campos\)/.test(app)
+    || !/const campos = \{ nombre, color: colorParaNube\(color\) \}/.test(app)
+    || !/campos\.avatar = avatar/.test(app)) {
+    hallazgos.push('guardar el perfil en nube no escribe nombre, avatar y color en perfiles');
+  }
+  if (!/fotoEnorme[\s\S]{0,400}?demasiado grande para tu cuenta/.test(app)) {
+    hallazgos.push('una foto enorme no sube sin avisar de que se queda en este dispositivo');
+  }
+  if (!/color: colorDesdeNube\(p\.color/.test(app) || !/u\.color = colorDesdeNube\(p\.color\)/.test(app)) {
+    hallazgos.push('al entrar no se decodifica el color personalizado guardado en perfiles');
   }
   return hallazgos;
 }
@@ -2385,7 +2424,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 17, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 17`);
+    afirmar(REGISTRO_REGRESIONES.length === 18, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 18`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -2403,6 +2442,18 @@ async function principal() {
     const parciales = REGISTRO_REGRESIONES.filter(r => r.estado === 'parcial').length;
     const huecos = REGISTRO_REGRESIONES.filter(r => r.estado === 'hueco').length;
     return `${REGISTRO_REGRESIONES.length} clases: ${automaticas} con comprobación automática, ${parciales} parciales con hueco declarado, ${huecos} hueco conocido (temporizador, fase de navegador)`;
+  });
+
+  await prueba('editar perfil en modo nube: entrada visible y guardado en perfiles', () => {
+    const app = leer('js/app.js');
+    afirmarSin(detectarEditarPerfilNube(app), 'editar perfil en modo nube roto');
+    // El código de antes: sin entrada en nube y guardado solo local.
+    const antes = app
+      .replace(/modoNube\(\)\s*\?\s*celda\(`usuario\/\$\{usuarioActual\(\)\.id\}`, ICONO_PERSONA, 'Editar perfil'[^:]*:/, "modoNube() ? '' :")
+      .replace('await actualizarMiPerfilNube(campos)', 'void campos');
+    afirmar(detectarEditarPerfilNube(antes).length >= 2,
+      'el detector no caza el código de antes sin entrada ni guardado en perfiles');
+    return 'entrada «Editar perfil» en nube, editor sin controles locales y PATCH a perfiles; el código de antes caza hallazgos';
   });
 
   // ---------- 4. Coach: límites en el código ----------
