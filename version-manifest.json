@@ -1,9 +1,20 @@
 {
-  "appVersion": "2.82",
-  "swVersion": "dantal-v10.60",
+  "appVersion": "2.83",
+  "swVersion": "dantal-v10.61",
   "releaseDate": "2026-12-28",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.83",
+      "swVersion": "dantal-v10.61",
+      "date": "2026-12-28",
+      "type": "fix",
+      "title": "Editar tu icono y tu perfil también con cuenta en la nube",
+      "changes": [
+        "En Perfil vuelve «Editar perfil»: nombre, icono, foto y color, reutilizando el editor de siempre.",
+        "Al guardar se guarda en tu cuenta, así que lo verás en tus otros dispositivos y no se perderá al volver a entrar."
+      ]
+    },
     {
       "version": "2.82",
       "swVersion": "dantal-v10.60",
