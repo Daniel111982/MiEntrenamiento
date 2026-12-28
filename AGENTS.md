@@ -20,6 +20,13 @@
 - No publicar cambios sin pruebas satisfactorias y autorización.
 - Mantener documentación y decisiones importantes sin duplicarlas.
 
+## Coordinación entre agentes
+- Papanatas, GPT y OpenCode trabajan sobre este mismo repo: la rama `main` de GitHub es la única fuente de verdad.
+- Antes de tocar código: leer `DOCUMENTACION/COORDINACION.md`, la cabecera de `DOCUMENTACION/ESTADO_ACTUAL.md` y apuntar la tarea en `DOCUMENTACION/TAREAS.md` (fecha, agente, tarea, archivos, estado). Si ya está en curso por otro, no empezarla.
+- Dos agentes nunca editan el mismo archivo a la vez.
+- No repetir trabajo ya documentado como hecho: contrastar cualquier propuesta con el código y el estado antes de implementarla.
+- Distinguir siempre entre diseñado, implementado, desplegado y probado.
+
 ## Documentación
 - Consultar documentación específica solo cuando la tarea lo requiera.
 

@@ -1,0 +1,17 @@
+# Tablero de tareas — DanTal
+
+Tablero único de Papanatas, GPT y OpenCode. Reglas en `DOCUMENTACION/COORDINACION.md`.
+
+**Antes de tocar código**, apunta tu tarea aquí: fecha, agente, tarea en una frase, archivos que vas a tocar y estado `en curso`. Si una tarea ya está `en curso` por otro, no se empieza. Al terminar: `hecha` con versión o commit, o `aparcada` con el motivo. Dos agentes nunca editan el mismo archivo a la vez.
+
+Estados: `pendiente` · `en curso` · `hecha` · `aparcada`.
+
+| Fecha | Agente | Tarea | Archivos | Estado |
+|---|---|---|---|---|
+| 2026-12-28 | Papanatas | Subir la coordinación de agentes y este tablero al repo (autorizado por Daniel; solo documentación) | `AGENTS.md`, `DOCUMENTACION/COORDINACION.md`, `DOCUMENTACION/TAREAS.md`, `DOCUMENTACION/ESTADO_ACTUAL.md` | hecha (este commit) |
+| 2026-12-27 | — | Aviso de actualización: comprobar al volver a primer plano y que el botón manual busque de verdad sin reutilizar la respuesta guardada | `js/app.js` | pendiente (sin autorizar por Daniel) |
+| 2026-12-26 | — | Códigos de acceso de prueba: `beta-canjear` devuelve error 500, causa por confirmar en los registros de Supabase | `supabase/functions/beta-canjear/` | pendiente (sin tocar) |
+| 2026-12-28 | — | Resto del P0-1: IDs estables y conflictos persistidos en servidor (la versión simple ya está en la 2.81; el trabajo sin terminar vive en la rama local `local-pc-20261228` del PC de Daniel) | `js/app.js`, `js/nube.js`, `supabase/` | pendiente (sin aplicar) |
+| 2026-12-28 | — | Herramienta de pruebas en Windows: no pinta pantallas por rutas del cargador de Node | `scripts/probar-app.mjs` | pendiente |
+| 2026-12-26 | — | Abrir Google Health a los demás usuarios: pantalla de Google a producción y revisión por datos de salud | Google Cloud, `js/app.js` | pendiente (cuando Daniel quiera abrirlo) |
+| 2026-12-27 | — | Decisión BEDCA: pedir autorización expresa a AESAN/BEDCA si DanTal pasa a comercial, o sustituir los 8 alimentos que la citan | `js/alimentos*.js` | pendiente (decisión de Daniel) |
