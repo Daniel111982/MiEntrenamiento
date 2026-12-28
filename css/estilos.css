@@ -803,7 +803,7 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .chip.color:has(input:checked)::after { content: "✓"; position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%;
   display: grid; place-items: center; background: var(--acento); color: var(--sobre-acento); font-size: .72rem; font-weight: 900; box-shadow: 0 0 0 2px var(--tarjeta); }
 .bienvenida .avatar-u.enorme { margin: 0 auto 8px; display: grid; }
-.usuarios-link { position: absolute; left: 0; top: calc(16px + env(safe-area-inset-top)); }
+.usuarios-link { position: absolute; left: 0; top: calc(16px + env(safe-area-inset-top)); width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--borde); border-radius: 50%; background: var(--tarjeta); color: var(--acento-texto); font-size: 1.3rem; font-weight: 800; text-decoration: none; }
 .bienvenida { position: relative; }
 .usuario-card.con-info > .info { top: 26px; right: 62px; }
 
@@ -821,8 +821,11 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .marca-logo.claro .marca-logo-t b { color: #fff; }
 .marca-cabecera { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
 .marca-cabecera .frase-marca { margin: 0; font-size: .78rem; color: var(--tenue); text-align: right; }
-.bienvenida .marca-logo { justify-content: center; }
-.bienvenida .marca-logo-t b { font-size: 2.1rem; }
+.bienvenida .marca-logo { justify-content: center; gap: 12px; }
+.bienvenida .marca-isotipo { width: 52px; height: 52px; }
+.bienvenida .marca-logo-t { text-align: left; }
+.bienvenida .marca-logo-t b { font-size: 2.6rem; letter-spacing: -.01em; color: var(--texto); }
+.bienvenida .marca-logo-t small { font-size: .72rem; letter-spacing: .22em; text-transform: uppercase; color: var(--acento-texto); font-weight: 800; margin-top: 3px; }
 
 /* ---------- Subnavegación por pestañas ---------- */
 .subnav { display: flex; gap: 6px; overflow-x: auto; margin: 0 -4px 14px; padding: 4px; scrollbar-width: none; }
