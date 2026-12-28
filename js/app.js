@@ -5237,7 +5237,7 @@ function tipoDiaHTML(fecha, metas) {
   const social = tipo === 'social';
   const ajuste = metas?.ajusteDia || 0;
   return `<div class="fila tipo-dia">
-    <span class="tenue">${tipo === 'entrenamiento' ? 'pesas' : tipo === 'social' ? 'fiesta' : 'sofa'} ${TIPOS_DIA[tipo]}${metas?.objetivosDiaActivos ? (ajuste ? ` · ajuste <b>${ajuste > 0 ? '+' : ''}${fmtNum(ajuste)} kcal</b>` : ' · sin ajuste') : ''}</span>
+    <span class="tenue">${ico(tipo === 'entrenamiento' ? 'pesas' : tipo === 'social' ? 'fiesta' : 'sofa')} ${TIPOS_DIA[tipo]}${metas?.objetivosDiaActivos ? (ajuste ? ` · ajuste <b>${ajuste > 0 ? '+' : ''}${fmtNum(ajuste)} kcal</b>` : ' · sin ajuste') : ''}</span>
     <span>${metas?.objetivosDiaActivos ? '' : '<a class="enlace" href="#nutricion/objetivos">Objetivos por tipo de día</a> · '}
     <button class="enlace" data-a="diaSocial" data-f="${fecha}">${social ? 'Quitar día social' : 'Marcar día social'}</button></span>
   </div>`;
@@ -5737,7 +5737,7 @@ function listaAlimentosHTML() {
   const corte = ui.nutriQ && lista.length >= 80
     ? '<p class="tenue centro">La búsqueda se corta en los 80 primeros resultados: afina la palabra o la marca para ver otros.</p>' : '';
   return v.mostradas.map(a => `<button class="celda" data-a="ponerAlimento" data-id="${a.id}">
-    <span class="ic ${a.supermercado ? 'azul' : 'verde'}">${a.supermercado ? 'carrito' : 'comida'}</span>
+    <span class="ic ${a.supermercado ? 'azul' : 'verde'}">${ico(a.supermercado ? 'carrito' : 'comida')}</span>
     <span class="celda-t"><b>${esc(a.nombre)}</b>${a.marca ? ` <small class="tenue">(${esc(a.marca)})</small>` : ''}
       <small>${a.cantidad ? `${esc(a.cantidad)} · ` : ''}${a.porcion} g · ${fmtNum(a.kcal * a.porcion / 100)} kcal · ${fmtNum(a.prot * a.porcion / 100)} g proteína</small></span>
     <span class="chev">＋</span></button>`).join('')
@@ -5899,7 +5899,7 @@ function cantidadAlimento(id) {
  const macros = macrosDe(a, porcion);
  const comercial = !!a.supermercado;
  const etiquetaCantidad = comercial ? 'Cantidad inicial' : 'Ración habitual';
- modal(`<h2>${comercial ? 'carrito' : 'comida'} ${esc(a.nombre)}</h2>
+ modal(`<h2>${ico(comercial ? 'carrito' : 'comida')} ${esc(a.nombre)}</h2>
     <p class="tenue">${a.marca ? `${esc(a.marca)} · ` : ''}${etiquetaCantidad}: ${porcion} g. ${comercial ? 'Cámbiala si vas a tomar otra cantidad.' : 'Cambia la cantidad si vas a tomar otra.'}</p>
     <form id="formAlimento" data-id="${esc(a.id)}">
       <label class="campo">Comida
@@ -7890,7 +7890,7 @@ function modalBetaCuenta(id) {
   const p = (perfilesNube || []).find(x => x.id === id);
   if (!p) return;
   modal(`
- <h2>${p.admin ? 'corona' : 'entrada'} ${esc(p.nombre || 'Sin nombre')}</h2>
+ <h2>${ico(p.admin ? 'corona' : 'entrada')} ${esc(p.nombre || 'Sin nombre')}</h2>
  <p class="tenue">${esc(p.correo || '')}</p>
  <p><b>Estado:</b> ${esc(estadoBetaNube(p))}${p.admin ? ' · cuenta del dueño (siempre tiene acceso)' : ''}</p>
  ${p.admin ? '' : `
@@ -8034,7 +8034,7 @@ function adminFila(tipo, fila) {
       ? `${fmtNum(d.kcal)} kcal · ${d.prot || 0} g proteína por 100 g · ${CATEGORIAS_ALIMENTO[d.cat] || d.cat || ''}`
       : `${(d.ejercicios || []).length} ejercicios${d.desc ? ' · ' + esc(d.desc) : ''}`;
   return `<div class="celda ${ed ? 'activo' : ''}">
- <span class="ic ${fila.activo === false ? 'rojo' : 'verde'}">${fila.activo === false ? 'ojo' : tipo === 'ejercicio' ? 'pesas' : tipo === 'alimento' ? 'ensalada' : 'lista'}</span>
+ <span class="ic ${fila.activo === false ? 'rojo' : 'verde'}">${ico(fila.activo === false ? 'ojo' : tipo === 'ejercicio' ? 'pesas' : tipo === 'alimento' ? 'ensalada' : 'lista')}</span>
  <span class="celda-t"><b>${esc(d.nombre || fila.id)}</b><small><code>${esc(fila.id)}</code> · ${detalle}</small></span>
  <div class="acciones">
  <button class="icono peq" data-a="adminEditar" data-tipo="${tipo}" data-id="${esc(fila.id)}" title="Editar">✎</button>
@@ -11130,7 +11130,7 @@ function tecnicaHTML(e, { compacta = false } = {}) {
   const figura = (media, postura, pie, n) => `
  <figure>
  ${media ? capaVisor(media, `${n === 1 ? 'Postura inicial' : 'Postura final'} de ${e.nombre}`)
-              : `<div class="visor-capas visor-sin-foto" aria-hidden="true">${ICONO_PATRON[e.patron] || 'pesas'}</div>`}
+              : `<div class="visor-capas visor-sin-foto" aria-hidden="true">${ico(ICONO_PATRON[e.patron] || 'pesas')}</div>`}
  <figcaption><b>${n}</b>${esc(pie)}</figcaption>
  </figure>`;
   const posturas = `
@@ -11144,7 +11144,7 @@ function tecnicaHTML(e, { compacta = false } = {}) {
     ? capaVisor(gif, `Animación del movimiento de ${e.nombre}`, 'visor-gif')
     : (mediaIni && mediaFin)
       ? `<div class="visor-capas visor-fundido" role="img" aria-label="Animación del movimiento de ${esc(e.nombre)}"><img class="visor-img fundido-a" src="${esc(mediaIni)}" alt="" loading="lazy" decoding="async"><img class="visor-img fundido-b" src="${esc(mediaFin)}" alt="" loading="lazy" decoding="async"></div>`
-      : `<div class="visor-capas visor-sin-foto" role="img" aria-label="Animación del movimiento de ${esc(e.nombre)}">${ICONO_PATRON[e.patron] || 'pesas'}</div>`;
+      : `<div class="visor-capas visor-sin-foto" role="img" aria-label="Animación del movimiento de ${esc(e.nombre)}">${ico(ICONO_PATRON[e.patron] || 'pesas')}</div>`;
   return `
  <div class="tarjeta tecnica">
  <h2>${ico('claqueta')} Cómo se hace</h2>
@@ -11386,7 +11386,7 @@ function guardarSesion(valoracion) {
   ir('inicio');
   const prs = recordsDeSesion(estado.historial, idx);
   modal(`
- <div class="centro"><div class="logo">${prs.length ? 'trofeo' : 'musculo'}</div><h2>¡Sesión completada!</h2></div>
+ <div class="centro"><div class="logo">${ico(prs.length ? 'trofeo' : 'musculo')}</div><h2>¡Sesión completada!</h2></div>
  <div class="stats mini">
  <div><b>${Math.round(h.duracion / 60)}</b><span>minutos</span></div>
  <div><b>${h.ejercicios.reduce((t, e) => t + seriesEfectivas(e.series).length, 0)}</b><span>series efectivas</span></div>
@@ -12248,7 +12248,7 @@ function nutricionEscaner() {
  <h2>Este código aparece en ${candidatos.length} fichas</h2>
  <p class="tenue">DanTal no elige una ficha al azar ni fusiona productos. Selecciona la correcta antes de registrar.</p>
  ${candidatos.map((c, i) => `<div class="fila">
- <div><b>${c.tipo === 'suplemento' ? 'pastilla' : 'ensalada'} ${esc(c.nombre)}</b><br>
+ <div><b>${ico(c.tipo === 'suplemento' ? 'pastilla' : 'ensalada')} ${esc(c.nombre)}</b><br>
  <small class="tenue">${esc(c.marca || '')} · ${esc(c.coincidencia === 'declaracion-base' ? 'declarada en la base' : c.coincidencia)} · ${esc(c.fuente || '')}</small></div>
  <button class="btn sec" data-a="elegirCandidatoEscaneo" data-i="${i}">Elegir</button>
  </div>`).join('')}

@@ -745,6 +745,13 @@ export const REGISTRO_REGRESIONES = [
     hueco: 'el detector lee el repo, no lo desplegado: tras redesplegar hay que verificar en los registros de Supabase que ya no cae (fase de verificación del despliegue real)',
   },
   {
+    clase: 'Icono pintado como texto: se lee el nombre («trofeo», «robot») en vez del dibujo',
+    origen: 'Captura de Daniel, 2026-12-28: modal «¡Sesión completada!» con «trofeo» en negro saliéndose de la forma teal; antes «robot» en el cuestionario (2.84)',
+    comprobacion: 'ningún icono se ve como texto en pantallas ni modales (2.84)',
+    estado: 'automática',
+    hueco: 'el barrido pinta pantallas; los modales se cazan por el detector de código y por la captura del navegador real con sesión terminada sembrada',
+  },
+  {
     clase: 'Editar el icono/perfil se pierde en modo nube: sin entrada en Perfil y guardado solo en el dispositivo',
     origen: 'Daniel, 2026-12-28, tras registrarse con código: en versiones anteriores se podía editar el icono del perfil con imágenes, iconos y colores, y en algún momento se perdió',
     comprobacion: 'editar perfil en modo nube: entrada visible y guardado en perfiles',
@@ -784,6 +791,79 @@ export function detectarTextosTecnicos(html, donde = 'pantalla') {
   }
   if (/class="[^"]*atribucion-rep/.test(html)) {
     hallazgos.push(`${donde}: atribución técnica en la ficha de ejercicio`);
+  }
+  return hallazgos;
+}
+
+// Iconos pintados como texto (captura de Daniel, 2026-12-28: en el
+// modal «¡Sesión completada!» se leía «trofeo» en negro saliéndose de
+// la forma teal; antes «robot» en el cuestionario, 2.84). Los iconos
+// son SVG de js/iconos.js y solo se pintan con ico()/icoDe() o con
+// ayudantes que los llaman (tile, celda, vacioMsg…): interpolar el
+// nombre a pelo en una plantilla enseña la palabra. Se caza en el
+// HTML pintado (contenedor de icono o título que empieza por el
+// nombre) y en el código (ternario cuyas ramas son nombres de icono
+// sin pasar por ico()).
+let NOMBRES_ICONO = null;
+export function nombresIcono() {
+  if (NOMBRES_ICONO) return NOMBRES_ICONO;
+  const nombres = new Set();
+  const iconos = leer('js/iconos.js');
+  for (const m of iconos.matchAll(/'([a-z][a-z-]*)'\s*:/g)) nombres.add(m[1]);
+  for (const m of iconos.matchAll(/:\s*'([a-z][a-z-]*)'/g)) nombres.add(m[1]);
+  for (const m of leer('js/avatares.js').matchAll(/^\s*'?([A-Za-z][\w-]*)'?\s*:/gm)) nombres.add(m[1]);
+  nombres.delete('transform');
+  NOMBRES_ICONO = nombres;
+  return nombres;
+}
+export function detectarIconosComoTexto(html, donde = 'pantalla') {
+  const nombres = nombresIcono();
+  const hallazgos = [];
+  const clasesIcono = /(?:^|\s)(?:ic|logo|vacio-ic|op-ic|visor-sin-foto|cs-ic|ins-ic|conclusion-ic|receta-cat-icono|obj-ic|estudio-ic|tg-badge)(?:\s|$)/;
+  // Contenedores de icono primero, aunque vayan anidados (el .logo
+  // del modal dentro de .centro): su texto directo es el nombre.
+  for (const m of html.matchAll(/<(span|div)\b[^>]*class="([^"]*)"[^>]*>([^<]*)<\/\1>/g)) {
+    const texto = m[3].trim();
+    if (clasesIcono.test(m[2]) && nombres.has(texto)) {
+      hallazgos.push(`${donde}: el icono «${texto}» se ve como texto en <${m[1]}>`);
+    }
+  }
+  for (const m of html.matchAll(/<(span|div|h2|h3|b|p)\b([^>]*)>([\s\S]*?)<\/\1>/g)) {
+    const [, tag, attrs, dentro] = m;
+    if (/<svg/.test(dentro)) continue;
+    const texto = textoVisibleDe(dentro).trim();
+    if (!texto) continue;
+    const primera = texto.split(/\s+/)[0];
+    const esContenedor = clasesIcono.test((attrs.match(/class="([^"]*)"/) || [])[1] || '');
+    if (nombres.has(texto) && (esContenedor || tag === 'h2' || tag === 'h3')) {
+      hallazgos.push(`${donde}: el icono «${texto}» se ve como texto en <${tag}>`);
+    } else if (nombres.has(primera) && (tag === 'h2' || tag === 'h3' || tag === 'b')
+      && texto.length > primera.length && /^[a-z][a-z-]*\s/.test(texto)) {
+      hallazgos.push(`${donde}: el icono «${primera}» se ve como texto al principio de «${texto.slice(0, 50)}»`);
+    }
+  }
+  return [...new Set(hallazgos)];
+}
+export function detectarIconosEnCodigo(fuentes) {
+  const nombres = nombresIcono();
+  const hallazgos = [];
+  for (const [archivo, codigo] of Object.entries(fuentes)) {
+    codigo.split('\n').forEach((linea, i) => {
+      for (const m of linea.matchAll(/\$\{([^{}]*)\}/g)) {
+        const expr = m[1];
+        if (/ico\(|icoDe\(/.test(expr)) continue;
+        const ramas = [...expr.matchAll(/[?:|]\s*'([a-z][a-z-]*)'/g)].map(x => x[1]);
+        const sola = expr.trim().match(/^'([a-z][a-z-]*)'$/);
+        const candidatas = sola ? [sola[1]] : ramas;
+        // Rama vacía = clase CSS condicional («hecho»/«aviso» como
+        // clase), no icono: un icono a pelo siempre pinta su nombre.
+        if (candidatas.length && candidatas.every(n => nombres.has(n))
+          && !/''|""/.test(expr)
+          && (sola || /\?/.test(expr) || /\|\|/.test(expr))) {
+          hallazgos.push(`${archivo}:${i + 1}: nombre de icono interpolado sin ico() («${candidatas.join('/')}»)`);
+        }
+      }
+    });
   }
   return hallazgos;
 }
@@ -1584,6 +1664,9 @@ async function hijo(escenario) {
           // Vuelta clara y única (2.76): secundaria sin control con
           // destino, flecha sola o píldora vieja del coach = fallo.
           problemas.push(...detectarVuelta(html, ruta));
+          // Iconos como texto (2.84): «trofeo» en el modal de sesión
+          // completada y «robot» en el cuestionario.
+          problemas.push(...detectarIconosComoTexto(html, ruta));
           for (const b of html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)) {
             const etiqueta = textoVisibleDe(b[2]).trim();
             if (!etiqueta && !/aria-label=|title=/.test(b[1])) {
@@ -2438,7 +2521,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 18, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 18`);
+    afirmar(REGISTRO_REGRESIONES.length === 19, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 19`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -3593,6 +3676,33 @@ async function principal() {
       afirmar(cazados.length >= 4,
         `el CSS de la captura solo caza ${cazados.length} hallazgos: ${cazados.join(' | ')}`);
       return `degradado, héroe y distintivos calculados en claro y oscuro · el CSS de la captura caza ${cazados.length} hallazgos`;
+    });
+    await prueba('ningún icono se ve como texto en pantallas ni modales (2.84)', () => {
+      const fuentes = {};
+      for (const f of readdirSync(join(RAIZ, 'js')).filter(x => x.endsWith('.js') && x !== 'iconos.js' && x !== 'avatares.js')) {
+        fuentes[`js/${f}`] = leer(`js/${f}`);
+      }
+      afirmarSin(detectarIconosEnCodigo(fuentes), 'nombres de icono interpolados sin ico()');
+      // Autoprueba con el código de la captura y sus hermanos: los 9
+      // sitios que interpolaban el nombre a pelo deben cazarse.
+      const antes = {
+        'js/app.js': [
+          "<div class=\"logo\">${prs.length ? 'trofeo' : 'musculo'}</div>",
+          "<span class=\"ic azul\">${a.supermercado ? 'carrito' : 'comida'}</span>",
+          '<div class="visor-sin-foto">${ICONO_PATRON[e.patron] || \'pesas\'}</div>',
+        ].join('\n'),
+      };
+      const cazados = detectarIconosEnCodigo(antes);
+      afirmar(cazados.length === 3,
+        `el código de la captura caza ${cazados.length} hallazgos, se esperaban 3: ${cazados.join(' | ')}`);
+      const htmlAntes = '<div class="centro"><div class="logo">trofeo</div><h2>¡Sesión completada!</h2></div>'
+        + '<h2>carrito Arroz integral</h2><span class="ic verde">comida</span>';
+      afirmar(detectarIconosComoTexto(htmlAntes, 'modal').length === 3,
+        'el HTML de la captura no caza los 3 iconos como texto');
+      const htmlBien = '<div class="logo"><svg class="ico-svg" aria-hidden="true"><path d="M8 21h8"/></svg></div>'
+        + '<h2>¡Sesión completada!</h2>';
+      afirmarSin(detectarIconosComoTexto(htmlBien, 'modal'), 'falso positivo con el trofeo pintado');
+      return `código de toda la app sin nombres a pelo · la captura caza 3+3 y el trofeo pintado pasa`;
     });
     grupo('Hoy y aviso de actualización (2.78)');
     await prueba('el aviso no compite con el entrenamiento: puerta única y reaparición', () => {
