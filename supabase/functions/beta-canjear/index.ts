@@ -4,7 +4,9 @@
 // - Requiere usuario autenticado.
 // - Valida código en servidor con BETA_CODIGO_PEPPER.
 // - Activa beta vía RPC service_role activar_beta_registro.
-// No desplegada.
+// Desplegada, pero la copia en Supabase perdió el bloque CORS
+// (confirmado en registros el 2026-12-28): esta corrección está
+// preparada en local, pendiente de redesplegar tal cual.
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -13,6 +15,44 @@ const CORS = {
 const json = (datos: unknown, estado = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(datos), { status: estado, headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', ...extra } });
 
+// OJO AL DESPLEGAR: pegar este archivo entero tal cual en Supabase.
+// El 2026-12-28 los registros confirmaron que beta-canjear y
+// beta-codigos desplegadas caían con «CORS is not defined» en json()
+// (igual que coach-ia el 2026-12-26): el bloque CORS se perdió al
+// editar en el panel. Por eso CORS y json van arriba y completos,
+// sin BOM ni sangría base, y la herramienta de pruebas caza la clase
+// en las 5 Edge Functions.
+//
+// Claves nuevas de Supabase: SUPABASE_SECRET_KEYS y
+// SUPABASE_PUBLISHABLE_KEYS llegan como JSON con la clave en
+// `default` (patrón probado en google-health/coach-ia). Si no están,
+// se cae a las variables en singular de siempre.
+function clavePorDefecto(nombre: string): string {
+  try {
+    const datos = JSON.parse(Deno.env.get(nombre) || '{}');
+    return typeof datos?.default === 'string' ? datos.default : '';
+  } catch { return ''; }
+}
+function claveServicio(): string {
+  return clavePorDefecto('SUPABASE_SECRET_KEYS')
+    || String(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
+}
+function clavePublica(): string {
+  return clavePorDefecto('SUPABASE_PUBLISHABLE_KEYS')
+    || String(Deno.env.get('SUPABASE_ANON_KEY') ?? Deno.env.get('SUPABASE_PUBLISHABLE_KEY') ?? '');
+}
+// Cabeceras de servicio en un único sitio: las claves nuevas sb_*
+// solo valen como apikey; como Bearer PostgREST/Auth las rechaza
+// (401 Invalid JWT). La clave legacy de servicio sí es un JWT y va
+// en ambas cabeceras, como siempre.
+function cabecerasServicio(serviceKey: string, extra: Record<string, string> = {}): Record<string, string> {
+  const esClaveNueva = serviceKey.startsWith('sb_');
+  return {
+    apikey: serviceKey,
+    ...(esClaveNueva ? {} : { Authorization: `Bearer ${serviceKey}` }),
+    ...extra,
+  };
+}
 function ipCliente(req: Request): string {
   const reenviada = String(req.headers.get('x-forwarded-for') ?? '');
   const primera = reenviada.split(',').map((parte) => parte.trim()).filter(Boolean)[0];
@@ -36,12 +76,7 @@ async function consumirLimite(
   try {
     const res = await fetch(`${supabaseUrl}/rest/v1/rpc/consumir_limite`, {
       method: 'POST',
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
+      headers: cabecerasServicio(serviceKey, { 'Content-Type': 'application/json', Accept: 'application/json', }),
       body: JSON.stringify({
         p_clave: clave,
         p_maximo: maximo,
@@ -84,13 +119,13 @@ async function hmacSha256Hex(secreto: string, mensaje: string): Promise<string> 
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-Deno.serve(async (req) => {
+async function manejar(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ ok: false, error: 'Método no permitido.' }, 405);
 
   const supabaseUrl = String(Deno.env.get('SUPABASE_URL') ?? '').replace(/\/$/, '');
-  const serviceKey = String(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
-  const anonKey = String(Deno.env.get('SUPABASE_ANON_KEY') ?? Deno.env.get('SUPABASE_PUBLISHABLE_KEY') ?? '');
+  const serviceKey = claveServicio();
+  const anonKey = clavePublica();
   const pepper = String(Deno.env.get('BETA_CODIGO_PEPPER') ?? '').trim();
   if (!supabaseUrl || !serviceKey || !anonKey) return json({ ok: false, error: 'Servicio no disponible.' }, 503);
   if (!pepper) return json({ ok: false, error: 'El canje beta no está disponible temporalmente.' }, 503);
@@ -120,12 +155,7 @@ Deno.serve(async (req) => {
   const codigoHash = await hmacSha256Hex(pepper, `dantal.beta.v1|${codigo}`);
   const res = await fetch(`${supabaseUrl}/rest/v1/rpc/activar_beta_registro`, {
     method: 'POST',
-    headers: {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
+    headers: cabecerasServicio(serviceKey, { 'Content-Type': 'application/json', Accept: 'application/json', }),
     body: JSON.stringify({ p_usuario: userId, p_codigo_hash: codigoHash }),
   });
 
@@ -145,4 +175,16 @@ Deno.serve(async (req) => {
     expira: typeof data?.expira === 'string' ? data.expira : null,
   };
   return json(respuesta);
+}
+
+// Red de seguridad: ningún fallo inesperado sale como 500 desnudo
+// sin CORS (el móvil lo vería como fallo de red). Se registra el
+// motivo en el servidor, sin secretos, y se responde legible.
+Deno.serve(async (req) => {
+  try {
+    return await manejar(req);
+  } catch (e) {
+    console.error('[beta-canjear]', e instanceof Error ? e.message : 'error interno');
+    return json({ ok: false, error: 'El canje del código ha fallado en el servidor. Inténtalo de nuevo.' }, 500);
+  }
 });

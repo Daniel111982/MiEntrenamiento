@@ -12,8 +12,9 @@
 //   vigente no se crea la cuenta. Requiere haber ejecutado antes
 //   supabase/esquema-politica-registro.sql en el proyecto.
 //
-// NOTA: código listo en el repo; despliegue pendiente en Supabase
-// (primero el SQL, después desplegar esta función tal cual).
+// NOTA: desplegada en Supabase el 2026-12-26 (SQL primero, función
+// después) y respondiendo bien. La alineación de claves/CORS de
+// 2026-12-28 está preparada en local, pendiente de redesplegar.
 // =====================================================================
 
 // Versión vigente de la política de privacidad. Debe coincidir con
@@ -34,6 +35,39 @@ const json = (datos: unknown, estado = 200, extra: Record<string, string> = {}) 
     headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8', ...extra },
   });
 
+// OJO AL DESPLEGAR: pegar este archivo entero tal cual en Supabase.
+// El 2026-12-28 los registros confirmaron que beta-canjear y
+// beta-codigos desplegadas caían con «CORS is not defined» en json()
+// (igual que coach-ia el 2026-12-26); registro respondía bien. Esta
+// corrección lo alinea con el mismo patrón sin cambiar su lógica ni
+// POLITICA_VERSION_VIGENTE: CORS y json arriba y completos, sin BOM
+// ni sangría base, y la herramienta caza la clase en las 5 funciones.
+//
+// Claves nuevas de Supabase: SUPABASE_SECRET_KEYS llega como JSON
+// con la clave en `default` (patrón probado en google-health). Si no
+// está, se cae a la variable en singular de siempre.
+function clavePorDefecto(nombre: string): string {
+  try {
+    const datos = JSON.parse(Deno.env.get(nombre) || '{}');
+    return typeof datos?.default === 'string' ? datos.default : '';
+  } catch { return ''; }
+}
+function claveServicio(): string {
+  return clavePorDefecto('SUPABASE_SECRET_KEYS')
+    || String(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
+}
+// Cabeceras de servicio en un único sitio: las claves nuevas sb_*
+// solo valen como apikey; como Bearer PostgREST/Auth las rechaza
+// (401 Invalid JWT). La clave legacy de servicio sí es un JWT y va
+// en ambas cabeceras, como siempre.
+function cabecerasServicio(serviceKey: string, extra: Record<string, string> = {}): Record<string, string> {
+  const esClaveNueva = serviceKey.startsWith('sb_');
+  return {
+    apikey: serviceKey,
+    ...(esClaveNueva ? {} : { Authorization: `Bearer ${serviceKey}` }),
+    ...extra,
+  };
+}
 type ConfigRegistro = { registro_normal_abierto: boolean };
 
 type BetaValidacion =
@@ -168,12 +202,7 @@ async function consumirLimite(
   try {
     const res = await fetch(`${supabaseUrl}/rest/v1/rpc/consumir_limite`, {
       method: 'POST',
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
+      headers: cabecerasServicio(serviceKey, { 'Content-Type': 'application/json', Accept: 'application/json', }),
       body: JSON.stringify({
         p_clave: clave,
         p_maximo: maximo,
@@ -230,7 +259,7 @@ type AuthSettings = { mailerAutoconfirm: boolean };
 async function leerAuthSettings(supabaseUrl: string, serviceKey: string): Promise<AuthSettings | null> {
   try {
     const res = await fetch(`${supabaseUrl}/auth/v1/settings`, {
-      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Accept: 'application/json' },
+      headers: cabecerasServicio(serviceKey, { Accept: 'application/json' }),
     });
     if (!res.ok) return null;
     const datos = await res.json().catch(() => null);
@@ -245,12 +274,7 @@ async function enviarConfirmacion(supabaseUrl: string, serviceKey: string, email
   try {
     const res = await fetch(`${supabaseUrl}/auth/v1/resend`, {
       method: 'POST',
-      headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
+      headers: cabecerasServicio(serviceKey, { 'Content-Type': 'application/json', Accept: 'application/json', }),
       body: JSON.stringify({ type: 'signup', email }),
     });
     return res.ok;
@@ -261,7 +285,7 @@ async function enviarConfirmacion(supabaseUrl: string, serviceKey: string, email
 
 async function leerConfigRegistro(supabaseUrl: string, serviceKey: string): Promise<ConfigRegistro> {
   const res = await fetch(`${supabaseUrl}/rest/v1/app_config?select=valor&clave=eq.registro&limit=1`, {
-    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Accept: 'application/json' },
+    headers: cabecerasServicio(serviceKey, { Accept: 'application/json' }),
   });
   if (!res.ok) return { registro_normal_abierto: false };
   const filas = await res.json().catch(() => []);
@@ -282,7 +306,7 @@ async function validarCodigoBetaServidor(params: {
 
   const url = `${params.supabaseUrl}/rest/v1/codigos_beta?select=id,dias,etiqueta,caduca_en,usado_en,revocado_en&codigo_hash=eq.${encodeURIComponent(codigoHash)}&limit=1`;
   const res = await fetch(url, {
-    headers: { apikey: params.serviceKey, Authorization: `Bearer ${params.serviceKey}`, Accept: 'application/json' },
+    headers: cabecerasServicio(params.serviceKey, { Accept: 'application/json' }),
   });
   if (!res.ok) return { ok: false, reason: 'invalid' };
   const filas = await res.json().catch(() => []);
@@ -312,12 +336,7 @@ async function crearUsuarioAuth(params: {
 }): Promise<{ ok: true; userId: string; emailConfirmado: boolean } | { ok: false; duplicate: boolean }> {
   const res = await fetch(`${params.supabaseUrl}/auth/v1/admin/users`, {
     method: 'POST',
-    headers: {
-      apikey: params.serviceKey,
-      Authorization: `Bearer ${params.serviceKey}`,
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    },
+    headers: cabecerasServicio(params.serviceKey, { 'Content-Type': 'application/json', Accept: 'application/json', }),
     body: JSON.stringify({
       email: params.email,
       password: params.password,
@@ -348,12 +367,7 @@ async function activarBetaRegistro(params: {
   for (let intento = 0; intento < 5; intento++) {
     const res = await fetch(`${params.supabaseUrl}/rest/v1/rpc/activar_beta_registro`, {
       method: 'POST',
-      headers: {
-        apikey: params.serviceKey,
-        Authorization: `Bearer ${params.serviceKey}`,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
+      headers: cabecerasServicio(params.serviceKey, { 'Content-Type': 'application/json', Accept: 'application/json', }),
       body: JSON.stringify({ p_usuario: params.userId, p_codigo_hash: params.codigoHash }),
     });
     if (res.ok) return { ok: true };
@@ -384,12 +398,7 @@ async function guardarAceptacionPolitica(params: {
     try {
       const res = await fetch(`${params.supabaseUrl}/rest/v1/rpc/guardar_aceptacion_politica`, {
         method: 'POST',
-        headers: {
-          apikey: params.serviceKey,
-          Authorization: `Bearer ${params.serviceKey}`,
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
+        headers: cabecerasServicio(params.serviceKey, { 'Content-Type': 'application/json', Accept: 'application/json', }),
         body: JSON.stringify({ p_usuario: params.userId, p_version: params.version }),
       });
       if (res.ok) {
@@ -413,17 +422,17 @@ async function borrarUsuarioAuth(supabaseUrl: string, serviceKey: string, userId
   try {
     await fetch(`${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
       method: 'DELETE',
-      headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+      headers: cabecerasServicio(serviceKey),
     });
   } catch { /* mejor esfuerzo */ }
 }
 
-Deno.serve(async (req) => {
+async function manejar(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ ok: false, error: 'Método no permitido.' }, 405);
 
   const supabaseUrl = String(Deno.env.get('SUPABASE_URL') ?? '').replace(/\/$/, '');
-  const serviceKey = String(Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '');
+  const serviceKey = claveServicio();
   if (!supabaseUrl || !serviceKey) return json({ ok: false, error: 'Servicio no disponible.' }, 503);
 
   let body: any;
@@ -522,4 +531,16 @@ Deno.serve(async (req) => {
     beta: beta && beta.ok ? { dias: beta.dias, etiqueta: beta.etiqueta, expira: beta.expira } : null,
     politica: { version: politica.version, aceptada: true, fecha: aceptacion.fecha },
   }, 201);
+}
+
+// Red de seguridad: ningún fallo inesperado sale como 500 desnudo
+// sin CORS (el móvil lo vería como fallo de red). Se registra el
+// motivo en el servidor, sin secretos, y se responde legible.
+Deno.serve(async (req) => {
+  try {
+    return await manejar(req);
+  } catch (e) {
+    console.error('[registro]', e instanceof Error ? e.message : 'error interno');
+    return json({ ok: false, error: 'El registro ha fallado en el servidor. Inténtalo de nuevo.' }, 500);
+  }
 });

@@ -169,6 +169,37 @@ export function detectarFuncionRota(codigo, donde = '') {
   return hallazgos;
 }
 
+// La misma clase en las 5 Edge Functions (2026-12-28): beta-canjear y
+// beta-codigos desplegadas caían con «CORS is not defined» igual que
+// coach-ia, y de paso las tres de códigos/registro leían solo las
+// variables en singular y mandaban la clave de servicio como Bearer
+// (con las claves nuevas sb_* eso es 401 Invalid JWT: solo valen
+// como apikey) y sin registro de errores en el servidor. El patrón
+// bueno es el de google-health/coach-ia: claves en plural con caída
+// a singulares, sb_* solo como apikey y console.error etiquetado.
+export function detectarFuncionServidor(codigo, donde = '') {
+  const hallazgos = [...detectarFuncionRota(codigo, donde)];
+  // Clave de servicio como Bearer sin la guarda de clave nueva.
+  for (const m of codigo.matchAll(/Authorization:\s*`Bearer \$\{(?:params\.)?(?:serviceKey|claveServicio|service_role)\}`/g)) {
+    const antes = codigo.slice(Math.max(0, m.index - 220), m.index);
+    if (!/esClaveNueva|startsWith\('sb_'\)/.test(antes)) {
+      hallazgos.push(`${donde}: la clave de servicio va como Bearer sin guarda sb_*; con las claves nuevas PostgREST/Auth la rechaza (401 Invalid JWT)`);
+    }
+  }
+  // Solo variables en singular: con las claves nuevas el servidor
+  // inyecta las de plural y la función se queda sin clave.
+  if (/SUPABASE_SERVICE_ROLE_KEY/.test(codigo) && !/SUPABASE_SECRET_KEYS/.test(codigo)) {
+    hallazgos.push(`${donde}: lee solo SUPABASE_SERVICE_ROLE_KEY y no SUPABASE_SECRET_KEYS (claves nuevas en plural)`);
+  }
+  if (/SUPABASE_(ANON|PUBLISHABLE)_KEY/.test(codigo) && !/SUPABASE_PUBLISHABLE_KEYS/.test(codigo)) {
+    hallazgos.push(`${donde}: lee solo la clave pública en singular y no SUPABASE_PUBLISHABLE_KEYS (claves nuevas en plural)`);
+  }
+  if (!/console\.error/.test(codigo)) {
+    hallazgos.push(`${donde}: sin console.error; un fallo en el servidor no deja motivo en los registros`);
+  }
+  return hallazgos;
+}
+
 
 // Hoja del coach que estrangula la lectura (capturas de Daniel,
 // 2026-12-26: respuesta larga cortada a media frase en una zona pequeña
@@ -704,6 +735,14 @@ export const REGISTRO_REGRESIONES = [
     estado: 'automática',
     extra: 'el aviso llega por todas las vías: primer plano, temporizador, manual y service worker (2.82)',
     hueco: 'la llegada real del aviso a la PWA instalada de Daniel no existe en Node; la confirma él en su móvil',
+  },
+  {
+    clase: 'Edge Function desplegada sin CORS: toda respuesta cae con «CORS is not defined»',
+    origen: 'coach-ia el 2026-12-26 y beta-canjear/beta-codigos confirmado en registros el 2026-12-28; el bloque se pierde al editar en el panel de Supabase',
+    comprobacion: 'las 5 Edge Functions: CORS definido, claves en plural, sb_* solo como apikey y errores registrados',
+    estado: 'parcial',
+    extra: 'códigos y registro con fetch simulado: 401/403/400/503 legibles con CORS',
+    hueco: 'el detector lee el repo, no lo desplegado: tras redesplegar hay que verificar en los registros de Supabase que ya no cae (fase de verificación del despliegue real)',
   },
 ];
 
@@ -2346,7 +2385,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 16, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 16`);
+    afirmar(REGISTRO_REGRESIONES.length === 17, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 17`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -2481,6 +2520,191 @@ async function principal() {
     afirmar(/coachDictadoAviso = true/.test(app) && /avisoEl\.hidden = false/.test(app),
       'el aviso del dictado no aparece al usar el micrófono');
     return 'nueva conversación arriba (44px) · aviso del dictado solo al dictar, sin perderlo';
+  });
+
+  // ---------- Códigos de acceso y servidor (2026-12-28) ----------
+  grupo('Códigos de acceso y servidor');
+  await prueba('las 5 Edge Functions: CORS definido, claves en plural, sb_* solo como apikey y errores registrados', () => {
+    const hallazgos = [];
+    const nombres = readdirSync(join(RAIZ, 'supabase/functions'))
+      .filter(nombre => existsSync(join(RAIZ, 'supabase/functions', nombre, 'index.ts')));
+    afirmar(nombres.length === 5, `se esperaban 5 Edge Functions y hay ${nombres.length}: ${nombres.join(', ')}`);
+    for (const nombre of nombres) {
+      hallazgos.push(...detectarFuncionServidor(leer(`supabase/functions/${nombre}/index.ts`), nombre));
+    }
+    afirmarSin(hallazgos, 'función del servidor de la clase «CORS is not defined»');
+    // Autoprueba: el código de antes (desplegado sin CORS, clave de
+    // servicio como Bearer, solo singulares, sin registro) se caza.
+    const antes = [
+      "const json = (datos, estado = 200) => new Response(JSON.stringify(datos), { status: estado, headers: { ...CORS } });",
+      "const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');",
+      "const anonKey = Deno.env.get('SUPABASE_ANON_KEY');",
+      "fetch(url, { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } });",
+    ].join('\n');
+    const cazados = detectarFuncionServidor(antes, 'beta-canjear');
+    afirmar(cazados.length === 5, `el detector caza ${cazados.length} de 5 fallos de antes: ${cazados.join(' | ')}`);
+    // La política del servidor y la de la app, sincronizadas.
+    const registro = leer('supabase/functions/registro/index.ts');
+    const rgpd = leer('js/rgpd.js');
+    const vServidor = registro.match(/POLITICA_VERSION_VIGENTE = '([\d.]+)'/)?.[1];
+    const vApp = rgpd.match(/version: '([\d.]+)'/)?.[1];
+    afirmar(vServidor && vServidor === vApp,
+      `política desincronizada: servidor v${vServidor} y app v${vApp}; el registro rechazaría la aceptación vigente`);
+    return `5/5 funciones limpias · el código de antes caza 5/5 · política v${vServidor} sincronizada app/servidor`;
+  });
+  await prueba('códigos y registro con fetch simulado: 401/403/400/503 legibles con CORS', async () => {
+    const { stripTypeScriptTypes } = await import('node:module');
+    const FuncionAsync = Object.getPrototypeOf(async () => {}).constructor;
+    // Carga la función real (tipos retirados) con Deno y fetch
+    // simulados: ningún servidor, cuenta ni código real se toca.
+    const cargar = (nombre, env, red) => {
+      let handler = null;
+      const Deno = { env: { get: k => env[k] ?? null }, serve: fn => { handler = fn; } };
+      const codigo = stripTypeScriptTypes(leer(`supabase/functions/${nombre}/index.ts`));
+      return new FuncionAsync('Deno', 'fetch', codigo)(Deno, (...a) => red.actual(...a))
+        .then(() => handler);
+    };
+    const envBase = {
+      SUPABASE_URL: 'https://ejemplo.supabase.co',
+      SUPABASE_SECRET_KEYS: JSON.stringify({ default: 'sb_secret_prueba' }),
+      SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: 'sb_publishable_prueba' }),
+      BETA_CODIGO_PEPPER: 'pepper-de-prueba',
+    };
+    const respuestaJson = (datos, estado = 200) => new Response(JSON.stringify(datos),
+      { status: estado, headers: { 'Content-Type': 'application/json' } });
+    // Red simulada con handlers declarados y registro de peticiones.
+    const redSimulada = rutas => {
+      const peticiones = [];
+      const actual = async (url, opciones = {}) => {
+        peticiones.push({ url: String(url), headers: opciones.headers || {}, cuerpo: opciones.body });
+        for (const [trozo, responder] of rutas) {
+          if (String(url).includes(trozo)) return responder(opciones);
+        }
+        throw new Error(`petición no declarada en la prueba: ${url}`);
+      };
+      return { actual, peticiones };
+    };
+    const limiteOk = ['/rpc/consumir_limite', () => respuestaJson({ permitido: true, contador: 1 })];
+    const limiteCaido = ['/rpc/consumir_limite', () => respuestaJson({ message: 'caído' }, 500)];
+    const usuarioOk = ['/auth/v1/user', () => respuestaJson({ id: 'usuario-1' })];
+    const usuarioNo = ['/auth/v1/user', () => respuestaJson({ message: 'sin sesión' }, 401)];
+    const peticion = (cuerpo, auth) => new Request('https://ejemplo.supabase.co/functions/v1/x', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: auth } : {}) },
+      body: JSON.stringify(cuerpo ?? {}),
+    });
+    const comprobar = async (handler, req, estado, que) => {
+      const res = await handler(req);
+      const datos = await res.json().catch(() => null);
+      afirmar(res.status === estado, `${que}: estado ${res.status}, se esperaba ${estado} (${JSON.stringify(datos)})`);
+      afirmar(res.headers.get('access-control-allow-origin') === '*', `${que}: respuesta sin CORS, el móvil la vería como fallo de red`);
+      if (estado >= 400) afirmar(typeof datos?.error === 'string' && datos.error.length > 3,
+        `${que}: error sin texto legible en español`);
+      return datos;
+    };
+    const sinBearerSb = (red, que) => {
+      for (const p of red.peticiones) {
+        afirmar(!String(p.headers.Authorization || '').includes('sb_'),
+          `${que}: una clave sb_* viajó como Bearer en ${p.url}`);
+      }
+    };
+    let casos = 0;
+
+    // --- beta-canjear ---
+    {
+      const red = { actual: null };
+      const handler = await cargar('beta-canjear', { ...envBase }, red);
+      let sim = redSimulada([limiteOk]); red.actual = sim.actual;
+      await comprobar(handler, peticion({ codigo: 'ABCD1234' }), 401, 'canjear sin credenciales'); casos++;
+      afirmar(sim.peticiones[0].headers.apikey === 'sb_secret_prueba'
+        && !sim.peticiones[0].headers.Authorization,
+        'canjear: la clave secreta nueva debe ir solo como apikey, sin Bearer');
+      sim = redSimulada([limiteOk, usuarioNo]); red.actual = sim.actual;
+      await comprobar(handler, peticion({ codigo: 'ABCD1234' }, 'Bearer sb_publishable_prueba'), 401, 'canjear con clave publicable'); casos++;
+      sim = redSimulada([limiteCaido]); red.actual = sim.actual;
+      await comprobar(handler, peticion({ codigo: 'ABCD1234' }, 'Bearer jwt'), 503, 'canjear con limitador caído'); casos++;
+      sim = redSimulada([limiteOk, usuarioOk,
+        ['/rpc/activar_beta_registro', () => respuestaJson({ message: 'no válido' }, 400)]]);
+      red.actual = sim.actual;
+      await comprobar(handler, peticion({ codigo: 'ABCD1234' }, 'Bearer jwt'), 400, 'canjear código inválido'); casos++;
+      sim = redSimulada([limiteOk, usuarioOk,
+        ['/rpc/activar_beta_registro', () => respuestaJson({ dias: 30, etiqueta: '1 mes', expira: null })]]);
+      red.actual = sim.actual;
+      const ok = await comprobar(handler, peticion({ codigo: 'ABCD1234' }, 'Bearer jwt'), 200, 'canjear código bueno'); casos++;
+      afirmar(ok.ok === true && ok.dias === 30, 'canjear bueno: respuesta cambiada');
+      sinBearerSb(sim, 'canjear');
+      const sinPepper = await cargar('beta-canjear', { ...envBase, BETA_CODIGO_PEPPER: '' }, red);
+      await comprobar(sinPepper, peticion({ codigo: 'ABCD1234' }, 'Bearer jwt'), 503, 'canjear sin pepper'); casos++;
+    }
+
+    // --- beta-codigos ---
+    {
+      const red = { actual: null };
+      const handler = await cargar('beta-codigos', { ...envBase }, red);
+      let sim = redSimulada([usuarioNo]); red.actual = sim.actual;
+      await comprobar(handler, peticion({}), 401, 'generar sin credenciales'); casos++;
+      await comprobar(handler, peticion({}, 'Bearer sb_publishable_prueba'), 401, 'generar con clave publicable'); casos++;
+      sim = redSimulada([usuarioOk, ['/rest/v1/perfiles', () => respuestaJson([{ admin: false }])]]);
+      red.actual = sim.actual;
+      await comprobar(handler, peticion({}, 'Bearer jwt'), 403, 'generar sin ser admin'); casos++;
+      sim = redSimulada([usuarioOk,
+        ['/rest/v1/perfiles', () => respuestaJson([{ admin: true }])],
+        ['/rpc/registrar_codigo_beta', () => respuestaJson({ id: 7 }, 201)]]);
+      red.actual = sim.actual;
+      const ok = await comprobar(handler, peticion({ dias: 30 }, 'Bearer jwt-admin'), 201, 'generar siendo admin'); casos++;
+      afirmar(/^DNTB-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(ok.codigo || ''),
+        `generar admin: código con formato raro (${ok.codigo})`);
+      const rpc = sim.peticiones.find(p => p.url.includes('registrar_codigo_beta'));
+      afirmar(rpc.headers.apikey === 'sb_publishable_prueba' && rpc.headers.Authorization === 'Bearer jwt-admin',
+        'generar admin: la RPC debe ir con clave pública y el JWT del admin, como antes');
+      sinBearerSb(sim, 'generar');
+      const sinPepper = await cargar('beta-codigos', { ...envBase, BETA_CODIGO_PEPPER: '' }, red);
+      await comprobar(sinPepper, peticion({}, 'Bearer jwt'), 503, 'generar sin pepper'); casos++;
+      // Fallo inesperado: 500 legible con CORS y motivo registrado.
+      red.actual = async () => { throw new Error('red caída de prueba'); };
+      const errores = [];
+      const errorOriginal = console.error;
+      console.error = (...a) => errores.push(a.join(' '));
+      try {
+        await comprobar(handler, peticion({}, 'Bearer jwt'), 500, 'generar con la red caída'); casos++;
+      } finally { console.error = errorOriginal; }
+      afirmar(errores.some(e => e.includes('[beta-codigos]')),
+        'generar con la red caída: el motivo no quedó registrado con su etiqueta');
+    }
+
+    // --- registro (sin cambiar comportamiento ni política v1.5) ---
+    {
+      const red = { actual: null };
+      const handler = await cargar('registro', { ...envBase }, red);
+      const datos = { nombre: 'Prueba', email: 'prueba@ejemplo.es', password: 'clave-larga-1' };
+      await comprobar(handler, peticion({}), 400, 'registro sin datos'); casos++;
+      await comprobar(handler, peticion(datos), 400, 'registro sin aceptar la política'); casos++;
+      const vieja = await comprobar(handler,
+        peticion({ ...datos, politica: { aceptada: true, version: '1.4' } }), 400, 'registro con política anterior'); casos++;
+      afirmar(/v1\.5/.test(vieja.error), 'registro con política anterior: no dice la vigente v1.5');
+      const ajustes = ['/auth/v1/settings', () => respuestaJson({ mailer_autoconfirm: true })];
+      let sim = redSimulada([ajustes, limiteCaido]); red.actual = sim.actual;
+      await comprobar(handler,
+        peticion({ ...datos, politica: { aceptada: true, version: '1.5' } }), 503, 'registro con limitador caído'); casos++;
+      sim = redSimulada([ajustes, limiteOk,
+        ['/rest/v1/app_config', () => respuestaJson([{ valor: { registro_normal_abierto: true } }])],
+        ['/auth/v1/admin/users', () => respuestaJson({ id: 'usuario-nuevo' }, 201)],
+        ['/rpc/guardar_aceptacion_politica', () => respuestaJson({ politica_aceptada_en: '2026-12-28T10:00:00Z' })]]);
+      red.actual = sim.actual;
+      const ok = await comprobar(handler,
+        peticion({ ...datos, politica: { aceptada: true, version: '1.5' } }), 201, 'registro normal bueno'); casos++;
+      afirmar(ok.ok === true && ok.politica?.version === '1.5' && ok.politica?.aceptada === true,
+        'registro bueno: la aceptación guardada cambió');
+      sinBearerSb(sim, 'registro');
+      const sinPepper = await cargar('registro', { ...envBase, BETA_CODIGO_PEPPER: '' }, red);
+      sim = redSimulada([ajustes, limiteOk,
+        ['/rest/v1/app_config', () => respuestaJson([{ valor: { registro_normal_abierto: false } }])]]);
+      red.actual = sim.actual;
+      await comprobar(sinPepper,
+        peticion({ ...datos, codigoBeta: 'ABCD1234', politica: { aceptada: true, version: '1.5' } }),
+        503, 'registro beta sin pepper'); casos++;
+    }
+    return `${casos} casos con las 3 funciones reales y red simulada · ninguna clave sb_* como Bearer · sin cuentas ni códigos reales`;
   });
 
   // ---------- 6. Catálogo ----------
