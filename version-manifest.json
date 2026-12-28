@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.80",
-  "swVersion": "dantal-v10.58",
-  "releaseDate": "2026-12-27",
+  "appVersion": "2.81",
+  "swVersion": "dantal-v10.59",
+  "releaseDate": "2026-12-28",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.81",
+      "swVersion": "dantal-v10.59",
+      "date": "2026-12-28",
+      "type": "fix",
+      "title": "Tus datos no se pisan entre dispositivos",
+      "changes": [
+        "Si guardabas en dos dispositivos en el mismo instante, uno podía pisar lo que el otro acababa de guardar sin que DanTal lo viera al fusionar.",
+        "Ahora el servidor comprueba que nadie escribió entre tu lectura y tu guardado: si pasó, DanTal relee, fusiona los cambios de ambos y reintenta, sin perder nada de ningún lado.",
+        "La protección del servidor ya está activada: el SQL de revisión se ejecutó en Supabase el 28 de diciembre de 2026."
+      ]
+    },
     {
       "version": "2.80",
       "swVersion": "dantal-v10.58",

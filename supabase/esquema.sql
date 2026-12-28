@@ -38,7 +38,8 @@ create table if not exists public.perfiles (
 create table if not exists public.datos (
   usuario     uuid primary key references auth.users(id) on delete cascade,
   contenido   jsonb not null default '{}'::jsonb,
-  actualizado timestamptz not null default now()
+  actualizado timestamptz not null default now(),
+  revision    bigint not null default 0   -- control de revisión 2.81 (ver esquema-revision-datos.sql)
 );
 
 -- ---------------------------------------------------------------------
@@ -578,6 +579,99 @@ revoke all on table public.google_health_estados_oauth from public, anon, authen
 
 grant select, insert, update, delete on table public.google_health_conexiones to service_role;
 grant select, insert, update, delete on table public.google_health_estados_oauth to service_role;
+
+
+-- ---------------------------------------------------------------------
+-- Control de revisión al guardar datos (2.81, P0-1 versión simple).
+-- Mismo contenido que esquema-revision-datos.sql, para instalaciones
+-- nuevas. La app exige la revisión leída al escribir; si otro
+-- dispositivo escribió en el mismo instante, el servidor no pisa nada.
+-- ---------------------------------------------------------------------
+-- 1. Columna de revisión: empieza en 0 en las filas que ya existen.
+alter table public.datos
+  add column if not exists revision bigint not null default 0;
+
+-- 2. Toda escritura directa (cliente antiguo, upsert sin revisión) sube
+--    la revisión. La RPC la sube ella misma a old+1, así que el
+--    disparador solo actúa cuando la escritura no la movió.
+create or replace function public.datos_incrementar_revision()
+returns trigger
+language plpgsql
+set search_path = public
+as $$
+begin
+  if new.revision <= old.revision then
+    new.revision := old.revision + 1;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists datos_revision_al_actualizar on public.datos;
+create trigger datos_revision_al_actualizar
+  before update on public.datos
+  for each row execute function public.datos_incrementar_revision();
+
+-- 3. Guardado condicional: solo escribe si la revisión sigue siendo la
+--    leída. p_revision_esperada null = «no había fila al leer»: solo
+--    inserta si sigue sin haberla. En conflicto devuelve la copia actual
+--    sin haber escrito nada. Cada cuenta solo puede tocar su fila
+--    (auth.uid() y la RLS existente de `datos`).
+create or replace function public.guardar_datos_revision(
+  p_contenido jsonb,
+  p_revision_esperada bigint
+)
+returns table (estado text, revision bigint, contenido jsonb, actualizado timestamptz)
+language plpgsql
+security invoker
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_fila public.datos%rowtype;
+begin
+  if v_uid is null then
+    raise exception 'Tienes que iniciar sesión.';
+  end if;
+  if p_contenido is null or jsonb_typeof(p_contenido) <> 'object' then
+    raise exception 'El contenido a guardar no es válido.';
+  end if;
+
+  if p_revision_esperada is null then
+    insert into public.datos (usuario, contenido, actualizado, revision)
+    values (v_uid, p_contenido, now(), 1)
+    on conflict (usuario) do nothing
+    returning * into v_fila;
+    if found then
+      return query select 'ok'::text, v_fila.revision, v_fila.contenido, v_fila.actualizado;
+      return;
+    end if;
+  else
+    update public.datos d
+       set contenido = p_contenido,
+           actualizado = now(),
+           revision = d.revision + 1
+     where d.usuario = v_uid
+       and d.revision = p_revision_esperada
+    returning * into v_fila;
+    if found then
+      return query select 'ok'::text, v_fila.revision, v_fila.contenido, v_fila.actualizado;
+      return;
+    end if;
+  end if;
+
+  -- Conflicto: otro dispositivo escribió antes. No se ha pisado nada.
+  select * into v_fila from public.datos where usuario = v_uid;
+  if found then
+    return query select 'conflicto'::text, v_fila.revision, v_fila.contenido, v_fila.actualizado;
+  else
+    return query select 'conflicto'::text, null::bigint, null::jsonb, null::timestamptz;
+  end if;
+end;
+$$;
+
+revoke all on function public.guardar_datos_revision(jsonb, bigint) from public, anon;
+grant execute on function public.guardar_datos_revision(jsonb, bigint) to authenticated;
 
 -- =====================================================================
 -- ¡Listo! Deberías ver "Success. No rows returned".

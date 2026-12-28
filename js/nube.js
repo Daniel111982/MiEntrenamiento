@@ -338,19 +338,76 @@ export const borrarUsuarioAdminNube = id =>
   peticion('/rest/v1/rpc/borrar_usuario_admin', { metodo: 'POST', cuerpo: { p_id: id } });
 
 // ---------------------------------------------------------------- Datos
+// Control de revisión (2.81, P0-1 versión simple): cada fila de `datos`
+// lleva una `revision` que el servidor incrementa en cada escritura. Al
+// guardar se exige la revisión leída; si otro dispositivo escribió entre
+// la lectura y la escritura, el servidor no pisa nada y devuelve
+// conflicto para que la app relea, fusione y reintente. Si el SQL aún no
+// está ejecutado en Supabase (columna o RPC ausentes), se cae al camino
+// anterior sin control: la app sigue sincronizando como en la 2.80 y la
+// protección empieza en cuanto se ejecuta el SQL.
+const sinControlRevision = e =>
+  /revision|guardar_datos_revision|PGRST20[24]|schema cache/i.test(`${e?.message || ''} ${e?.status || ''}`);
+
 export async function leerDatosNube() {
   const uid = usuarioNube()?.id;
   if (!uid) return null;
-  const filas = await peticion(`/rest/v1/datos?usuario=eq.${uid}&select=contenido,actualizado`);
-  return filas?.[0] || null;
+  try {
+    const filas = await peticion(`/rest/v1/datos?usuario=eq.${uid}&select=contenido,actualizado,revision`);
+    const fila = filas?.[0] || null;
+    return fila ? { ...fila, revision: Number.isFinite(Number(fila.revision)) ? Number(fila.revision) : null } : null;
+  } catch (e) {
+    if (!sinControlRevision(e)) throw e;
+    const filas = await peticion(`/rest/v1/datos?usuario=eq.${uid}&select=contenido,actualizado`);
+    const fila = filas?.[0] || null;
+    return fila ? { ...fila, revision: null } : null;
+  }
 }
 
+// Escritura anterior sin control de revisión. La usan los clientes
+// antiguos (no conocen la columna) y el camino de reserva si el SQL de
+// la 2.81 aún no está ejecutado. El disparador del servidor incrementa
+// la revisión también en estas escrituras, así que un cliente nuevo que
+// leyó antes detecta el cambio y no pisa.
 export const guardarDatosNube = contenido =>
   peticion('/rest/v1/datos', {
     metodo: 'POST',
     cuerpo: { usuario: usuarioNube().id, contenido, actualizado: new Date().toISOString() },
     cabeceras: { Prefer: 'resolution=merge-duplicates,return=minimal' },
   });
+
+// Guardado condicional. `revisionEsperada` es la revisión leída (null si
+// no había fila). Devuelve { estado: 'ok'|'conflicto'|'sin-control',
+// revision, contenido, actualizado }: en conflicto trae la copia actual
+// del servidor sin haber escrito nada; 'sin-control' significa que el
+// SQL aún no está en el servidor y se guardó por el camino anterior.
+export async function guardarDatosNubeRevision(contenido, revisionEsperada) {
+  if (revisionEsperada === undefined) {
+    await guardarDatosNube(contenido);
+    return { estado: 'sin-control', revision: null, contenido: null, actualizado: null };
+  }
+  let filas;
+  try {
+    filas = await peticion('/rest/v1/rpc/guardar_datos_revision', {
+      metodo: 'POST',
+      cuerpo: { p_contenido: contenido, p_revision_esperada: revisionEsperada },
+    });
+  } catch (e) {
+    if (!sinControlRevision(e)) throw e;
+    await guardarDatosNube(contenido);
+    return { estado: 'sin-control', revision: null, contenido: null, actualizado: null };
+  }
+  const fila = Array.isArray(filas) ? filas[0] : filas;
+  if (!fila || !['ok', 'conflicto'].includes(fila.estado)) {
+    throw new Error('El servidor no ha confirmado el guardado de tus datos.');
+  }
+  return {
+    estado: fila.estado,
+    revision: Number.isFinite(Number(fila.revision)) ? Number(fila.revision) : null,
+    contenido: fila.contenido || null,
+    actualizado: fila.actualizado || null,
+  };
+}
 
 // ---------------------------------------------------------------- RGPD
 // Borra la cuenta del usuario autenticado (perfil, datos copiados y acceso).

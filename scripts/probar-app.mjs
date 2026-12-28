@@ -690,6 +690,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'texto legible sobre el héroe y los distintivos en claro y oscuro (2.80)',
     estado: 'automática',
   },
+  {
+    clase: 'Dos dispositivos guardando a la vez se pisan sin que la fusión lo vea',
+    origen: 'Auditoría del P0-1, 2026-12-28: upsert incondicional entre leer y escribir',
+    comprobacion: 'dos dispositivos a la vez: el segundo no pisa, fusiona o avisa (2.81)',
+    estado: 'automática',
+    hueco: 'el servidor simulado reproduce la semántica de la RPC; falta la prueba contra Supabase real con dos dispositivos',
+  },
 ];
 
 const textoVisibleDe = html => html
@@ -2242,7 +2249,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 14, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 14`);
+    afirmar(REGISTRO_REGRESIONES.length === 15, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 15`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -2782,6 +2789,131 @@ async function principal() {
     const cazados = detectarAccesoUniversal(antes);
     afirmar(cazados.length >= 8, `el detector solo caza ${cazados.length} exclusiones de antes: ${cazados.join(' | ')}`);
     return `ninguna exclusión por rol en el código · el de antes cae con ${cazados.length} hallazgos`;
+  });
+
+  // ---------- Sincronización con revisión (2.81, P0-1 versión simple) ----------
+  grupo('Sincronización · control de revisión (2.81)');
+  await prueba('dos dispositivos a la vez: el segundo no pisa, fusiona o avisa (2.81)', async () => {
+    // Servidor simulado con la semántica exacta de la RPC y el disparador
+    // de supabase/esquema-revision-datos.sql, y el cliente real de nube.js
+    // (import fresco con sesión sembrada, como en el escenario «ia»).
+    const almacen = new Map([['mientrenamiento:nube:sesion',
+      JSON.stringify({ access_token: 'prueba', user: { id: 'u1' } })]]);
+    const lsAntes = globalThis.localStorage;
+    const fetchAntes = globalThis.fetch;
+    globalThis.localStorage = {
+      getItem: k => (almacen.has(k) ? almacen.get(k) : null),
+      setItem: (k, v) => almacen.set(k, String(v)),
+      removeItem: k => almacen.delete(k),
+    };
+    let fila = { contenido: { historial: ['base'], actualizado: 't0' }, actualizado: 't0', revision: 5 };
+    let conSql = true;
+    const respuesta = (datos, ok = true, status = 200) =>
+      ({ ok, status, text: async () => JSON.stringify(datos) });
+    globalThis.fetch = async (url, opciones = {}) => {
+      const u = String(url);
+      const cuerpo = opciones.body ? JSON.parse(opciones.body) : {};
+      if (u.includes('/rest/v1/rpc/guardar_datos_revision')) {
+        if (!conSql) return respuesta({ code: 'PGRST202', message: 'Could not find the function public.guardar_datos_revision in the schema cache' }, false, 404);
+        const esperada = cuerpo.p_revision_esperada;
+        if (esperada === null && !fila) {
+          fila = { contenido: cuerpo.p_contenido, actualizado: 't', revision: 1 };
+          return respuesta([{ estado: 'ok', ...fila }]);
+        }
+        if (esperada !== null && fila && fila.revision === esperada) {
+          fila = { contenido: cuerpo.p_contenido, actualizado: 't', revision: fila.revision + 1 };
+          return respuesta([{ estado: 'ok', ...fila }]);
+        }
+        return respuesta([{ estado: 'conflicto', revision: fila?.revision ?? null,
+          contenido: fila?.contenido ?? null, actualizado: fila?.actualizado ?? null }]);
+      }
+      if (u.includes('/rest/v1/datos') && (opciones.method || 'GET') === 'GET') {
+        if (!conSql && u.includes('revision')) {
+          return respuesta({ code: '42703', message: 'column datos.revision does not exist' }, false, 400);
+        }
+        return respuesta(fila ? [fila] : []);
+      }
+      if (u.includes('/rest/v1/datos')) {
+        // Cliente antiguo: upsert directo sin revisión. El disparador del
+        // servidor incrementa la revisión igualmente.
+        fila = { contenido: cuerpo.contenido, actualizado: cuerpo.actualizado,
+          revision: (fila?.revision ?? 0) + 1 };
+        return respuesta(null);
+      }
+      throw new Error(`petición no declarada en pruebas: ${u}`);
+    };
+    try {
+      const Nube = await import(new URL('../js/nube.js?prueba-revision-281', import.meta.url));
+      // Ambos dispositivos leen la revisión 5 y guardan «a la vez».
+      const leidoA = await Nube.leerDatosNube();
+      const leidoB = await Nube.leerDatosNube();
+      afirmar(leidoA.revision === 5 && leidoB.revision === 5, 'la lectura no trae la revisión');
+      const rA = await Nube.guardarDatosNubeRevision({ historial: ['base', 'A'] }, leidoA.revision);
+      afirmar(rA.estado === 'ok' && rA.revision === 6, `dispositivo A: ${JSON.stringify(rA)}`);
+      const rB = await Nube.guardarDatosNubeRevision({ historial: ['base', 'B'] }, leidoB.revision);
+      afirmar(rB.estado === 'conflicto', 'el segundo dispositivo pisó al primero');
+      afirmar(JSON.stringify(fila.contenido.historial) === '["base","A"]',
+        `lo guardado por A se perdió: ${JSON.stringify(fila.contenido)}`);
+      // B relee, fusiona con lo de A y reintenta con la revisión nueva.
+      const releido = await Nube.leerDatosNube();
+      const fusionado = { historial: [...releido.contenido.historial, 'B'] };
+      const rB2 = await Nube.guardarDatosNubeRevision(fusionado, releido.revision);
+      afirmar(rB2.estado === 'ok' && rB2.revision === 7, 'la fusión tras conflicto no guardó');
+      afirmar(JSON.stringify(fila.contenido.historial) === '["base","A","B"]',
+        'la fusión perdió cambios de un lado');
+      // Cliente antiguo (sin revisión): guarda como siempre y la revisión
+      // sube, así que un cliente nuevo con la revisión vieja no pisa.
+      await Nube.guardarDatosNube({ historial: ['base', 'A', 'B', 'antiguo'] });
+      afirmar(fila.revision === 8, `el cliente antiguo no incrementó la revisión (${fila.revision})`);
+      const rViejo = await Nube.guardarDatosNubeRevision({ historial: ['pisado'] }, 7);
+      afirmar(rViejo.estado === 'conflicto' && fila.contenido.historial.includes('antiguo'),
+        'un cliente nuevo pisó lo del antiguo');
+      // Primera escritura sin fila y segunda «primera» simultánea.
+      fila = null;
+      const r1 = await Nube.guardarDatosNubeRevision({ historial: ['primero'] }, null);
+      const r2 = await Nube.guardarDatosNubeRevision({ historial: ['segundo'] }, null);
+      afirmar(r1.estado === 'ok' && r1.revision === 1, 'la primera escritura no entró');
+      afirmar(r2.estado === 'conflicto' && fila.contenido.historial[0] === 'primero',
+        'la segunda primera escritura pisó a la primera');
+      // Reintentos agotados: 3 conflictos seguidos no escriben nada y la
+      // app conserva la marca pendiente (comprobado en el código abajo).
+      for (let i = 0; i < 3; i++) {
+        const r = await Nube.guardarDatosNubeRevision({ historial: ['nunca'] }, 99);
+        afirmar(r.estado === 'conflicto', `reintento ${i + 1} escribió pese al conflicto`);
+      }
+      afirmar(fila.contenido.historial[0] === 'primero', 'los reintentos agotados pisaron datos');
+      // Sin el SQL ejecutado todavía: leer y guardar caen al camino de la
+      // 2.80 sin romper (la protección empieza al ejecutar el SQL).
+      conSql = false;
+      const sinColumna = await Nube.leerDatosNube();
+      afirmar(sinColumna.revision === null && sinColumna.contenido.historial[0] === 'primero',
+        'sin columna de revisión la lectura se rompe');
+      const rSin = await Nube.guardarDatosNubeRevision({ historial: ['sin-sql'] }, null);
+      afirmar(rSin.estado === 'sin-control' && fila.contenido.historial[0] === 'sin-sql',
+        'sin RPC el guardado no cae al camino anterior');
+    } finally {
+      globalThis.fetch = fetchAntes;
+      globalThis.localStorage = lsAntes;
+    }
+    // La app reintenta fusionando con límite y conserva la marca si se agota.
+    const app = leer('js/app.js');
+    afirmar(/for \(let intento = 0; intento < 3; intento\+\+\)/.test(app), 'sin límite de reintentos');
+    afirmar(/conflicto-revision/.test(app) && /enviarContenidoNube\(uid, plan\.contenido, lectura\.revision\)/.test(app),
+      'la app no exige la revisión leída ni trata el conflicto de revisión');
+    afirmar(/Reintentos agotados[\s\S]{0,300}?marcarNubePendiente\(uid, 'cambio-local'\)/.test(app),
+      'al agotar reintentos no queda marca pendiente honesta');
+    afirmar(!/await guardarDatosNube\(/.test(app), 'queda una escritura sin revisión en la app');
+    // SQL idempotente, con disparador para clientes antiguos y vuelta atrás.
+    const sql = leer('supabase/esquema-revision-datos.sql');
+    for (const pieza of ['add column if not exists revision', 'datos_revision_al_actualizar',
+      'guardar_datos_revision', 'on conflict (usuario) do nothing',
+      'grant execute on function public.guardar_datos_revision(jsonb, bigint) to authenticated',
+      'Vuelta atrás']) {
+      afirmar(sql.includes(pieza), `al SQL le falta: ${pieza}`);
+    }
+    afirmar(leer('supabase/esquema.sql').includes('guardar_datos_revision'),
+      'esquema.sql no está alineado con la revisión');
+    return 'A guarda, B no pisa y fusiona (rev 5→6→7) · cliente antiguo sube la revisión · primera escritura protegida · 3 reintentos sin pisar · sin SQL cae al camino anterior';
   });
 
   // ---------- 1+2+3+5. Pantallas pintadas en hijos con límite duro ----------

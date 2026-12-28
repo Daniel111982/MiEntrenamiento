@@ -49,7 +49,7 @@ import {
   miPerfilNube, listarPerfilesNube, actualizarPerfilNube, actualizarMiPerfilNube,
   estadoRegistroNube, actualizarConfigRegistroNube, generarCodigoBetaNube, canjearBetaNube,
   solicitarRecuperacionNube, actualizarClaveRecuperacionNube,
-  leerDatosNube, guardarDatosNube, borrarCuentaNube,
+  leerDatosNube, guardarDatosNubeRevision, borrarCuentaNube,
   listarContenidosNube, guardarContenidoNube, borrarContenidoNube,
   listarCatalogoNube, guardarCatalogoNube, borrarCatalogoNube, borrarUsuarioAdminNube, googleHealthNube, cuentaCatalogoGlobal, cuentaVisiblesOcultos,
 } from './nube.js';
@@ -90,7 +90,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.80'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.81'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -9426,20 +9426,29 @@ function programarGuardadoNube() {
   }, 1500));
 }
 
-// Envío protegido de UNA copia concreta a la nube: marca, escribe, guarda la
-// copia confirmada como base común y comprueba que lo local no cambió durante
-// el envío. Devuelve 'subido' | 'cambio' | 'error' | 'otra-cuenta'.
-async function enviarContenidoNube(uid, contenido) {
+// Envío protegido de UNA copia concreta a la nube: marca, escribe exigiendo
+// la revisión leída (2.81: si otro dispositivo escribió entre la lectura y
+// esta escritura, el servidor no pisa nada), guarda la copia confirmada como
+// base común y comprueba que lo local no cambió durante el envío.
+// Devuelve 'subido' | 'cambio' | 'conflicto-revision' | 'error' | 'otra-cuenta'.
+async function enviarContenidoNube(uid, contenido, revisionEsperada) {
   const datos = clonarJSON(contenido);
   const marca = datos.actualizado || null;
   marcarNubePendiente(uid, 'subiendo');
+  let resultado;
   try {
-    await guardarDatosNube(datos);
+    resultado = await guardarDatosNubeRevision(datos, revisionEsperada);
   } catch {
     // Se conserva la marca para reintentar sin bucles: al recuperar conexión,
     // al volver a abrir la app o con la sincronización manual.
     marcarNubePendiente(uid, 'error-subida');
     return 'error';
+  }
+  if (resultado.estado === 'conflicto') {
+    // Otro dispositivo escribió en el mismo instante: no se ha pisado nada.
+    // El llamador relee, fusiona con lo nuevo y reintenta (con límite).
+    marcarNubePendiente(uid, 'cambio-local');
+    return 'conflicto-revision';
   }
   // La nube tiene ya esta copia de ESTA cuenta: pasa a ser la base común de
   // este dispositivo para detectar cambios hechos desde otros dispositivos.
@@ -9515,12 +9524,18 @@ async function subirDatosNube() {
       }
       // plan.accion === 'subir'
       if (plan.aplicar && !aplicarContenidoNube(uid, plan.contenido)) return 'error';
-      const r = await enviarContenidoNube(uid, plan.contenido);
+      const r = await enviarContenidoNube(uid, plan.contenido, lectura.revision);
       if (r === 'subido') return 'subido';
       if (r === 'error' || r === 'otra-cuenta') return r;
-      // r === 'cambio': cambió lo local durante el envío; se reintenta abajo.
+      // r === 'cambio': cambió lo local durante el envío.
+      // r === 'conflicto-revision': otro dispositivo escribió en el mismo
+      // instante y el servidor no pisó nada. En ambos casos se relee,
+      // se fusiona con lo nuevo y se reintenta, con el límite del bucle.
       if (!cuentaNubeActiva(uid)) { marcarNubePendiente(uid, 'cambio-cuenta'); return 'otra-cuenta'; }
     }
+    // Reintentos agotados: no se ha perdido nada en ningún lado; queda la
+    // marca pendiente y se reintentará al recuperar conexión, al abrir la
+    // app o con la sincronización manual.
     marcarNubePendiente(uid, 'cambio-local');
     return 'error';
   })();
@@ -9536,17 +9551,19 @@ async function guardarEnNube() {
 }
 
 // Lectura remota con tres resultados posibles, sin confundir "vacío" con "error":
-// { estado: 'ok', contenido } → lectura correcta con datos
-// { estado: 'vacio' } → lectura correcta sin registro útil
+// { estado: 'ok', contenido, revision } → lectura correcta con datos
+// { estado: 'vacio', revision } → sin registro útil (revision null si no
+//   hay fila; si la fila existe vacía, su revisión manda al escribir)
 // { estado: 'error', error } → no se ha podido leer
 async function leerDatosNubeSeguro() {
   try {
     const fila = await leerDatosNube();
-    if (!fila) return { estado: 'vacio' };
+    if (!fila) return { estado: 'vacio', revision: null };
     const contenido = fila.contenido;
+    const revision = Number.isFinite(fila.revision) ? fila.revision : null;
     if (!contenido || typeof contenido !== 'object' || Array.isArray(contenido)
-      || !Object.keys(contenido).length) return { estado: 'vacio' };
-    return { estado: 'ok', contenido };
+      || !Object.keys(contenido).length) return { estado: 'vacio', revision };
+    return { estado: 'ok', contenido, revision };
   } catch (error) {
     return { estado: 'error', error };
   }
@@ -9633,11 +9650,12 @@ async function resolverConflictoNube(modo) {
   if (!aplicarContenidoNube(uid, local, { actualizado: nuevaMarca })) return 'error';
   const datos = clonarJSON(local);
   datos.actualizado = nuevaMarca;
-  const r = await enviarContenidoNube(uid, datos);
+  const r = await enviarContenidoNube(uid, datos, lectura.revision);
   if (r === 'subido') return 'subido';
   if (r === 'error' || r === 'otra-cuenta') return r;
-  // Cambió lo local durante la subida: se sube la versión más reciente (ya no
-  // hay conflicto declarado, así que no se puede resolver sobrescribiendo).
+  // Cambió lo local durante la subida o el otro dispositivo escribió en el
+  // mismo instante: se sincroniza de nuevo leyendo y fusionando (ya no hay
+  // conflicto declarado, así que no se puede resolver sobrescribiendo).
   const r2 = await subirDatosNube();
   return r2 === 'subido' ? 'subido' : r2;
 }
