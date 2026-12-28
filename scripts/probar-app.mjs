@@ -697,6 +697,14 @@ export const REGISTRO_REGRESIONES = [
     estado: 'automática',
     hueco: 'el servidor simulado reproduce la semántica de la RPC; falta la prueba contra Supabase real con dos dispositivos',
   },
+  {
+    clase: 'La versión nueva no aparece: solo se busca al abrir del todo y el botón manual reutiliza lo guardado',
+    origen: 'Daniel, 2026-12-27: «Sigue igual no me pidió la actualización» con la app en segundo plano',
+    comprobacion: 'publicada con la app abierta: primer plano y botón manual la detectan, con freno (2.82)',
+    estado: 'automática',
+    extra: 'el aviso llega por todas las vías: primer plano, temporizador, manual y service worker (2.82)',
+    hueco: 'la llegada real del aviso a la PWA instalada de Daniel no existe en Node; la confirma él en su móvil',
+  },
 ];
 
 const textoVisibleDe = html => html
@@ -1003,6 +1011,36 @@ export function detectarAvisoCompite(app) {
   return hallazgos;
 }
 
+// Aviso de actualización que no llega (2.82): Daniel publicó con la
+// app en segundo plano y no le apareció ni volviendo a primer plano
+// ni con el botón manual, porque solo se buscaba al abrir del todo y
+// el manifiesto guardado al abrir se reutilizaba siempre. Cada vía de
+// llegada debe buscar manifiesto fresco: primer plano (con freno),
+// temporizador de 6 horas, botón manual y service worker nuevo.
+export function detectarAvisoNoLlega(app) {
+  const hallazgos = [];
+  if (!/visibilitychange[\s\S]{0,600}?comprobarActualizaciones\(\)/.test(app)) {
+    hallazgos.push('volver a primer plano no comprueba si hay versión nueva');
+  }
+  if (!/obtenerManifiestoVersiones\(true\)/.test(app)
+    || !/MANIFEST_URL\}\?t=\$\{Date\.now\(\)\}/.test(app)) {
+    hallazgos.push('la comprobación reutiliza el manifiesto guardado al abrir (sin fresco ni marca de tiempo)');
+  }
+  if (!/case 'comprobarActualizaciones': comprobarActualizaciones\(true\)/.test(app)) {
+    hallazgos.push('el botón manual no fuerza una búsqueda de verdad');
+  }
+  if (!/setInterval\([\s\S]{0,200}?COMPROBACION_INTERVALO\)/.test(app)) {
+    hallazgos.push('sin temporizador periódico con el intervalo definido');
+  }
+  if (!/regSW\?\.update\(\)/.test(app)) {
+    hallazgos.push('nunca se pide al navegador que busque un service worker nuevo');
+  }
+  if (!/COMPROBACION_MINIMA/.test(app) || !/_ultimoIntento/.test(app)) {
+    hallazgos.push('sin freno entre comprobaciones automáticas (martilleo al cambiar de app)');
+  }
+  return hallazgos;
+}
+
 // =====================================================================
 // Marco de pruebas: cada una con límite; pasa / falla / omitida.
 // =====================================================================
@@ -1140,7 +1178,7 @@ async function hijo(escenario) {
       get navActual() { return navActual; }, nombreRutaNav,
       reiniciarNav() { pilaNav.length = 0; indiceNav = -1; posicionesNav.clear(); },
       inicio, loginNube, registroNube, avisarActualizacion, revisarAvisoActualizacion,
-      diferirAvisoActualizacion, VERSIONES, temporizador,
+      diferirAvisoActualizacion, comprobarActualizaciones, VERSIONES, temporizador,
       get borrador() { return ui.coachBorrador; } };\n`;
     writeFileSync(tmp, leer('js/app.js') + gancho);
     const mod = await import(tmp);
@@ -1843,6 +1881,65 @@ async function hijo(escenario) {
           modalEl.open = false; aviso.hidden = true;
         }
       });
+      await flujo('publicada con la app abierta: primer plano y botón manual la detectan, con freno (2.82)', async () => {
+        const aviso = document.getElementById('avisoActualizacion');
+        const copia = {
+          enCurso: P.estado.enCurso, disponible: P.VERSIONES.disponible,
+          swDisponible: P.VERSIONES.swDisponible, diferida: P.VERSIONES._diferidaHasta,
+          cache: P.VERSIONES._manifiestoCache, ultima: P.VERSIONES.ultimaComprobacion,
+          intento: P.VERSIONES._ultimoIntento, changelog: P.VERSIONES.changelog,
+        };
+        const fetchAntes = globalThis.fetch;
+        let servidor = { appVersion: P.VERSIONES.instalada, swVersion: 'dantal-v0', changelog: [] };
+        let peticiones = 0; let ultimaUrl = '';
+        globalThis.fetch = async url => {
+          peticiones++; ultimaUrl = String(url);
+          return { ok: true, json: async () => servidor };
+        };
+        try {
+          P.estado.enCurso = null; P.temporizador.id = null; P.temporizador.fin = 0;
+          // App abierta antes de publicar: manifiesto guardado = la suya.
+          P.VERSIONES._manifiestoCache = { ...servidor };
+          P.VERSIONES.disponible = P.VERSIONES.instalada;
+          P.VERSIONES._diferidaHasta = 0; P.VERSIONES._avisoPendiente = null;
+          P.VERSIONES.ultimaComprobacion = Date.now() - 3600000; P.VERSIONES._ultimoIntento = 0;
+          aviso.hidden = true;
+          // Se publica una nueva con la app en segundo plano…
+          servidor = { appVersion: '9.99', swVersion: 'dantal-v99.0', changelog: [] };
+          // …y al volver a primer plano (comprobación automática) se ve.
+          await P.comprobarActualizaciones();
+          afirmarH(P.VERSIONES.disponible === '9.99',
+            `primer plano no detecta la publicada (disponible ${P.VERSIONES.disponible})`);
+          afirmarH(!aviso.hidden, 'detectada en primer plano pero el aviso no sale');
+          afirmarH(ultimaUrl.includes('?t='), 'el manifiesto no se pidió fresco (sin marca de tiempo)');
+          // Freno: otra vuelta inmediata no vuelve a pedir.
+          servidor = { appVersion: '9.100', swVersion: 'dantal-v99.1', changelog: [] };
+          await P.comprobarActualizaciones();
+          afirmarH(peticiones === 1 && P.VERSIONES.disponible === '9.99',
+            `sin freno: ${peticiones} peticiones seguidas al cambiar de app`);
+          // Botón manual: busca de verdad pese al freno y a lo guardado.
+          await P.comprobarActualizaciones(true);
+          afirmarH(peticiones === 2 && P.VERSIONES.disponible === '9.100',
+            'el botón manual reutiliza lo guardado y no ve la nueva');
+          // Entrenando sigue silencioso aunque la detecte el botón manual.
+          aviso.hidden = true;
+          P.estado.enCurso = { nombre: 'Empuje A', ejercicios: [] };
+          servidor = { appVersion: '9.101', swVersion: 'dantal-v99.2', changelog: [] };
+          await P.comprobarActualizaciones(true);
+          afirmarH(P.VERSIONES.disponible === '9.101' && aviso.hidden,
+            'el aviso compite con la sesión en curso');
+          P.estado.enCurso = null; P.revisarAvisoActualizacion();
+          afirmarH(!aviso.hidden, 'al terminar la sesión el aviso detectado no reaparece');
+        } finally {
+          globalThis.fetch = fetchAntes;
+          P.estado.enCurso = copia.enCurso;
+          P.VERSIONES.disponible = copia.disponible; P.VERSIONES.swDisponible = copia.swDisponible;
+          P.VERSIONES._diferidaHasta = copia.diferida; P.VERSIONES._manifiestoCache = copia.cache;
+          P.VERSIONES.ultimaComprobacion = copia.ultima; P.VERSIONES._ultimoIntento = copia.intento;
+          P.VERSIONES.changelog = copia.changelog; P.VERSIONES._avisoPendiente = null;
+          aviso.hidden = true;
+        }
+      });
       await flujo('Hoy ligera: running visible, sin duplicados y registro directo (2.78)', () => {
         const hoyStr = fechaHace(0), futuro = fechaHace(-2);
         const copia = {
@@ -2249,7 +2346,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 15, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 15`);
+    afirmar(REGISTRO_REGRESIONES.length === 16, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 16`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -3208,6 +3305,27 @@ async function principal() {
       const cazados = detectarAvisoCompite(antes);
       afirmar(cazados.length >= 1, 'el detector no caza el aviso sin puerta de la 2.77');
       return `puerta única antes de pintar · el código de antes caza ${cazados.length} hallazgo(s)`;
+    });
+    await prueba('el aviso llega por todas las vías: primer plano, temporizador, manual y service worker (2.82)', () => {
+      const app = leer('js/app.js');
+      afirmarSin(detectarAvisoNoLlega(app), 'vías de llegada del aviso de actualización');
+      // Antes (2.81): sin primer plano, sin fresco, sin temporizador,
+      // sin registration.update() y sin freno deben cazarse.
+      const antes = app
+        .replace('    revisarAvisoActualizacion();\n    comprobarActualizaciones().catch(() => {});',
+          '    revisarAvisoActualizacion();')
+        .replace('obtenerManifiestoVersiones(true)', 'obtenerManifiestoVersiones()')
+        .replace('const url = fresco ? `${MANIFEST_URL}?t=${Date.now()}` : MANIFEST_URL;',
+          'const url = MANIFEST_URL;')
+        .replace(/const temporizadorVersiones = setInterval\([\s\S]*?temporizadorVersiones\?\.\unref\?\.\(\);/, '')
+        .replace('try { await regSW?.update(); }', 'try { }')
+        .replaceAll('COMPROBACION_MINIMA', 'COMPROBACION_INTERVALO')
+        .replaceAll('_ultimoIntento', '_sinFreno');
+      afirmar(antes !== app, 'no se pudo reconstruir el aviso que no llegaba');
+      const cazados = detectarAvisoNoLlega(antes);
+      afirmar(cazados.length >= 5,
+        `el código de antes solo caza ${cazados.length} hallazgos: ${cazados.join(' | ')}`);
+      return `primer plano con freno, temporizador 6 h, manual fresco y SW · el código de antes caza ${cazados.length} hallazgos`;
     });
     grupo('Ciencia en claro (2.75)');
     await prueba('toda pieza tiene fuente, enlace, fecha, evidencia y categoría', async () => {

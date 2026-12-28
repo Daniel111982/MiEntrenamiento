@@ -9,7 +9,7 @@ Estados: `pendiente` · `en curso` · `hecha` · `aparcada`.
 | Fecha | Agente | Tarea | Archivos | Estado |
 |---|---|---|---|---|
 | 2026-12-28 | Papanatas | Subir la coordinación de agentes y este tablero al repo (autorizado por Daniel; solo documentación) | `AGENTS.md`, `DOCUMENTACION/COORDINACION.md`, `DOCUMENTACION/TAREAS.md`, `DOCUMENTACION/ESTADO_ACTUAL.md` | hecha (este commit) |
-| 2026-12-27 | — | Aviso de actualización: comprobar al volver a primer plano y que el botón manual busque de verdad sin reutilizar la respuesta guardada | `js/app.js` | pendiente (sin autorizar por Daniel) |
+| 2026-12-28 | Papanatas | Aviso de actualización (2.82): comprobar al volver a primer plano y que el botón manual busque de verdad sin reutilizar la respuesta guardada (elegido y autorizado publicar por Daniel el 2026-12-28) | `js/app.js`, `scripts/probar-app.mjs`, `sw.js`, `index.html`, `version-manifest.json`, `DOCUMENTACION/ESTADO_ACTUAL.md`, `DOCUMENTACION/TAREAS.md` | hecha (2.82 publicada el 2026-12-28; herramienta 90/90) |
 | 2026-12-26 | — | Códigos de acceso de prueba: `beta-canjear` devuelve error 500, causa por confirmar en los registros de Supabase | `supabase/functions/beta-canjear/` | pendiente (sin tocar) |
 | 2026-12-28 | — | Resto del P0-1: IDs estables y conflictos persistidos en servidor (la versión simple ya está en la 2.81; el trabajo sin terminar vive en la rama local `local-pc-20261228` del PC de Daniel) | `js/app.js`, `js/nube.js`, `supabase/` | pendiente (sin aplicar) |
 | 2026-12-28 | — | Herramienta de pruebas en Windows: no pinta pantallas por rutas del cargador de Node | `scripts/probar-app.mjs` | pendiente |

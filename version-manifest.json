@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.81",
-  "swVersion": "dantal-v10.59",
+  "appVersion": "2.82",
+  "swVersion": "dantal-v10.60",
   "releaseDate": "2026-12-28",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.82",
+      "swVersion": "dantal-v10.60",
+      "date": "2026-12-28",
+      "type": "fix",
+      "title": "El aviso de nueva versión llega aunque la app estuviera en segundo plano",
+      "changes": [
+        "Enseñaste que una versión publicada no te aparecía: DanTal solo buscaba actualización al abrirse del todo y el botón de comprobar reutilizaba la respuesta guardada al abrir.",
+        "Ahora DanTal comprueba también al volver a primer plano y cada 6 horas si sigue abierta, y el botón «Comprobar actualizaciones» busca de verdad en el servidor en vez de reutilizar lo guardado.",
+        "El aviso sigue sin interrumpir: en mitad de una sesión, un descanso o una carrera espera en silencio y sale al terminar, y «Más tarde» sigue aplazándolo 24 horas."
+      ]
+    },
     {
       "version": "2.81",
       "swVersion": "dantal-v10.59",

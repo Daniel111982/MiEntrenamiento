@@ -90,7 +90,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.81'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.82'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -10653,10 +10653,16 @@ const VERSIONES = {
   ultimaComprobacion: 0,
   _diferidaHasta: 0,          // timestamp hasta el que no volver a avisar (opcional)
   _manifiestoCache: null,
+  _ultimoIntento: 0,          // último intento, saliera bien o mal (freno)
+  _comprobando: null,         // comprobación en curso, para no duplicarla
 };
 
 const MANIFEST_URL = './version-manifest.json';
-const COMPROBACION_INTERVALO = 6 * 60 * 60 * 1000; // 6 horas
+const COMPROBACION_INTERVALO = 6 * 60 * 60 * 1000; // 6 horas (temporizador)
+// Freno entre comprobaciones automáticas (volver a primer plano): sin
+// él, cambiar de app diez veces seguidas pediría diez manifiestos. El
+// botón manual no tiene freno: busca siempre de verdad (2.82).
+const COMPROBACION_MINIMA = 5 * 60 * 1000; // 5 minutos
 
 function versionMayorIgual(a, b) {
   // Compara versiones tipo "2.30" >= "2.29"
@@ -10669,10 +10675,16 @@ function versionMayorIgual(a, b) {
   return true; // iguales
 }
 
-async function obtenerManifiestoVersiones() {
-  if (VERSIONES._manifiestoCache) return VERSIONES._manifiestoCache;
+async function obtenerManifiestoVersiones(fresco = false) {
+  // Con fresco se ignora lo guardado al abrir: es lo que hacía que el
+  // botón manual y la vuelta a primer plano nunca vieran una versión
+  // publicada después de abrir la app (Daniel, 2026-12-27). La marca
+  // de tiempo en la dirección evita también la caché del navegador;
+  // el service worker ya deja pasar el manifiesto siempre a red.
+  if (!fresco && VERSIONES._manifiestoCache) return VERSIONES._manifiestoCache;
   try {
-    const res = await fetch(MANIFEST_URL, { cache: 'no-store', credentials: 'same-origin' });
+    const url = fresco ? `${MANIFEST_URL}?t=${Date.now()}` : MANIFEST_URL;
+    const res = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     VERSIONES._manifiestoCache = data;
@@ -10820,17 +10832,34 @@ function avisarActualizacion(version) {
   actualizarIndicadorConexion();
 }
 
-// ---------- Comprobación periódica y al arranque ----------
-async function comprobarActualizaciones(forzar = false) {
-  if (!forzar && !navegadorConRed()) return;
-  if (!forzar && Date.now() - VERSIONES.ultimaComprobacion < COMPROBACION_INTERVALO) return;
-
-  const manifiesto = await obtenerManifiestoVersiones();
-  actualizarEstadoVersiones(manifiesto);
-
-  if (hayActualizacionDisponible() && puedeAvisarActualizacion()) {
-    avisarActualizacion();
+// ---------- Comprobación de actualizaciones ----------
+// Vías: arranque, recuperar conexión y botón manual (forzar: buscan
+// manifiesto fresco, sin freno), vuelta a primer plano y temporizador
+// de 6 horas (automáticas: manifiesto fresco con freno de 5 minutos
+// entre intentos). Antes solo se buscaba al abrir del todo y el botón
+// manual reutilizaba el manifiesto guardado al abrir, así que una
+// versión publicada con la app en segundo plano no aparecía nunca
+// (Daniel, 2026-12-27). El aviso sigue pasando por la puerta única de
+// avisarActualizacion(): silencioso entrenando y con «Más tarde» 24 h.
+function comprobarActualizaciones(forzar = false) {
+  if (VERSIONES._comprobando) return VERSIONES._comprobando;
+  if (!forzar) {
+    if (!navegadorConRed()) return Promise.resolve();
+    const ultimo = Math.max(VERSIONES.ultimaComprobacion, VERSIONES._ultimoIntento);
+    if (Date.now() - ultimo < COMPROBACION_MINIMA) return Promise.resolve();
   }
+  VERSIONES._ultimoIntento = Date.now();
+  VERSIONES._comprobando = (async () => {
+    // Que el navegador busque también un service worker nuevo: si lo
+    // hay, entra en espera y avisa por la vía de siempre.
+    try { await regSW?.update(); } catch { /* sin red o sin SW: el manifiesto manda */ }
+    const manifiesto = await obtenerManifiestoVersiones(true);
+    actualizarEstadoVersiones(manifiesto);
+    if (hayActualizacionDisponible() && puedeAvisarActualizacion()) {
+      avisarActualizacion();
+    }
+  })().finally(() => { VERSIONES._comprobando = null; });
+  return VERSIONES._comprobando;
 }
 
 function navegadorConRed() {
@@ -10887,7 +10916,21 @@ function iniciarConexion() {
   });
   // Volcar antes de cerrar o cambiar de pestaña para no perder lo anotado.
   window.addEventListener('pagehide', () => guardar());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) guardar(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { guardar(); return; }
+    // De vuelta a primer plano: si salió una versión mientras DanTal
+    // estaba en segundo plano, se detecta ahora (con freno de 5 min
+    // entre comprobaciones automáticas). Y si un aviso quedó en
+    // espera y ya no se está entrenando, reaparece.
+    revisarAvisoActualizacion();
+    comprobarActualizaciones().catch(() => {});
+  });
+  // Temporizador periódico con el intervalo ya definido: cubre la
+  // app abierta de continuo sin pasar por segundo plano.
+  const temporizadorVersiones = setInterval(() => {
+    if (!document.hidden) comprobarActualizaciones().catch(() => {});
+  }, COMPROBACION_INTERVALO);
+  temporizadorVersiones?.unref?.();
   // Canal de pruebas/incidencias: mismo aviso que envía el service worker.
   window.addEventListener('dantal:update-disponible', e => {
     const v = e.detail?.version;
