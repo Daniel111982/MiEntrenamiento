@@ -871,6 +871,13 @@ export const REGISTRO_REGRESIONES = [
     hueco: 'los píxeles se miden en la herramienta visual; el móvil real lo confirma Daniel tras publicar',
   },
   {
+    clase: 'Cabecera asimétrica: flecha adelante en otra fila o controles por encima de las letras del título',
+    origen: 'Capturas de Daniel, 2026-12-31 00:14: en Hoy «En línea» + avatar empujaban la flecha adelante a otra fila; en Ciencia el título largo quedaba pisado por flechas y «En línea»',
+    comprobacion: 'cabecera simétrica: utilidad en los extremos y título entre flechas 44px 1fr 44px; navegador real bloquea flechas en filas distintas y solapes control/título a 360, 320 y 393',
+    estado: 'parcial',
+    hueco: 'los píxeles se miden en la herramienta visual; el móvil real lo confirma Daniel tras publicar y la opción elegida puede cambiar la composición',
+  },
+  {
     clase: 'SQL del servidor con referencia ambigua: la RPC cae en Postgres aunque el cliente esté perfecto',
     origen: 'Captura de Daniel, 2026-12-30 14:07: column reference "estado" is ambiguous al resolver el conflicto; las pruebas simulaban la RPC y nunca ejecutaban el SQL',
     comprobacion: 'SQL sin referencias ambiguas: ninguna condición cita sin calificar una salida RETURNS TABLE en supabase/*.sql',
@@ -1413,8 +1420,8 @@ export function detectarBloque2(app, css) {
     hallazgos.push('cambió la lógica de destino de atrás (riesgo de atrás falso en entrada directa)');
   }
   if (!/class="atras-hueco" aria-hidden="true"/.test(app)
-    || !/!destinoAtras \? \(adelanteReal \? huecoNav : ''\)/.test(app)
-    || !/: \(destinoAtras \? huecoNav : ''\);/.test(app)) {
+    || !/const controlAtras = !destinoAtras \? huecoNav/.test(app)
+    || !/: huecoNav;/.test(app)) {
     hallazgos.push('falta el hueco reservado cuando falta una flecha (el título salta)');
   }
   if (!/'con-nav'/.test(app)) hallazgos.push('la cabecera no marca con-nav para centrar el título con flechas');
@@ -1430,7 +1437,7 @@ export function detectarBloque2(app, css) {
   if (!/\.atras-hueco \{ flex: none; width: 44px; height: 44px; \}/.test(css)) {
     hallazgos.push('.atras-hueco no reserva los mismos 44×44 px que la flecha');
   }
-  if (!/\.barra\.con-nav \.barra-tit \{[^}]*text-align: center;/.test(css)) {
+  if (!/\.barra \.barra-tit \{[^}]*text-align: center;/.test(css)) {
     hallazgos.push('el título no va centrado entre las flechas');
   }
   // El título ya no se recorta (captura de Daniel, 2026-12-30
@@ -1524,7 +1531,7 @@ export function detectarTusMensajes(app, nube, sql) {
 // pero no bloqueaban: por eso lo cazó Daniel en su móvil y no la
 // herramienta. Aquí el patrón único no puede volver a recortar, y
 // en la herramienta visual el h1 cortado o descuadrado bloquea.
-export function detectarCabecera(css) {
+export function detectarCabecera(css, app = '') {
   const h = [];
   const h1 = css.match(/\.barra\.con-nav h1 \{([^}]*)\}/)?.[1] || '';
   if (!h1) h.push('sin regla de título con flechas (.barra.con-nav h1)');
@@ -1533,17 +1540,27 @@ export function detectarCabecera(css) {
   if (/(?:^|;)\s*overflow\s*:\s*(hidden|clip)/.test(h1)) h.push('el título con flechas recorta su desbordamiento');
   if (!/white-space:\s*normal/.test(h1)) h.push('el título con flechas no puede partir en dos líneas');
   if (!/text-wrap:\s*balance/.test(h1)) h.push('el título partido no va equilibrado (text-wrap: balance)');
-  const tit = css.match(/\.barra\.con-nav \.barra-tit \{([^}]*)\}/)?.[1] || '';
+  const tit = css.match(/\.barra \.barra-tit \{([^}]*)\}/)?.[1] || '';
   if (!/text-align:\s*center/.test(tit)) h.push('título y subtítulo no comparten centrado: quedan descuadrados');
-  // Centrado real (captura de Daniel, 2026-12-30 19:38: entero
-  // pero no bien centrado). Sin columnas laterales iguales, la
-  // caja nace desplazada porque «En línea» y el hueco ocupan más
-  // a la derecha que la flecha a la izquierda; los píxeles los
-  // bloquea la herramienta visual contra el centro de la pantalla.
-  const fila = css.match(/\.barra\.con-nav \.barra-fila \{([^}]*)\}/)?.[1] || '';
-  if (!/display:\s*grid/.test(fila) || !/grid-template-columns:\s*1fr auto 1fr/.test(fila)) {
-    h.push('la cabecera no usa columnas laterales iguales (1fr auto 1fr): el título no queda en el centro real de la pantalla');
+  // Simetría (capturas de Daniel, 2026-12-31 00:14: una flecha
+  // arriba y otra en otra fila, o por encima de las letras). La
+  // fila del título es rejilla 44px 1fr 44px —flechas en la misma
+  // fila y altura, título centrado entre ellas— y «En línea» y el
+  // extra van en su fila de utilidad en los extremos, nunca
+  // agrupados con la flecha adelante en un lado con flex-wrap.
+  // Los píxeles (filas distintas, solapes, centro real) los
+  // bloquea la herramienta visual.
+  const fila = css.match(/\.barra \.barra-fila \{([^}]*)\}/)?.[1] || '';
+  if (!/display:\s*grid/.test(fila) || !/grid-template-columns:\s*44px 1fr 44px/.test(fila)) {
+    h.push('la fila del título no es rejilla 44px 1fr 44px: las flechas pueden caer a filas distintas o pisar el título');
   }
+  const util = css.match(/\.barra-util \{([^}]*)\}/)?.[1] || '';
+  if (!/display:\s*flex/.test(util) || !/justify-content:\s*space-between/.test(util)) {
+    h.push('sin fila de utilidad en los extremos para «En línea» y el extra/avatar');
+  }
+  if (/\.barra-lado\b/.test(css)) h.push('siguen los lados agrupados con flex-wrap: la flecha adelante puede caer a otra fila');
+  if (app && !/class="barra-util"/.test(app)) h.push('pagina() no pinta la fila de utilidad de la cabecera simétrica');
+  if (app && /barra-lado/.test(app)) h.push('pagina() sigue agrupando «En línea», extra y adelante en un lado');
   if (/flex:\s*1 1 \d+px/.test(tit)) h.push('la caja del título sigue en flex con base fija: «En línea» la desplaza del centro');
   const sub = css.match(/\.barra\.con-nav \.barra-tit \.tenue \{([^}]*)\}/)?.[1] || '';
   if (!/text-wrap:\s*balance/.test(sub)) h.push('el subtítulo partido no va equilibrado con el título');
@@ -2903,7 +2920,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 34, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 34`);
+    afirmar(REGISTRO_REGRESIONES.length === 35, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 35`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -3044,18 +3061,20 @@ async function principal() {
     return 'plegado que despliega al tocar y recuerda su estado, filtros, tandas de 10, solucionado visible y eliminar con confirmación; el código de la captura caza hallazgos';
   });
 
-  await prueba('cabecera entera y cuadrada: el título no se recorta ni se descuadra', () => {
+  await prueba('cabecera entera, cuadrada y simétrica: flechas en la misma fila sin pisar el título', () => {
     const css = leer('css/estilos.css');
-    afirmarSin(detectarCabecera(css), 'cabecera recortada o descuadrada');
+    const app = leer('js/app.js');
+    afirmarSin(detectarCabecera(css, app), 'cabecera recortada, descuadrada o asimétrica');
     const antes = css.replace(/\.barra\.con-nav h1 \{[^}]*\}/,
       '.barra.con-nav h1 { font-size: 1.35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }')
-      .replace(/\.barra\.con-nav \.barra-fila \{[^}]*\}/,
-        '.barra.con-nav .barra-fila { flex-wrap: wrap; row-gap: 8px; column-gap: 8px; }')
-      .replace(/\.barra\.con-nav \.barra-tit \{[^}]*\}/,
-        '.barra.con-nav .barra-tit { flex: 1 1 170px; text-align: center; }');
-    afirmar(detectarCabecera(antes).length >= 4,
-      'el detector no caza el «¿Una idea o un probl...» de la captura');
-    return 'título en dos líneas equilibradas, subtítulo alineado y centro real con columnas iguales; el CSS de las capturas caza hallazgos';
+      .replace(/\.barra \.barra-fila \{[^}]*\}/,
+        '.barra.con-nav .barra-fila { display: grid; grid-template-columns: 1fr auto 1fr; column-gap: 8px; }')
+      .replace(/\.barra \.barra-tit \{[^}]*\}/,
+        '.barra.con-nav .barra-tit { flex: 1 1 170px; text-align: center; }')
+      + '\n.barra-lado { display: flex; flex-wrap: wrap; }';
+    afirmar(detectarCabecera(antes, app.replace('barra-util', 'barra-lado')).length >= 4,
+      'el detector no caza las capturas de Daniel (recorte, flecha en otra fila y letras pisadas)');
+    return 'utilidad en los extremos, título entre flechas 44px 1fr 44px en la misma fila y altura; el CSS de las capturas caza hallazgos';
   });
 
   await prueba('SQL sin referencias ambiguas en todo supabase/*.sql', () => {

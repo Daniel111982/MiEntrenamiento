@@ -298,3 +298,21 @@ P0-1 queda TERMINADO.
   capturas, cabeceras 0, salida 0.
 - Publicada el 2026-12-30 con autorización expresa de Daniel
   («Autorizo publicar la 2.97»); pendiente su prueba en el móvil.
+
+## 2.98 publicada: cabecera simétrica opción A (2026-12-31)
+- Capturas de Daniel 00:14 sobre la 2.97: en Hoy la flecha
+  adelante caía a otra fila por «En línea» + avatar; en Ciencia
+  el título largo quedaba pisado y recortado. Pidió simetría.
+- Auditoría: lado derecho con flex-wrap; detector nuevo sobre la
+  2.97: 12 de 84 capturas con control por encima de las letras.
+- Tres opciones visuales con sus datos; Daniel eligió la A el
+  2026-12-31: utilidad («En línea» y avatar/extra) en los
+  extremos y título entero centrado entre flechas en la misma
+  fila y altura, rejilla 44px 1fr 44px con huecos reservados.
+- Detector bloqueante de flechas en filas distintas y solape
+  control/título; registro de regresiones 35 clases.
+- Pruebas: --rapido 61 pasan, 0 fallan, 1 omitida; visual 84
+  capturas, cabeceras 0, salida 0.
+- Publicada el 2026-12-31 con autorización expresa de Daniel
+  («Autorizo publicar la 2.98»); pendiente su prueba en el móvil
+  en Hoy y en la pieza de Ciencia.

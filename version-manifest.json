@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.97",
-  "swVersion": "dantal-v10.75",
-  "releaseDate": "2026-12-30",
+  "appVersion": "2.98",
+  "swVersion": "dantal-v10.76",
+  "releaseDate": "2026-12-31",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.98",
+      "swVersion": "dantal-v10.76",
+      "date": "2026-12-31",
+      "type": "fix",
+      "title": "Cabecera simétrica",
+      "changes": [
+        "Las flechas para cambiar de página quedan en la misma fila y a la misma altura, con el título entero y centrado entre ellas: ninguna flecha cae a otra fila ni se pone por encima de las letras.",
+        "«En línea» y el avatar suben a una fila de utilidad en los extremos, para que no rompan la simetría de la cabecera.",
+        "La supervisión bloquea ahora flechas en filas distintas y controles por encima del título."
+      ]
+    },
     {
       "version": "2.97",
       "swVersion": "dantal-v10.75",

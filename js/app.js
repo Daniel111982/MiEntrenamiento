@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.97'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.98'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1710,27 +1710,32 @@ function pagina({ titulo, padre = null, sub = '', extra = '', cuerpo, sinCoach =
   const adelanteReal = enRutaActual && esOrigenNavValido(navActual.adelante) ? navActual.adelante : null;
   const nombreAdelante = adelanteReal ? nombreRutaNav(adelanteReal) : '';
   const huecoNav = '<span class="atras-hueco" aria-hidden="true"></span>';
-  const controlAtras = !destinoAtras ? (adelanteReal ? huecoNav : '')
+  const controlAtras = !destinoAtras ? huecoNav
     : origenReal
       ? `<button type="button" class="atras" data-a="navAtras" aria-label="Volver a ${esc(nombreAtras)}"><span aria-hidden="true">‹</span></button>`
       : `<a class="atras" href="#${esc(destinoAtras)}" aria-label="Volver a ${esc(nombreAtras)}"><span aria-hidden="true">‹</span></a>`;
   const controlAdelante = adelanteReal
     ? `<button type="button" class="atras adelante" data-a="navAdelante" aria-label="Adelante a ${esc(nombreAdelante)}"><span aria-hidden="true">›</span></button>`
-    : (destinoAtras ? huecoNav : '');
-  // Lados agrupados en columnas iguales (1fr auto 1fr en CSS):
-  // el título queda en el centro real de la pantalla aunque
-  // «En línea», el extra y las flechas ocupen distinto a cada
-  // lado (captura de Daniel, 2026-12-30 19:38: entero pero no
-  // bien centrado, 39 px a la izquierda a su ancho).
+    : huecoNav;
+  // Cabecera simétrica (capturas de Daniel, 2026-12-31 00:14:
+  // «No puedes estar una flecha arriba y otra en otra fila. O por
+  // encima de las letras. Tiene que estar más simétrico»). Antes
+  // el lado derecho agrupaba «En línea» + extra + adelante con
+  // flex-wrap: en Hoy la flecha adelante caía a otra fila y en
+  // Ciencia el título largo quedaba pisado. Ahora dos filas:
+  // utilidad en los extremos («En línea» izquierda, extra/avatar
+  // derecha, misma altura) y título entre flechas en una rejilla
+  // 44px 1fr 44px, flechas siempre en la misma fila y a la misma
+  // altura, título entero y centrado sin pisar ni ser pisado.
   return `<header class="barra ${destinoAtras || adelanteReal ? 'con-nav' : ''} ${destinoAtras ? 'con-atras' : ''} ${adelanteReal ? 'con-adelante' : ''}">
+      <div class="barra-util">
+        <span class="estado-conexion" id="estadoConexion" role="status" aria-live="polite">${textoIndicadorConexion()}</span>
+        ${extra || '<span class="barra-util-hueco" aria-hidden="true"></span>'}
+      </div>
       <div class="barra-fila">
-        <div class="barra-lado barra-lado-izq">${controlAtras}</div>
+        ${controlAtras}
         <div class="barra-tit"><h1>${titulo}</h1>${sub ? `<p class="tenue">${sub}</p>` : ''}</div>
-        <div class="barra-lado barra-lado-der">
-          <span class="estado-conexion" id="estadoConexion" role="status" aria-live="polite">${textoIndicadorConexion()}</span>
-          ${extra}
-          ${controlAdelante}
-        </div>
+        ${controlAdelante}
       </div>
       ${!sinCoach && coachFijoVisible() ? botonCoachFijo(coachSugerencia) : ''}
     </header>
