@@ -4038,6 +4038,176 @@ async function principal() {
     return 'guardar idempotente · recuperación entera en otro dispositivo · cambio posterior no se pisa · resolución atómica borra la fila · sin SQL cae a solo local · clave determinista';
   });
 
+
+  grupo('Resolución de conflicto (captura de Daniel 2026-12-30)');
+  await prueba('resolver conflicto salud/consentimiento: ambos sentidos, error con detalle y aviso intacto si falla', async () => {
+    // Caso exacto de Daniel: conflicto en salud y consentimiento,
+    // «Quedarme con este dispositivo» y respuesta genérica sin causa.
+    // Se ejecuta el resolver real de app.js con dependencias simuladas.
+    const app = leer('js/app.js').replace(/\r\n/g, '\n');
+    const ini = app.indexOf('async function resolverConflictoNube');
+    const fin = app.indexOf('// Entra con una sesión de la nube');
+    afirmar(ini > 0 && fin > ini, 'no está el resolver de conflicto');
+    const bloque = app.slice(ini, fin);
+    const copiaLocal = {
+      saludSync: '2026-12-30T12:00:00Z',
+      saludGoogle: { conectado: true, ultimaSincronizacion: '2026-12-30T12:00:00Z' },
+      rgpd: { version: '1.5', fecha: '2026-12-30T12:00:00Z', aceptado: true, finalidades: ['esencial', 'sincronizacion'] },
+      historial: ['A'],
+    };
+    const copiaRemota = {
+      saludSync: '2026-12-30T11:00:00Z',
+      saludGoogle: { conectado: true, ultimaSincronizacion: '2026-12-30T11:00:00Z' },
+      rgpd: { version: '1.5', fecha: '2026-12-29T10:00:00Z', aceptado: true, finalidades: ['esencial', 'sincronizacion'] },
+      historial: ['B'],
+    };
+    const escenario = (opciones = {}) => {
+      const conflictoInicial = {
+        remoto: copiaRemota, local: copiaLocal, campos: ['saludSync', 'rgpd.fecha'],
+        servidorId: 'c1', clave: 'conflicto:abc', revisionRemota: 6,
+      };
+      const llamadas = { rpc: 0, persistir: 0, aplicar: 0, limpiar: 0, enviar: 0 };
+      const api = new Function('opciones', 'conflictoInicial', 'estadoInicial', 'llamadas', `
+        let estado = estadoInicial;
+        let conflicto = conflictoInicial;
+        const esObjetoPlano = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+        const clonarJSON = v => JSON.parse(JSON.stringify(v));
+        const sinActualizado = d => { if (!esObjetoPlano(d)) return d; const c = { ...d }; delete c.actualizado; return c; };
+        const mismoContenido = (a, b) => JSON.stringify(sinActualizado(a || {})) === JSON.stringify(sinActualizado(b || {}));
+        const modoNube = () => true, haySesionNube = () => true, cuentaNubeActiva = () => true;
+        const usuarioActual = () => ({ nube: true, id: 'u1' }), usuarioNube = () => ({ id: 'u1' });
+        const conflictoNubeDe = () => conflicto;
+        const nubeSubiendo = new Map(), nubeLecturaOk = new Set(), conflictosServidorRevisados = new Set();
+        const datosLocales = e => ({ ...e });
+        const finalidadAutorizada = () => opciones.consentimiento !== false;
+        const traducirErrorNube = m => 'Detalle: ' + m;
+        const identidadMotivo = 'Sin espacio en este dispositivo.';
+        let ultimoErrorConflicto = '';
+        const leerDatosNubeSeguro = async () => opciones.lecturaError
+          ? { estado: 'error', error: new Error('permission denied for table datos') }
+          : { estado: 'ok', contenido: conflictoInicial.remoto, revision: opciones.revisionNube ?? 6 };
+        const leerBaseNubeNormalizada = async () => null;
+        const fusionarDatos = () => ({ valor: estado, conflictos: ['saludSync', 'rgpd.fecha'] });
+        const guardarConflictoNube = (uid, remoto, campos, extra = {}) => { conflicto = { remoto, campos, ...extra }; return conflicto; };
+        const persistirConflictoServidor = async (uid, reg) => {
+          llamadas.persistir++;
+          if (reg) { reg.servidorId = 'c1'; opciones.revisionServidor = reg.revisionRemota; }
+          return { id: 'c1' };
+        };
+        const borrarConflictoNubeServidor = async () => true;
+        const marcarNubePendiente = () => {};
+        const guardarRespaldoConflicto = () => {};
+        const limpiarConflictoNube = () => { llamadas.limpiar++; conflicto = null; };
+        const guardarBaseNube = () => {};
+        const limpiarNubePendiente = () => {};
+        const aplicarContenidoNube = async () => { llamadas.aplicar++; return opciones.aplicarOk !== false; };
+        const enviarContenidoNube = async () => {
+          llamadas.enviar++;
+          if (opciones.enviar === 'error') { ultimoErrorConflicto = 'Detalle: servidor rechaza'; return 'error'; }
+          if (opciones.enviar && llamadas.enviar === 1) return opciones.enviar;
+          return 'subido';
+        };
+        const subirDatosNube = async () => 'conflicto';
+        const resolverConflictoNubeServidor = async (id, modo, contenido) => {
+          llamadas.rpc++;
+          if (opciones.rpcError) throw new Error('permission denied for function resolver_conflicto_sync');
+          if (opciones.rpcSinConflicto) return { estado: 'sin-conflicto', revision: null, contenido: null };
+          if ((opciones.revisionServidor ?? conflictoInicial.revisionRemota) !== (opciones.revisionNube ?? 6)) {
+            return { estado: 'cambio-remoto', revision: opciones.revisionNube ?? 7, contenido: conflictoInicial.remoto };
+          }
+          return { estado: 'ok', revision: 7, contenido: contenido || conflictoInicial.remoto };
+        };
+        ${bloque}
+        return { resolverConflictoNube, get conflicto() { return conflicto; }, get detalle() { return ultimoErrorConflicto; } };
+      `)(opciones, conflictoInicial, JSON.parse(JSON.stringify(copiaLocal)), llamadas);
+      return { api, llamadas };
+    };
+    // Ambos sentidos con el caso de Daniel.
+    let e = escenario();
+    afirmar(await e.api.resolverConflictoNube('local') === 'subido' && !e.api.conflicto,
+      'quedarse con este dispositivo no resuelve');
+    e = escenario();
+    afirmar(await e.api.resolverConflictoNube('remoto') === 'bajado' && !e.api.conflicto,
+      'traer los de la nube no resuelve');
+    // Error del servidor: detalle en claro y aviso intacto para reintentar.
+    e = escenario({ rpcError: true });
+    afirmar(await e.api.resolverConflictoNube('local') === 'error'
+      && e.api.detalle.includes('permission denied') && e.api.conflicto,
+      'el error del servidor se traga sin detalle o se pierde el aviso');
+    e = escenario({ lecturaError: true });
+    afirmar(await e.api.resolverConflictoNube('local') === 'error'
+      && e.api.detalle.includes('permission denied') && e.api.conflicto,
+      'el error de lectura se traga sin detalle');
+    // Revisión movida con el mismo contenido: se actualiza y resuelve,
+    // no devuelve «cambio-remoto» en bucle.
+    e = escenario({ revisionNube: 7 });
+    afirmar(await e.api.resolverConflictoNube('local') === 'subido' && e.llamadas.persistir === 1,
+      'revisión movida con mismo contenido no se resuelve');
+    // Servidor resuelve pero aplicar en el dispositivo falla: aviso
+    // local conservado y resultado distinto del error genérico.
+    e = escenario({ aplicarOk: false });
+    afirmar(await e.api.resolverConflictoNube('local') === 'error-aplicar'
+      && e.api.conflicto && e.api.detalle.includes('Sin espacio'),
+      'aplicar tras resolver borra el aviso o no dice la causa');
+    // Camino local sin fila en servidor: enviar falla o choca la
+    // revisión; el aviso no se limpia antes del éxito confirmado.
+    e = escenario({ rpcSinConflicto: true, enviar: 'error' });
+    afirmar(await e.api.resolverConflictoNube('local') === 'error'
+      && e.api.conflicto && e.api.detalle.includes('servidor rechaza'),
+      'enviar con error limpia el aviso o pierde el detalle');
+    e = escenario({ rpcSinConflicto: true, enviar: 'conflicto-revision' });
+    afirmar(await e.api.resolverConflictoNube('local') === 'subido' && e.llamadas.enviar === 2,
+      'conflicto de revisión al enviar no reintenta con la revisión nueva');
+    // Sin consentimiento de sincronización no se sube la copia local.
+    e = escenario({ consentimiento: false });
+    afirmar(await e.api.resolverConflictoNube('local') === 'sin-consentimiento' && e.llamadas.rpc === 0,
+      'se sube la copia local sin consentimiento de sincronización');
+
+    // La fusión ya no declara conflicto por marcas de salud ni por
+    // consentimiento equivalente con distinta fecha; sí por
+    // finalidades distintas.
+    const iniF = app.indexOf('function fusionarConjunto');
+    const finF = app.indexOf('// Aplica en el dispositivo');
+    afirmar(iniF > 0 && finF > iniF, 'no está el bloque de fusión');
+    const fusion = new Function(`
+      const esObjetoPlano = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+      const clonarJSON = v => JSON.parse(JSON.stringify(v));
+      const mismoJSON = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      const sinActualizado = d => { if (!esObjetoPlano(d)) return d; const c = { ...d }; delete c.actualizado; return c; };
+      const vacioJSON = v => v === undefined || v === null || (Array.isArray(v) && !v.length)
+        || (esObjetoPlano(v) && !Object.keys(v).length);
+      const esPrimitivo = v => v === null || ['string', 'number', 'boolean'].includes(typeof v);
+      const claveDeArray = () => null;
+      const esPrefijo = () => false;
+      const unionJSON = (l, r) => [...l, ...r];
+      ${app.slice(iniF, finF)}
+      return { fusionarDatos };
+    `)();
+    const base = { saludSync: '2026-12-29T10:00:00Z',
+      saludGoogle: { conectado: true, ultimaSincronizacion: '2026-12-29T10:00:00Z' },
+      rgpd: { version: '1.5', fecha: '2026-12-29T10:00:00Z', aceptado: true, finalidades: ['esencial', 'sincronizacion'] } };
+    const f = fusion.fusionarDatos(base, copiaLocal, copiaRemota);
+    afirmar(!f.conflictos.length && f.valor.saludSync === copiaLocal.saludSync
+      && f.valor.rgpd.fecha === copiaLocal.rgpd.fecha,
+      `marcas de salud/consentimiento equivalente declaran conflicto: ${f.conflictos}`);
+    const remotoSinSync = JSON.parse(JSON.stringify(copiaRemota));
+    remotoSinSync.rgpd.finalidades = ['esencial'];
+    const f2 = fusion.fusionarDatos(base, copiaLocal, remotoSinSync);
+    afirmar(!f2.conflictos.length && f2.valor.rgpd.finalidades.includes('sincronizacion'),
+      'la aceptación de consentimiento más reciente no manda entera');
+    const remotoOtraVersion = JSON.parse(JSON.stringify(copiaRemota));
+    remotoOtraVersion.rgpd.version = '1.6';
+    const f3 = fusion.fusionarDatos(base, copiaLocal, remotoOtraVersion);
+    afirmar(f3.conflictos.some(c => c.startsWith('rgpd')),
+      'consentimiento de otra versión no declara conflicto');
+
+    // Interfaz: detalle en el aviso, render siempre y catch.
+    afirmar(app.includes('ultimoErrorConflicto ||') && app.includes("r === 'error-aplicar'")
+      && app.includes("r === 'sin-consentimiento'"),
+      'la interfaz no enseña el detalle ni los resultados nuevos');
+    return 'ambos sentidos · error con detalle y aviso intacto · revisión movida resuelve · aplicar fallido conserva aviso · reintento de revisión · sin consentimiento no sube · salud/consentimiento equivalente sin conflicto';
+  });
+
   // ---------- 1+2+3+5. Pantallas pintadas en hijos con límite duro ----------
   if (rapido) {
     grupo('Pantallas');

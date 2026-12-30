@@ -92,7 +92,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.87'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.88'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -406,6 +406,11 @@ async function claveConflictoServidor(registro) {
 
 const conflictosServidorRevisados = new Set();
 
+// Detalle en claro del último fallo al resolver un conflicto, para
+// enseñarlo en el aviso en vez de un «no se ha podido» sin causa
+// (captura de Daniel 2026-12-30 13:53: el error se tragaba entero).
+let ultimoErrorConflicto = '';
+
 // Sube el conflicto al servidor y anota su id en el registro local.
 // Nunca lanza: si falla (sin red, sin SQL, sin consentimiento de
 // sincronización), el aviso local sigue protegiendo este dispositivo.
@@ -429,7 +434,7 @@ async function persistirConflictoServidor(uid, registro) {
     if (actual && mismoContenido(actual.remoto, registro.remoto)) {
       guardarConflictoNube(uid, actual.remoto, actual.campos, {
         local: actual.local, revisionRemota: actual.revisionRemota,
-        servidorId: fila.id, clave,
+        servidorId: fila.id, clave, recuperado: Boolean(actual.recuperado),
       });
     }
     return fila;
@@ -9637,6 +9642,37 @@ function fusionarObjeto(base, local, remoto, ruta, conflictos) {
       salida[k] = local[k] > remoto[k] ? local[k] : remoto[k];
       continue;
     }
+    // Marcas técnicas de sincronización de salud: cada dispositivo las
+    // actualiza al sincronizar; no son datos del usuario y no deben
+    // declarar conflicto (captura de Daniel 2026-12-30: «salud»).
+    if (((k === 'saludSync' && !ruta) || (k === 'ultimaSincronizacion' && ruta === 'saludGoogle'))
+      && tieneLocal && tieneRemoto
+      && typeof local[k] === 'string' && typeof remoto[k] === 'string') {
+      salida[k] = local[k] > remoto[k] ? local[k] : remoto[k];
+      continue;
+    }
+    // Consentimiento de otra versión o aceptación en cada lado,
+    // habiendo cambiado ambos desde la base: conflicto entero, sin
+    // mezclar versión de un lado con fecha/finalidades del otro.
+    if (k === 'rgpd' && !ruta && tieneLocal && tieneRemoto
+      && esObjetoPlano(local[k]) && esObjetoPlano(remoto[k])
+      && (local[k].version !== remoto[k].version
+        || Boolean(local[k].aceptado) !== Boolean(remoto[k].aceptado))
+      && !mismoJSON(local[k], baseO[k]) && !mismoJSON(remoto[k], baseO[k])) {
+      conflictos.push('rgpd');
+      salida[k] = local[k];
+      continue;
+    }
+    // Consentimiento de la misma versión y aceptación con distinta
+    // fecha: manda la aceptación más reciente entera (incluidas sus
+    // finalidades), sin conflicto. Otra versión o aceptación sí choca.
+    if (k === 'rgpd' && !ruta && tieneLocal && tieneRemoto
+      && esObjetoPlano(local[k]) && esObjetoPlano(remoto[k])
+      && local[k].version === remoto[k].version
+      && Boolean(local[k].aceptado) === Boolean(remoto[k].aceptado)) {
+      salida[k] = String(local[k].fecha || '') >= String(remoto[k].fecha || '') ? local[k] : remoto[k];
+      continue;
+    }
     const v = fusionarValor(
       baseO[k],
       tieneLocal ? local[k] : undefined,
@@ -9810,7 +9846,8 @@ async function enviarContenidoNube(uid, contenido, revisionEsperada) {
   let resultado;
   try {
     resultado = await guardarDatosNubeRevision(datos, revisionEsperada);
-  } catch {
+  } catch (e) {
+    ultimoErrorConflicto = traducirErrorNube(e?.message);
     // Se conserva la marca para reintentar sin bucles: al recuperar conexión,
     // al volver a abrir la app o con la sincronización manual.
     marcarNubePendiente(uid, 'error-subida');
@@ -10003,18 +10040,27 @@ async function sincronizarDatosNube() {
 // Devuelve 'subido' | 'bajado' | 'cambio-remoto' | 'sin-conflicto' | 'error' |
 // 'otra-cuenta' | 'sin-sesion'.
 async function resolverConflictoNube(modo) {
+  ultimoErrorConflicto = '';
   if (!modoNube() || !haySesionNube() || !usuarioActual()?.nube) return 'sin-sesion';
   const uid = usuarioNube()?.id;
   if (!uid) return 'sin-sesion';
   if (!cuentaNubeActiva(uid)) return 'otra-cuenta';
-  const conflicto = conflictoNubeDe(uid);
+  let conflicto = conflictoNubeDe(uid);
   if (!conflicto) return 'sin-conflicto';
   if (modo !== 'local' && modo !== 'remoto') return 'error';
+  // Subir la copia de este dispositivo exige consentimiento de
+  // sincronización vigente en esa copia; sin él no se sube nada.
+  if (modo === 'local' && !conflicto.recuperado
+    && !finalidadAutorizada(estado, 'sincronizacion')) return 'sin-consentimiento';
   if (nubeSubiendo.has(uid)) { try { await nubeSubiendo.get(uid); } catch { /* da igual */ } }
   // Se relee para no resolver contra una nube que cambió después del aviso.
   const lectura = await leerDatosNubeSeguro();
   if (!cuentaNubeActiva(uid)) return 'otra-cuenta';
-  if (lectura.estado === 'error') { nubeLecturaOk.delete(uid); return 'error'; }
+  if (lectura.estado === 'error') {
+    nubeLecturaOk.delete(uid);
+    ultimoErrorConflicto = traducirErrorNube(lectura.error?.message);
+    return 'error';
+  }
   nubeLecturaOk.add(uid);
   const remotoAhora = lectura.estado === 'ok' ? lectura.contenido : null;
 
@@ -10023,7 +10069,8 @@ async function resolverConflictoNube(modo) {
   if (!mismoContenido(remotoAhora, conflicto.remoto)) {
     if (remotoAhora) {
       let base = null;
-      try { base = await leerBaseNubeNormalizada(uid); } catch { return 'error'; }
+      try { base = await leerBaseNubeNormalizada(uid); }
+      catch (e) { ultimoErrorConflicto = traducirErrorNube(e?.message); return 'error'; }
       const fusion = fusionarDatos(base?.contenido || null, datosLocales(estado), remotoAhora);
       // Fase 3: el aviso renovado también se persiste en la cuenta y
       // la fila anterior del servidor se retira para no dejar un
@@ -10050,6 +10097,25 @@ async function resolverConflictoNube(modo) {
   // siendo la del aviso y borra la fila al resolver). Sin SQL de la
   // Fase 3, la RPC devuelve null y se sigue por el camino de siempre.
   if (conflicto.servidorId) {
+    // La revisión pudo moverse sin cambiar el contenido (otro
+    // dispositivo reescribió la misma copia): el contenido ya se ha
+    // comprobado igual arriba, así que se actualiza la revisión de
+    // la fila guardada y se resuelve; antes esto devolvía
+    // «cambio-remoto» en bucle al reintentar (2026-12-30).
+    if (Number.isFinite(lectura.revision)
+      && conflicto.revisionRemota !== lectura.revision) {
+      const registroActualizado = guardarConflictoNube(
+        uid, conflicto.remoto, conflicto.campos,
+        {
+          local: conflicto.local || datosLocales(estado),
+          revisionRemota: lectura.revision,
+          servidorId: conflicto.servidorId, clave: conflicto.clave,
+          recuperado: Boolean(conflicto.recuperado),
+        },
+      );
+      await persistirConflictoServidor(uid, registroActualizado);
+      conflicto = conflictoNubeDe(uid) || registroActualizado;
+    }
     const nuevaMarca = new Date().toISOString();
     // Qué copia elige el usuario y qué copia se descarta (respaldo).
     let elegido; let descartado; let modoServidor; let contenidoServidor = null;
@@ -10078,17 +10144,34 @@ async function resolverConflictoNube(modo) {
     try {
       resultadoServidor = await resolverConflictoNubeServidor(
         conflicto.servidorId, modoServidor, contenidoServidor);
-    } catch { return 'error'; }
+    } catch (e) {
+      // El aviso queda intacto para reintentar y el detalle se enseña.
+      ultimoErrorConflicto = traducirErrorNube(e?.message);
+      marcarNubePendiente(uid, 'conflicto');
+      return 'error';
+    }
     if (resultadoServidor?.estado === 'cambio-remoto') {
       marcarNubePendiente(uid, 'conflicto');
       return 'cambio-remoto';
     }
     if (resultadoServidor?.estado === 'ok') {
       guardarRespaldoConflicto(uid, modo === 'local' ? 'remoto' : 'local', descartado);
-      limpiarConflictoNube(uid);
       conflictosServidorRevisados.delete(uid);
       const aplicado = resultadoServidor.contenido || elegido;
-      if (!await aplicarContenidoNube(uid, aplicado)) return 'error';
+      if (!await aplicarContenidoNube(uid, aplicado)) {
+        // El servidor ya resolvió y borró la fila: no se dice «nada
+        // se ha sobrescrito». Queda aviso local (sin id de servidor)
+        // con la copia elegida como lado remoto para reintentar
+        // traerla con «Traer los de la nube» tras liberar espacio.
+        guardarConflictoNube(uid, aplicado, conflicto.campos, {
+          local: descartado, revisionRemota: resultadoServidor.revision,
+        });
+        ultimoErrorConflicto = identidadMotivo
+          || 'No se ha podido guardar en este dispositivo. Revisa el espacio disponible.';
+        marcarNubePendiente(uid, 'conflicto');
+        return 'error-aplicar';
+      }
+      limpiarConflictoNube(uid);
       guardarBaseNube(uid, aplicado);
       limpiarNubePendiente(uid);
       return modo === 'local' ? 'subido' : 'bajado';
@@ -10108,31 +10191,64 @@ async function resolverConflictoNube(modo) {
 
   if (modo === 'remoto') {
     if (!remotoAhora) { marcarNubePendiente(uid, 'conflicto'); return 'cambio-remoto'; }
-    // Respaldo del lado local antes de descartarlo.
+    // Respaldo del lado local antes de descartarlo. El aviso solo se
+    // limpia cuando la copia elegida quedó aplicada en el dispositivo.
     guardarRespaldoConflicto(uid, 'local', datosLocales(estado));
+    if (!await aplicarContenidoNube(uid, remotoAhora)) {
+      ultimoErrorConflicto = identidadMotivo
+        || 'No se ha podido guardar en este dispositivo. Revisa el espacio disponible.';
+      marcarNubePendiente(uid, 'conflicto');
+      return 'error-aplicar';
+    }
     limpiarConflictoNube(uid);
-    if (!await aplicarContenidoNube(uid, remotoAhora)) return 'error';
     guardarBaseNube(uid, remotoAhora);
     limpiarNubePendiente(uid);
     return 'bajado';
   }
 
-  // modo === 'local': se conserva lo de este dispositivo y se sube a la nube.
+  // modo === 'local': se conserva lo de este dispositivo y se sube a la
+  // nube. El aviso solo se limpia con la subida confirmada: si el
+  // servidor rechaza o la revisión se movió, queda para reintentar y
+  // no se sobrescribe nada por la vía automática.
   guardarRespaldoConflicto(uid, 'remoto', remotoAhora || conflicto.remoto);
-  limpiarConflictoNube(uid);
-  const nuevaMarca = new Date().toISOString();
-  const local = datosLocales(estado);
-  if (!await aplicarContenidoNube(uid, local, { actualizado: nuevaMarca })) return 'error';
-  const datos = clonarJSON(local);
-  datos.actualizado = nuevaMarca;
-  const r = await enviarContenidoNube(uid, datos, lectura.revision);
-  if (r === 'subido') return 'subido';
-  if (r === 'error' || r === 'otra-cuenta') return r;
-  // Cambió lo local durante la subida o el otro dispositivo escribió en el
-  // mismo instante: se sincroniza de nuevo leyendo y fusionando (ya no hay
-  // conflicto declarado, así que no se puede resolver sobrescribiendo).
-  const r2 = await subirDatosNube();
-  return r2 === 'subido' ? 'subido' : r2;
+  let revision = lectura.revision;
+  for (let intento = 0; intento < 3; intento++) {
+    const nuevaMarca = new Date().toISOString();
+    const local = datosLocales(estado);
+    if (!await aplicarContenidoNube(uid, local, { actualizado: nuevaMarca })) {
+      ultimoErrorConflicto = identidadMotivo
+        || 'No se ha podido guardar en este dispositivo. Revisa el espacio disponible.';
+      marcarNubePendiente(uid, 'conflicto');
+      return 'error-aplicar';
+    }
+    const datos = clonarJSON(local);
+    datos.actualizado = nuevaMarca;
+    const r = await enviarContenidoNube(uid, datos, revision);
+    if (r === 'subido') { limpiarConflictoNube(uid); return 'subido'; }
+    if (r === 'error' || r === 'otra-cuenta') {
+      marcarNubePendiente(uid, 'conflicto');
+      return r;
+    }
+    // 'cambio' (lo local cambió durante la subida) o
+    // 'conflicto-revision' (otro dispositivo escribió en el mismo
+    // instante): se relee; si el contenido remoto sigue siendo el
+    // del aviso se reintenta con la revisión nueva y la copia
+    // local más reciente, sin volver a declarar el conflicto.
+    const relectura = await leerDatosNubeSeguro();
+    if (relectura.estado === 'error') {
+      ultimoErrorConflicto = traducirErrorNube(relectura.error?.message);
+      marcarNubePendiente(uid, 'conflicto');
+      return 'error';
+    }
+    const remotoReleido = relectura.estado === 'ok' ? relectura.contenido : null;
+    if (!mismoContenido(remotoReleido, conflicto.remoto)) {
+      marcarNubePendiente(uid, 'conflicto');
+      return 'cambio-remoto';
+    }
+    revision = relectura.revision;
+  }
+  marcarNubePendiente(uid, 'conflicto');
+  return 'error';
 }
 
 // Entra con una sesión de la nube ya iniciada.
@@ -13992,11 +14108,17 @@ document.addEventListener('click', async ev => {
       toast('Resolviendo el conflicto…');
       resolverConflictoNube(modoConf).then(r => {
         restaurarChatCoach();
-        if (r === 'subido') { render(); toast('Conflicto resuelto: se conserva este dispositivo'); }
-        else if (r === 'bajado') { render(); toast('Conflicto resuelto: aplicados los datos de la nube'); }
-        else if (r === 'cambio-remoto') { render(); toast('La nube cambió después del aviso: el conflicto se ha actualizado. Revísalo de nuevo; no se ha descartado nada.', { ms: 9000 }); }
-        else if (r === 'sin-conflicto') { render(); toast('Ya no hay ningún conflicto pendiente'); }
-        else toast('No se ha podido resolver el conflicto. Nada se ha sobrescrito.');
+        render();
+        if (r === 'subido') toast('Conflicto resuelto: se conserva este dispositivo');
+        else if (r === 'bajado') toast('Conflicto resuelto: aplicados los datos de la nube');
+        else if (r === 'cambio-remoto') toast('La nube cambió después del aviso: el conflicto se ha actualizado. Revísalo de nuevo; no se ha descartado nada.', { ms: 9000 });
+        else if (r === 'sin-conflicto') toast('Ya no hay ningún conflicto pendiente');
+        else if (r === 'sin-consentimiento') toast('Para subir la copia de este dispositivo hace falta aceptar la sincronización en Perfil. El conflicto sigue pendiente; nada se ha sobrescrito.', { ms: 9000 });
+        else if (r === 'error-aplicar') toast(`La copia elegida no se ha podido guardar en este dispositivo. ${ultimoErrorConflicto} El aviso sigue en «Tus datos» para reintentarlo.`, { ms: 9000 });
+        else toast(`No se ha podido resolver el conflicto. ${ultimoErrorConflicto || 'Revisa tu conexión e inténtalo de nuevo.'} Nada se ha sobrescrito y el aviso sigue en «Tus datos».`, { ms: 9000 });
+      }).catch(e => {
+        render();
+        toast(`No se ha podido resolver el conflicto. ${traducirErrorNube(e?.message)} Nada se ha sobrescrito y el aviso sigue en «Tus datos».`, { ms: 9000 });
       });
       break;
     }

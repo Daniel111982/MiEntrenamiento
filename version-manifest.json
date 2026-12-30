@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.87",
-  "swVersion": "dantal-v10.65",
+  "appVersion": "2.88",
+  "swVersion": "dantal-v10.66",
   "releaseDate": "2026-12-30",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.88",
+      "swVersion": "dantal-v10.66",
+      "date": "2026-12-30",
+      "type": "fix",
+      "title": "Resolver el conflicto entre dispositivos ya no falla sin decir por qué",
+      "changes": [
+        "Si el servidor rechaza resolver el conflicto, DanTal dice la causa en claro y el aviso sigue en Perfil → Tus datos para reintentarlo; nada se sobrescribe.",
+        "Si la revisión de la nube se movió sin cambiar el contenido, la resolución se completa en vez de pedirte revisar el mismo aviso en bucle.",
+        "Las marcas de sincronización de salud y la aceptación de la política equivalente ya no declaran conflicto entre dispositivos."
+      ]
+    },
     {
       "version": "2.87",
       "swVersion": "dantal-v10.65",

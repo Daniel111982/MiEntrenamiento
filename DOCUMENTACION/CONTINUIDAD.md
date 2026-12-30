@@ -7,8 +7,10 @@ OJO: la cabecera antigua de ESTADO_ACTUAL.md aún dice 2.83; está desactualizad
 Los bloques fechados 2026-12-29 y 2026-12-30 son los vigentes.
 
 ## Estado real hoy
-- Publicado: 2.87 (dantal-v10.65) en main el 2026-12-30, con autorización expresa
-  de Daniel. Incluye P0-1 Fase 3 (conflictos persistidos en servidor).
+- Publicado: 2.88 (dantal-v10.66) en main el 2026-12-30, con autorización expresa
+  de Daniel («Autorizo publicar la 2.88»): resolver el conflicto entre
+  dispositivos ya no falla sin decir por qué. Incluye la 2.87 con P0-1
+  Fase 3 (conflictos persistidos en servidor).
   SQL de la fase 3 ejecutado y verificado en Supabase el 2026-12-30
   (tabla conflictos_sync + RPC guardar/listar/resolver/borrar).
 - Incluye P0-1 fase 2 (IDs estables, 2026-12-29) + fase 2.1 (4 reservas) + fase 2.2
@@ -38,9 +40,11 @@ Orden obligatorio (DOCUMENTACION/P0-1_ENCARGO.md), sin renombrar ni reordenar:
    de dos dispositivos/conflicto real antes de proponer publicación.
 
 ## Siguiente paso exacto
-2.87 publicada y SQL ejecutado. Siguiente paso exacto: prueba en el
-móvil de Daniel y prueba de dos dispositivos/conflicto real contra
-Supabase. Fase 4
+2.88 publicada el 2026-12-30 con autorización expresa de Daniel: corrige
+el fallo al resolver el conflicto real de su móvil (salud, consentimiento)
+que en la 2.87 respondía sin decir la causa. Pendiente: que Daniel cierre
+y abra DanTal, exporte copia y resuelva el conflicto en Perfil → Tus
+datos; después, prueba de dos dispositivos/conflicto real contra Supabase. Fase 4
 CORS sigue pendiente al final. Fase 2.2 (2026-12-30): adoptarPerfilNube y llamadores respetan la
 puerta sin desbloquear si falla; vincular nube no borra el heredado si la
 copia falla; importación multiusuario con foto/rollback y error de espacio
