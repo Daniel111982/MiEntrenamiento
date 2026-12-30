@@ -473,6 +473,26 @@ export const PIEZAS_CIENCIA = [
   },
 ];
 
+// Bloque 4 (automática A): piezas vivas de Supabase. Solo entran si
+// traen fuente primaria completa (PMID), evidencia y fecha; una pieza
+// remota con el mismo id sustituye a la de serie. Sin SQL ejecutado,
+// la lista queda vacía y manda el catálogo de serie.
+let piezasRemotas = [];
+const piezaRemotaValida = p => p && /^[\w-]{3,80}$/.test(p.id || '') &&
+  CATEGORIAS_CIENCIA.some(([k]) => k === p.categoria) &&
+  p.titulo && p.resumen && p.encontrado && p.significa && p.matiz &&
+  p.evidencia && p.evidenciaTxt && /^\d{4}-\d{2}-\d{2}$/.test(p.fecha || '') &&
+  p.fuente && /^\d{6,9}$/.test(String(p.fuente.pmid || '')) && p.fuente.autores && p.fuente.titulo;
+export function fijarPiezasRemotas(lista) {
+  piezasRemotas = (Array.isArray(lista) ? lista : []).filter(piezaRemotaValida);
+  return piezasRemotas.length;
+}
+export const piezasCiencia = () => {
+  const porIdPieza = new Map(PIEZAS_CIENCIA.map(p => [p.id, p]));
+  for (const p of piezasRemotas) porIdPieza.set(p.id, p);
+  return [...porIdPieza.values()].sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
+};
+
 const fechaCorta = iso => {
   const [a, m, d] = String(iso || '').split('-').map(Number);
   const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
@@ -482,12 +502,31 @@ const sinAcentosCiencia = t => String(t ?? '').toLowerCase().normalize('NFD').re
 
 // Lista de «Ciencia en claro»: buscador y filtro por categoría son
 // enlaces y un campo que app.js cablea; aquí solo se pinta.
-export function htmlCienciaEnClaro({ categoria = '', q = '' } = {}) {
+const botonGuardar = (p, guardadas) => `<button type="button" class="chip ciencia-guardar ${guardadas.has(p.id) ? 'on' : ''}" data-a="cienciaGuardar" data-id="${esc(p.id)}" aria-pressed="${guardadas.has(p.id)}">${guardadas.has(p.id) ? 'Guardada' : 'Guardar'}</button>`;
+
+// Revista en Hoy (bloque 4): cabecera con Ver todo y carrusel de las
+// 8 piezas más recientes, con categoría y evidencia.
+export function htmlRevistaCiencia({ guardadas = new Set() } = {}) {
+  const piezas = piezasCiencia().slice(0, 8);
+  if (!piezas.length) return '';
+  return `<section class="ciencia-revista" aria-label="Ciencia en claro">
+    <div class="ciencia-revista-cab"><h2>Ciencia en claro</h2><a class="enlace fuerte" href="#ciencia">Ver todo ›</a></div>
+    <div class="ciencia-carrusel">${piezas.map(p => `
+      <article class="tarjeta ciencia-tarjeta">
+        <div class="badges"><span class="badge prim">${esc(nombreCategoria(p.categoria))}</span><span class="badge">Evidencia ${esc(p.evidencia.toLowerCase())}</span></div>
+        <a class="ciencia-tarjeta-t" href="#ciencia/${p.id}"><b>${esc(p.titulo)}</b><span class="tenue">${esc(p.resumen)}</span></a>
+        ${botonGuardar(p, guardadas)}
+      </article>`).join('')}
+    </div>
+  </section>`;
+}
+
+export function htmlCienciaEnClaro({ categoria = '', q = '', guardadas = new Set() } = {}) {
   const texto = sinAcentosCiencia(q).trim();
-  const piezas = PIEZAS_CIENCIA.filter(p =>
-    (!categoria || p.categoria === categoria) &&
+  const piezas = piezasCiencia().filter(p =>
+    (!categoria || (categoria === 'guardadas' ? guardadas.has(p.id) : p.categoria === categoria)) &&
     (!texto || sinAcentosCiencia(`${p.titulo} ${p.resumen} ${p.encontrado}`).includes(texto)));
-  const chips = [['', 'Todo'], ...CATEGORIAS_CIENCIA].map(([k, nombre]) =>
+  const chips = [['', 'Todo'], ...CATEGORIAS_CIENCIA, ['guardadas', 'Guardadas']].map(([k, nombre]) =>
     `<button type="button" class="chip ${categoria === k ? 'on' : ''}" data-a="cienciaCat" data-v="${k}" aria-pressed="${categoria === k}">${nombre}</button>`).join('');
   return `
   <p class="tenue">Noticias y datos de entrenamiento, nutrición y salud, solo cuando hay estudios serios detrás. Cada pieza dice qué se encontró, qué significa para ti y qué no se puede afirmar todavía.</p>
@@ -498,16 +537,17 @@ export function htmlCienciaEnClaro({ categoria = '', q = '' } = {}) {
     <div class="badges"><span class="badge prim">${esc(nombreCategoria(p.categoria))}</span><span class="badge">Evidencia ${esc(p.evidencia.toLowerCase())}</span><span class="badge">${esc(fechaCorta(p.fecha))}</span></div>
     <h2>${esc(p.titulo)}</h2>
     <p class="tenue">${esc(p.resumen)}</p>
+    ${guardadas.has(p.id) ? '<span class="badge">Guardada</span>' : ''}
   </a>`).join('') : `<div class="tarjeta"><h2>Sin resultados</h2><p class="tenue">Ninguna pieza coincide con esa búsqueda. Prueba con otra palabra o quita el filtro.</p></div>`}
   <p class="tenue">Esto es información general con base científica, no consejo médico. Si algo te afecta a la salud, coméntalo con un profesional sanitario.</p>`;
 }
 
-export function htmlPiezaCiencia(id) {
-  const p = PIEZAS_CIENCIA.find(x => x.id === id);
+export function htmlPiezaCiencia(id, { guardadas = new Set() } = {}) {
+  const p = piezasCiencia().find(x => x.id === id);
   if (!p) return null;
   const f = p.fuente;
   return `
-  <div class="badges"><span class="badge prim">${esc(nombreCategoria(p.categoria))}</span><span class="badge">Evidencia ${esc(p.evidencia.toLowerCase())}</span><span class="badge">${esc(fechaCorta(p.fecha))}</span></div>
+  <div class="badges"><span class="badge prim">${esc(nombreCategoria(p.categoria))}</span><span class="badge">Evidencia ${esc(p.evidencia.toLowerCase())}</span><span class="badge">${esc(fechaCorta(p.fecha))}</span>${botonGuardar(p, guardadas)}</div>
   <section class="tarjeta">
     <h2>Qué se encontró</h2>
     <p>${esc(p.encontrado)}</p>
@@ -535,4 +575,4 @@ export function htmlPiezaCiencia(id) {
   </section>`;
 }
 
-export const piezaCiencia = id => PIEZAS_CIENCIA.find(x => x.id === id) || null;
+export const piezaCiencia = id => piezasCiencia().find(x => x.id === id) || null;

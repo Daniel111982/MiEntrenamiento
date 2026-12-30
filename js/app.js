@@ -29,7 +29,7 @@ import {
 } from './incidencias.js';
 import { analizar, promptClasificar, interpretarIA, limpiarRutasCoach } from './asistente.js';
 import { interpretarSalud, fusionarMedidas, fusionarActividad, fusionarMedidasGoogle, fusionarActividadGoogle, borrarGoogleHealth, hayGoogleHealth } from './salud.js';
-import { htmlCiencia, htmlCienciaEnClaro, htmlPiezaCiencia, piezaCiencia, PIEZAS_CIENCIA } from './ciencia.js';
+import { htmlCiencia, htmlCienciaEnClaro, htmlPiezaCiencia, htmlRevistaCiencia, piezaCiencia, piezasCiencia, fijarPiezasRemotas } from './ciencia.js';
 import {
   construirContextoCoach, resumenParaIA, explicarEjercicio, sugerenciaEnVivo, sugerenciasSesion, sugerenciasSemana, preguntasSugeridas, responder, comidaSiguiente,
 } from './coach.js';
@@ -54,7 +54,7 @@ import {
   resolverConflictoNubeServidor, borrarConflictoNubeServidor,
   listarContenidosNube, guardarContenidoNube, borrarContenidoNube,
   listarCatalogoNube, guardarCatalogoNube, borrarCatalogoNube, borrarUsuarioAdminNube, googleHealthNube, cuentaCatalogoGlobal, cuentaVisiblesOcultos,
-  enviarIncidenciaNube, listarMisIncidenciasNube, listarIncidenciasAdminNube, actualizarIncidenciaAdminNube, confirmarIncidenciaNube,
+  enviarIncidenciaNube, listarMisIncidenciasNube, listarIncidenciasAdminNube, actualizarIncidenciaAdminNube, confirmarIncidenciaNube, listarCienciaNube,
 } from './nube.js';
 import { LOGROS, RETOS, retoDelMes, calcularLogros, progresoReto } from './logros.js';
 import { informeSemanal, textoInforme } from './informe.js';
@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.91'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.92'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -2598,21 +2598,32 @@ function filasVerbosHoy() {
 // «Ciencia en claro» (2.75): tarjeta en Hoy con la pieza más reciente y
 // sección propia con buscador y categorías. El contenido vive en
 // js/ciencia.js, junto a «Entender tu sesión», sin sistema paralelo.
+// Guardadas y caché de la fuente viva: solo en este dispositivo.
+const CLAVE_CIENCIA_GUARDADAS = 'dantal:ciencia:guardadas';
+const CLAVE_CIENCIA_CACHE = 'dantal:ciencia:cache';
+const cienciaGuardadas = () => { try { return new Set(JSON.parse(localStorage.getItem(CLAVE_CIENCIA_GUARDADAS)) || []); } catch { return new Set(); } };
+// Consulta como mucho una vez al día; sin red o sin SQL, caché o serie.
+async function refrescarCiencia() {
+  try {
+    const cache = JSON.parse(localStorage.getItem(CLAVE_CIENCIA_CACHE) || 'null');
+    if (cache?.piezas) fijarPiezasRemotas(cache.piezas);
+    if (cache && Date.now() - cache.en < 86400000) return;
+    const piezas = await listarCienciaNube();
+    if (Array.isArray(piezas)) {
+      fijarPiezasRemotas(piezas);
+      localStorage.setItem(CLAVE_CIENCIA_CACHE, JSON.stringify({ en: Date.now(), piezas }));
+      if (ruta() === 'hoy' || ruta().startsWith('ciencia')) render();
+    }
+  } catch { /* sin SQL o sin red: quedan caché y piezas de serie */ }
+}
 function tarjetaCienciaEnClaro() {
-  const p = PIEZAS_CIENCIA[0];
-  if (!p) return '';
-  // 2.78: compacta en Hoy (una fila, sin resumen); la pieza entera, el
-  // buscador y los filtros siguen en su sección.
-  return `<a class="ciencia-hoy" href="#ciencia/${p.id}">
-    <span class="ciencia-hoy-t"><small>Ciencia en claro</small><b>${esc(p.titulo)}</b></span>
-    <span class="chev" aria-hidden="true">›</span>
-  </a>`;
+  return htmlRevistaCiencia({ guardadas: cienciaGuardadas() });
 }
 function cienciaEnClaro() {
   return pagina({
     titulo: 'Ciencia en claro', padre: 'hoy',
     sub: 'Entrena · Nutre · Evoluciona, con estudios detrás',
-    cuerpo: htmlCienciaEnClaro({ categoria: ui.cienciaCat, q: ui.cienciaQ }),
+    cuerpo: htmlCienciaEnClaro({ categoria: ui.cienciaCat, q: ui.cienciaQ, guardadas: cienciaGuardadas() }),
   });
 }
 function cienciaPieza(id) {
@@ -2621,7 +2632,7 @@ function cienciaPieza(id) {
   return pagina({
     titulo: p.titulo, padre: 'ciencia',
     sub: 'Ciencia en claro',
-    cuerpo: htmlPiezaCiencia(id),
+    cuerpo: htmlPiezaCiencia(id, { guardadas: cienciaGuardadas() }),
   });
 }
 
@@ -7914,7 +7925,7 @@ function ajustes() {
         celda('ajustes/avisos', ICONO_CAMPANA, 'Avisos', 'Respuestas a tus ideas y problemas', 'rojo', avisosSinLeer() ? `${avisosSinLeer()} sin leer` : '') +
         `<label class="celda"><span class="ic violeta">${ICONO_AYUDA}</span><span class="celda-t"><b>Iconos de ayuda ⓘ</b><small>Explicaciones en las zonas importantes</small></span>
  <span class="interruptor solo"><input type="checkbox" role="switch" data-a="ayudas" ${estado.ajustes.ayudas !== false ? 'checked' : ''} aria-label="Mostrar iconos de ayuda"></span></label>` +
-        celda('ciencia', ICONO_ESTRELLA, 'Ciencia en claro', 'Noticias y datos con estudios serios detrás', 'verde', PIEZAS_CIENCIA.length) +
+        celda('ciencia', ICONO_ESTRELLA, 'Ciencia en claro', 'Noticias y datos con estudios serios detrás', 'verde', piezasCiencia().length) +
         celda('ajustes/idea', ICONO_ESTRELLA, '¿Una idea o un problema?', 'Cuéntame qué mejorar o qué no funciona', 'amarillo') +
         `<label class="celda"><span class="ic amarillo">${ico('bombilla')}</span><span class="celda-t"><b>Botón de idea o problema</b><small>El botón redondo con bombilla en las pantallas</small></span>
         <span class="interruptor solo"><input type="checkbox" role="switch" data-a="globoIdea" ${estado.ajustes.globoIdea !== false ? 'checked' : ''} aria-label="Mostrar el botón de idea o problema"></span></label>` +
@@ -13029,6 +13040,12 @@ document.addEventListener('click', async ev => {
     case 'recordGrafica': ui.fuerzaSel = d.id; ir('seguimiento/rendimiento'); break;
     case 'nutreMas': nutreMas(); break;
     case 'cienciaCat': ui.cienciaCat = d.v || ''; render(); break;
+    case 'cienciaGuardar': {
+      const g = cienciaGuardadas();
+      if (g.has(d.id)) g.delete(d.id); else g.add(d.id);
+      try { localStorage.setItem(CLAVE_CIENCIA_GUARDADAS, JSON.stringify([...g])); } catch { /* sin espacio */ }
+      render(); break;
+    }
     case 'nutriMacrosVista': ui.nutriVistaMacros = d.v === 'consumido' ? 'consumido' : 'restante'; render(); break;
     case 'equipamiento': {
       if (!estado.perfil) break;
@@ -15751,5 +15768,6 @@ capturarRecuperacionNubeDesdeUrl();
 arrancandoNube = modoNube() && haySesionNube();
 await cerrarPuertaIdentidades(usuarios.activo, estado);
 render();
+refrescarCiencia();
 comprobarRecordatorio();
 if (arrancandoNube) restaurarSesionNube();

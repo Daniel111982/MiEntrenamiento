@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.91",
-  "swVersion": "dantal-v10.69",
+  "appVersion": "2.92",
+  "swVersion": "dantal-v10.70",
   "releaseDate": "2026-12-30",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.92",
+      "swVersion": "dantal-v10.70",
+      "date": "2026-12-30",
+      "type": "feature",
+      "title": "Ciencia en claro como revista",
+      "changes": [
+        "En Hoy, Ciencia en claro se ve como revista: Ver todo y carrusel con las piezas más recientes, con su categoría y nivel de evidencia.",
+        "Puedes guardar piezas y verlas en el filtro Guardadas.",
+        "Las piezas nuevas pueden llegar desde el servidor, como mucho dos por semana y solo con fuente primaria verificada, evidencia y matiz."
+      ]
+    },
     {
       "version": "2.91",
       "swVersion": "dantal-v10.69",

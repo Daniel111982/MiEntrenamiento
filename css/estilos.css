@@ -2188,3 +2188,12 @@ details[open] > summary::before { content: "▾ "; }
   box-shadow: 0 6px 18px rgb(0 0 0 / .28); border: 2px solid var(--tarjeta); }
 .globo-idea svg { width: 26px; height: 26px; }
 .tarjeta-idea { display: flex; align-items: center; gap: 12px; border-color: color-mix(in srgb, var(--amarillo) 55%, var(--borde)); }
+
+/* Ciencia en claro revista (bloque 4) */
+.ciencia-revista { margin: 14px 0; }
+.ciencia-revista-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ciencia-revista-cab h2 { margin: 0; font-size: 1.05rem; }
+.ciencia-carrusel { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 10px 2px; }
+.ciencia-tarjeta { flex: 0 0 78%; max-width: 320px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.ciencia-tarjeta-t { color: var(--texto); text-decoration: none; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.ciencia-guardar { align-self: flex-start; min-height: 44px; }

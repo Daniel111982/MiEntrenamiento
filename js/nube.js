@@ -543,3 +543,8 @@ export const listarMisIncidenciasNube = () => peticion('/rest/v1/rpc/listar_mis_
 export const listarIncidenciasAdminNube = () => peticion('/rest/v1/rpc/listar_incidencias_admin', { metodo:'POST', cuerpo:{}, timeoutMs:15000 });
 export const actualizarIncidenciaAdminNube = (id, estado, respuesta='') => peticion('/rest/v1/rpc/actualizar_incidencia_admin', { metodo:'POST', cuerpo:{p_id:id,p_estado:estado,p_respuesta:respuesta}, timeoutMs:15000 });
 export const confirmarIncidenciaNube = (id, resuelta) => peticion('/rest/v1/rpc/confirmar_incidencia', { metodo:'POST', cuerpo:{p_id:id,p_resuelta:Boolean(resuelta)}, timeoutMs:15000 });
+
+// Ciencia en claro automática A (bloque 4): lectura pública solo de
+// piezas publicadas con fecha llegada (la impone el servidor). Sin
+// SQL ejecutado la RPC no existe y la app sigue con las de serie.
+export const listarCienciaNube = () => peticion('/rest/v1/rpc/listar_ciencia_publicada', { metodo:'POST', auth:false, cuerpo:{}, timeoutMs:10000 });

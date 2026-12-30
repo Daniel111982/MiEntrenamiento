@@ -2,10 +2,16 @@
 
 ## Proyecto y entorno
 - **Proyecto:** DANTAL / MiEntrenamiento (PWA estática en HTML, CSS, JavaScript ES6 y Supabase).
-- **Estado vigente (30 de diciembre de 2026):** `APP_VERSION` **2.91** · Caché Service Worker **`dantal-v10.69`** · `?v=10.69` · rama **`main`**. Publicada el 2026-12-30 con autorización expresa de Daniel («Empieza por bloque 1 y publica todo esto y lo otro»): bloque 1 + Tabata sobre la 2.88 y confirmada en vivo en GitHub Pages y `dantal-app.pages.dev`; Daniel la probó en su móvil y con dos dispositivos reales y confirmó «Todo ok». **P0-1 TERMINADO el 2026-12-30** con la fase 4 CORS desplegada (ver bloque siguiente). Herramienta en el PC: `--rapido` 50/51 sin fallos; la completa sigue parcial en Windows por el hueco ESM al pintar pantallas.
+- **Estado vigente (30 de diciembre de 2026):** `APP_VERSION` **2.92** · Caché Service Worker **`dantal-v10.70`** · `?v=10.70` · rama **`main`**. Publicada el 2026-12-30 con autorización expresa de Daniel («Empieza por bloque 1 y publica todo esto y lo otro»): bloque 1 + Tabata sobre la 2.88 y confirmada en vivo en GitHub Pages y `dantal-app.pages.dev`; Daniel la probó en su móvil y con dos dispositivos reales y confirmó «Todo ok». **P0-1 TERMINADO el 2026-12-30** con la fase 4 CORS desplegada (ver bloque siguiente). Herramienta en el PC: `--rapido` 50/51 sin fallos; la completa sigue parcial en Windows por el hueco ESM al pintar pantallas.
 - **Publicación:** `https://dantal-app.pages.dev/` y GitHub Pages.
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `origin`, presupuesto **0 €**, sin npm ni compilación, sin `commit`, `push` ni publicación sin autorización expresa; no duplicar módulos ni mecanismos; sin secretos en repo ni informes).
 
+
+### Bloque 4 Ciencia en claro: publicado como 2.92 (2026-12-30)
+
+- Revista en Hoy (Ver todo, carrusel de 8 con categoría/evidencia), guardar piezas con filtro Guardadas, automática A: consulta a Supabase como mucho 1 vez/día con caché local, solo piezas con fuente primaria completa.
+- SQL `supabase/esquema-ciencia.sql` ejecutado antes con autorización expresa de Daniel: «Success. No rows returned», tabla `ciencia_piezas` verificada. Máximo 2 publicadas/semana en servidor.
+- Detector bloque 4, regresiones 28; --rapido 56/57 sin fallos. Pendiente prueba real con pieza en cola publicada y móvil de Daniel.
 
 ### Bloque 3 globo idea/problema: publicado como 2.91 (2026-12-30)
 

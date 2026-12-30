@@ -216,3 +216,16 @@ P0-1 queda TERMINADO.
   «¿Quedó resuelto?»; si sigue, vuelve a escalada.
 - Detector bloque 3, regresiones 27. --rapido 55/56, 0 fallos, 1 omitida.
 - Publicado como 2.91 (dantal-v10.69) el 2026-12-30 con autorización expresa de Daniel. Pendiente prueba real envío/bandeja/confirmación y vistazo en su móvil.
+
+## Bloque 4 Ciencia en claro publicado como 2.92 (2026-12-30)
+- Revista en Hoy: cabecera con «Ver todo» y carrusel de 8 piezas con
+  categoría/evidencia; guardar piezas (local, filtro Guardadas).
+- Automática A: Supabase fuente viva, SQL preparado en
+  supabase/esquema-ciencia.sql ejecutado el 2026-12-30 con autorización expresa («Success. No rows returned», tabla ciencia_piezas verificada) (tabla ciencia_piezas con
+  estados en_cola/publicada/archivada, lectura pública solo
+  publicadas con fecha llegada, escritura solo admin, máximo
+  2/semana en servidor, fuente primaria PMID obligatoria).
+  Cliente: consulta como mucho 1 vez/día con caché local; sin SQL o
+  sin red, piezas de serie. Publicado como 2.92 (dantal-v10.70) el 2026-12-30 con autorización expresa de Daniel. Pendiente: prueba real metiendo pieza en cola y publicándola, y vistazo en su móvil.
+- Pruebas --rapido: 56 pasan, 0 fallan, 1 omitida. Detector bloque 4
+  caza el código anterior; registro de regresiones 27→28.

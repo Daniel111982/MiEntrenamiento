@@ -828,6 +828,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'bloque 3: globo A+C, envío a servidor con cola y cierre del círculo',
     estado: 'parcial',
     hueco: 'SQL/RPC sin ejecutar ni desplegar hasta autorización; envío real y móvil sin comprobar',
+  },
+  {
+    clase: 'Ciencia en claro sin revista ni fuente viva: tarjeta única y piezas solo de serie',
+    origen: 'Daniel eligió revista + automática A el 2026-12-28; bloque 4 del paquete aparcado, 2026-12-30',
+    comprobacion: 'bloque 4: revista con carrusel y guardadas, fuente viva con caché diaria y SQL por estados',
+    estado: 'parcial',
+    hueco: 'SQL sin ejecutar hasta autorización; lectura real y móvil sin comprobar',
   }
 ];
 
@@ -1405,6 +1412,18 @@ export function detectarBloque3(app, css, nube, sql, asistente) {
   if (!/item\.tipo === 'problema'/.test(asistente) || !/mejor\.puntos >= 4/.test(asistente)) h.push('triaje sin endurecer (idea o pista IA auto-resuelven)');
   const globo = css.match(/\.globo-idea \{([^}]*)\}/)?.[1] || '';
   if (!/position: fixed/.test(globo) || !/border-radius: 50%/.test(globo) || !/width: 52px/.test(globo)) h.push('.globo-idea no es redondo fijo de 52 px');
+  return h;
+}
+
+export function detectarBloque4(app, ciencia, css, nube, sql) {
+  const h = [];
+  if (!/htmlRevistaCiencia/.test(app) || !/Ver todo/.test(ciencia)) h.push('sin revista con Ver todo en Hoy');
+  if (!/slice\(0, 8\)/.test(ciencia) || !/ciencia-carrusel/.test(css)) h.push('sin carrusel de 8');
+  if (!/cienciaGuardar/.test(app) || !/guardadas/.test(ciencia)) h.push('sin guardar piezas');
+  if (!/fijarPiezasRemotas/.test(ciencia) || !/piezaRemotaValida/.test(ciencia)) h.push('piezas remotas sin validar fuente/evidencia');
+  if (!/listar_ciencia_publicada/.test(nube) || !/86400000/.test(app)) h.push('sin consulta diaria con caché');
+  if (!/estado = 'publicada' and publicar_en/.test(sql) || !/es_admin_dantal/.test(sql)) h.push('SQL sin lectura pública solo publicadas ni escritura admin');
+  if (!/Máximo 2 piezas por semana/.test(sql)) h.push('SQL sin tope de 2 por semana');
   return h;
 }
 
@@ -2732,7 +2751,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 27, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 27`);
+    afirmar(REGISTRO_REGRESIONES.length === 28, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 28`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -2830,6 +2849,16 @@ async function principal() {
       args[1].replace('.globo-idea','.x'), '', '', ''];
     afirmar(detectarBloque3(...antes).length >= 5, 'el detector no caza el código de antes del bloque 3');
     return 'globo desactivable, tarjeta Hoy/Perfil, botón en coach, cola pendiente, RPC+RLS y confirmación; el código de antes caza hallazgos';
+  });
+
+  await prueba('bloque 4: revista con carrusel y guardadas, fuente viva con caché diaria y SQL por estados', () => {
+    const args = [leer('js/app.js'), leer('js/ciencia.js'), leer('css/estilos.css'),
+      leer('js/nube.js'), leer('supabase/esquema-ciencia.sql')];
+    afirmarSin(detectarBloque4(...args), 'bloque 4 roto');
+    const antes = [args[0].replaceAll('htmlRevistaCiencia','x').replaceAll('cienciaGuardar','x').replace('86400000','0'),
+      args[1].replaceAll('Ver todo','').replaceAll('fijarPiezasRemotas','x'), '', '', ''];
+    afirmar(detectarBloque4(...antes).length >= 5, 'el detector no caza el código de antes del bloque 4');
+    return 'revista Ver todo + carrusel 8 + guardadas, remotas validadas, caché diaria y SQL estados/2-semana; el código de antes caza hallazgos';
   });
 
   await prueba('cuestionario: icono robot, marca centrada y «Recomposición corporal»', () => {
