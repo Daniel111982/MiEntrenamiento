@@ -1,9 +1,34 @@
 {
-  "appVersion": "2.84",
-  "swVersion": "dantal-v10.62",
-  "releaseDate": "2026-12-28",
+  "appVersion": "2.86",
+  "swVersion": "dantal-v10.64",
+  "releaseDate": "2026-12-30",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.86",
+      "swVersion": "dantal-v10.64",
+      "date": "2026-12-30",
+      "type": "fix",
+      "title": "Cierre de reservas de la auditoría de identidades",
+      "changes": [
+        "La asignación de identificadores ante duplicados ya no depende del idioma del dispositivo.",
+        "La app espera a preparar las identidades antes de abrir la interfaz o cambiar de usuario.",
+        "Las copias con varios usuarios normalizan todos los perfiles antes de guardarlos.",
+        "Si falla la escritura local al aplicar datos de la nube, la app lo reporta y no abre la puerta de identidades."
+      ]
+    },
+    {
+      "version": "2.85",
+      "swVersion": "dantal-v10.63",
+      "date": "2026-12-29",
+      "type": "fix",
+      "title": "Tus mensajes y avisos, a salvo al sincronizar",
+      "changes": [
+        "Cada mensaje de tu coach y cada aviso lleva ahora una identidad estable que no cambia al editarlo ni al sincronizar entre dispositivos.",
+        "Si dos avisos antiguos compartían identidad, se conservan los dos sin que ninguno pise al otro.",
+        "Si algo falla al preparar tus datos, DanTal te lo dice en claro y puedes reintentarlo sin perder nada."
+      ]
+    },
     {
       "version": "2.84",
       "swVersion": "dantal-v10.62",

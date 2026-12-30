@@ -7,10 +7,11 @@ OJO: la cabecera antigua de ESTADO_ACTUAL.md aún dice 2.83; está desactualizad
 Los bloques fechados 2026-12-29 y 2026-12-30 son los vigentes.
 
 ## Estado real hoy
-- Publicado en vivo: 2.84 (codigo 56d95c1; encima solo commits de documentacion).
-- En el PC, SIN publicar, sin commit, sin push, sin SQL: 2.86 local (dantal-v10.64).
-  Incluye P0-1 fase 2 (IDs estables, 2026-12-29) + fase 2.1 (4 reservas, 2026-12-30).
-- Pruebas en PC: --rapido 48/49 sin fallos; completa 68/82 (13 fallos = hueco Windows
+- Publicado: 2.86 (dantal-v10.64) en main el 2026-12-30, con autorización expresa
+  de Daniel («Ok 2.86»), tras recomendar publicar antes que la fase 3. Sin SQL.
+- Incluye P0-1 fase 2 (IDs estables, 2026-12-29) + fase 2.1 (4 reservas) + fase 2.2
+  (6 puntos de la revisión/auditoría, 2026-12-30, hecha por Papanatas).
+- Pruebas en PC: --rapido 49/50 sin fallos (1 omitida); completa 69/83, 13 fallos y 1 omitida (fallos = hueco Windows
   de rutas ESM al pintar pantallas, no regresión). No probado: navegador real, móvil
   de Daniel, dos dispositivos reales, contra Supabase.
 
@@ -19,8 +20,9 @@ Orden obligatorio (DOCUMENTACION/P0-1_ENCARGO.md), sin renombrar ni reordenar:
 1. Comprobar servidor solo lectura: HECHA (2026-12-28). En Supabase solo existe lo
    de la 2.81 (revision + guardar_datos_revision) y guardar_aceptacion_politica.
    No existe nada de conflictos del P0-1 original.
-2. IDs estables: HECHA EN LOCAL (2.85 + 2.86), sin publicar. Pendiente revisión de
-   Papanatas de la 2.86 y autorización de Daniel para publicar.
+2. IDs estables: HECHA Y PUBLICADA en la 2.86 (fase 2 + 2.1 + 2.2). Revisión
+   de la 2.86 hecha (aprobada con cambios) y los 6 puntos corregidos en la
+   fase 2.2 antes de publicar, con autorización expresa de Daniel.
 3. Conflictos persistidos en servidor: BLOQUEADA. No empezar sin revisión de
    Papanatas y autorización expresa de Daniel. SQL solo preparado, nunca ejecutado
    sin su autorización.
@@ -30,7 +32,13 @@ Orden obligatorio (DOCUMENTACION/P0-1_ENCARGO.md), sin renombrar ni reordenar:
    de dos dispositivos/conflicto real antes de proponer publicación.
 
 ## Siguiente paso exacto
-Esperar revisión de Papanatas de la 2.86 local y decisión de Daniel.
+2.86 publicada. Pendiente: que Daniel la pruebe en su móvil (actualización,
+entrada con su cuenta, chat/avisos) y, cuando él lo autorice expresamente,
+la fase 3. No empezarla sin su autorización. Fase 2.2 (2026-12-30): adoptarPerfilNube y llamadores respetan la
+puerta sin desbloquear si falla; vincular nube no borra el heredado si la
+copia falla; importación multiusuario con foto/rollback y error de espacio
+en claro; aplicarContenidoNube espera la puerta siempre; guardar() exige
+puerta del activo; entrarComo/formNuevaClave/cambiarUsuario coherentes.
 Nadie publica, despliega, ejecuta SQL ni empieza la fase 3 sin autorización expresa
 de Daniel para esa acción concreta. Aprobar una fase no autoriza la siguiente.
 
@@ -39,7 +47,8 @@ de Daniel para esa acción concreta. Aprobar una fase no autoriza la siguiente.
   idea/problema, corrección de errores, flechas sin texto, círculo i, nombre/vídeo,
   botón invisible, tabla de series A. Preparado/decidido, NO implantar ni publicar.
 - Colisión 2.85: la 2.85 local de P0-1 y la 2.85 provisional aparcada de Ciencia
-  en claro son cosas distintas. Hoy el PC va en 2.86 local; al publicar una, renumerar.
+  en claro son cosas distintas. La 2.86 de P0-1 ya está publicada; la Ciencia
+  en claro aparcada renumera cuando le toque.
 - Material antiguo P0-1 (rama local-pc-20261228, documentos P0-1_* viejos, backups):
   referencia histórica, no copiar tal cual ni dar por vigente.
 - Estudios (Google Health sin servidor, capacidad, mercado, servidor propio,

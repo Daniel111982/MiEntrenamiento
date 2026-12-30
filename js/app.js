@@ -90,7 +90,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.84'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.86'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -602,28 +602,227 @@ function cargar(id = usuarios.activo) {
   } catch { /* datos corruptos */ }
   return vacio();
 }
+
+// --- Identidades estables de chat y avisos (P0-1 Fase 2) -----------------
+// Cada mensaje del coach y cada aviso lleva un id materializado y persistido
+// una sola vez: chat:v2:<huella> / aviso:v2:<huella>, con sufijo -dN solo
+// para duplicados exactos. La huella es SHA-256 sobre la representación
+// canónica (claves ordenadas, sin id, sin idHeredado y sin el campo volátil
+// `leido` en avisos), sin truncar por profundidad y con fallo cerrado ante
+// ciclos o elementos que no sean objetos. Un id ya materializado y único
+// nunca se recalcula ni se renumera, aunque el contenido se edite después.
+// Los ids heredados duplicados con contenido distinto se reidentifican
+// ambos de forma determinista conservando el id anterior en `idHeredado`;
+// ningún duplicado se descarta ni gana por orden de llegada.
+// Estados de la puerta del usuario activo: 'pendiente' (aún preparando, no
+// es un fallo), 'lista' (materializado y persistido) y 'bloqueada' (falló
+// la preparación; se puede reintentar, nunca es un bloqueo permanente).
+let identidadEstado = 'pendiente';
+let identidadUid = null;
+let identidadMotivo = '';
+let identidadPersistiendo = 0;
+let identidadAvisado = false;
+let identidadCola = Promise.resolve();
+
+const esIdMaterializado = (id, tipo) =>
+  typeof id === 'string' && new RegExp(`^${tipo}:v2:[0-9a-f]{64}(-d[2-9]\\d*)?$`).test(id);
+
+function canonIdentidad(v, tipo, vistos = new Set()) {
+  if (v === null || typeof v === 'string' || typeof v === 'boolean') return JSON.stringify(v);
+  if (typeof v === 'number') {
+    if (!Number.isFinite(v)) throw new Error('número no finito en un registro con identidad');
+    return JSON.stringify(v);
+  }
+  if (Array.isArray(v)) {
+    if (vistos.has(v)) throw new Error('ciclo en un registro con identidad');
+    vistos.add(v);
+    const salida = '[' + v.map(x => (x === undefined ? 'null' : canonIdentidad(x, tipo, vistos))).join(',') + ']';
+    vistos.delete(v);
+    return salida;
+  }
+  if (esObjetoPlano(v)) {
+    if (vistos.has(v)) throw new Error('ciclo en un registro con identidad');
+    vistos.add(v);
+    const claves = Object.keys(v)
+      .filter(k => k !== 'id' && k !== 'idHeredado' && !(tipo === 'aviso' && k === 'leido'))
+      .filter(k => v[k] !== undefined)
+      .sort();
+    const salida = '{' + claves.map(k => JSON.stringify(k) + ':' + canonIdentidad(v[k], tipo, vistos)).join(',') + '}';
+    vistos.delete(v);
+    return salida;
+  }
+  throw new Error('valor no válido en un registro con identidad');
+}
+
+const listasIdentidad = datos => [['chat', datos?.coachChat], ['aviso', datos?.avisos]];
+
+function todoMaterializado(datos) {
+  return listasIdentidad(datos).every(([tipo, lista]) => {
+    if (lista === undefined) return true;
+    if (!Array.isArray(lista)) return false;
+    const ids = new Set();
+    return lista.every(e => esObjetoPlano(e) && esIdMaterializado(e.id, tipo)
+      && !ids.has(e.id) && ids.add(e.id));
+  });
+}
+
+// Normaliza una lista en memoria (sin persistir): la usan también la copia
+// remota y la base de fusión antes de fusionar, para que ninguna estructura
+// antigua o con duplicados contamine la fusión.
+async function normalizarListaIds(lista, tipo) {
+  if (lista === undefined) return lista;
+  if (!Array.isArray(lista)) throw new Error(`la lista de ${tipo} no es una lista`);
+  const registros = lista.map((e, i) => {
+    if (!esObjetoPlano(e)) throw new Error(`un registro de ${tipo} no es un objeto`);
+    return { e: { ...e }, i, canon: canonIdentidad(e, tipo) };
+  });
+  const cuentaId = new Map();
+  for (const r of registros) {
+    if (typeof r.e.id === 'string' && r.e.id) cuentaId.set(r.e.id, (cuentaId.get(r.e.id) || 0) + 1);
+  }
+  const ocupados = new Map(); // id -> canon del registro que lo ocupa
+  const pendientes = [];
+  for (const r of registros) {
+    if (esIdMaterializado(r.e.id, tipo) && cuentaId.get(r.e.id) === 1) {
+      ocupados.set(r.e.id, r.canon);
+    } else pendientes.push(r);
+  }
+  // Orden canónico: el resultado no depende del orden de llegada ni del
+  // idioma del dispositivo. Los duplicados exactos forman un multiconjunto
+  // estable con sufijos -dN. Comparación por codepoints (determinista entre
+  // dispositivos/locales), nunca localeCompare.
+  const cmpTxt = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  pendientes.sort((a, b) => cmpTxt(a.canon, b.canon)
+    || cmpTxt(String(a.e.idHeredado || a.e.id || ''), String(b.e.idHeredado || b.e.id || ''))
+    || cmpTxt(String(a.e.leido ?? ''), String(b.e.leido ?? '')));
+  for (const r of pendientes) {
+    if (typeof r.e.id === 'string' && r.e.id && !r.e.idHeredado) r.e.idHeredado = r.e.id;
+    let base = `${tipo}:v2:${await sha256Hex(r.canon)}`;
+    let intento = 0;
+    while (ocupados.has(base) && ocupados.get(base) !== r.canon) {
+      // Colisión de huella con contenido distinto: segunda huella sobre el
+      // contenido completo; nunca se fusiona por hash.
+      intento++;
+      base = `${tipo}:v2:${await sha256Hex(`colision:${intento}:${r.canon}`)}`;
+    }
+    let id = base;
+    for (let n = 2; ocupados.has(id); n++) id = `${base}-d${n}`;
+    r.e.id = id;
+    ocupados.set(id, r.canon);
+  }
+  return registros.sort((a, b) => a.i - b.i).map(r => r.e);
+}
+
+async function normalizarIdsEstables(datos) {
+  if (!esObjetoPlano(datos)) throw new Error('los datos no son un objeto');
+  if (datos.coachChat !== undefined) datos.coachChat = await normalizarListaIds(datos.coachChat, 'chat');
+  if (datos.avisos !== undefined) datos.avisos = await normalizarListaIds(datos.avisos, 'aviso');
+  return datos;
+}
+
+function avisarBloqueoIdentidades(motivo) {
+  if (identidadAvisado) return;
+  identidadAvisado = true;
+  try { toast(motivo, { ms: 9000 }); } catch { /* la interfaz aún no está lista */ }
+}
+
+// Escritura local cruda con verificación de lectura. Es la única vía que
+// puede escribir mientras la puerta de identidades está cerrada, y solo la
+// usa la propia preparación (identidadPersistiendo cuenta referencias para
+// que preparaciones en paralelo no abran la puerta a cualquier llamante).
+function guardarInterno(datos, uid) {
+  try {
+    const clave = claveDe(uid);
+    const texto = JSON.stringify({ ...datos, actualizado: null });
+    if (ultimoGuardado.clave === clave && ultimoGuardado.texto === texto
+      && localStorage.getItem(clave) === ultimoGuardado.guardado) return true;
+    datos.actualizado = new Date().toISOString();
+    const guardado = JSON.stringify(datos);
+    localStorage.setItem(clave, guardado);
+    if (localStorage.getItem(clave) !== guardado) return false;
+    ultimoGuardado = { clave, texto, guardado };
+    return true;
+  } catch { return false; }
+}
+
+// Materializa y persiste las identidades de un usuario. Serializada: dos
+// preparaciones nunca corren a la vez. Si falla (sin crypto.subtle y algo
+// sin materializar, ciclo, sin espacio…), la puerta queda 'bloqueada' con
+// el motivo en claro y un nuevo intento puede recuperarla: un fallo
+// transitorio no envenena la sesión. Sin crypto.subtle se continúa solo
+// cuando todo ya está materializado y único; nunca se inventa un hash.
+function prepararIdentidades(uid, datos) {
+  const tarea = async () => {
+    const esActivo = uid === usuarios.activo;
+    if (esActivo) { identidadEstado = 'pendiente'; identidadUid = uid; identidadMotivo = ''; }
+    try {
+      if (!globalThis.crypto?.subtle) {
+        if (!todoMaterializado(datos)) {
+          throw new Error('Este navegador no permite preparar las identidades de tus mensajes y avisos (falta el cifrado seguro). No se ha cambiado nada.');
+        }
+      } else {
+        await normalizarIdsEstables(datos);
+      }
+      identidadPersistiendo++;
+      let ok;
+      try { ok = guardarInterno(datos, uid); } finally { identidadPersistiendo--; }
+      if (!ok) throw new Error('No se ha podido guardar en este dispositivo. Revisa el espacio disponible y vuelve a intentarlo.');
+      if (esActivo && uid === usuarios.activo) {
+        identidadEstado = 'lista'; identidadMotivo = ''; identidadAvisado = false;
+      }
+      return true;
+    } catch (e) {
+      if (esActivo && uid === usuarios.activo) {
+        identidadEstado = 'bloqueada';
+        identidadMotivo = e?.message || 'No se han podido preparar las identidades de tus mensajes y avisos.';
+        avisarBloqueoIdentidades(identidadMotivo);
+      }
+      return false;
+    }
+  };
+  const resultado = identidadCola.then(tarea, tarea);
+  identidadCola = resultado.then(() => {}, () => {});
+  return resultado;
+}
+
+// Al cambiar de estado (otro usuario, importación, cuenta borrada) la
+// puerta se cierra y se prepara el nuevo estado: nunca se hereda el
+// 'lista' del usuario anterior.
+function cerrarPuertaIdentidades(uid, datos) {
+  identidadEstado = 'pendiente';
+  identidadUid = uid;
+  identidadMotivo = '';
+  identidadAvisado = false;
+  return prepararIdentidades(uid, datos);
+}
+
 // Escritura local deduplicada: si el estado no ha cambiado (y nadie ha
 // sobrescrito la clave), no se vuelve a serializar ni a guardar. Así se
 // evitan escrituras innecesarias durante entrenamientos y se reduce el riesgo
 // de perder datos si el dispositivo se cierra a mitad de una operación.
+// Con la puerta de identidades cerrada no se guarda el estado activo:
+// 'pendiente' espera a que termine la preparación y 'bloqueada' reintenta
+// la preparación en segundo plano, para recuperarse de fallos transitorios.
 let ultimoGuardado = { clave: null, texto: null, guardado: null };
-function guardar() {
-  try {
-    const clave = claveDe(usuarios.activo);
-    const texto = JSON.stringify({ ...estado, actualizado: null });
-    if (ultimoGuardado.clave === clave && ultimoGuardado.texto === texto
-      && localStorage.getItem(clave) === ultimoGuardado.guardado) return;
-    estado.actualizado = new Date().toISOString();
-    const guardado = JSON.stringify(estado);
-    localStorage.setItem(clave, guardado);
-    ultimoGuardado = { clave, texto, guardado };
-    programarGuardadoNube();
-  } catch (e) {
-    if (!guardar.avisado) {
-      guardar.avisado = true;
-      toast('No se ha podido guardar en este dispositivo. Revisa el espacio disponible.', { ms: 7000 });
+function guardar(datos = estado, uid = usuarios.activo) {
+  // La puerta 'lista' solo vale si es del usuario activo: si es de otro
+  // (ventana al cambiar de usuario), no se escribe y se prepara la suya.
+  if (uid === usuarios.activo && identidadPersistiendo === 0
+    && (identidadEstado !== 'lista' || identidadUid !== uid)) {
+    if (identidadUid !== uid) {
+      if (datos === estado) cerrarPuertaIdentidades(uid, estado);
+    } else if (identidadEstado === 'bloqueada') {
+      avisarBloqueoIdentidades(identidadMotivo);
+      prepararIdentidades(uid, estado);
     }
+    return false;
   }
+  if (!guardarInterno(datos, uid)) {
+    avisarBloqueoIdentidades('No se ha podido guardar en este dispositivo. Revisa el espacio disponible.');
+    return false;
+  }
+  if (uid === usuarios.activo) programarGuardadoNube();
+  return true;
 }
 
 const usuarioActual = () => usuarios.lista.find(u => u.id === usuarios.activo) || usuarios.lista[0];
@@ -773,7 +972,14 @@ const UI_INICIAL = {
 
 // Cambia de usuario. Sin `entrar`, la sesión queda bloqueada y se pide la contraseña.
 async function cambiarUsuario(id, { entrar: entrarYa = false } = {}) {
-  if (id === usuarios.activo) { if (entrarYa) desbloqueado = true; return; }
+  if (id === usuarios.activo) {
+    if (!entrarYa) return true;
+    const ok = identidadEstado === 'lista' && identidadUid === id
+      ? true : await cerrarPuertaIdentidades(id, estado);
+    desbloqueado = ok;
+    if (!ok) toast(identidadMotivo, { ms: 9000 });
+    return ok;
+  }
   const destino = usuarios.lista.find(x => x.id === id);
   // La sesión de la nube es única. No se puede cambiar a otra cuenta de la nube
   // sin volver a entrar: se cierra la sesión actual SIN tocar datos ni marcas
@@ -786,7 +992,7 @@ async function cambiarUsuario(id, { entrar: entrarYa = false } = {}) {
     recuperacionProc.ok = false; recuperacionProc.codigo = null; recuperacionProc.usuario = null;
     ir('login');
     toast(`Entra con la cuenta de ${destino.nombre} para cambiar.`, { ms: 7000 });
-    return;
+    return false;
   }
   guardar();
   // La lectura correcta de la cuenta que se deja no vale para otra: al volver
@@ -796,7 +1002,8 @@ async function cambiarUsuario(id, { entrar: entrarYa = false } = {}) {
   usuarios.activo = id;
   guardarUsuarios();
   estado = cargar(id);
-  desbloqueado = Boolean(entrarYa);
+  const identidadesOk = await cerrarPuertaIdentidades(id, estado);
+  desbloqueado = Boolean(entrarYa) && identidadesOk;
   usuarioLogin = id;
   recuperacionProc.ok = false; recuperacionProc.codigo = null; recuperacionProc.usuario = null;
   sincronizarPropios();
@@ -815,17 +1022,23 @@ async function cambiarUsuario(id, { entrar: entrarYa = false } = {}) {
       else if (r === 'conflicto') toast('Hay un conflicto entre este dispositivo y la nube: revísalo en Perfil → Tus datos.', { ms: 9000 });
     });
   }
+  return identidadesOk;
 }
 
 // Inicia sesión con un usuario cuya contraseña ya se ha comprobado.
-function entrarComo(id) {
+async function entrarComo(id) {
   usuarioLogin = id;
-  if (id !== usuarios.activo) { cambiarUsuario(id, { entrar: true }); return; }
+  if (id !== usuarios.activo) return cambiarUsuario(id, { entrar: true });
+  if (identidadEstado !== 'lista' || identidadUid !== id) {
+    const ok = await cerrarPuertaIdentidades(id, estado);
+    if (!ok) { desbloqueado = false; toast(identidadMotivo, { ms: 9000 }); return false; }
+  }
   desbloqueado = true;
   // Recarga con el mismo usuario activo: el chat guardado también se recupera.
   restaurarChatCoach();
   recuperacionProc.ok = false; recuperacionProc.codigo = null; recuperacionProc.usuario = null; ui.recMetodo = null;
   ir(estado.plan ? 'hoy' : 'bienvenida');
+  return true;
 }
 
 // =====================================================================
@@ -3167,10 +3380,13 @@ async function coachEnviar(texto) {
   } catch { respuestaLocal = null; }
   // Con la hoja en contexto abierta se repinta solo la hoja; en la pantalla
   // de tu entrenador (o la nutricional) se re-renderiza como siempre.
-  const terminar = añadir => {
+  const terminar = async añadir => {
     ui.coachChat.push(...añadir.filter(Boolean));
     estado.coachChat = ui.coachChat.slice(-60);
-    guardar();
+    // Los mensajes nuevos se materializan y persisten antes de seguir; si
+    // no se puede, la puerta queda bloqueada con el motivo en claro.
+    await prepararIdentidades(usuarios.activo, estado);
+    ui.coachChat = estado.coachChat;
     ui.coachPensando = false;
     pintar();
     ui.coachLeerRespuesta = false;
@@ -8815,20 +9031,21 @@ function ajIncidencias() {
 const avisosSinLeer = () => (estado.avisos || []).filter(a => !a.leido).length;
 
 // Guarda un aviso en la bandeja del usuario indicado (aunque no sea el activo).
-function avisarA(usuarioId, { tipo = 'info', icono = 'campana', titulo = '', texto = '', enlace = '' } = {}) {
+async function avisarA(usuarioId, { tipo = 'info', icono = 'campana', titulo = '', texto = '', enlace = '' } = {}) {
   const aviso = {
-    id: 'av' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
     tipo, icono, titulo, texto, enlace, fecha: new Date().toISOString(), leido: false,
   };
   if (usuarioId === usuarios.activo) {
     estado.avisos = [aviso, ...(estado.avisos || [])].slice(0, 50);
-    guardar();
-  } else {
-    const d = cargar(usuarioId);
-    d.avisos = [aviso, ...(d.avisos || [])].slice(0, 50);
-    localStorage.setItem(claveDe(usuarioId), JSON.stringify(d));
+    await prepararIdentidades(usuarioId, estado);
+    return estado.avisos[0] || aviso;
   }
-  return aviso;
+  // Usuario no activo: también se materializa y persiste antes de darlo
+  // por guardado; si no se puede, no se escribe nada a medias.
+  const d = cargar(usuarioId);
+  d.avisos = [aviso, ...(d.avisos || [])].slice(0, 50);
+  if (!await prepararIdentidades(usuarioId, d)) return null;
+  return d.avisos[0] || aviso;
 }
 const avisarAlUsuario = aviso => avisarA(usuarios.activo, aviso);
 
@@ -9110,7 +9327,7 @@ function normalizarCodigoBeta(valor) {
 }
 
 // Crea o actualiza el usuario local a partir del perfil de la nube.
-function adoptarPerfilNube(uid, perfil, authUser) {
+async function adoptarPerfilNube(uid, perfil, authUser) {
   const p = perfil || {};
   const meta = authUser?.user_metadata || {};
   const correo = authUser?.email || p.correo || '';
@@ -9122,9 +9339,21 @@ function adoptarPerfilNube(uid, perfil, authUser) {
     const previos = usuarios.lista.filter(x => !x.nube);
     const hereda = previos.length === 1 ? previos[0] : null;
     if (hereda) {
-      try { localStorage.setItem(claveDe(uid), JSON.stringify(cargar(hereda.id))); } catch { /* sin espacio */ }
-      usuarios.lista = usuarios.lista.filter(x => x.id !== hereda.id);
-      try { localStorage.removeItem(claveDe(hereda.id)); } catch { /* da igual */ }
+      // Solo se retira el perfil heredado si la copia quedó escrita y
+      // verificada: si falta espacio, se conserva tal cual para no perder
+      // su programa ni su historial (se puede reintentar al liberar sitio).
+      let copiado = false;
+      try {
+        const texto = JSON.stringify(cargar(hereda.id));
+        localStorage.setItem(claveDe(uid), texto);
+        copiado = localStorage.getItem(claveDe(uid)) === texto;
+      } catch { copiado = false; }
+      if (copiado) {
+        usuarios.lista = usuarios.lista.filter(x => x.id !== hereda.id);
+        try { localStorage.removeItem(claveDe(hereda.id)); } catch { /* da igual */ }
+      } else {
+        try { toast('No he podido copiar tus datos de este dispositivo a tu cuenta por falta de espacio. Se conservan en tu perfil anterior: libera espacio y vuelve a entrar.', { ms: 12000 }); } catch { /* interfaz aún no lista */ }
+      }
     }
     u = { id: uid, nombre, avatar: p.avatar || hereda?.avatar || '🙂', color: colorDesdeNube(p.color ?? hereda?.color ?? 0), creado: p.creado || new Date().toISOString(), nube: true };
     usuarios.lista.push(u);
@@ -9142,11 +9371,13 @@ function adoptarPerfilNube(uid, perfil, authUser) {
   usuarioLogin = uid;
   guardarUsuarios();
   estado = cargar(uid);
+  const identidadesOk = await cerrarPuertaIdentidades(uid, estado);
   restaurarChatCoach();
   // La lista de cuentas del servidor se vuelve a pedir para la nueva sesión.
   perfilesNube = null;
   perfilesNubeEstado = 'inicial';
   perfilesNubeError = '';
+  return identidadesOk;
 }
 
 // --- Sincronización de los datos con el servidor (Fase 2) ---------------
@@ -9355,7 +9586,9 @@ function fusionarDatos(base, local, remoto) {
 
 // Aplica en el dispositivo un contenido de la nube (o una fusión), conservando
 // lo que nunca se sube: contraseña local, fotos de técnica y fotos corporales.
-function aplicarContenidoNube(uid, contenido, { actualizado } = {}) {
+// Solo se da por aplicada (y solo se abre la puerta) si la escritura se ha
+// persistido y verificado en localStorage; un fallo de setItem devuelve false.
+async function aplicarContenidoNube(uid, contenido, { actualizado } = {}) {
   if (!uid || !esObjetoPlano(contenido)) return false;
   const privado = {
     seguridad: estado?.seguridad || null,
@@ -9363,18 +9596,28 @@ function aplicarContenidoNube(uid, contenido, { actualizado } = {}) {
     progresoFotos: estado?.progresoFotos || {},
   };
   nubeSilencio = true;
+  let guardado = false;
   try {
     estado = normalizarSesiones({ ...vacio(), ...contenido });
     estado.seguridad = privado.seguridad;
     estado.fotos = privado.fotos;
     estado.progresoFotos = privado.progresoFotos;
     estado.actualizado = actualizado || contenido.actualizado || new Date().toISOString();
-    localStorage.setItem(claveDe(uid), JSON.stringify(estado));
-    ultimoGuardado = { clave: null, texto: null, guardado: null };
-  } catch { /* sin espacio: se conserva lo que ya hubiera */ }
+    const clave = claveDe(uid);
+    const texto = JSON.stringify(estado);
+    localStorage.setItem(clave, texto);
+    guardado = localStorage.getItem(clave) === texto;
+    if (guardado) ultimoGuardado = { clave: null, texto: null, guardado: null };
+  } catch { guardado = false; }
   finally { nubeSilencio = false; }
   sincronizarPropios();
-  return true;
+  if (!guardado) return false;
+  // Siempre se espera la puerta, también si todo venía materializado: solo
+  // se da por aplicada si las identidades quedaron preparadas y persistidas.
+  const identidadesOk = uid === usuarios.activo
+    ? await cerrarPuertaIdentidades(uid, estado)
+    : await prepararIdentidades(uid, estado);
+  return identidadesOk;
 }
 
 // Decide qué hacer con una lectura remota. No escribe nada: solo devuelve el
@@ -9486,6 +9729,15 @@ async function enviarContenidoNube(uid, contenido, revisionEsperada) {
 // un conflicto sin sobrescribir nada. Una sola operación a la vez por cuenta.
 // Devuelve 'sin-sesion' | 'otra-cuenta' | 'error' | 'subido' | 'bajado' |
 // 'igual' | 'conflicto'.
+// La base de fusión se normaliza en memoria antes de fusionar, igual que
+// la copia remota: si trae ids duplicados o sin materializar, la fusión
+// trabaja ya con identidades estables y no colapsa duplicados exactos.
+async function leerBaseNubeNormalizada(uid) {
+  const base = leerBaseNube(uid);
+  if (!base) return null;
+  return { ...base, contenido: await normalizarIdsEstables(clonarJSON(base.contenido)) };
+}
+
 async function subirDatosNube() {
   if (!modoNube() || !haySesionNube() || !usuarioActual()?.nube) return 'sin-sesion';
   if (!finalidadAutorizada(estado, 'sincronizacion')) return 'sin-consentimiento';
@@ -9495,6 +9747,8 @@ async function subirDatosNube() {
   // sesión: si se ha cambiado de cuenta, la operación no se atribuye a la nueva.
   if (!cuentaNubeActiva(uid)) return 'otra-cuenta';
   if (nubeSubiendo.has(uid)) return nubeSubiendo.get(uid);
+  // Sin identidades materializadas y persistidas no se fusiona ni se sube.
+  if (!await prepararIdentidades(uid, estado)) return 'error';
   const promesa = (async () => {
     for (let intento = 0; intento < 3; intento++) {
       if (!cuentaNubeActiva(uid)) { marcarNubePendiente(uid, 'cambio-cuenta'); return 'otra-cuenta'; }
@@ -9516,7 +9770,9 @@ async function subirDatosNube() {
       if (conflictoNubeDe(uid)) { marcarNubePendiente(uid, 'conflicto'); return 'conflicto'; }
 
       const local = datosLocales(estado);
-      const base = leerBaseNube(uid);
+      let base;
+      try { base = await leerBaseNubeNormalizada(uid); }
+      catch { marcarNubePendiente(uid, 'error-lectura'); return 'error'; }
       const plan = planificarSincronizacion(uid, local, lectura, base);
 
       if (plan.accion === 'igual') {
@@ -9526,7 +9782,7 @@ async function subirDatosNube() {
         return 'igual';
       }
       if (plan.accion === 'bajar') {
-        if (!aplicarContenidoNube(uid, plan.contenido)) return 'error';
+        if (!await aplicarContenidoNube(uid, plan.contenido)) return 'error';
         guardarBaseNube(uid, plan.contenido);
         limpiarNubePendiente(uid);
         return 'bajado';
@@ -9535,12 +9791,12 @@ async function subirDatosNube() {
         // Se conservan ambos lados: lo local queda con los cambios remotos que
         // no chocan y la copia remota completa se guarda aparte como constancia.
         guardarConflictoNube(uid, plan.remoto, plan.conflictos);
-        if (esObjetoPlano(plan.contenido)) aplicarContenidoNube(uid, plan.contenido);
+        if (esObjetoPlano(plan.contenido) && !await aplicarContenidoNube(uid, plan.contenido)) return 'error';
         marcarNubePendiente(uid, 'conflicto');
         return 'conflicto';
       }
       // plan.accion === 'subir'
-      if (plan.aplicar && !aplicarContenidoNube(uid, plan.contenido)) return 'error';
+      if (plan.aplicar && !await aplicarContenidoNube(uid, plan.contenido)) return 'error';
       const r = await enviarContenidoNube(uid, plan.contenido, lectura.revision);
       if (r === 'subido') return 'subido';
       if (r === 'error' || r === 'otra-cuenta') return r;
@@ -9580,6 +9836,8 @@ async function leerDatosNubeSeguro() {
     const revision = Number.isFinite(fila.revision) ? fila.revision : null;
     if (!contenido || typeof contenido !== 'object' || Array.isArray(contenido)
       || !Object.keys(contenido).length) return { estado: 'vacio', revision };
+    // La copia remota se normaliza antes de cualquier fusión o aplicación.
+    await normalizarIdsEstables(contenido);
     return { estado: 'ok', contenido, revision };
   } catch (error) {
     return { estado: 'error', error };
@@ -9640,7 +9898,8 @@ async function resolverConflictoNube(modo) {
   // con la copia actual y NO se descarta ningún lado todavía.
   if (!mismoContenido(remotoAhora, conflicto.remoto)) {
     if (remotoAhora) {
-      const base = leerBaseNube(uid);
+      let base = null;
+      try { base = await leerBaseNubeNormalizada(uid); } catch { return 'error'; }
       const fusion = fusionarDatos(base?.contenido || null, datosLocales(estado), remotoAhora);
       guardarConflictoNube(uid, remotoAhora, fusion.conflictos.length ? fusion.conflictos : conflicto.campos);
     }
@@ -9653,7 +9912,7 @@ async function resolverConflictoNube(modo) {
     // Respaldo del lado local antes de descartarlo.
     guardarRespaldoConflicto(uid, 'local', datosLocales(estado));
     limpiarConflictoNube(uid);
-    if (!aplicarContenidoNube(uid, remotoAhora)) return 'error';
+    if (!await aplicarContenidoNube(uid, remotoAhora)) return 'error';
     guardarBaseNube(uid, remotoAhora);
     limpiarNubePendiente(uid);
     return 'bajado';
@@ -9664,7 +9923,7 @@ async function resolverConflictoNube(modo) {
   limpiarConflictoNube(uid);
   const nuevaMarca = new Date().toISOString();
   const local = datosLocales(estado);
-  if (!aplicarContenidoNube(uid, local, { actualizado: nuevaMarca })) return 'error';
+  if (!await aplicarContenidoNube(uid, local, { actualizado: nuevaMarca })) return 'error';
   const datos = clonarJSON(local);
   datos.actualizado = nuevaMarca;
   const r = await enviarContenidoNube(uid, datos, lectura.revision);
@@ -9684,7 +9943,12 @@ async function entrarConNube(sesion) {
   let perfil = null;
   try { perfil = await miPerfilNube(); } catch { perfil = null; }
   if (!perfil) { await new Promise(r => setTimeout(r, 900)); try { perfil = await miPerfilNube(); } catch { /* sigue sin perfil */ } }
-  adoptarPerfilNube(uid, perfil, sesion.user);
+  if (!await adoptarPerfilNube(uid, perfil, sesion.user)) {
+    desbloqueado = false;
+    toast(identidadMotivo, { ms: 9000 });
+    ir('login');
+    return;
+  }
   aplicarAceptacionRegistro();
   desbloqueado = true;
   recuperacionProc.ok = false; recuperacionProc.codigo = null; recuperacionProc.usuario = null; ui.recMetodo = null;
@@ -9707,10 +9971,14 @@ async function restaurarSesionNube() {
       try { await refrescarNube(); perfil = await miPerfilNube(); } catch { perfil = null; }
     }
     if (perfil) {
-      adoptarPerfilNube(uid, perfil, usuarioNube());
-      aplicarAceptacionRegistro();
-      desbloqueado = true;
-      await sincronizarDatosNube();
+      if (!await adoptarPerfilNube(uid, perfil, usuarioNube())) {
+        desbloqueado = false;
+        toast(identidadMotivo, { ms: 9000 });
+      } else {
+        aplicarAceptacionRegistro();
+        desbloqueado = true;
+        await sincronizarDatosNube();
+      }
       restaurarChatCoach();
     } else if (navigator.onLine === false && uid) {
       // Sin red no se puede validar la sesión, pero los datos de este
@@ -9722,9 +9990,17 @@ async function restaurarSesionNube() {
         usuarioLogin = uid;
         guardarUsuarios();
         estado = cargar(uid);
-        restaurarChatCoach();
-      } else {
-        adoptarPerfilNube(uid, null, usuarioNube());
+        // Materializar y persistir identidades antes de abrir la puerta
+        if (!await prepararIdentidades(usuarios.activo, estado)) {
+          desbloqueado = false;
+          arrancandoNube = false;
+          return;
+        }
+      } else if (!await adoptarPerfilNube(uid, null, usuarioNube())) {
+        desbloqueado = false;
+        arrancandoNube = false;
+        render();
+        return;
       }
       desbloqueado = true;
     }
@@ -10465,8 +10741,12 @@ async function borrarUsuario(id) {
     { titulo: `¿Borrar a ${u.nombre}?`, ok: 'Borrar usuario', peligro: true })) return;
   usuarios.lista = usuarios.lista.filter(x => x.id !== id);
   localStorage.removeItem(claveDe(id));
-  if (usuarios.activo === id) { usuarios.activo = usuarios.lista[0].id; estado = cargar(); }
-  guardarUsuarios();
+  if (usuarios.activo === id) {
+    usuarios.activo = usuarios.lista[0].id;
+    estado = cargar();
+    if (!await cerrarPuertaIdentidades(usuarios.activo, estado)) { desbloqueado = false; guardarUsuarios(); toast(identidadMotivo, { ms: 9000 }); return; }
+  }
+  try { guardarUsuarios(); } catch { /* sin espacio: se mantiene la puerta cerrada */ }
   ir('usuarios');
   toast(`${u.nombre} borrado`);
 }
@@ -13677,19 +13957,67 @@ async function importar(file) {
     if (datos?.usuarios?.lista && datos.datos) {
       const n = datos.usuarios.lista.length;
       if (!await confirmar(`La copia tiene ${n} ${n === 1 ? 'usuario' : 'usuarios'} (${datos.usuarios.lista.map(u => u.nombre).join(', ')}). Sustituirá a todos los usuarios actuales de este dispositivo.`, { titulo: '¿Importar todos los usuarios?', ok: 'Importar' })) return;
-      usuarios.lista.forEach(u => localStorage.removeItem(claveDe(u.id)));
-      usuarios = datos.usuarios;
-      for (const u of usuarios.lista) localStorage.setItem(claveDe(u.id), JSON.stringify(datos.datos[u.id] || vacio()));
-      if (!usuarios.lista.some(u => u.id === usuarios.activo)) usuarios.activo = usuarios.lista[0].id;
-      guardarUsuarios(); estado = cargar(); restaurarChatCoach();
+      // Normaliza las identidades de TODOS los usuarios antes de escribir nada:
+      // así no queda en disco ningún usuario con ids sin materializar o
+      // duplicados (antes solo se normalizaba el activo al entrar).
+      const normalizados = {};
+      for (const u of datos.usuarios.lista) {
+        const d = normalizarSesiones({ ...vacio(), ...(datos.datos[u.id] || vacio()) });
+        await normalizarIdsEstables(d);
+        normalizados[u.id] = d;
+      }
+      // Foto de lo actual (disco y memoria) para deshacer si algo falla a
+      // mitad: nunca se borra lo anterior antes de garantizar lo nuevo.
+      const usuariosAntes = usuarios;
+      const estadoAntes = estado;
+      const foto = new Map();
+      const clavesFoto = new Set([CLAVE_USUARIOS,
+        ...usuariosAntes.lista.map(u => claveDe(u.id)),
+        ...datos.usuarios.lista.map(u => claveDe(u.id))]);
+      for (const k of clavesFoto) foto.set(k, localStorage.getItem(k));
+      try {
+        usuarios = datos.usuarios;
+        for (const u of usuarios.lista) {
+          const texto = JSON.stringify(normalizados[u.id] || vacio());
+          localStorage.setItem(claveDe(u.id), texto);
+          if (localStorage.getItem(claveDe(u.id)) !== texto) throw new Error('sin-espacio');
+        }
+        if (!usuarios.lista.some(u => u.id === usuarios.activo)) usuarios.activo = usuarios.lista[0].id;
+        guardarUsuarios();
+        if (localStorage.getItem(CLAVE_USUARIOS) !== JSON.stringify(usuarios)) throw new Error('sin-espacio');
+        // Ya está lo nuevo garantizado: ahora sí se retiran los que sobran.
+        for (const u of usuariosAntes.lista) {
+          if (!usuarios.lista.some(x => x.id === u.id)) localStorage.removeItem(claveDe(u.id));
+        }
+      } catch (e) {
+        for (const [k, v] of foto) {
+          try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* se intenta todo */ }
+        }
+        usuarios = usuariosAntes;
+        estado = estadoAntes;
+        const sinEspacio = e?.name === 'QuotaExceededError' || e?.message === 'sin-espacio';
+        toast(sinEspacio
+          ? 'No hay espacio suficiente en este dispositivo para importar la copia. No se ha cambiado nada: libera espacio y vuelve a intentarlo.'
+          : 'No he podido importar la copia. No se ha cambiado nada.', { ms: 10000 });
+        return;
+      }
+      estado = cargar();
+      if (!await cerrarPuertaIdentidades(usuarios.activo, estado)) { toast(identidadMotivo, { ms: 9000 }); return; }
+      restaurarChatCoach();
       ir('usuarios'); toast('Usuarios importados');
       return;
     }
     if (!datos || !Array.isArray(datos.historial)) throw new Error('formato');
     if (!await confirmar(`El archivo tiene ${datos.historial.length} sesiones. Sustituirá los datos de ${usuarioActual().nombre}.`, { titulo: '¿Importar la copia?', ok: 'Importar' })) return;
+    const estadoAntes = estado;
     estado = normalizarSesiones({ ...vacio(), ...datos });
+    if (!await cerrarPuertaIdentidades(usuarios.activo, estado)) {
+      estado = estadoAntes;
+      toast(identidadMotivo, { ms: 9000 });
+      return;
+    }
     restaurarChatCoach();
-    guardar(); ir('inicio'); toast('Copia importada');
+    ir('inicio'); toast('Copia importada');
   } catch {
     toast('Ese archivo no es una copia válida de MiEntrenamiento.');
   }
@@ -14205,7 +14533,7 @@ document.addEventListener('submit', async ev => {
       try { localStorage.removeItem(CLAVE_NUBE_RESPALDO(id)); } catch { /* da igual */ }
       usuarios.lista = usuarios.lista.filter(u => u.id !== id);
       usuarios.activo = usuarios.lista[0]?.id || null;
-      if (usuarios.activo) { guardarUsuarios(); estado = cargar(usuarios.activo); ir('login'); }
+      if (usuarios.activo) { guardarUsuarios(); estado = cargar(usuarios.activo); cerrarPuertaIdentidades(usuarios.activo, estado); ir('login'); }
       else { localStorage.removeItem(CLAVE_USUARIOS); location.hash = 'login'; location.reload(); }
       toast('Tu cuenta y tus datos se han borrado.');
     } catch (e) {
@@ -14345,8 +14673,7 @@ document.addEventListener('submit', async ev => {
     usuarioLogin = u.id;
     if (!datosUsuario(u.id).seguridad?.activa) { render(); return; }
     if (await verificarClaveDe(datosUsuario(u.id), f.get('clave'))) {
-      entrarComo(u.id);
-      toast(`Hola, ${usuarioActual().nombre} `);
+      if (await entrarComo(u.id)) toast(`Hola, ${usuarioActual().nombre} `);
     } else {
       $('#avisoLogin').textContent = 'Contraseña incorrecta. Inténtalo de nuevo.';
       $('#formLogin input[name=clave]')?.select();
@@ -14366,8 +14693,7 @@ document.addEventListener('submit', async ev => {
     const seguridad = await construirSeguridad({ clave, correo });
     if (u.id === usuarios.activo) { estado.seguridad = seguridad; guardar(); }
     else { const d = cargar(u.id); d.seguridad = seguridad; localStorage.setItem(claveDe(u.id), JSON.stringify(d)); }
-    entrarComo(u.id);
-    toast(`Contraseña creada. ¡Dentro, ${usuarioActual().nombre}! `);
+    if (await entrarComo(u.id)) toast(`Contraseña creada. ¡Dentro, ${usuarioActual().nombre}! `);
     return;
   }
   if (ev.target.id === 'formBeta') {
@@ -14392,8 +14718,7 @@ document.addEventListener('submit', async ev => {
       nombre, avatar: 'ico:' + LISTA_ICONOS[usuarios.lista.length % LISTA_ICONOS.length], color: usuarios.lista.length % COLORES.length,
       seguridad, beta: { etiqueta: etiquetaDuracion(lectura.dias), codigo, inicio, expira },
     });
-    entrarComo(nuevoId);
-    toast(lectura.dias
+    if (await entrarComo(nuevoId)) toast(lectura.dias
       ? `¡Bienvenido! Tienes ${etiquetaDuracion(lectura.dias)} de acceso de prueba `
       : '¡Bienvenido! Acceso de prueba sin límite', { ms: 7000 });
     return;
@@ -14413,7 +14738,10 @@ document.addEventListener('submit', async ev => {
         const r = await canjearBetaNube(codigo);
         let perfil = null;
         try { perfil = await miPerfilNube(); } catch { perfil = null; }
-        adoptarPerfilNube(usuarios.activo, perfil, usuarioNube());
+        if (!await adoptarPerfilNube(usuarios.activo, perfil, usuarioNube())) {
+          aviso(identidadMotivo);
+          return;
+        }
         ir(estado.plan ? 'hoy' : 'bienvenida');
         const dias = Number(r?.dias ?? r?.beta?.dias ?? 0);
         toast(dias ? `¡Acceso de prueba activoda! Tienes ${etiquetaDuracion(dias)} de acceso ` : '¡Acceso de prueba activoda!', { ms: 7000 });
@@ -14476,9 +14804,8 @@ document.addEventListener('submit', async ev => {
     const nueva = { ...(seguridadRecuperacion() || {}), salt, hash: await hashClave(clave, salt), actualizado: new Date().toISOString() };
     if (id === usuarios.activo) { estado.seguridad = nueva; guardar(); }
     else { const d = cargar(id); d.seguridad = nueva; localStorage.setItem(claveDe(id), JSON.stringify(d)); }
-    desbloqueado = true; recuperacionProc.ok = false; recuperacionProc.codigo = null; recuperacionProc.usuario = null; ui.recMetodo = null;
-    entrarComo(id);
-    toast('Contraseña actualizada. ¡Dentro!');
+    recuperacionProc.ok = false; recuperacionProc.codigo = null; recuperacionProc.usuario = null; ui.recMetodo = null;
+    if (await entrarComo(id)) toast('Contraseña actualizada. ¡Dentro!');
     return;
   }
   if (ev.target.id === 'formSeguridad') {
@@ -14685,8 +15012,7 @@ document.addEventListener('submit', async ev => {
       rgpd: registrarConsentimiento(true),
       admin: !hayDueno(),
     });
-    entrarComo(nuevoId);
-    toast(`Cuenta de ${nombre} creada. Vamos a preparar su programa.`, { ms: 6000 });
+    if (await entrarComo(nuevoId)) toast(`Cuenta de ${nombre} creada. Vamos a preparar su programa.`, { ms: 6000 });
     return;
   }
   if (ev.target.id === 'formIncidencia') {
@@ -15094,6 +15420,7 @@ cargarContenidos();
 cargarCatalogos();
 capturarRecuperacionNubeDesdeUrl();
 arrancandoNube = modoNube() && haySesionNube();
+await cerrarPuertaIdentidades(usuarios.activo, estado);
 render();
 comprobarRecordatorio();
 if (arrancandoNube) restaurarSesionNube();

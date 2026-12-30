@@ -758,6 +758,13 @@ export const REGISTRO_REGRESIONES = [
     estado: 'parcial',
     hueco: 'el detector es estructural sobre js/app.js; el guardado real contra Supabase y ver el icono en otro dispositivo se prueban en vivo tras publicar',
   },
+  {
+    clase: 'Identidades de chat/avisos inestables: duplicados heredados, base sin normalizar o puerta heredada de otro usuario',
+    origen: 'P0-1 Fase 2, veredicto de Papanatas 2026-12-29 (5 puntos)',
+    comprobacion: 'identidades estables de chat y avisos (P0-1 Fase 2)',
+    estado: 'parcial',
+    hueco: 'la fusión real entre dos dispositivos y contra Supabase no se prueba en Node; queda para la prueba con dos dispositivos antes de publicar',
+  }
 ];
 
 const textoVisibleDe = html => html
@@ -2521,7 +2528,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 19, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 19`);
+    afirmar(REGISTRO_REGRESIONES.length === 20, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 20`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -2640,7 +2647,7 @@ async function principal() {
     return `lectura ${sin.lectura}px de 740 (${sin.pctVisible} %) · estrecho ${estrecho.lectura}px · con teclado ${teclado.lectura}px de ${teclado.visible} visibles, campo sobre el teclado`;
   });
   await prueba('al llegar la respuesta se lee desde su principio, no desde el final (2.70)', () => {
-    const app = leer('js/app.js');
+    const app = leer('js/app.js').replace(/\r\n/g, '\n');
     const ini = app.indexOf('function desplazarCoachAlInicio');
     afirmar(ini > 0, 'no hay desplazamiento al principio de la respuesta: se salta al final y queda cortada a media frase');
     const fn = new Function(`${app.slice(ini, app.indexOf('\n}\n', ini) + 3)}; return desplazarCoachAlInicio;`)();
@@ -3393,6 +3400,456 @@ async function principal() {
     afirmar(leer('supabase/esquema.sql').includes('guardar_datos_revision'),
       'esquema.sql no está alineado con la revisión');
     return 'A guarda, B no pisa y fusiona (rev 5→6→7) · cliente antiguo sube la revisión · primera escritura protegida · 3 reintentos sin pisar · sin SQL cae al camino anterior';
+  });
+
+
+  grupo('Identidades estables de chat y avisos (P0-1 Fase 2)');
+  await prueba('identidades estables: duplicados, base, puerta, reintento y sin crypto (P0-1 Fase 2)', async () => {
+    // Se extrae el bloque real de identidades de js/app.js y se ejecuta con
+    // localStorage simulado: es el código de la app, no una copia.
+    const app = leer('js/app.js').replace(/\r\n/g, '\n');
+    const ini = app.indexOf('// --- Identidades estables');
+    const fin = app.indexOf('// Escritura local deduplicada');
+    afirmar(ini > 0 && fin > ini, 'no está el bloque de identidades estables');
+    const almacen = new Map();
+    const lsAntes = globalThis.localStorage;
+    globalThis.localStorage = {
+      getItem: k => (almacen.has(k) ? almacen.get(k) : null),
+      setItem: (k, v) => almacen.set(k, String(v)),
+      removeItem: k => almacen.delete(k),
+    };
+    try {
+      const api = new Function(`
+        let usuarios = { activo: 'u1', lista: [{ id: 'u1' }] };
+        let estado = {};
+        const claveDe = id => 'k:' + id;
+        let ultimoGuardado = { clave: null, texto: null, guardado: null };
+        const esObjetoPlano = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+        async function sha256Hex(t) {
+          const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+          return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+        }
+        function toast() {}
+        ${app.slice(ini, fin)}
+        return { normalizarIdsEstables, normalizarListaIds, prepararIdentidades, todoMaterializado,
+          estadoPuerta: () => identidadEstado, motivo: () => identidadMotivo };
+      `)();
+      // Duplicados heredados con contenido distinto: ambos se conservan,
+      // se reidentifican y guardan la procedencia; exactos con -dN.
+      const d = {
+        coachChat: [{ rol: 'usuario', texto: 'hola' }, { rol: 'usuario', texto: 'hola' }],
+        avisos: [
+          { id: 'av1', titulo: 'A', leido: false },
+          { id: 'av1', titulo: 'B', leido: true },
+          { titulo: 'C' },
+        ],
+      };
+      await api.normalizarIdsEstables(d);
+      afirmar(d.avisos.length === 3 && d.coachChat.length === 2, 'se perdió un duplicado');
+      afirmar(api.todoMaterializado(d), 'no todo quedó materializado y único');
+      afirmar(d.avisos[0].idHeredado === 'av1' && d.avisos[1].idHeredado === 'av1'
+        && d.avisos[0].id !== d.avisos[1].id, 'duplicados heredados mal reidentificados');
+      afirmar(/-d2$/.test(d.coachChat[1].id), 'duplicado exacto sin sufijo -d2');
+      // El id materializado no se recalcula al editar el contenido.
+      const idsAntes = d.coachChat.map(x => x.id);
+      d.coachChat[0].texto = 'editado';
+      await api.normalizarIdsEstables(d);
+      afirmar(JSON.stringify(idsAntes) === JSON.stringify(d.coachChat.map(x => x.id)),
+        'editar recalculó un id materializado');
+      // Mismo conjunto en otro orden: mismo conjunto de ids (sin ganador
+      // por orden de llegada).
+      const d2 = { avisos: [
+        { id: 'av1', titulo: 'B', leido: true },
+        { titulo: 'C' },
+        { id: 'av1', titulo: 'A', leido: false },
+      ] };
+      await api.normalizarIdsEstables(d2);
+      afirmar(JSON.stringify(d.avisos.map(x => x.id).sort())
+        === JSON.stringify(d2.avisos.map(x => x.id).sort()),
+        'el orden de llegada cambia las identidades');
+      // Base de fusión con duplicados exactos: no colapsan al normalizar.
+      const baseDup = { avisos: [{ titulo: 'X' }, { titulo: 'X' }] };
+      await api.normalizarIdsEstables(baseDup);
+      afirmar(baseDup.avisos.length === 2
+        && baseDup.avisos[0].id !== baseDup.avisos[1].id,
+        'la base con duplicados exactos colapsó');
+      // Determinismo (Fase 2.1): mismo contenido => mismo id, independiente
+      // del orden de entrada y de caracteres que varían por locale (acentos,
+      // ñ, mayúsculas). No se usa localeCompare.
+      const mezcla = (orden) => [{ id: 'chat:v2:ocupado', texto: 'fijo' }, ...orden.map(t => ({ texto: t }))];
+      const items = ['ñandú', 'árbol', 'zorro', 'Árbol', 'ana', 'oso', 'ña', 'nz'];
+      const m1 = await api.normalizarListaIds(mezcla(items), 'chat');
+      const m2 = await api.normalizarListaIds(mezcla([...items].reverse()), 'chat');
+      const porTexto = a => Object.fromEntries(a.filter(x => x.texto !== 'fijo').map(x => [x.texto, x.id]));
+      const t1 = porTexto(m1), t2 = porTexto(m2);
+      afirmar(Object.keys(t1).length === Object.keys(t2).length
+        && Object.keys(t1).every(k => t1[k] === t2[k]),
+        'la asignación de ids cambió según el orden de entrada (no determinista)');
+      afirmar(Object.values(t1).every(id => /^chat:v2:[0-9a-f]{64}$/.test(id)),
+        'ids no materializados con formato canónico en caso de acentos/ñ');
+      const dup1 = await api.normalizarListaIds([{ texto: 'igual' }, { texto: 'igual' }], 'chat');
+      const dup2 = await api.normalizarListaIds([{ texto: 'igual' }, { texto: 'igual' }].reverse(), 'chat');
+      afirmar(dup1.map(x => x.id).sort().join('|') === dup2.map(x => x.id).sort().join('|'),
+        'duplicados exactos con orden inverso generan ids distintos');
+      // Ciclo: fallo cerrado, no se inventa identidad.
+      const ciclo = { coachChat: [{ rol: 'x' }] };
+      ciclo.coachChat[0].yo = ciclo.coachChat[0];
+      let cicloCazado = false;
+      try { await api.normalizarIdsEstables(ciclo); } catch { cicloCazado = true; }
+      afirmar(cicloCazado, 'un ciclo no cerró el fallo');
+      // Puerta: preparar persiste y deja 'lista'; un fallo transitorio
+      // deja 'bloqueada' (distinto de 'pendiente') y el reintento recupera.
+      const datos = { coachChat: [{ rol: 'coach', texto: 'ok' }], avisos: [] };
+      afirmar(await api.prepararIdentidades('u1', datos) && api.estadoPuerta() === 'lista',
+        'preparar no dejó la puerta lista');
+      afirmar(almacen.get('k:u1')?.includes(datos.coachChat[0].id),
+        'el id materializado no quedó persistido');
+      const setAntes = globalThis.localStorage.setItem;
+      globalThis.localStorage.setItem = () => { throw new Error('sin espacio'); };
+      const datos2 = { coachChat: [{ rol: 'coach', texto: 'otro' }], avisos: [] };
+      afirmar(!await api.prepararIdentidades('u1', datos2) && api.estadoPuerta() === 'bloqueada',
+        'el fallo transitorio no bloqueó con estado propio');
+      globalThis.localStorage.setItem = setAntes;
+      afirmar(await api.prepararIdentidades('u1', datos2) && api.estadoPuerta() === 'lista',
+        'el reintento tras el fallo transitorio no recuperó la puerta');
+      // Sin crypto.subtle: con todo materializado se continúa; con algo
+      // sin materializar se bloquea sin inventar hash.
+      const cryptoAntes = globalThis.crypto;
+      Object.defineProperty(globalThis, 'crypto', { value: {}, configurable: true });
+      try {
+        afirmar(await api.prepararIdentidades('u1', datos),
+          'sin crypto y todo materializado debería continuar');
+        const sinMat = { coachChat: [{ rol: 'coach', texto: 'nuevo' }], avisos: [] };
+        afirmar(!await api.prepararIdentidades('u1', sinMat)
+          && api.estadoPuerta() === 'bloqueada' && !sinMat.coachChat[0].id,
+          'sin crypto se inventó una identidad o no se bloqueó');
+      } finally {
+        Object.defineProperty(globalThis, 'crypto', { value: cryptoAntes, configurable: true });
+      }
+    } finally {
+      globalThis.localStorage = lsAntes;
+    }
+    // Las vías que cargan estado preparan identidades y no heredan la
+    // puerta del usuario anterior; remoto y base se normalizan antes de
+    // fusionar.
+    for (const [pieza, que] of [
+      ['leerBaseNubeNormalizada(uid)', 'la base no se normaliza antes de fusionar'],
+      ['await normalizarIdsEstables(contenido)', 'la copia remota no se normaliza antes de fusionar'],
+      ["if (!await prepararIdentidades(uid, estado)) return 'error'", 'se sincroniza sin preparar identidades'],
+      ['await cerrarPuertaIdentidades(id, estado)', 'cambiar de usuario hereda la puerta anterior'],
+      ['await cerrarPuertaIdentidades(uid, estado)', 'adoptar la cuenta nube no prepara identidades'],
+      ['cerrarPuertaIdentidades(usuarios.activo, estado)', 'importar/borrar cuenta no prepara identidades'],
+      ["identidadEstado === 'bloqueada'", 'no se distingue pendiente de bloqueada'],
+      ['identidadPersistiendo++', 'la persistencia no cuenta referencias'],
+      ['const cmpTxt = (a, b) => (a < b ? -1 : a > b ? 1 : 0);', 'el orden de duplicados depende de localeCompare (no determinista)'],
+      ['if (!guardado) return false;', 'aplicarContenidoNube abre la puerta aunque falle setItem'],
+      ['await normalizarIdsEstables(d);', 'la importación multiusuario no normaliza usuarios no activos'],
+      ['async function entrarComo(id)', 'entrarComo no espera la preparación de identidades'],
+    ]) afirmar(app.includes(pieza), que);
+    const bloqueIds = app.slice(app.indexOf('// --- Identidades estables'), app.indexOf('// Escritura local deduplicada'));
+    afirmar(!bloqueIds.split('\n').some(l => !l.trim().startsWith('//') && l.includes('localeCompare')),
+      'el bloque de identidades usa localeCompare (no determinista entre dispositivos)');
+    const borrar = app.slice(app.indexOf('async function borrarUsuario'));
+    afirmar(borrar.slice(0, 1200).includes('cerrarPuertaIdentidades'),
+      'borrarUsuario no prepara las identidades del nuevo activo');
+    const restaurar = app.slice(app.indexOf('async function restaurarSesionNube'));
+    afirmar(restaurar.slice(0, 2500).includes('prepararIdentidades'),
+      'restaurarSesionNube sin red no prepara identidades');
+    const arranque = app.slice(app.indexOf('// Arranque'));
+    afirmar(arranque.includes('await cerrarPuertaIdentidades(usuarios.activo, estado)'),
+      'el arranque abre la UI antes de preparar identidades');
+    const aplicarNube = app.slice(app.indexOf('async function aplicarContenidoNube'));
+    afirmar(aplicarNube.slice(0, 1500).includes('if (!guardado) return false;'),
+      'aplicarContenidoNube no devuelve falso cuando falla la persistencia');
+    return 'duplicados heredados y exactos conservados · id estable al editar · mismo conjunto en otro orden · determinismo sin locale · base sin colapsar · ciclo cerrado · puerta pendiente/lista/bloqueada con reintento · sin crypto solo si todo materializado';
+  });
+
+  await prueba('importación multiusuario: normaliza identidades de todos los perfiles (Fase 2.1)', async () => {
+    const app = leer('js/app.js').replace(/\r\n/g, '\n');
+    const ini = app.indexOf('// --- Identidades estables');
+    const fin = app.indexOf('// Escritura local deduplicada');
+    const iniImport = app.indexOf('async function importar(file)');
+    afirmar(ini > 0 && fin > ini && iniImport > fin, 'no está el bloque de identidades o importar');
+    const almacen = new Map();
+    const ls = { getItem: k => (almacen.has(k) ? almacen.get(k) : null), setItem: (k, v) => { almacen.set(k, String(v)); }, removeItem: k => almacen.delete(k) };
+    const api = new Function('localStorage', `
+      let usuarios = { activo: 'u1', lista: [{ id: 'u1' }] };
+      let estado = {};
+      let ultimoGuardado = { clave: null, texto: null, guardado: null };
+      const claveDe = id => 'k:' + id;
+      const CLAVE_USUARIOS = 'k:usuarios';
+      const esObjetoPlano = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+      async function sha256Hex(t) {
+        const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+        return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+      }
+      function toast() {}
+      const confirmar = async () => true;
+      const vacio = () => ({ coachChat: [], avisos: [] });
+      const normalizarSesiones = d => ({ ...d });
+      const guardarUsuarios = () => { localStorage.setItem('k:usuarios', JSON.stringify(usuarios)); };
+      const cargar = () => JSON.parse(localStorage.getItem('k:' + usuarios.activo) || '{}');
+      const restaurarChatCoach = () => {};
+      const ir = () => {};
+      ${app.slice(ini, fin)}
+      ${app.slice(iniImport, app.indexOf('\n}', iniImport) + 2)}
+      return { importar, get: () => ({ usuarios, almacen }) };
+    `)(ls);
+    const copia = {
+      usuarios: { activo: 'u1', lista: [{ id: 'u1', nombre: 'Uno' }, { id: 'u2', nombre: 'Dos' }] },
+      datos: {
+        u1: { coachChat: [{ rol: 'coach', texto: 'hola u1' }], avisos: [] },
+        u2: { coachChat: [{ rol: 'coach', texto: 'hola u2' }, { rol: 'coach', texto: 'hola u2' }], avisos: [{ titulo: 'A' }, { titulo: 'A' }] },
+      },
+    };
+    await api.importar({ text: async () => JSON.stringify(copia) });
+    const u2 = JSON.parse(almacen.get('k:u2'));
+    const u1 = JSON.parse(almacen.get('k:u1'));
+    const todos = [...u1.coachChat, ...u2.coachChat, ...u2.avisos];
+    afirmar(todos.every(e => /^(chat|aviso):v2:[0-9a-f]{64}(-d\d+)?$/.test(e.id)),
+      'la importación multiusuario guardó ids sin materializar en usuarios no activos');
+    afirmar(new Set(todos.map(e => e.id)).size === todos.length,
+      'la importación multiusuario guardó ids duplicados');
+    return 'todos los usuarios importados quedan con ids materializados y únicos antes de abrir';
+  });
+
+  await prueba('aplicarContenidoNube: fallo de setItem no abre puerta ni miente (Fase 2.1)', async () => {
+    const app = leer('js/app.js').replace(/\r\n/g, '\n');
+    const ini = app.indexOf('async function aplicarContenidoNube');
+    const fin = app.indexOf('// Decide qué hacer con una lectura remota.');
+    afirmar(ini > 0 && fin > ini, 'no está aplicarContenidoNube');
+    const almacen = new Map();
+    const ls = { getItem: k => (almacen.has(k) ? almacen.get(k) : null), setItem: (k, v) => { almacen.set(k, String(v)); }, removeItem: k => almacen.delete(k) };
+    const api = new Function('localStorage', `
+      let estado = { seguridad: {x:1}, fotos:{}, progresoFotos:{} };
+      let usuarios = { activo: 'u1' };
+      let nubeSilencio = false;
+      let ultimoGuardado = { clave:'x', texto:'x', guardado:'x' };
+      let identidadEstado = 'pendiente'; let identidadUid = null; let identidadMotivo = ''; let identidadAvisado = false;
+      const claveDe = id => 'k:'+id;
+      const esObjetoPlano = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+      const vacio = () => ({ coachChat: [], avisos: [] });
+      const normalizarSesiones = d => d;
+      const sincronizarPropios = () => {};
+      const todoMaterializado = () => true;
+      const cerrarPuertaIdentidades = async () => { identidadEstado='lista'; identidadUid='u1'; return true; };
+      ${app.slice(ini, fin)}
+      return { aplicarContenidoNube, get: () => ({ identidadEstado, guardado: localStorage.getItem('k:u1') }) };
+    `)(ls);
+    const original = ls.setItem;
+    ls.setItem = () => { throw new Error('sin espacio'); };
+    const ok = await api.aplicarContenidoNube('u1', { coachChat: [{id:'chat:v2:'+'a'.repeat(64), rol:'coach', texto:'ok'}], avisos: [] });
+    afirmar(ok === false, 'aplicarContenidoNube devolvió true pese a fallo de persistencia');
+    afirmar(api.get().identidadEstado !== 'lista', 'se abrió la puerta aunque falló la persistencia');
+    ls.setItem = original;
+    const ok2 = await api.aplicarContenidoNube('u1', { coachChat: [{id:'chat:v2:'+'a'.repeat(64), rol:'coach', texto:'ok'}], avisos: [] });
+    afirmar(ok2 === true && api.get().identidadEstado === 'lista', 'tras recuperar persistencia no se pudo aplicar/reabrir');
+    return 'fallo de setItem => false y puerta cerrada; reintento posterior => ok';
+  });
+
+
+  await prueba('fase 2.2: puerta respetada, herencia e importación sin pérdida (cuota llena)', async () => {
+    const app = leer('js/app.js').replace(/\r\n/g, '\n');
+    const iniIds = app.indexOf('// --- Identidades estables');
+    const finIds = app.indexOf('// Escritura local deduplicada');
+    const iniGuardar = app.indexOf('function guardar(datos = estado');
+    const finGuardar = app.indexOf('const usuarioActual');
+    afirmar(iniIds > 0 && finGuardar > iniGuardar, 'faltan bloques para la fase 2.2');
+    const bloqueIds = app.slice(iniIds, finIds);
+    const bloqueGuardar = app.slice(iniGuardar, finGuardar);
+    const comun = `
+      const claveDe = id => 'k:' + id;
+      const CLAVE_USUARIOS = 'k:usuarios';
+      const esObjetoPlano = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+      async function sha256Hex(t) {
+        const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+        return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+      }
+      const vacio = () => ({ coachChat: [], avisos: [] });
+      const normalizarSesiones = d => ({ ...d });
+    `;
+    // 1+2) Entrada nube con cuota llena: no desbloquea y el perfil heredado
+    // local NO se borra si la copia al uid nube falla.
+    {
+      const almacen = new Map([['k:local1', JSON.stringify({ coachChat: [{ rol: 'coach', texto: 'mío' }], avisos: [], plan: { x: 1 } })]]);
+      const ls = { getItem: k => almacen.get(k) ?? null,
+        setItem: (k, v) => { if (k === 'k:nube1') { const e = new Error('quota'); e.name = 'QuotaExceededError'; throw e; } almacen.set(k, String(v)); },
+        removeItem: k => almacen.delete(k) };
+      const iniAdoptar = app.indexOf('async function adoptarPerfilNube');
+      const finAdoptar = app.indexOf('// --- Sincronización de los datos');
+      const iniEntrar = app.indexOf('async function entrarConNube');
+      const finEntrar = app.indexOf('// Al abrir la app:');
+      const api = new Function('localStorage', `
+        let usuarios = { activo: 'local1', lista: [{ id: 'local1', nombre: 'Yo', avatar: '🙂', color: 0 }] };
+        let estado = {}; let usuarioLogin = null; let desbloqueado = false;
+        let perfilesNube = 1, perfilesNubeEstado = '', perfilesNubeError = '';
+        let ultimoGuardado = { clave: null, texto: null, guardado: null };
+        let ui = {}; let recuperacionProc = {};
+        const toasts = [];
+        function toast(t) { toasts.push(String(t)); }
+        ${comun}
+        const guardarUsuarios = () => localStorage.setItem(CLAVE_USUARIOS, JSON.stringify(usuarios));
+        const cargar = id => { try { return JSON.parse(localStorage.getItem(claveDe(id || usuarios.activo))) || vacio(); } catch { return vacio(); } };
+        const restaurarChatCoach = () => {};
+        const colorDesdeNube = c => c;
+        const miPerfilNube = async () => ({ nombre: 'Nube' });
+        const aplicarAceptacionRegistro = () => {};
+        const limpiarRecuperacionNube = () => {};
+        const sincronizarDatosNube = async () => 'igual';
+        const cargarContenidos = () => {}; const cargarCatalogos = () => {}; const ir = () => {};
+        const programarGuardadoNube = () => {};
+        ${bloqueIds}
+        ${bloqueGuardar}
+        ${app.slice(iniAdoptar, finAdoptar)}
+        ${app.slice(iniEntrar, finEntrar)}
+        return { entrarConNube, get: () => ({ desbloqueado, usuarios, toasts }) };
+      `)(ls);
+      await api.entrarConNube({ user: { id: 'nube1', email: 'a@b.es', user_metadata: {} } });
+      const r = api.get();
+      afirmar(r.desbloqueado === false, 'entrarConNube desbloqueó con la puerta bloqueada (cuota)');
+      afirmar(r.usuarios.lista.some(u => u.id === 'local1') && almacen.has('k:local1'),
+        'se borró el perfil heredado aunque la copia falló por cuota');
+    }
+    // 3) Importación multiusuario con cuota a mitad: rollback completo y
+    // error claro de espacio, no «archivo inválido».
+    {
+      const almacen = new Map([
+        ['k:viejo', JSON.stringify({ coachChat: [], avisos: [], historial: [1] })],
+        ['k:usuarios', JSON.stringify({ activo: 'viejo', lista: [{ id: 'viejo', nombre: 'Viejo' }] })],
+      ]);
+      const ls = { getItem: k => almacen.get(k) ?? null,
+        setItem: (k, v) => { if (k === 'k:n2') { const e = new Error('quota'); e.name = 'QuotaExceededError'; throw e; } almacen.set(k, String(v)); },
+        removeItem: k => almacen.delete(k) };
+      const iniImport = app.indexOf('async function importar(file)');
+      const api = new Function('localStorage', `
+        let usuarios = { activo: 'viejo', lista: [{ id: 'viejo', nombre: 'Viejo' }] };
+        let estado = { historial: [1] };
+        let ultimoGuardado = { clave: null, texto: null, guardado: null };
+        const toasts = [];
+        function toast(t) { toasts.push(String(t)); }
+        ${comun}
+        const confirmar = async () => true;
+        const guardarUsuarios = () => localStorage.setItem(CLAVE_USUARIOS, JSON.stringify(usuarios));
+        const cargar = () => JSON.parse(localStorage.getItem(claveDe(usuarios.activo)) || '{}');
+        const restaurarChatCoach = () => {}; const ir = () => {};
+        const usuarioActual = () => usuarios.lista[0];
+        const programarGuardadoNube = () => {};
+        ${bloqueIds}
+        ${bloqueGuardar}
+        ${app.slice(iniImport, app.indexOf('\n}', iniImport) + 2)}
+        return { importar, get: () => ({ usuarios, toasts }) };
+      `)(ls);
+      const copia = { usuarios: { activo: 'n1', lista: [{ id: 'n1', nombre: 'N1' }, { id: 'n2', nombre: 'N2' }] },
+        datos: { n1: { coachChat: [], avisos: [], historial: [2] }, n2: { coachChat: [], avisos: [], historial: [3] } } };
+      await api.importar({ text: async () => JSON.stringify(copia) });
+      const r = api.get();
+      afirmar(almacen.get('k:viejo')?.includes('"historial":[1]') && r.usuarios.lista[0].id === 'viejo',
+        'la importación con cuota destruyó los perfiles anteriores (sin rollback)');
+      afirmar(!almacen.has('k:n1'), 'quedó un perfil importado a medias tras el rollback');
+      afirmar(r.toasts.some(t => /espacio/i.test(t)), 'el error de cuota no se explicó en claro: ' + r.toasts.join(' | '));
+    }
+    // 4) aplicarContenidoNube espera la puerta aunque todo venga materializado.
+    {
+      const ini = app.indexOf('async function aplicarContenidoNube') >= 0
+        ? app.indexOf('async function aplicarContenidoNube') : app.indexOf('function aplicarContenidoNube');
+      const fin = app.indexOf('// Decide qué hacer con una lectura remota.');
+      const almacen = new Map();
+      const ls = { getItem: k => almacen.get(k) ?? null, setItem: (k, v) => almacen.set(k, String(v)), removeItem: k => almacen.delete(k) };
+      const api = new Function('localStorage', `
+        let estado = { seguridad: null, fotos: {}, progresoFotos: {} };
+        let usuarios = { activo: 'u1' }; let nubeSilencio = false;
+        let ultimoGuardado = { clave: null, texto: null, guardado: null };
+        let identidadEstado = 'pendiente'; let identidadUid = null; let identidadMotivo = ''; let identidadAvisado = false;
+        const claveDe = id => 'k:' + id;
+        const esObjetoPlano = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+        const vacio = () => ({ coachChat: [], avisos: [] });
+        const normalizarSesiones = d => d;
+        const sincronizarPropios = () => {};
+        const todoMaterializado = () => true;
+        const cerrarPuertaIdentidades = async () => { identidadEstado = 'bloqueada'; return false; };
+        const prepararIdentidades = async () => false;
+        ${app.slice(ini, fin)}
+        return { aplicarContenidoNube };
+      `)(ls);
+      const ok = await api.aplicarContenidoNube('u1', { coachChat: [], avisos: [] });
+      afirmar(ok === false, 'aplicarContenidoNube dio éxito sin esperar/respetar la puerta');
+    }
+    // 5) guardar() no escribe si la puerta lista es de otro usuario.
+    {
+      const almacen = new Map();
+      const lsAntes = globalThis.localStorage;
+      globalThis.localStorage = { getItem: k => almacen.get(k) ?? null,
+        setItem: (k, v) => almacen.set(k, String(v)), removeItem: k => almacen.delete(k) };
+      try {
+        const api = new Function(`
+          let usuarios = { activo: 'u1', lista: [{ id: 'u1' }, { id: 'u2' }] };
+          let estado = { coachChat: [{ rol: 'coach', texto: 'hola' }], avisos: [] };
+          let ultimoGuardado = { clave: null, texto: null, guardado: null };
+          function toast() {}
+          ${comun}
+          const programarGuardadoNube = () => {};
+          ${bloqueIds}
+          ${bloqueGuardar}
+          return { guardar, prepararIdentidades, puerta: () => ({ identidadEstado, identidadUid }) };
+        `)();
+        await api.prepararIdentidades('u2', { coachChat: [], avisos: [] });
+        // Puerta 'lista' pero de u2; guardar el activo u1 no debe escribir aún.
+        const antes = almacen.get('k:u1');
+        afirmar(api.guardar() === false && almacen.get('k:u1') === antes,
+          'guardar() escribió con la puerta de otro usuario');
+        await new Promise(r => setTimeout(r, 50));
+        afirmar(api.puerta().identidadUid === 'u1' && api.guardar() === true,
+          'guardar() no se recuperó preparando la puerta del activo');
+      } finally { globalThis.localStorage = lsAntes; }
+    }
+    // 6) entrarComo/cambiarUsuario mismo id con puerta bloqueada no desbloquea;
+    // y los llamadores esperan el resultado antes del mensaje de éxito.
+    {
+      const iniCambiar = app.indexOf('async function cambiarUsuario');
+      const finEntrarComo = app.indexOf('// =====================================================================', iniCambiar);
+      const almacen = new Map();
+      const ls = { getItem: k => almacen.get(k) ?? null,
+        setItem: () => { const e = new Error('quota'); e.name = 'QuotaExceededError'; throw e; },
+        removeItem: k => almacen.delete(k) };
+      const api = new Function('localStorage', `
+        let usuarios = { activo: 'u1', lista: [{ id: 'u1', nombre: 'Uno' }] };
+        let estado = { coachChat: [{ rol: 'coach', texto: 'hola' }], avisos: [], plan: { x: 1 } };
+        let desbloqueado = false; let usuarioLogin = null;
+        let ultimoGuardado = { clave: null, texto: null, guardado: null };
+        let ui = {}; let recuperacionProc = {};
+        const UI_INICIAL = {};
+        function toast() {}
+        ${comun}
+        const modoNube = () => false; const haySesionNube = () => false;
+        const usuarioNube = () => null; const cuentaNubeActiva = () => false;
+        const nubeLecturaOk = new Set();
+        const guardarUsuarios = () => {};
+        const cargar = () => estado;
+        const pararDescanso = () => {}; const sincronizarPropios = () => {};
+        const restaurarChatCoach = () => {}; const cerrarModal = () => {}; const ir = () => {};
+        const usuarioActual = () => usuarios.lista[0];
+        const programarGuardadoNube = () => {};
+        ${bloqueIds}
+        ${bloqueGuardar}
+        ${app.slice(iniCambiar, finEntrarComo)}
+        return { entrarComo, cambiarUsuario, get: () => desbloqueado };
+      `)(ls);
+      await api.cambiarUsuario('u1', { entrar: true });
+      afirmar(api.get() === false, 'cambiarUsuario mismo id desbloqueó sin puerta lista');
+      await api.entrarComo('u1');
+      afirmar(api.get() === false, 'entrarComo desbloqueó con la puerta bloqueada');
+    }
+    for (const [pieza, que] of [
+      ['const identidadesOk = await cerrarPuertaIdentidades(uid, estado);', 'adoptarPerfilNube descarta el resultado de la puerta'],
+      ['if (!await adoptarPerfilNube(uid, perfil, sesion.user))', 'entrarConNube no respeta la puerta'],
+      ['await aplicarContenidoNube(uid,', 'aplicarContenidoNube no se espera en sincronización'],
+      ['identidadUid !== uid', 'guardar() no comprueba el dueño de la puerta'],
+      ['if (await entrarComo(u.id))', 'los llamadores de entrarComo no esperan el resultado'],
+      ['if (await entrarComo(nuevoId))', 'crear cuenta saluda sin esperar la puerta'],
+    ]) afirmar(app.includes(pieza), que);
+    afirmar(!/desbloqueado = true; recuperacionProc\\.ok = false;[^\\n]*\\n\\s*entrarComo\\(id\\);/.test(app),
+      'formNuevaClave desbloquea antes de entrarComo');
+    return 'entrada nube sin desbloqueo con cuota · heredado conservado · importación con rollback y error de espacio · aplicarContenidoNube espera puerta · guardar exige puerta del activo · entrarComo/cambiar coherentes';
   });
 
   // ---------- 1+2+3+5. Pantallas pintadas en hijos con límite duro ----------
