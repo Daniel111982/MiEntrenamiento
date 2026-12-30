@@ -1126,6 +1126,7 @@ export function detectarContrasteTexto(css) {
 // antes de pintar, y la reaparición enganchada a render y al cierre de
 // ventanas. Sin puerta, el aviso salía en mitad de la sesión.
 export function detectarAvisoCompite(app) {
+  app = app.replace(/\r\n/g, '\n'); // CRLF de Windows no debe cegar el detector
   const hallazgos = [];
   const cuerpo = app.match(/function avisarActualizacion\(version\) \{([\s\S]*?)\n\}\n/);
   if (!cuerpo) return ['no se encuentra avisarActualizacion()'];
@@ -1151,6 +1152,7 @@ export function detectarAvisoCompite(app) {
 // llegada debe buscar manifiesto fresco: primer plano (con freno),
 // temporizador de 6 horas, botón manual y service worker nuevo.
 export function detectarAvisoNoLlega(app) {
+  app = app.replace(/\r\n/g, '\n');
   const hallazgos = [];
   if (!/visibilitychange[\s\S]{0,600}?comprobarActualizaciones\(\)/.test(app)) {
     hallazgos.push('volver a primer plano no comprueba si hay versión nueva');
@@ -3852,6 +3854,190 @@ async function principal() {
     return 'entrada nube sin desbloqueo con cuota · heredado conservado · importación con rollback y error de espacio · aplicarContenidoNube espera puerta · guardar exige puerta del activo · entrarComo/cambiar coherentes';
   });
 
+  grupo('Conflictos persistidos en servidor (P0-1 Fase 3)');
+  await prueba('fase 3: conflicto guardado en la cuenta, recuperado en otro dispositivo y resolución atómica', async () => {
+    // Servidor simulado con la semántica de
+    // supabase/esquema-conflictos-sync.sql y el cliente real de nube.js.
+    const almacen = new Map([['mientrenamiento:nube:sesion',
+      JSON.stringify({ access_token: 'prueba', user: { id: 'u1' } })]]);
+    const lsAntes = globalThis.localStorage;
+    const fetchAntes = globalThis.fetch;
+    globalThis.localStorage = {
+      getItem: k => (almacen.has(k) ? almacen.get(k) : null),
+      setItem: (k, v) => almacen.set(k, String(v)),
+      removeItem: k => almacen.delete(k),
+    };
+    let datos = { contenido: { historial: ['base', 'B'], actualizado: 'tB' }, revision: 6 };
+    let conflictos = [];
+    let conSql = true;
+    let siguienteId = 1;
+    const respuesta = (d, ok = true, status = 200) =>
+      ({ ok, status, text: async () => JSON.stringify(d) });
+    const sinSql = nombre => respuesta(
+      { code: 'PGRST202', message: `Could not find the function public.${nombre} in the schema cache` },
+      false, 404);
+    globalThis.fetch = async (url, opciones = {}) => {
+      const u = String(url);
+      const cuerpo = opciones.body ? JSON.parse(opciones.body) : {};
+      if (u.includes('/rpc/guardar_conflicto_sync')) {
+        if (!conSql) return sinSql('guardar_conflicto_sync');
+        let fila = conflictos.find(c => c.clave === cuerpo.p_clave);
+        if (!fila) {
+          fila = { id: `c${siguienteId++}`, clave: cuerpo.p_clave };
+          conflictos.push(fila);
+        }
+        Object.assign(fila, {
+          contenido_local: cuerpo.p_local, contenido_remoto: cuerpo.p_remoto,
+          campos: cuerpo.p_campos, revision_remota: cuerpo.p_revision_remota,
+          estado: 'pendiente', actualizado: 't',
+        });
+        return respuesta([{ id: fila.id, estado: fila.estado, actualizado: fila.actualizado }]);
+      }
+      if (u.includes('/rpc/listar_conflictos_sync')) {
+        if (!conSql) return sinSql('listar_conflictos_sync');
+        return respuesta(conflictos.filter(c => c.estado === 'pendiente'));
+      }
+      if (u.includes('/rpc/resolver_conflicto_sync')) {
+        if (!conSql) return sinSql('resolver_conflicto_sync');
+        const fila = conflictos.find(c => c.id === cuerpo.p_id && c.estado === 'pendiente');
+        if (!fila) return respuesta([{ estado: 'sin-conflicto', revision: null, contenido: null }]);
+        if ((datos?.revision ?? null) !== fila.revision_remota) {
+          return respuesta([{ estado: 'cambio-remoto', revision: datos?.revision ?? null,
+            contenido: datos?.contenido ?? null }]);
+        }
+        const elegido = cuerpo.p_modo === 'remoto' ? fila.contenido_remoto : cuerpo.p_contenido;
+        datos = { contenido: elegido, revision: (datos?.revision ?? 0) + 1 };
+        conflictos = conflictos.filter(c => c.id !== fila.id);
+        return respuesta([{ estado: 'ok', revision: datos.revision, contenido: datos.contenido }]);
+      }
+      if (u.includes('/rpc/borrar_conflicto_sync')) {
+        if (!conSql) return sinSql('borrar_conflicto_sync');
+        const antes = conflictos.length;
+        conflictos = conflictos.filter(c => c.id !== cuerpo.p_id);
+        return respuesta(conflictos.length < antes);
+      }
+      throw new Error(`petición no declarada en pruebas: ${u}`);
+    };
+    try {
+      const Nube = await import(new URL('../js/nube.js?prueba-conflictos-fase3', import.meta.url));
+      const copiaA = { historial: ['base', 'A'], actualizado: 'tA' };
+      const copiaB = { historial: ['base', 'B'], actualizado: 'tB' };
+      // Guardar dos veces el mismo conflicto no duplica la fila.
+      const g1 = await Nube.guardarConflictoNubeServidor({
+        clave: 'conflicto:abc', local: copiaA, remoto: copiaB,
+        campos: ['historial'], revisionRemota: 6,
+      });
+      const g2 = await Nube.guardarConflictoNubeServidor({
+        clave: 'conflicto:abc', local: copiaA, remoto: copiaB,
+        campos: ['historial'], revisionRemota: 6,
+      });
+      afirmar(g1?.id && g1.id === g2?.id && conflictos.length === 1,
+        'reintentar el guardado duplicó el conflicto en el servidor');
+      // Otro dispositivo lo recupera entero.
+      const lista = await Nube.listarConflictosNubeServidor();
+      afirmar(lista.length === 1 && lista[0].local.historial[1] === 'A'
+        && lista[0].remoto.historial[1] === 'B' && lista[0].revisionRemota === 6,
+        'el conflicto no se recuperó entero en el otro dispositivo');
+      // Si la nube cambió desde el aviso, resolver no pisa nada.
+      datos = { contenido: { historial: ['base', 'B', 'C'], actualizado: 'tC' }, revision: 7 };
+      const cambio = await Nube.resolverConflictoNubeServidor(g1.id, 'local', copiaA);
+      afirmar(cambio.estado === 'cambio-remoto' && datos.revision === 7
+        && conflictos.length === 1, 'resolver pisó un cambio posterior al aviso');
+      // Con la revisión del aviso, elegir la copia A escribe y borra la fila.
+      datos = { contenido: copiaB, revision: 6 };
+      const ok = await Nube.resolverConflictoNubeServidor(g1.id, 'local', copiaA);
+      afirmar(ok.estado === 'ok' && ok.revision === 7
+        && datos.contenido.historial[1] === 'A' && conflictos.length === 0,
+        'la resolución atómica no escribió la copia elegida o no borró la fila');
+      const yaNo = await Nube.resolverConflictoNubeServidor(g1.id, 'local', copiaA);
+      afirmar(yaNo.estado === 'sin-conflicto', 'resolver dos veces no se detecta');
+      // Sin SQL de la Fase 3: caída segura al conflicto solo local.
+      conSql = false;
+      afirmar(await Nube.guardarConflictoNubeServidor({
+        clave: 'conflicto:xyz', local: copiaA, remoto: copiaB, campos: [], revisionRemota: 7,
+      }) === null, 'sin SQL, guardar no cae a solo local');
+      afirmar((await Nube.listarConflictosNubeServidor()).length === 0,
+        'sin SQL, listar no devuelve vacío');
+      afirmar(await Nube.resolverConflictoNubeServidor('c9', 'remoto', null) === null,
+        'sin SQL, resolver no cae al camino anterior');
+    } finally {
+      globalThis.localStorage = lsAntes;
+      globalThis.fetch = fetchAntes;
+    }
+
+    // Bloque real de app.js: clave determinista y recuperación con el
+    // otro lado marcado, sin perder ninguna copia.
+    const app = leer('js/app.js').replace(/\r\n/g, '\n');
+    const ini = app.indexOf('function conflictoNubeDe');
+    const fin = app.indexOf('// Copia de la versión que pierde');
+    afirmar(ini > 0 && fin > ini, 'no está el bloque de conflicto persistido');
+    const almacenApp = new Map();
+    const lsApp = {
+      getItem: k => almacenApp.get(k) ?? null,
+      setItem: (k, v) => almacenApp.set(k, String(v)),
+      removeItem: k => almacenApp.delete(k),
+    };
+    const api = new Function('localStorage', `
+      let estado = { historial: ['base', 'B'], actualizado: 'tB' };
+      const esObjetoPlano = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+      const clonarJSON = v => JSON.parse(JSON.stringify(v));
+      const sinActualizado = d => { const c = { ...d }; delete c.actualizado; return c; };
+      const mismoContenido = (a, b) => JSON.stringify(sinActualizado(a || {})) === JSON.stringify(sinActualizado(b || {}));
+      const CLAVE_NUBE_CONFLICTO = id => 'conflicto:' + id;
+      const modoNube = () => true; const haySesionNube = () => true;
+      const cuentaNubeActiva = () => true;
+      const finalidadAutorizada = () => true;
+      const datosLocales = e => ({ ...e });
+      const normalizarIdsEstables = async d => d;
+      const marcarNubePendiente = () => {};
+      async function sha256Hex(t) {
+        const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+        return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+      }
+      const guardarConflictoNubeServidor = async () => ({ id: 'c1' });
+      const listarConflictosNubeServidor = async () => [{
+        id: 'c1', clave: 'conflicto:abc',
+        local: { historial: ['base', 'A'], actualizado: 'tA' },
+        remoto: { historial: ['base', 'B'], actualizado: 'tB' },
+        campos: ['historial'], revisionRemota: 6,
+      }];
+      ${app.slice(ini, fin)}
+      return { claveConflictoServidor, recuperarConflictoServidor, conflictoNubeDe };
+    `)(lsApp);
+    const reg1 = { local: { b: 1, a: 2, actualizado: 'x' }, remoto: { historial: ['B'] } };
+    const reg2 = { local: { a: 2, b: 1, actualizado: 'y' }, remoto: { historial: ['B'] } };
+    afirmar(await api.claveConflictoServidor(reg1) === await api.claveConflictoServidor(reg2),
+      'la clave del conflicto depende del orden de claves o de la marca de tiempo');
+    const recuperado = await api.recuperarConflictoServidor('u1');
+    afirmar(recuperado?.servidorId === 'c1' && recuperado.recuperado === true
+      && recuperado.local.historial[1] === 'A' && recuperado.remoto.historial[1] === 'B',
+      'la recuperación en el otro dispositivo no marca el lado ni conserva ambas copias');
+
+    // Integración y SQL: piezas que antes de la Fase 3 no existían.
+    for (const [pieza, que] of [
+      ['await recuperarConflictoServidor(uid);', 'sincronizar no recupera el conflicto del servidor'],
+      ['await persistirConflictoServidor(uid, registroConflicto);', 'detectar conflicto no lo persiste en la cuenta'],
+      ['resolverConflictoNubeServidor(', 'resolver no usa la RPC atómica'],
+      ['guardarConflictoNubeServidor, listarConflictosNubeServidor', 'app no importa el cliente de conflictos'],
+    ]) afirmar(app.includes(pieza), que);
+    const sql = leer('supabase/esquema-conflictos-sync.sql');
+    for (const [pieza, que] of [
+      ['create table if not exists public.conflictos_sync', 'SQL sin tabla de conflictos'],
+      ['on delete cascade', 'al borrar la cuenta quedan conflictos huérfanos'],
+      ['enable row level security', 'tabla de conflictos sin RLS'],
+      ['auth.uid() = usuario', 'RLS no limita a la propia cuenta'],
+      ['unique (usuario, clave)', 'guardar el mismo conflicto puede duplicar filas'],
+      ['delete from public.conflictos_sync where id = v_conf.id', 'al resolver queda copia extra en el servidor'],
+      ['revoke all on public.conflictos_sync from public, anon', 'la tabla queda abierta a anon'],
+      ["'cambio-remoto'", 'la RPC no protege contra cambios posteriores al aviso'],
+    ]) afirmar(sql.includes(pieza), que);
+    afirmar(leer('supabase/esquema.sql').includes('conflictos_sync'),
+      'esquema.sql no está alineado con la Fase 3');
+    afirmar(leer('js/nube.js').includes('sinConflictosServidor'),
+      'nube.js no cae a solo local si falta el SQL');
+    return 'guardar idempotente · recuperación entera en otro dispositivo · cambio posterior no se pisa · resolución atómica borra la fila · sin SQL cae a solo local · clave determinista';
+  });
+
   // ---------- 1+2+3+5. Pantallas pintadas en hijos con límite duro ----------
   if (rapido) {
     grupo('Pantallas');
@@ -4163,7 +4349,7 @@ async function principal() {
     });
     grupo('Hoy y aviso de actualización (2.78)');
     await prueba('el aviso no compite con el entrenamiento: puerta única y reaparición', () => {
-      const app = leer('js/app.js');
+      const app = leer('js/app.js').replace(/\r\n/g, '\n');
       afirmarSin(detectarAvisoCompite(app), 'aviso compitiendo con el entrenamiento');
       // Antes (2.77): sin puerta, avisarActualizacion pintaba siempre.
       const antes = app.replace(/  if \(avisoActualizacionEnEspera\(\)\) \{[\s\S]*?\n  \}\n/, '');
@@ -4173,7 +4359,7 @@ async function principal() {
       return `puerta única antes de pintar · el código de antes caza ${cazados.length} hallazgo(s)`;
     });
     await prueba('el aviso llega por todas las vías: primer plano, temporizador, manual y service worker (2.82)', () => {
-      const app = leer('js/app.js');
+      const app = leer('js/app.js').replace(/\r\n/g, '\n');
       afirmarSin(detectarAvisoNoLlega(app), 'vías de llegada del aviso de actualización');
       // Antes (2.81): sin primer plano, sin fresco, sin temporizador,
       // sin registration.update() y sin freno deben cazarse.

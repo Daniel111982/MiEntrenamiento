@@ -50,6 +50,8 @@ import {
   estadoRegistroNube, actualizarConfigRegistroNube, generarCodigoBetaNube, canjearBetaNube,
   solicitarRecuperacionNube, actualizarClaveRecuperacionNube,
   leerDatosNube, guardarDatosNubeRevision, borrarCuentaNube,
+  guardarConflictoNubeServidor, listarConflictosNubeServidor,
+  resolverConflictoNubeServidor, borrarConflictoNubeServidor,
   listarContenidosNube, guardarContenidoNube, borrarContenidoNube,
   listarCatalogoNube, guardarCatalogoNube, borrarCatalogoNube, borrarUsuarioAdminNube, googleHealthNube, cuentaCatalogoGlobal, cuentaVisiblesOcultos,
 } from './nube.js';
@@ -90,7 +92,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.86'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.87'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -350,16 +352,126 @@ function conflictoNubeDe(id) {
     return c;
   } catch { return null; }
 }
-function guardarConflictoNube(id, remoto, campos) {
+function guardarConflictoNube(id, remoto, campos, extra = {}) {
   if (!id || !esObjetoPlano(remoto)) return null;
   const registro = {
     ts: new Date().toISOString(),
     remoto: clonarJSON(remoto),
     campos: [...new Set((campos || []).filter(Boolean))].slice(0, 300),
   };
+  // Fase 3: el registro guarda también la copia de este dispositivo y
+  // la revisión remota del aviso, para poder persistirlo en el
+  // servidor y recuperarlo en cualquier dispositivo de la cuenta.
+  if (esObjetoPlano(extra.local)) registro.local = clonarJSON(extra.local);
+  if (Number.isFinite(extra.revisionRemota)) registro.revisionRemota = extra.revisionRemota;
+  if (extra.servidorId) registro.servidorId = extra.servidorId;
+  if (extra.clave) registro.clave = extra.clave;
+  if (extra.recuperado) registro.recuperado = true;
   try { localStorage.setItem(CLAVE_NUBE_CONFLICTO(id), JSON.stringify(registro)); }
   catch { /* sin espacio: se mantiene el bloqueo de subida en esta sesión */ }
   return registro;
+}
+
+// --- Conflicto persistido en servidor (P0-1 Fase 3) ------------------
+// El aviso local sigue siendo la vía inmediata en este dispositivo;
+// además, el conflicto se guarda en la cuenta (tabla conflictos_sync)
+// para recuperarlo al abrir en otro dispositivo o tras perder los
+// datos locales. Si el SQL de la Fase 3 aún no está ejecutado, el
+// servidor devuelve null y todo sigue como en la 2.86 (solo local).
+// Al resolver, la fila del servidor se borra en la misma operación.
+const canonConflicto = (v, vistos = new Set()) => {
+  if (v === null || typeof v !== 'object') return JSON.stringify(v) ?? 'null';
+  if (vistos.has(v)) throw new Error('ciclo en el conflicto');
+  vistos.add(v);
+  const salida = Array.isArray(v)
+    ? '[' + v.map(x => canonConflicto(x === undefined ? null : x, vistos)).join(',') + ']'
+    : '{' + Object.keys(v).filter(k => v[k] !== undefined).sort()
+        .map(k => JSON.stringify(k) + ':' + canonConflicto(v[k], vistos)).join(',') + '}';
+  vistos.delete(v);
+  return salida;
+};
+
+// Clave determinista del conflicto: las mismas dos copias producen la
+// misma clave en cualquier dispositivo, así reintentar no duplica la
+// fila del servidor. Sin crypto.subtle no se inventa huella: el
+// conflicto queda solo local, como antes de la Fase 3.
+async function claveConflictoServidor(registro) {
+  if (!registro?.local || !registro?.remoto || !globalThis.crypto?.subtle) return null;
+  const canon = canonConflicto({
+    local: sinActualizado(registro.local),
+    remoto: sinActualizado(registro.remoto),
+  });
+  return `conflicto:${await sha256Hex(canon)}`;
+}
+
+const conflictosServidorRevisados = new Set();
+
+// Sube el conflicto al servidor y anota su id en el registro local.
+// Nunca lanza: si falla (sin red, sin SQL, sin consentimiento de
+// sincronización), el aviso local sigue protegiendo este dispositivo.
+async function persistirConflictoServidor(uid, registro) {
+  try {
+    if (!uid || !registro?.local || !registro?.remoto) return null;
+    if (!modoNube() || !haySesionNube() || !cuentaNubeActiva(uid)) return null;
+    if (!finalidadAutorizada(estado, 'sincronizacion')) return null;
+    const clave = registro.clave || await claveConflictoServidor(registro);
+    if (!clave) return null;
+    const fila = await guardarConflictoNubeServidor({
+      clave,
+      local: registro.local,
+      remoto: registro.remoto,
+      campos: registro.campos,
+      revisionRemota: registro.revisionRemota ?? null,
+    });
+    if (!fila?.id) return null;
+    // Anotar el id solo si el aviso local sigue siendo este conflicto.
+    const actual = conflictoNubeDe(uid);
+    if (actual && mismoContenido(actual.remoto, registro.remoto)) {
+      guardarConflictoNube(uid, actual.remoto, actual.campos, {
+        local: actual.local, revisionRemota: actual.revisionRemota,
+        servidorId: fila.id, clave,
+      });
+    }
+    return fila;
+  } catch { return null; }
+}
+
+// Recupera al abrir un conflicto guardado en la cuenta que este
+// dispositivo no conoce (otro móvil lo detectó, o se perdieron los
+// datos locales). Deja el aviso local de siempre, con la misma
+// interfaz de resolución. Solo se consulta una vez por cuenta y
+// sesión; si ya hay aviso local sin id de servidor, se sube ese.
+async function recuperarConflictoServidor(uid) {
+  try {
+    if (!uid || !modoNube() || !haySesionNube() || !cuentaNubeActiva(uid)) return null;
+    if (!finalidadAutorizada(estado, 'sincronizacion')) return null;
+    const local = conflictoNubeDe(uid);
+    if (local) {
+      if (!local.servidorId && local.local) await persistirConflictoServidor(uid, local);
+      return local;
+    }
+    if (conflictosServidorRevisados.has(uid)) return null;
+    conflictosServidorRevisados.add(uid);
+    const filas = await listarConflictosNubeServidor();
+    const fila = filas.find(f => esObjetoPlano(f.local) && esObjetoPlano(f.remoto));
+    if (!fila) return null;
+    await normalizarIdsEstables(fila.local);
+    await normalizarIdsEstables(fila.remoto);
+    const actual = datosLocales(estado);
+    // Si este dispositivo ya tiene la copia remota, es el otro lado
+    // del conflicto: la copia guardada como «local» en el servidor es
+    // la del otro dispositivo. Se marca `recuperado` para que al
+    // resolver, «quedarme con este dispositivo» conserve lo de aquí
+    // y «traer los de la nube» traiga esa otra copia, sin perder
+    // ninguna de las dos antes de que el usuario elija.
+    const recuperado = mismoContenido(actual, fila.remoto) && !mismoContenido(actual, fila.local);
+    const registro = guardarConflictoNube(uid, fila.remoto, fila.campos, {
+      local: fila.local, revisionRemota: fila.revisionRemota,
+      servidorId: fila.id, clave: fila.clave, recuperado,
+    });
+    if (registro) marcarNubePendiente(uid, 'conflicto');
+    return registro;
+  } catch { return null; }
 }
 function limpiarConflictoNube(id) {
   if (!id) return;
@@ -7902,7 +8014,7 @@ function ajDatos() {
  ${modoNube() ? grupo('Nube', `
  ${conflicto ? `<div class="alerta">
  <b>${ico('aviso')} Conflicto entre dispositivos</b>
- <p class="tenue">Este dispositivo y tu cuenta tienen cambios distintos en: <b>${esc(camposConflicto.join(', ') || 'varios campos')}</b>. No se ha sobrescrito nada: elige qué conservar. La otra copia queda guardada como respaldo.</p>
+ <p class="tenue">Este dispositivo y tu cuenta tienen cambios distintos en: <b>${esc(camposConflicto.join(', ') || 'varios campos')}</b>. No se ha sobrescrito nada: elige qué conservar. La otra copia queda guardada como respaldo.${conflicto.servidorId ? ' El aviso queda guardado en tu cuenta: lo verás también en tus otros dispositivos.' : ''}</p>
  <div class="fila">
  <button class="btn" data-a="conflictoLocal">Quedarme con este dispositivo</button>
  <button class="btn sec" data-a="conflictoRemoto">Traer los de la nube</button>
@@ -9764,6 +9876,11 @@ async function subirDatosNube() {
       // Lectura correcta de ESTA cuenta: ya se puede actuar con garantías.
       nubeLecturaOk.add(uid);
 
+      // Fase 3: antes de decidir, recuperar un conflicto guardado en
+      // la cuenta que este dispositivo no conoce (o subir el aviso
+      // local que aún no tiene copia en el servidor).
+      await recuperarConflictoServidor(uid);
+
       // Un conflicto declarado solo se cierra desde resolverConflictoNube():
       // ni una sincronización automática ni un reintento lo resuelven
       // sobrescribiendo.
@@ -9790,7 +9907,14 @@ async function subirDatosNube() {
       if (plan.accion === 'conflicto') {
         // Se conservan ambos lados: lo local queda con los cambios remotos que
         // no chocan y la copia remota completa se guarda aparte como constancia.
-        guardarConflictoNube(uid, plan.remoto, plan.conflictos);
+        // Fase 3: el conflicto también se persiste en la cuenta, con las
+        // dos copias y la revisión remota, para recuperarlo en cualquier
+        // dispositivo. Si el servidor aún no tiene la Fase 3, queda
+        // solo local como en la 2.86.
+        const registroConflicto = guardarConflictoNube(uid, plan.remoto, plan.conflictos, {
+          local, revisionRemota: lectura.revision,
+        });
+        await persistirConflictoServidor(uid, registroConflicto);
         if (esObjetoPlano(plan.contenido) && !await aplicarContenidoNube(uid, plan.contenido)) return 'error';
         marcarNubePendiente(uid, 'conflicto');
         return 'conflicto';
@@ -9901,10 +10025,85 @@ async function resolverConflictoNube(modo) {
       let base = null;
       try { base = await leerBaseNubeNormalizada(uid); } catch { return 'error'; }
       const fusion = fusionarDatos(base?.contenido || null, datosLocales(estado), remotoAhora);
-      guardarConflictoNube(uid, remotoAhora, fusion.conflictos.length ? fusion.conflictos : conflicto.campos);
+      // Fase 3: el aviso renovado también se persiste en la cuenta y
+      // la fila anterior del servidor se retira para no dejar un
+      // conflicto obsoleto recuperable en otro dispositivo.
+      const registroRenovado = guardarConflictoNube(
+        uid, remotoAhora, fusion.conflictos.length ? fusion.conflictos : conflicto.campos,
+        {
+          local: conflicto.recuperado && conflicto.local ? conflicto.local : datosLocales(estado),
+          revisionRemota: lectura.revision,
+          recuperado: Boolean(conflicto.recuperado),
+        },
+      );
+      const filaNueva = await persistirConflictoServidor(uid, registroRenovado);
+      if (conflicto.servidorId && filaNueva?.id && filaNueva.id !== conflicto.servidorId) {
+        try { await borrarConflictoNubeServidor(conflicto.servidorId); } catch { /* limpieza */ }
+      }
     }
     marcarNubePendiente(uid, 'conflicto');
     return 'cambio-remoto';
+  }
+
+  // Fase 3: si el conflicto está persistido en el servidor, la
+  // resolución es atómica allí (solo escribe si la revisión sigue
+  // siendo la del aviso y borra la fila al resolver). Sin SQL de la
+  // Fase 3, la RPC devuelve null y se sigue por el camino de siempre.
+  if (conflicto.servidorId) {
+    const nuevaMarca = new Date().toISOString();
+    // Qué copia elige el usuario y qué copia se descarta (respaldo).
+    let elegido; let descartado; let modoServidor; let contenidoServidor = null;
+    if (modo === 'local' && !conflicto.recuperado) {
+      elegido = { ...datosLocales(estado), actualizado: nuevaMarca };
+      descartado = remotoAhora || conflicto.remoto;
+      modoServidor = 'local'; contenidoServidor = elegido;
+    } else if (modo === 'local' && conflicto.recuperado) {
+      // Este dispositivo ya es la copia del servidor: conservarla es
+      // resolver a favor del lado remoto guardado.
+      elegido = remotoAhora || conflicto.remoto;
+      descartado = conflicto.local;
+      modoServidor = 'remoto';
+    } else if (modo === 'remoto' && !conflicto.recuperado) {
+      elegido = remotoAhora || conflicto.remoto;
+      descartado = datosLocales(estado);
+      modoServidor = 'remoto';
+    } else {
+      // Traer la copia del otro dispositivo guardada en el servidor.
+      elegido = { ...clonarJSON(conflicto.local), actualizado: nuevaMarca };
+      descartado = datosLocales(estado);
+      modoServidor = 'local'; contenidoServidor = elegido;
+    }
+    if (!esObjetoPlano(elegido)) { marcarNubePendiente(uid, 'conflicto'); return 'cambio-remoto'; }
+    let resultadoServidor = null;
+    try {
+      resultadoServidor = await resolverConflictoNubeServidor(
+        conflicto.servidorId, modoServidor, contenidoServidor);
+    } catch { return 'error'; }
+    if (resultadoServidor?.estado === 'cambio-remoto') {
+      marcarNubePendiente(uid, 'conflicto');
+      return 'cambio-remoto';
+    }
+    if (resultadoServidor?.estado === 'ok') {
+      guardarRespaldoConflicto(uid, modo === 'local' ? 'remoto' : 'local', descartado);
+      limpiarConflictoNube(uid);
+      conflictosServidorRevisados.delete(uid);
+      const aplicado = resultadoServidor.contenido || elegido;
+      if (!await aplicarContenidoNube(uid, aplicado)) return 'error';
+      guardarBaseNube(uid, aplicado);
+      limpiarNubePendiente(uid);
+      return modo === 'local' ? 'subido' : 'bajado';
+    }
+    // 'sin-conflicto' o null: el servidor ya no lo tiene (otro
+    // dispositivo lo resolvió) o aún no tiene la Fase 3. Se sigue
+    // por el camino local de abajo sin perder el aviso de aquí.
+    if (resultadoServidor?.estado === 'sin-conflicto' && conflicto.recuperado) {
+      // Otro dispositivo ya eligió: se sincroniza para traer el
+      // resultado en vez de imponer la elección de aquí.
+      limpiarConflictoNube(uid);
+      conflictosServidorRevisados.delete(uid);
+      const r = await subirDatosNube();
+      return r === 'bajado' || r === 'igual' ? 'bajado' : r;
+    }
   }
 
   if (modo === 'remoto') {

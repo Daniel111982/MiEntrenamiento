@@ -7,13 +7,17 @@ OJO: la cabecera antigua de ESTADO_ACTUAL.md aún dice 2.83; está desactualizad
 Los bloques fechados 2026-12-29 y 2026-12-30 son los vigentes.
 
 ## Estado real hoy
-- Publicado: 2.86 (dantal-v10.64) en main el 2026-12-30, con autorización expresa
-  de Daniel («Ok 2.86»), tras recomendar publicar antes que la fase 3. Sin SQL.
+- Publicado: 2.87 (dantal-v10.65) en main el 2026-12-30, con autorización expresa
+  de Daniel. Incluye P0-1 Fase 3 (conflictos persistidos en servidor).
+  SQL de la fase 3 ejecutado y verificado en Supabase el 2026-12-30
+  (tabla conflictos_sync + RPC guardar/listar/resolver/borrar).
 - Incluye P0-1 fase 2 (IDs estables, 2026-12-29) + fase 2.1 (4 reservas) + fase 2.2
   (6 puntos de la revisión/auditoría, 2026-12-30, hecha por Papanatas).
-- Pruebas en PC: --rapido 49/50 sin fallos (1 omitida); completa 69/83, 13 fallos y 1 omitida (fallos = hueco Windows
-  de rutas ESM al pintar pantallas, no regresión). No probado: navegador real, móvil
-  de Daniel, dos dispositivos reales, contra Supabase.
+- Pruebas en PC (2.87 local): --rapido 50/51 sin fallos (1 omitida);
+  completa 70/84, 13 fallos y 1 omitida (fallos = hueco Windows de
+  rutas ESM al pintar pantallas, no regresión; detector de aviso de
+  actualización corregido para CRLF). No probado: navegador real,
+  móvil de Daniel, dos dispositivos reales, contra Supabase.
 
 ## P0-1: NO está terminado
 Orden obligatorio (DOCUMENTACION/P0-1_ENCARGO.md), sin renombrar ni reordenar:
@@ -23,23 +27,26 @@ Orden obligatorio (DOCUMENTACION/P0-1_ENCARGO.md), sin renombrar ni reordenar:
 2. IDs estables: HECHA Y PUBLICADA en la 2.86 (fase 2 + 2.1 + 2.2). Revisión
    de la 2.86 hecha (aprobada con cambios) y los 6 puntos corregidos en la
    fase 2.2 antes de publicar, con autorización expresa de Daniel.
-3. Conflictos persistidos en servidor: BLOQUEADA. No empezar sin revisión de
-   Papanatas y autorización expresa de Daniel. SQL solo preparado, nunca ejecutado
-   sin su autorización.
+3. Conflictos persistidos en servidor: HECHA Y PUBLICADA en la 2.87
+   (2026-12-30, autorización expresa de Daniel). Tabla conflictos_sync
+   + RPC guardar/listar/resolver/borrar, RLS propia, resolución
+   atómica que borra la fila; cliente con recuperación al abrir.
+   SQL ejecutado y verificado en Supabase el 2026-12-30.
 4. CORS por lista de orígenes: PENDIENTE, va al final, pieza separada. No romper
    GitHub Pages ni dantal-app.pages.dev; bloque CORS completo en cada función.
 5. Pruebas: PARCIAL. Falta herramienta entera en verde fuera de Windows y prueba
    de dos dispositivos/conflicto real antes de proponer publicación.
 
 ## Siguiente paso exacto
-2.86 publicada. Pendiente: que Daniel la pruebe en su móvil (actualización,
-entrada con su cuenta, chat/avisos) y, cuando él lo autorice expresamente,
-la fase 3. No empezarla sin su autorización. Fase 2.2 (2026-12-30): adoptarPerfilNube y llamadores respetan la
+2.87 publicada y SQL ejecutado. Siguiente paso exacto: prueba en el
+móvil de Daniel y prueba de dos dispositivos/conflicto real contra
+Supabase. Fase 4
+CORS sigue pendiente al final. Fase 2.2 (2026-12-30): adoptarPerfilNube y llamadores respetan la
 puerta sin desbloquear si falla; vincular nube no borra el heredado si la
 copia falla; importación multiusuario con foto/rollback y error de espacio
 en claro; aplicarContenidoNube espera la puerta siempre; guardar() exige
 puerta del activo; entrarComo/formNuevaClave/cambiarUsuario coherentes.
-Nadie publica, despliega, ejecuta SQL ni empieza la fase 3 sin autorización expresa
+Nadie publica, despliega ni ejecuta SQL sin autorización expresa
 de Daniel para esa acción concreta. Aprobar una fase no autoriza la siguiente.
 
 ## No mezclar (esto confunde a las ventanas nuevas)

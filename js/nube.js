@@ -409,6 +409,99 @@ export async function guardarDatosNubeRevision(contenido, revisionEsperada) {
   };
 }
 
+// ------------------------------------------------- Conflictos (Fase 3)
+// Conflictos entre dispositivos persistidos en el servidor
+// (supabase/esquema-conflictos-sync.sql): el aviso ya no vive solo en
+// el navegador que lo detectó; cualquier dispositivo de la cuenta lo
+// recupera al abrir. Si el SQL aún no está ejecutado, estas funciones
+// devuelven null/[] y la app sigue con el conflicto solo local de la
+// 2.86: nadie queda bloqueado por publicar antes de ejecutar el SQL.
+const sinConflictosServidor = e =>
+  /conflictos_sync|guardar_conflicto_sync|listar_conflictos_sync|resolver_conflicto_sync|borrar_conflicto_sync|PGRST20[24]|schema cache/i
+    .test(`${e?.message || ''} ${e?.status || ''}`);
+
+const filaConflicto = fila => fila ? {
+  id: fila.id || null,
+  clave: fila.clave || null,
+  local: fila.contenido_local || null,
+  remoto: fila.contenido_remoto || null,
+  campos: Array.isArray(fila.campos) ? fila.campos : [],
+  revisionRemota: Number.isFinite(Number(fila.revision_remota)) && fila.revision_remota !== null
+    ? Number(fila.revision_remota) : null,
+  creado: fila.creado || null,
+  actualizado: fila.actualizado || null,
+} : null;
+
+// Guarda o actualiza el conflicto pendiente. Idempotente por clave:
+// reintentar no duplica. Devuelve la fila o null si el servidor aún
+// no tiene la Fase 3.
+export async function guardarConflictoNubeServidor({ clave, local, remoto, campos, revisionRemota }) {
+  try {
+    const filas = await peticion('/rest/v1/rpc/guardar_conflicto_sync', {
+      metodo: 'POST',
+      cuerpo: {
+        p_clave: clave, p_local: local, p_remoto: remoto,
+        p_campos: campos || [], p_revision_remota: revisionRemota ?? null,
+      },
+    });
+    const fila = Array.isArray(filas) ? filas[0] : filas;
+    return fila?.id ? { id: fila.id, estado: fila.estado, actualizado: fila.actualizado } : null;
+  } catch (e) {
+    if (sinConflictosServidor(e)) return null;
+    throw e;
+  }
+}
+
+// Conflictos pendientes de la cuenta, para recuperarlos al abrir.
+// [] si no hay ninguno o si el servidor aún no tiene la Fase 3.
+export async function listarConflictosNubeServidor() {
+  try {
+    const filas = await peticion('/rest/v1/rpc/listar_conflictos_sync', {
+      metodo: 'POST', cuerpo: {},
+    });
+    return (Array.isArray(filas) ? filas : []).map(filaConflicto).filter(Boolean);
+  } catch (e) {
+    if (sinConflictosServidor(e)) return [];
+    throw e;
+  }
+}
+
+// Resolución atómica en el servidor: solo escribe si la revisión
+// remota sigue siendo la del aviso. Devuelve
+// { estado: 'ok'|'cambio-remoto'|'sin-conflicto', revision, contenido }
+// o null si el servidor aún no tiene la Fase 3 (la app resuelve por
+// el camino local de siempre).
+export async function resolverConflictoNubeServidor(id, modo, contenido) {
+  try {
+    const filas = await peticion('/rest/v1/rpc/resolver_conflicto_sync', {
+      metodo: 'POST',
+      cuerpo: { p_id: id, p_modo: modo, p_contenido: contenido ?? null },
+    });
+    const fila = Array.isArray(filas) ? filas[0] : filas;
+    if (!fila || !['ok', 'cambio-remoto', 'sin-conflicto'].includes(fila.estado)) return null;
+    return {
+      estado: fila.estado,
+      revision: Number.isFinite(Number(fila.revision)) && fila.revision !== null
+        ? Number(fila.revision) : null,
+      contenido: fila.contenido || null,
+    };
+  } catch (e) {
+    if (sinConflictosServidor(e)) return null;
+    throw e;
+  }
+}
+
+export async function borrarConflictoNubeServidor(id) {
+  try {
+    return await peticion('/rest/v1/rpc/borrar_conflicto_sync', {
+      metodo: 'POST', cuerpo: { p_id: id },
+    });
+  } catch (e) {
+    if (sinConflictosServidor(e)) return null;
+    throw e;
+  }
+}
+
 // ---------------------------------------------------------------- RGPD
 // Borra la cuenta del usuario autenticado (perfil, datos copiados y acceso).
 // La base de datos comprueba auth.uid(): nunca se usa service_role aquí.

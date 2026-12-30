@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.86",
-  "swVersion": "dantal-v10.64",
+  "appVersion": "2.87",
+  "swVersion": "dantal-v10.65",
   "releaseDate": "2026-12-30",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.87",
+      "swVersion": "dantal-v10.65",
+      "date": "2026-12-30",
+      "type": "fix",
+      "title": "El aviso de conflicto entre dispositivos ya no se pierde",
+      "changes": [
+        "Si dos dispositivos cambian lo mismo, el aviso de conflicto queda guardado en tu cuenta y lo verás también en tus otros dispositivos.",
+        "Aunque se borren los datos de un dispositivo, el conflicto pendiente se recupera al abrir DanTal y puedes elegir qué copia conservar.",
+        "Al resolver el conflicto, la copia guardada en tu cuenta se borra en el mismo momento."
+      ]
+    },
     {
       "version": "2.86",
       "swVersion": "dantal-v10.64",
