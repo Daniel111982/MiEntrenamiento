@@ -864,6 +864,13 @@ export const REGISTRO_REGRESIONES = [
     hueco: 'el detector del repo es estructural sobre el CSS; los píxeles se miden en la herramienta visual (14 pantallas fotografiadas) y el móvil real lo confirma Daniel',
   },
   {
+    clase: 'Cabecera entera pero descentrada: título y subtítulo alineados entre sí, no con el centro de la pantalla',
+    origen: 'Captura de Daniel, 2026-12-30 19:38: «Está entero pero no queda bien centrado»; a su ancho «En línea» cabe en la fila y desplaza la caja 39 px a la izquierda, y la herramienta solo fotografiaba 360/320, donde «En línea» baja de fila',
+    comprobacion: 'cabecera centrada de verdad: columnas laterales iguales 1fr auto 1fr y desviación del centro de la pantalla bloqueante (>4 px) en navegador real a 360, 320 y 393',
+    estado: 'parcial',
+    hueco: 'los píxeles se miden en la herramienta visual; el móvil real lo confirma Daniel tras publicar',
+  },
+  {
     clase: 'SQL del servidor con referencia ambigua: la RPC cae en Postgres aunque el cliente esté perfecto',
     origen: 'Captura de Daniel, 2026-12-30 14:07: column reference "estado" is ambiguous al resolver el conflicto; las pruebas simulaban la RPC y nunca ejecutaban el SQL',
     comprobacion: 'SQL sin referencias ambiguas: ninguna condición cita sin calificar una salida RETURNS TABLE en supabase/*.sql',
@@ -1528,8 +1535,16 @@ export function detectarCabecera(css) {
   if (!/text-wrap:\s*balance/.test(h1)) h.push('el título partido no va equilibrado (text-wrap: balance)');
   const tit = css.match(/\.barra\.con-nav \.barra-tit \{([^}]*)\}/)?.[1] || '';
   if (!/text-align:\s*center/.test(tit)) h.push('título y subtítulo no comparten centrado: quedan descuadrados');
-  const base = Number(tit.match(/flex:\s*1 1 (\d+)px/)?.[1] || 0);
-  if (base < 150) h.push(`la caja del título se estrangula (flex-basis ${base || 'sin'} px): «En línea» y el extra le roban el ancho`);
+  // Centrado real (captura de Daniel, 2026-12-30 19:38: entero
+  // pero no bien centrado). Sin columnas laterales iguales, la
+  // caja nace desplazada porque «En línea» y el hueco ocupan más
+  // a la derecha que la flecha a la izquierda; los píxeles los
+  // bloquea la herramienta visual contra el centro de la pantalla.
+  const fila = css.match(/\.barra\.con-nav \.barra-fila \{([^}]*)\}/)?.[1] || '';
+  if (!/display:\s*grid/.test(fila) || !/grid-template-columns:\s*1fr auto 1fr/.test(fila)) {
+    h.push('la cabecera no usa columnas laterales iguales (1fr auto 1fr): el título no queda en el centro real de la pantalla');
+  }
+  if (/flex:\s*1 1 \d+px/.test(tit)) h.push('la caja del título sigue en flex con base fija: «En línea» la desplaza del centro');
   const sub = css.match(/\.barra\.con-nav \.barra-tit \.tenue \{([^}]*)\}/)?.[1] || '';
   if (!/text-wrap:\s*balance/.test(sub)) h.push('el subtítulo partido no va equilibrado con el título');
   return h;
@@ -2888,7 +2903,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 33, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 33`);
+    afirmar(REGISTRO_REGRESIONES.length === 34, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 34`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -3034,10 +3049,13 @@ async function principal() {
     afirmarSin(detectarCabecera(css), 'cabecera recortada o descuadrada');
     const antes = css.replace(/\.barra\.con-nav h1 \{[^}]*\}/,
       '.barra.con-nav h1 { font-size: 1.35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }')
-      .replace('flex: 1 1 170px', 'flex: 1 1 110px');
+      .replace(/\.barra\.con-nav \.barra-fila \{[^}]*\}/,
+        '.barra.con-nav .barra-fila { flex-wrap: wrap; row-gap: 8px; column-gap: 8px; }')
+      .replace(/\.barra\.con-nav \.barra-tit \{[^}]*\}/,
+        '.barra.con-nav .barra-tit { flex: 1 1 170px; text-align: center; }');
     afirmar(detectarCabecera(antes).length >= 4,
       'el detector no caza el «¿Una idea o un probl...» de la captura');
-    return 'título en dos líneas equilibradas, subtítulo alineado y caja sin estrangular; el CSS de la captura caza hallazgos';
+    return 'título en dos líneas equilibradas, subtítulo alineado y centro real con columnas iguales; el CSS de las capturas caza hallazgos';
   });
 
   await prueba('SQL sin referencias ambiguas en todo supabase/*.sql', () => {

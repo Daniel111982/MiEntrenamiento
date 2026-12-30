@@ -9,7 +9,7 @@
 // Si falla algún archivo del núcleo, se descarta y sigue la anterior.
 // La activación no sustituye a la app que está en uso sin que la persona lo
 // acepte: se avisa a las ventanas y ellas piden skipWaiting al pulsar.
-const VERSION = 'dantal-v10.74';
+const VERSION = 'dantal-v10.75';
 const PREFIJO = 'dantal-';
 const RUNTIME = 'dantal-runtime-v1'; // catálogos diferidos ya descargados
 const ESPERA_RED = 1800; // ms: si la red tarda, se sirve la copia local

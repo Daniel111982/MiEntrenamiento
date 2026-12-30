@@ -1,9 +1,20 @@
 {
-  "appVersion": "2.96",
-  "swVersion": "dantal-v10.74",
+  "appVersion": "2.97",
+  "swVersion": "dantal-v10.75",
   "releaseDate": "2026-12-30",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.97",
+      "swVersion": "dantal-v10.75",
+      "date": "2026-12-30",
+      "type": "fix",
+      "title": "Cabecera centrada de verdad",
+      "changes": [
+        "El título y el subtítulo de cada pantalla quedan en el centro exacto de la pantalla: «En línea» y las flechas ya no los desplazan a un lado.",
+        "La supervisión mide ahora la desviación del centro real de la pantalla y bloquea si pasa de 4 píxeles, también al ancho de los móviles más grandes."
+      ]
+    },
     {
       "version": "2.96",
       "swVersion": "dantal-v10.74",

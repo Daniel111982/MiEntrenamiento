@@ -276,3 +276,25 @@ P0-1 queda TERMINADO.
   real de Daniel tras publicar y autorizaciones concretas; no se
   fingen en la herramienta.
 - Publicada el 2026-12-30 con autorización expresa de Daniel («Autorizo publicar la 2.96»); pendiente su prueba en el móvil.
+
+## 2.97 publicada: cabecera centrada de verdad (2026-12-30)
+- Captura de Daniel 19:38 sobre la 2.96: título entero pero «no
+  queda bien centrado». Causa: la fila flex dejaba flecha de 44 px
+  a la izquierda y «En línea» + hueco de adelante a la derecha;
+  la caja título+subtítulo nacía desplazada. El detector solo
+  comparaba título y subtítulo entre sí y la herramienta solo
+  fotografiaba 360/320, donde «En línea» baja de fila.
+- Medición con detector nuevo de desviación del centro real de
+  la pantalla y viewport 393x852 (ancho de su móvil): 30 de 84
+  capturas descentradas 26–39 px a la izquierda, en 12 pantallas;
+  «¿Una idea o un problema?» 39 px a 393.
+- Corrección patrón único: lados agrupados (.barra-lado) en
+  columnas iguales 1fr auto 1fr; el título queda en el centro
+  exacto sin que flechas, «En línea» o el extra lo desplacen.
+  Detector bloqueante de desviación >4 px en la herramienta
+  visual (360, 320 y 393), detectarCabecera exige las columnas
+  iguales y registro de regresiones 34 clases.
+- Pruebas: --rapido 61 pasan, 0 fallan, 1 omitida; visual 84
+  capturas, cabeceras 0, salida 0.
+- Publicada el 2026-12-30 con autorización expresa de Daniel
+  («Autorizo publicar la 2.97»); pendiente su prueba en el móvil.

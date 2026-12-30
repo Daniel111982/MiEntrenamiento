@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.96'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.97'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1717,13 +1717,20 @@ function pagina({ titulo, padre = null, sub = '', extra = '', cuerpo, sinCoach =
   const controlAdelante = adelanteReal
     ? `<button type="button" class="atras adelante" data-a="navAdelante" aria-label="Adelante a ${esc(nombreAdelante)}"><span aria-hidden="true">›</span></button>`
     : (destinoAtras ? huecoNav : '');
+  // Lados agrupados en columnas iguales (1fr auto 1fr en CSS):
+  // el título queda en el centro real de la pantalla aunque
+  // «En línea», el extra y las flechas ocupen distinto a cada
+  // lado (captura de Daniel, 2026-12-30 19:38: entero pero no
+  // bien centrado, 39 px a la izquierda a su ancho).
   return `<header class="barra ${destinoAtras || adelanteReal ? 'con-nav' : ''} ${destinoAtras ? 'con-atras' : ''} ${adelanteReal ? 'con-adelante' : ''}">
       <div class="barra-fila">
-        ${controlAtras}
+        <div class="barra-lado barra-lado-izq">${controlAtras}</div>
         <div class="barra-tit"><h1>${titulo}</h1>${sub ? `<p class="tenue">${sub}</p>` : ''}</div>
-        <span class="estado-conexion" id="estadoConexion" role="status" aria-live="polite">${textoIndicadorConexion()}</span>
-        ${extra}
-        ${controlAdelante}
+        <div class="barra-lado barra-lado-der">
+          <span class="estado-conexion" id="estadoConexion" role="status" aria-live="polite">${textoIndicadorConexion()}</span>
+          ${extra}
+          ${controlAdelante}
+        </div>
       </div>
       ${!sinCoach && coachFijoVisible() ? botonCoachFijo(coachSugerencia) : ''}
     </header>

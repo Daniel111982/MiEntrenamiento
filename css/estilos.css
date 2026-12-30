@@ -135,13 +135,20 @@ a { color: inherit; }
 /* Hueco de la flecha que falta: mismo tamaño, para que el título
    centrado no salte entre atrás solo y atrás+adelante. */
 .atras-hueco { flex: none; width: 44px; height: 44px; }
-/* Con flechas el título va centrado y no debe estrangularse: «En
-   línea» baja a su fila y el título conserva un ancho útil. Sin
-   esto, a 320 px la ficha de receta dejaba el subtítulo letra a
-   letra entre la vuelta, «En línea» y la estrella (2.79). */
-.barra.con-nav .barra-fila { flex-wrap: wrap; row-gap: 8px; column-gap: 8px; }
-.barra.con-nav .barra-tit { flex: 1 1 170px; text-align: center; }
-.barra.con-nav .estado-conexion { order: 5; margin-left: auto; }
+/* Centrado real (captura de Daniel, 2026-12-30 19:38: «Está
+   entero pero no queda bien centrado»). Antes la fila era flex:
+   flecha de 44 px a la izquierda y «En línea» + hueco de
+   adelante a la derecha, así que la caja del título nacía
+   desplazada a la izquierda (39 px al ancho de su móvil; a
+   360 «En línea» bajaba de fila y no se notaba). Ahora tres
+   columnas 1fr auto 1fr: los lados miden lo mismo siempre y
+   el título queda en el centro exacto de la pantalla, sin que
+   flechas, «En línea» o el extra lo desplacen ni lo tapen. El
+   título conserva un ancho útil y parte en dos líneas. */
+.barra-lado { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.barra-lado-der { justify-content: flex-end; }
+.barra.con-nav .barra-fila { display: grid; grid-template-columns: 1fr auto 1fr; column-gap: 8px; }
+.barra.con-nav .barra-tit { text-align: center; min-width: 0; max-width: min(560px, calc(100vw - 32px)); }
 .atras:focus-visible { outline: 3px solid color-mix(in srgb, var(--acento) 45%, transparent); outline-offset: 2px; }
 .barra .icono { text-decoration: none; display: grid; place-items: center; }
 .racha { text-decoration: none; background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 99px; padding: 6px 14px; font-weight: 800; }
