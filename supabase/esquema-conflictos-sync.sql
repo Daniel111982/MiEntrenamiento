@@ -189,16 +189,19 @@ begin
     raise exception 'El contenido a conservar no es válido.';
   end if;
 
-  select * into v_conf
-    from public.conflictos_sync
-   where id = p_id and usuario = v_uid and estado = 'pendiente'
+  -- Alias y columnas calificadas: la salida RETURNS TABLE también se
+  -- llama «estado» y sin calificar Postgres lo ve ambiguo
+  -- (column reference "estado" is ambiguous, captura 2026-12-30).
+  select c.* into v_conf
+    from public.conflictos_sync c
+   where c.id = p_id and c.usuario = v_uid and c.estado = 'pendiente'
    for update;
   if not found then
     return query select 'sin-conflicto'::text, null::bigint, null::jsonb;
     return;
   end if;
 
-  select * into v_datos from public.datos where usuario = v_uid for update;
+  select d.* into v_datos from public.datos d where d.usuario = v_uid for update;
   v_hay_datos := found;
 
   -- La nube cambió desde el aviso: no se descarta ningún lado.
@@ -226,7 +229,7 @@ begin
     returning * into v_datos;
   end if;
 
-  delete from public.conflictos_sync where id = v_conf.id;
+  delete from public.conflictos_sync c where c.id = v_conf.id;
 
   return query select 'ok'::text, v_datos.revision, v_datos.contenido;
 end;

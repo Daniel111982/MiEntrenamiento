@@ -1,9 +1,20 @@
 {
-  "appVersion": "2.95",
-  "swVersion": "dantal-v10.73",
+  "appVersion": "2.96",
+  "swVersion": "dantal-v10.74",
   "releaseDate": "2026-12-30",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.96",
+      "swVersion": "dantal-v10.74",
+      "date": "2026-12-30",
+      "type": "fix",
+      "title": "Títulos enteros, sin recortar",
+      "changes": [
+        "El título de cada pantalla se lee entero: parte en dos líneas equilibradas en vez de cortarse con puntos suspensivos, y el subtítulo queda alineado con él.",
+        "La supervisión caza ahora el título recortado o descuadrado y el SQL del servidor con referencias ambiguas, para que esos fallos no los detectes tú en el móvil."
+      ]
+    },
     {
       "version": "2.95",
       "swVersion": "dantal-v10.73",

@@ -112,7 +112,14 @@ a { color: inherit; }
 .barra-tit { flex: 1; min-width: 0; }
 .barra-tit .tenue { margin: 2px 0 0; }
 .barra-tit .tenue::first-letter { text-transform: uppercase; }
-.barra.con-nav h1 { font-size: 1.35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Título entero siempre (captura de Daniel, 2026-12-30 18:48:
+   «¿Una idea o un probl...» descuadrado y sin leerse entero). Con
+   flechas el título parte en dos líneas equilibradas en vez de
+   recortarse con puntos suspensivos; el subtítulo comparte caja y
+   centrado con el título para que no quede descuadrado. */
+.barra.con-nav h1 { font-size: 1.35rem; line-height: 1.15; white-space: normal;
+  overflow: visible; text-overflow: clip; text-wrap: balance; overflow-wrap: break-word; }
+.barra.con-nav .barra-tit .tenue { text-wrap: balance; }
 /* Atrás/adelante, bloque 2 (opción A de Daniel, 2026-12-30):
    flechas circulares ‹/› de 44 px sin texto visible, a cada lado
    del título en su misma fila; el destino va solo en aria-label.
@@ -133,7 +140,7 @@ a { color: inherit; }
    esto, a 320 px la ficha de receta dejaba el subtítulo letra a
    letra entre la vuelta, «En línea» y la estrella (2.79). */
 .barra.con-nav .barra-fila { flex-wrap: wrap; row-gap: 8px; column-gap: 8px; }
-.barra.con-nav .barra-tit { flex: 1 1 110px; text-align: center; }
+.barra.con-nav .barra-tit { flex: 1 1 170px; text-align: center; }
 .barra.con-nav .estado-conexion { order: 5; margin-left: auto; }
 .atras:focus-visible { outline: 3px solid color-mix(in srgb, var(--acento) 45%, transparent); outline-offset: 2px; }
 .barra .icono { text-decoration: none; display: grid; place-items: center; }

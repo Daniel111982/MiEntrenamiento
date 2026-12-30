@@ -855,6 +855,20 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'tus mensajes: plegado con contador, filtros, tandas de 10, solucionado con fecha/respuesta y eliminar con confirmación',
     estado: 'parcial',
     hueco: 'borrado en servidor exige SQL borrar_mi_incidencia con autorización; sin él, eliminar enviado falla en claro',
+  },
+  {
+    clase: 'Título de cabecera recortado con puntos suspensivos y subtítulo descuadrado',
+    origen: 'Captura de Daniel, 2026-12-30 18:48: «¿Una idea o un probl...» no se lee entero; la supervisión visual medía 20 recortes de h1 en 6 pantallas pero no bloqueaban',
+    comprobacion: 'cabecera entera y cuadrada: título en dos líneas equilibradas sin recorte y h1 cortado bloqueante en navegador real',
+    estado: 'parcial',
+    hueco: 'el detector del repo es estructural sobre el CSS; los píxeles se miden en la herramienta visual (14 pantallas fotografiadas) y el móvil real lo confirma Daniel',
+  },
+  {
+    clase: 'SQL del servidor con referencia ambigua: la RPC cae en Postgres aunque el cliente esté perfecto',
+    origen: 'Captura de Daniel, 2026-12-30 14:07: column reference "estado" is ambiguous al resolver el conflicto; las pruebas simulaban la RPC y nunca ejecutaban el SQL',
+    comprobacion: 'SQL sin referencias ambiguas: ninguna condición cita sin calificar una salida RETURNS TABLE en supabase/*.sql',
+    estado: 'parcial',
+    hueco: 'detector estructural sobre el SQL del repo; ejecutarlo contra Postgres/Supabase real y con cuenta real sigue sin poder hacerse en la herramienta',
   }
 ];
 
@@ -1412,9 +1426,8 @@ export function detectarBloque2(app, css) {
   if (!/\.barra\.con-nav \.barra-tit \{[^}]*text-align: center;/.test(css)) {
     hallazgos.push('el título no va centrado entre las flechas');
   }
-  if (!/\.barra\.con-nav h1 \{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis;/.test(css)) {
-    hallazgos.push('el título con flechas puede solaparse en vez de recortarse con puntos suspensivos');
-  }
+  // El título ya no se recorta (captura de Daniel, 2026-12-30
+  // 18:48): parte en dos líneas. Lo vigila detectarCabecera.
   return hallazgos;
 }
 
@@ -1495,6 +1508,59 @@ export function detectarTusMensajes(app, nube, sql) {
     h.push('el plegable no recuerda si está abierto al repintar');
   if (!/JSON\.stringify\(cargarIncidencias\(\)\.items\) !== antes/.test(app))
     h.push('sincronizar repinta siempre: bucle que cierra el plegable al tocarlo');
+  return h;
+}
+
+// Cabecera entera y cuadrada (captura de Daniel, 2026-12-30 18:48:
+// «¿Una idea o un probl...» con el subtítulo centrado en dos líneas).
+// La supervisión visual ya medía 20 recortes de h1 en 6 pantallas,
+// pero no bloqueaban: por eso lo cazó Daniel en su móvil y no la
+// herramienta. Aquí el patrón único no puede volver a recortar, y
+// en la herramienta visual el h1 cortado o descuadrado bloquea.
+export function detectarCabecera(css) {
+  const h = [];
+  const h1 = css.match(/\.barra\.con-nav h1 \{([^}]*)\}/)?.[1] || '';
+  if (!h1) h.push('sin regla de título con flechas (.barra.con-nav h1)');
+  if (/white-space:\s*nowrap/.test(h1)) h.push('el título con flechas va en una sola línea (nowrap): se recorta');
+  if (/text-overflow:\s*ellipsis/.test(h1)) h.push('el título con flechas se recorta con puntos suspensivos');
+  if (/(?:^|;)\s*overflow\s*:\s*(hidden|clip)/.test(h1)) h.push('el título con flechas recorta su desbordamiento');
+  if (!/white-space:\s*normal/.test(h1)) h.push('el título con flechas no puede partir en dos líneas');
+  if (!/text-wrap:\s*balance/.test(h1)) h.push('el título partido no va equilibrado (text-wrap: balance)');
+  const tit = css.match(/\.barra\.con-nav \.barra-tit \{([^}]*)\}/)?.[1] || '';
+  if (!/text-align:\s*center/.test(tit)) h.push('título y subtítulo no comparten centrado: quedan descuadrados');
+  const base = Number(tit.match(/flex:\s*1 1 (\d+)px/)?.[1] || 0);
+  if (base < 150) h.push(`la caja del título se estrangula (flex-basis ${base || 'sin'} px): «En línea» y el extra le roban el ancho`);
+  const sub = css.match(/\.barra\.con-nav \.barra-tit \.tenue \{([^}]*)\}/)?.[1] || '';
+  if (!/text-wrap:\s*balance/.test(sub)) h.push('el subtítulo partido no va equilibrado con el título');
+  return h;
+}
+
+// SQL del servidor sin referencias ambiguas (captura de Daniel,
+// 2026-12-30 14:07: column reference "estado" is ambiguous al
+// resolver el conflicto). Las pruebas simulaban la RPC en el
+// cliente y nunca ejecutaban el SQL: una función RETURNS TABLE
+// cuyo WHERE cita sin calificar un nombre que es salida y columna
+// a la vez cae en Postgres aunque el cliente esté perfecto. Este
+// detector lee todo supabase/*.sql; ejecutar contra Postgres real
+// sigue siendo el hueco declarado.
+export function detectarSqlAmbiguo(archivos = {}) {
+  const h = [];
+  for (const [nombre, sql] of Object.entries(archivos)) {
+    const limpio = String(sql || '').replace(/--.*$/gm, '');
+    for (const m of limpio.matchAll(/create or replace function\s+(?:public\.)?(\w+)\s*\([\s\S]*?returns table\s*\(([^)]*)\)[\s\S]*?as \$\$([\s\S]*?)\$\$;/gi)) {
+      const salidas = m[2].split(',').map(s => s.trim().split(/\s+/)[0]).filter(Boolean);
+      const cuerpo = m[3];
+      for (const salida of salidas) {
+        // Solo condiciones: el destino de un SET y la lista de
+        // columnas de un INSERT no son referencias ambiguas.
+        const cond = new RegExp(`\\b(?:where|and|or)\\s+(?:\\w+\\s+(?:is|in|not)\\b[^;]*?\\band\\s+)?(?<!\\.)\\b${salida}\\s*(?:=|<>|!=|<=|>=|<|>|is\\b|in\\b)`, 'i');
+        const directa = new RegExp(`\\b(?:where|and|or)\\s+(?<!\\.)${salida}\\s*(?:=|<>|!=|<=|>=|<|>|is\\b|in\\b)`, 'i');
+        if (directa.test(cuerpo) || cond.test(cuerpo)) {
+          h.push(`${nombre}: ${m[1]} cita «${salida}» sin calificar en una condición y «${salida}» también es salida RETURNS TABLE (ambiguo en Postgres)`);
+        }
+      }
+    }
+  }
   return h;
 }
 
@@ -2822,7 +2888,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 31, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 31`);
+    afirmar(REGISTRO_REGRESIONES.length === 33, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 33`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -2961,6 +3027,28 @@ async function principal() {
     afirmar(detectarTusMensajes(antes294, args[1], args[2]).length >= 2,
       'el detector no caza el «No se despliega» de la 2.94');
     return 'plegado que despliega al tocar y recuerda su estado, filtros, tandas de 10, solucionado visible y eliminar con confirmación; el código de la captura caza hallazgos';
+  });
+
+  await prueba('cabecera entera y cuadrada: el título no se recorta ni se descuadra', () => {
+    const css = leer('css/estilos.css');
+    afirmarSin(detectarCabecera(css), 'cabecera recortada o descuadrada');
+    const antes = css.replace(/\.barra\.con-nav h1 \{[^}]*\}/,
+      '.barra.con-nav h1 { font-size: 1.35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }')
+      .replace('flex: 1 1 170px', 'flex: 1 1 110px');
+    afirmar(detectarCabecera(antes).length >= 4,
+      'el detector no caza el «¿Una idea o un probl...» de la captura');
+    return 'título en dos líneas equilibradas, subtítulo alineado y caja sin estrangular; el CSS de la captura caza hallazgos';
+  });
+
+  await prueba('SQL sin referencias ambiguas en todo supabase/*.sql', () => {
+    const archivos = Object.fromEntries(readdirSync(join(RAIZ, 'supabase'))
+      .filter(f => f.endsWith('.sql')).map(f => [`supabase/${f}`, leer(`supabase/${f}`)]));
+    afirmarSin(detectarSqlAmbiguo(archivos), 'SQL con referencia ambigua');
+    const antes = { 'supabase/esquema-conflictos-sync.sql':
+      archivos['supabase/esquema-conflictos-sync.sql'].replace('c.estado = \'pendiente\'\n   for update', 'estado = \'pendiente\'\n   for update') };
+    afirmar(detectarSqlAmbiguo(antes).length >= 1,
+      'el detector no caza el column reference "estado" is ambiguous de la captura');
+    return `${Object.keys(archivos).length} archivos SQL sin salidas RETURNS TABLE citadas sin calificar en condiciones; el SQL de la captura caza hallazgos`;
   });
 
   await prueba('cuestionario: icono robot, marca centrada y «Recomposición corporal»', () => {
@@ -4432,7 +4520,7 @@ async function principal() {
       ['enable row level security', 'tabla de conflictos sin RLS'],
       ['auth.uid() = usuario', 'RLS no limita a la propia cuenta'],
       ['unique (usuario, clave)', 'guardar el mismo conflicto puede duplicar filas'],
-      ['delete from public.conflictos_sync where id = v_conf.id', 'al resolver queda copia extra en el servidor'],
+      ['delete from public.conflictos_sync c where c.id = v_conf.id', 'al resolver queda copia extra en el servidor'],
       ['revoke all on public.conflictos_sync from public, anon', 'la tabla queda abierta a anon'],
       ["'cambio-remoto'", 'la RPC no protege contra cambios posteriores al aviso'],
     ]) afirmar(sql.includes(pieza), que);

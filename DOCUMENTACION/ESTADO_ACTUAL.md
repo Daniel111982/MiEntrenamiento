@@ -2,22 +2,20 @@
 
 ## Proyecto y entorno
 - **Proyecto:** DANTAL / MiEntrenamiento (PWA estática en HTML, CSS, JavaScript ES6 y Supabase).
-- **Estado vigente (30 de diciembre de 2026):** `APP_VERSION` **2.92** · Caché Service Worker **`dantal-v10.70`** · `?v=10.70` · rama **`main`**. Publicada el 2026-12-30 con autorización expresa de Daniel («Empieza por bloque 1 y publica todo esto y lo otro»): bloque 1 + Tabata sobre la 2.88 y confirmada en vivo en GitHub Pages y `dantal-app.pages.dev`; Daniel la probó en su móvil y con dos dispositivos reales y confirmó «Todo ok». **P0-1 TERMINADO el 2026-12-30** con la fase 4 CORS desplegada (ver bloque siguiente). Herramienta en el PC: `--rapido` 50/51 sin fallos; la completa sigue parcial en Windows por el hueco ESM al pintar pantallas.
+- **Estado vigente (30 de diciembre de 2026):** `APP_VERSION` **2.96** publicada · Caché Service Worker **`dantal-v10.74`** · `?v=10.74` · rama **`main`**. Publicada el 2026-12-30 con autorización expresa de Daniel («Empieza por bloque 1 y publica todo esto y lo otro»): bloque 1 + Tabata sobre la 2.88 y confirmada en vivo en GitHub Pages y `dantal-app.pages.dev`; Daniel la probó en su móvil y con dos dispositivos reales y confirmó «Todo ok». **P0-1 TERMINADO el 2026-12-30** con la fase 4 CORS desplegada (ver bloque siguiente). Herramienta en el PC: `--rapido` 50/51 sin fallos; la completa sigue parcial en Windows por el hueco ESM al pintar pantallas.
 - **Publicación:** `https://dantal-app.pages.dev/` y GitHub Pages.
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `origin`, presupuesto **0 €**, sin npm ni compilación, sin `commit`, `push` ni publicación sin autorización expresa; no duplicar módulos ni mecanismos; sin secretos en repo ni informes).
 
 
-### «Tus mensajes» ya se despliega: publicado como 2.95 (2026-12-30)
+### Cabeceras enteras y supervisión reforzada: publicada como 2.96 (2026-12-30, autorización expresa de Daniel)
 
-- Captura de Daniel 18:29 sobre la 2.94 en vivo: «Tus mensajes» no se desplegaba al tocarlo. Causa: bucle render→sincronizar→render que repintaba el plegable cerrado y relanzaba la sincronización.
-- Estado abierto recordado, repintado solo si cambió algo, zona tocable de 44 px y flecha que gira. Detector permanente ampliado.
-- --rapido 59 pasan, 0 fallan, 1 omitida; visual 56 capturas tocando de verdad desplegar/plegar/filtro/eliminar. Pendiente prueba en móvil de Daniel.
-
-### Servicio técnico y «Tus mensajes» tratable: publicado como 2.94 (2026-12-30)
-
-- Botón «Enviar a servicio técnico»: ningún nombre personal en pantallas de uso (captura de Daniel 18:08), con detector permanente.
-- «Tus mensajes» plegado con contador, filtros Pendientes/Solucionados/Todos, tandas de 10, solucionado con fecha/respuesta y eliminar con confirmación (captura 18:13). Borrado en servidor por RPC `borrar_mi_incidencia`, SQL autorizado aparte.
-- --rapido 59 pasan, 0 fallan, 1 omitida; visual 56 capturas con 25 mensajes sembrados. Pendiente prueba en móvil de Daniel.
+- **Origen:** captura de Daniel 18:48 («El título queda descuadrado y no se lee entero», «¿Una idea o un probl...») y 18:51 («La herramienta debería detectar este tipo de fallos que estoy detectando»).
+- **Auditoría:** 85 llamadas a `pagina()` (76 con subtítulo); la herramienta visual ya medía 20 recortes de h1 en 6 pantallas fotografiadas (idea, sesión, ciencia, conexiones, ejercicio, saludo de Hoy) pero «texto cortado» no bloqueaba. Títulos literales más largos: «Privacidad y protección de datos (RGPD)», «Configuración de tu coach con IA», «¿Una idea o un problema?».
+- **Corrección:** patrón único de cabecera con título en dos líneas equilibradas sin nowrap/elipsis, subtítulo alineado en la misma caja y flex-basis 170 px para que «En línea» no estrangule el título.
+- **Supervisión:** `detectarCabecera` y `detectarSqlAmbiguo` nuevos en `scripts/probar-app.mjs` (registro 33 clases), cabeceras bloqueantes en la herramienta visual, espera de ruta real antes de tocar y viaje atrás/adelante leyendo el destino en aria-label (12 falsos avisos de la píldora anterior). El SQL del repo queda alineado con la corrección ya ejecutada en servidor (`c.estado` calificado).
+- **Por qué escaparon los recientes:** icono como texto (modal no fotografiado; cubierto 2.84), conflicto/SQL ambiguo (RPC simulada, SQL nunca ejecutado; detector nuevo, Postgres real sigue hueco), nombre personal (sin barrido de textos visibles; cubierto 2.94), «Tus mensajes» sin desplegar (se abría por código, sin tocar; toque real 2.95), título recortado (se medía, no bloqueaba; bloqueante 2.96).
+- **Pruebas:** --rapido 61 pasan, 0 fallan, 1 omitida; completa 103/111 con los 8 fallos coach/Hoy ya presentes en la base; visual 56 capturas con cortados 0, cabeceras 0 y viaje 0 problemas, salida 0. No probado: móvil real de Daniel, cuenta real ni servidor en vivo.
+- **Siguiente paso:** prueba en su móvil («¿Una idea o un problema?» entero y alineado).
 
 ### Bloque 4 Ciencia en claro: publicado como 2.92 (2026-12-30)
 

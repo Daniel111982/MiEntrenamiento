@@ -235,3 +235,44 @@ P0-1 queda TERMINADO.
 - DOCUMENTACION/CONDICIONES_USO_BORRADOR.md: no mostrar ni pedir aceptación hasta titular/contacto legal y revisión profesional.
 - DOCUMENTACION/SEGURIDAD_ANTICOPIA.md: lista doble factor para que Daniel la active cuenta a cuenta (no activado), especificación pruebas entre cuentas y copia restaurada solo con autorización aparte, y lo de pago a futuro solo con usuarios/ingresos.
 - Detector bloque 5 en scripts/probar-app.mjs (registro 29 clases); --rapido 57 pasan, 0 fallan, 1 omitida.
+
+## 2.96 publicada: cabeceras enteras y supervisión que caza lo que cazaba Daniel (2026-12-30)
+- Captura de Daniel 18:48: «¿Una idea o un probl...» descuadrado y
+  sin leerse entero. Causa: `.barra.con-nav h1` con nowrap+ellipsis
+  desde el bloque 2. Auditoría: 85 llamadas a pagina() (76 con
+  subtítulo), títulos literales más largos «Privacidad y protección
+  de datos (RGPD)», «Configuración de tu coach con IA», «¿Una idea
+  o un problema?»; la herramienta visual ya medía 20 recortes de h1
+  en 6 pantallas fotografiadas (idea, sesión, ciencia, conexiones,
+  ejercicio, saludo de Hoy) pero «texto cortado» no bloqueaba.
+- Corrección patrón único: título en dos líneas equilibradas
+  (text-wrap: balance, sin nowrap/elipsis), subtítulo alineado en
+  la misma caja y flex-basis 170 px para que «En línea» baje de
+  fila en vez de estrangular el título. Detector detectarCabecera
+  en probar-app y cabeceras bloqueantes en la herramienta visual
+  (h1 nowrap/elipsis, h1 que no cabe, centros título/subtítulo).
+- Daniel 18:51: «La herramienta debería detectar este tipo de
+  fallos que estoy detectando». Revisión de los recientes:
+  icono como texto (modal no fotografiado ni barrido de código;
+  cubierto desde 2.84), conflicto/SQL ambiguo (la RPC se simulaba
+  en el cliente y el SQL nunca se ejecutaba; detector nuevo
+  detectarSqlAmbiguo sobre todo supabase/*.sql y repo alineado con
+  el SQL ya corregido en servidor), nombre personal (nadie barría
+  textos visibles buscando identidad del administrador; cubierto
+  desde 2.94), «Tus mensajes» que no desplegaba (se fotografiaba
+  abierto por código, sin tocar; toque real desde 2.95 y carrera
+  de espera de ruta corregida en la herramienta), título recortado
+  (se medía pero no bloqueaba; bloqueante desde 2.96). El viaje
+  visual esperaba aún el texto de píldora anterior al bloque 2
+  (12 falsos avisos): ahora lee el destino en aria-label.
+- Pruebas: --rapido 61 pasan, 0 fallan, 1 omitida; completa
+  103/111 con los 8 fallos coach/Hoy ya presentes en la base;
+  visual 56 capturas, cortados 0, cabeceras 0 y viaje 15 pasos
+  0 problemas, salida 0.
+- Huecos honestos: móvil real y PWA instalada de Daniel, cuenta
+  real y servidor en vivo (SQL ejecutado contra Postgres, RLS
+  entre cuentas, borrado real), gesto atrás físico, teclado,
+  micrófono y temporizador sobre la serie. Se cubren con prueba
+  real de Daniel tras publicar y autorizaciones concretas; no se
+  fingen en la herramienta.
+- Publicada el 2026-12-30 con autorización expresa de Daniel («Autorizo publicar la 2.96»); pendiente su prueba en el móvil.
