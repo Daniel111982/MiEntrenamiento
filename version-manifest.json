@@ -1,9 +1,22 @@
 {
-  "appVersion": "2.90",
-  "swVersion": "dantal-v10.68",
+  "appVersion": "2.91",
+  "swVersion": "dantal-v10.69",
   "releaseDate": "2026-12-30",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.91",
+      "swVersion": "dantal-v10.69",
+      "date": "2026-12-30",
+      "type": "feature",
+      "title": "Globo de ideas y problemas",
+      "changes": [
+        "Botón redondo con bombilla para enviar ideas o problemas, desactivable en Perfil → Ayuda.",
+        "Tarjeta en Hoy y en Perfil y botón dentro del coach para lo mismo.",
+        "Tu mensaje llega a DanTal y queda guardado; si no hay red o sesión, queda pendiente en tu dispositivo y se reintenta, sin darlo por enviado.",
+        "Si un problema tiene arreglo claro, DanTal te lo propone y te pregunta si quedó resuelto; las ideas las revisa administración."
+      ]
+    },
     {
       "version": "2.90",
       "swVersion": "dantal-v10.68",

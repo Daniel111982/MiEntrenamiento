@@ -533,3 +533,13 @@ export async function googleHealthNube(accion, extra = {}) {
     throw e;
   }
 }
+
+// Ideas/problemas (bloque 3): RPC con JWT; RLS y admin en servidor.
+// Sin SQL ejecutado, estas llamadas fallan y la app conserva la cola local.
+export const enviarIncidenciaNube = item => peticion('/rest/v1/rpc/enviar_incidencia', { metodo:'POST', timeoutMs:15000, cuerpo:{
+  p_cliente_id:item.id, p_tipo:item.tipo, p_categoria:item.categoria, p_titulo:item.titulo,
+  p_texto:item.texto, p_autor_nombre:item.autorNombre, p_pantalla:item.pantalla||'', p_version_app:item.versionApp||'' }});
+export const listarMisIncidenciasNube = () => peticion('/rest/v1/rpc/listar_mis_incidencias', { metodo:'POST', cuerpo:{}, timeoutMs:15000 });
+export const listarIncidenciasAdminNube = () => peticion('/rest/v1/rpc/listar_incidencias_admin', { metodo:'POST', cuerpo:{}, timeoutMs:15000 });
+export const actualizarIncidenciaAdminNube = (id, estado, respuesta='') => peticion('/rest/v1/rpc/actualizar_incidencia_admin', { metodo:'POST', cuerpo:{p_id:id,p_estado:estado,p_respuesta:respuesta}, timeoutMs:15000 });
+export const confirmarIncidenciaNube = (id, resuelta) => peticion('/rest/v1/rpc/confirmar_incidencia', { metodo:'POST', cuerpo:{p_id:id,p_resuelta:Boolean(resuelta)}, timeoutMs:15000 });

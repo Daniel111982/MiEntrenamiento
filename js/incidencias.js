@@ -61,7 +61,7 @@ export const contarEscaladas = (datos = cargarIncidencias()) => datos.items.filt
 export const contarPendientes = (datos = cargarIncidencias()) =>
   datos.items.filter(i => i.estado === 'nueva' || i.estado === 'escalada').length;
 
-export function nuevaIncidencia({ tipo, categoria, titulo, texto, autorId, autorNombre }) {
+export function nuevaIncidencia({ tipo, categoria, titulo, texto, autorId, autorNombre, pantalla = '', versionApp = '' }) {
   const datos = cargarIncidencias();
   const item = {
     id: 'inc' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
@@ -73,6 +73,9 @@ export function nuevaIncidencia({ tipo, categoria, titulo, texto, autorId, autor
     autorNombre: String(autorNombre || 'Anónimo'),
     fecha: new Date().toISOString(),
     estado: 'nueva',
+    pantalla: String(pantalla || '').slice(0, 80),
+    versionApp: String(versionApp || '').slice(0, 20),
+    envio: 'pendiente', servidorId: null, respuesta: '', confirmacion: null,
   };
   datos.items.unshift(item);
   guardarIncidencias(datos);
@@ -133,4 +136,22 @@ export function decidirPermiso(id, aprobado, { nota = '', respuesta = '' } = {})
       ? { estado: 'resuelta', resueltoEn: new Date().toISOString(), respuesta: String(respuesta || ''), accion: 'manual' }
       : { estado: 'leida' }),
   });
+}
+
+// Fusiona filas del servidor sin perder mensajes solo locales: la clave
+// es servidorId o el id de cliente que viajó al enviar (idempotente).
+export function fusionarIncidenciasServidor(filas = []) {
+  const datos = cargarIncidencias();
+  for (const f of Array.isArray(filas) ? filas : []) {
+    const i = datos.items.find(x => x.servidorId === f.id || x.id === f.cliente_id);
+    const cambios = { servidorId: f.id, envio: 'enviada', estado: f.estado || 'nueva',
+      respuesta: f.respuesta || '', confirmacion: f.confirmacion || null,
+      autorNombre: f.autor_nombre || i?.autorNombre || 'Anónimo' };
+    if (i) Object.assign(i, cambios);
+    else datos.items.push({ id: f.cliente_id || ('srv' + f.id), tipo: f.tipo, categoria: f.categoria,
+      titulo: f.titulo, texto: f.texto, autorId: f.autor_id || null, fecha: f.creado_en,
+      pantalla: f.pantalla || '', versionApp: f.version_app || '', ...cambios });
+  }
+  datos.items.sort((a,b)=>String(b.fecha).localeCompare(String(a.fecha)));
+  guardarIncidencias(datos); return datos;
 }

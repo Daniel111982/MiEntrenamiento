@@ -691,7 +691,11 @@ export function analizar(item = {}, { pista = null } = {}) {
   }
 
   const { caso } = mejor;
-  const segura = esAccionSegura(caso.accion);
+  // Corrección supervisada (bloque 3): auto-resolver exige problema (no
+  // idea), coincidencia real en el texto y confianza alta; la pista de
+  // IA sola nunca basta. Lo demás se escala a la persona administradora.
+  const segura = esAccionSegura(caso.accion) && item.tipo === 'problema'
+    && mejor.halladas.length >= 1 && mejor.puntos >= 4;
   const motivo = mejor.esPista && !mejor.halladas.length
     ? 'Lo ha reconocido la IA de tu coach.'
     : `Coincide con «${caso.nombre}» (${mejor.halladas.slice(0, 3).join(', ')}).`;

@@ -25,7 +25,7 @@ import { videoEjercicio } from './videos.js';
 import {
   CLAVE_INCIDENCIAS, TIPOS_INCIDENCIA, CATEGORIAS_INCIDENCIA, ESTADOS_INCIDENCIA, cargarIncidencias, guardarIncidencias,
   contarNuevas, contarEscaladas, contarPendientes, nuevaIncidencia, nombreCategoria, textoIncidencia,
-  actualizarIncidencia, resolverIncidencia, escalarIncidencia, decidirPermiso,
+  actualizarIncidencia, resolverIncidencia, escalarIncidencia, decidirPermiso, fusionarIncidenciasServidor,
 } from './incidencias.js';
 import { analizar, promptClasificar, interpretarIA, limpiarRutasCoach } from './asistente.js';
 import { interpretarSalud, fusionarMedidas, fusionarActividad, fusionarMedidasGoogle, fusionarActividadGoogle, borrarGoogleHealth, hayGoogleHealth } from './salud.js';
@@ -54,6 +54,7 @@ import {
   resolverConflictoNubeServidor, borrarConflictoNubeServidor,
   listarContenidosNube, guardarContenidoNube, borrarContenidoNube,
   listarCatalogoNube, guardarCatalogoNube, borrarCatalogoNube, borrarUsuarioAdminNube, googleHealthNube, cuentaCatalogoGlobal, cuentaVisiblesOcultos,
+  enviarIncidenciaNube, listarMisIncidenciasNube, listarIncidenciasAdminNube, actualizarIncidenciaAdminNube, confirmarIncidenciaNube,
 } from './nube.js';
 import { LOGROS, RETOS, retoDelMes, calcularLogros, progresoReto } from './logros.js';
 import { informeSemanal, textoInforme } from './informe.js';
@@ -92,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.90'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.91'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1726,7 +1727,8 @@ function pagina({ titulo, padre = null, sub = '', extra = '', cuerpo, sinCoach =
       </div>
       ${!sinCoach && coachFijoVisible() ? botonCoachFijo(coachSugerencia) : ''}
     </header>
-    ${cuerpo}`;
+    ${cuerpo}
+    ${globoIdea()}`;
 }
 const celda = (href, icono, titulo, sub = '', color = 'azul', valor = '') =>
   `<a class="celda" href="#${href}"><span class="ic ${color}">${icoDe(icono)}</span>
@@ -2519,6 +2521,7 @@ function inicio() {
     ${runningHoyEnHoy()}
     ${filasVerbosHoy()}
     ${tarjetaCienciaEnClaro()}
+    ${tarjetaIdea()}
   `;
 }
 
@@ -3640,6 +3643,7 @@ function coach() {
       ${semana.length ? `<h2 class="coach-h">Sugerencias para tu semana</h2>${semana.map(x => tarjetaSugerencia(x)).join('')}` : ''}
       ${ui.coachChat.length ? '<button class="enlace centro bloque" data-a="coachLimpiar">' + ico('papelera') + ' Empezar una conversación nueva</button>' : ''}
       ${cta}
+      <a class="btn sec bloque" href="#ajustes/idea">${ico('bombilla')} ¿Una idea o un problema?</a>
       <p class="tenue">DanTal no es un servicio médico. Ante cualquier duda de salud, consulta con un profesional.</p>
     `,
   });
@@ -7857,7 +7861,7 @@ function ajustes() {
   const alimentosListos = catalogosAlimentosListos();
   const administracion = modoNube()
     ? (soyDueno() ? grupo('Administración',
-        celda('ajustes/incidencias', ICONO_LISTA, 'Ideas e incidencias', 'Lo que envían los usuarios de este dispositivo', 'rojo', porAtender ? `${porAtender} por atender` : '0') +
+        celda('ajustes/incidencias', ICONO_LISTA, 'Ideas e incidencias', 'Lo que envían los usuarios (servidor y este dispositivo)', 'rojo', porAtender ? `${porAtender} por atender` : '0') +
         celda('ajustes/admin/ejercicios', ICONO_ENTRENA, 'Ejercicios globales', catListo ? `${fmtMiles(cueEj.serie)} de serie · ${desgloseServidor(cueEj)}${ocultosTxt(cueEj.ocultosServidor)}` : 'Contando el catálogo del servidor…', 'azul', catListo ? fmtMiles(cueEj.total) : '…') +
         celda('ajustes/admin/alimentos', ICONO_NUTRE, 'Alimentos globales', catListo && alimentosListos ? `${fmtMiles(cueAl.serie)} de serie · ${fmtMiles(cueAl.supermercado)} de supermercado · ${desgloseServidor(cueAl)}${ocultosTxt(cueAl.ocultosServidor)}` : 'Contando el catálogo completo…', 'verde', catListo && alimentosListos ? fmtMiles(cueAl.totalBuscable) : '…') +
         celda('nutricion/suplementos', ICONO_PASTILLA, 'Suplementos', `${fmtMiles(HSN_META.totalBases)} productos HSN y ${fmtMiles(semillaSuplementos().length)} ejemplos · ${fmtMiles(HSN_META.totalVariantes)} variantes HSN · los ve y registra cualquier cuenta; las fichas propias de cada usuario van en su dispositivo y no cuentan aquí`, 'verde', fmtMiles(HSN_META.totalBases + semillaSuplementos().length)) +
@@ -7867,7 +7871,7 @@ function ajustes() {
         celda('ajustes/contenidos', ICONO_ESTRELLA, 'Contenidos de la app', ui.contenidosEstado === 'listo' ? `Avisos publicados para todas las cuentas${ocultosTxt(cueCon.ocultos)}` : 'Contando…', 'verde', ui.contenidosEstado === 'listo' ? fmtMiles(cueCon.visibles) : '…'), 'grupo-admin') : '')
     : (soyDueno() || (!hayDueno() && !esBeta(usuarioActual())) ? grupo('Administración',
         soyDueno()
-          ? celda('ajustes/incidencias', ICONO_LISTA, 'Ideas e incidencias', 'Lo que envían los usuarios de este dispositivo', 'rojo', contarNuevas() ? `${contarNuevas()} sin leer` : '') +
+          ? celda('ajustes/incidencias', ICONO_LISTA, 'Ideas e incidencias', 'Lo que envían los usuarios (servidor y este dispositivo)', 'rojo', contarNuevas() ? `${contarNuevas()} sin leer` : '') +
             celda('ajustes/beta', ICONO_OBJETIVO, 'Personas de prueba', 'Reparte códigos de invitación con duración', 'violeta', usuarios.lista.filter(esBeta).length || '')
           : celda('ajustes/incidencias', ICONO_ESCUDO, 'Activar el modo dueño', 'Marca esta cuenta como administradora de la app', 'rojo'), 'grupo-admin') : '');
   return pagina({
@@ -7905,12 +7909,15 @@ function ajustes() {
           (modoNube() && usuarioNube()?.id && conflictoNubeDe(usuarioNube().id)) ? 'conflicto' : '') +
         celda('ajustes/privacidad', ICONO_ESCUDO, 'Privacidad y protección de datos (RGPD)', 'Política, consentimiento y borrado de cuenta', 'verde', consentimiento(estado)?.aceptado ? 'Aceptada' : 'Pendiente') +
         (modoNube() ? '' : celda('ajustes/seguridad', ICONO_ESCUDO, 'Seguridad', estado.seguridad?.activa ? 'Bloqueo activo con contraseña' : 'Protege la app con una contraseña', 'violeta')))}
+ ${tarjetaIdea()}
  ${grupo('Ayuda',
         celda('ajustes/avisos', ICONO_CAMPANA, 'Avisos', 'Respuestas a tus ideas y problemas', 'rojo', avisosSinLeer() ? `${avisosSinLeer()} sin leer` : '') +
         `<label class="celda"><span class="ic violeta">${ICONO_AYUDA}</span><span class="celda-t"><b>Iconos de ayuda ⓘ</b><small>Explicaciones en las zonas importantes</small></span>
  <span class="interruptor solo"><input type="checkbox" role="switch" data-a="ayudas" ${estado.ajustes.ayudas !== false ? 'checked' : ''} aria-label="Mostrar iconos de ayuda"></span></label>` +
         celda('ciencia', ICONO_ESTRELLA, 'Ciencia en claro', 'Noticias y datos con estudios serios detrás', 'verde', PIEZAS_CIENCIA.length) +
         celda('ajustes/idea', ICONO_ESTRELLA, '¿Una idea o un problema?', 'Cuéntame qué mejorar o qué no funciona', 'amarillo') +
+        `<label class="celda"><span class="ic amarillo">${ico('bombilla')}</span><span class="celda-t"><b>Botón de idea o problema</b><small>El botón redondo con bombilla en las pantallas</small></span>
+        <span class="interruptor solo"><input type="checkbox" role="switch" data-a="globoIdea" ${estado.ajustes.globoIdea !== false ? 'checked' : ''} aria-label="Mostrar el botón de idea o problema"></span></label>` +
         celda('ajustes/acerca', ICONO_AYUDA, 'Cómo funciona', 'Ciclos, fases y cargas sugeridas', 'violeta') +
         celda('ajustes/versiones', ICONO_LISTA, 'Información y versión', 'Versión instalada, actualizaciones y novedades', 'azul'))}
  ${modoNube() ? grupo('', `<button class="celda" data-a="cerrarSesion"><span class="ic rojo">${ICONO_SALIR}</span><span class="celda-t"><b>Cerrar sesión</b><small>Salir de tu cuenta en este dispositivo</small></span></button>`) : ''}
@@ -8956,6 +8963,7 @@ function cambiarEstadoInc(id, estado) {
   const item = inc.items.find(i => i.id === id);
   if (item) item.estado = estado;
   guardarIncidencias(inc);
+  if (item?.servidorId && haySesionNube()) actualizarIncidenciaAdminNube(item.servidorId, estado, item.respuesta || '').catch(() => {});
 }
 
 async function borrarIncidencia(id) {
@@ -8988,6 +8996,40 @@ function incCard(i) {
  </div>`;
 }
 
+// Bloque 3 (A+C): globo redondo con bombilla, desactivable en Perfil →
+// Ayuda. No sale en el propio formulario ni sin sesión con plan.
+function globoIdea() {
+  if (!coachFijoVisible() || estado.ajustes.globoIdea === false || ruta() === 'ajustes/idea') return '';
+  return `<a class="globo-idea" href="#ajustes/idea" aria-label="¿Una idea o un problema?" title="¿Una idea o un problema?">${ico('bombilla')}</a>`;
+}
+const tarjetaIdea = () => `<a class="tarjeta enlace-tarjeta tarjeta-idea" href="#ajustes/idea">
+  <span class="ic amarillo">${ico('bombilla')}</span>
+  <span class="celda-t"><b>¿Una idea o un problema?</b><small>Cuéntame qué mejorar o qué no funciona; te aviso aquí cuando esté resuelto.</small></span>
+  <span class="chev" aria-hidden="true">›</span></a>`;
+// Envío a Supabase con cola local: sin sesión, sin red o sin SQL aún
+// ejecutado, el mensaje queda «pendiente» en este dispositivo y se
+// reintenta al abrir el formulario/bandeja. Nunca se pierde ni se
+// da por enviado sin respuesta del servidor.
+async function sincronizarIncidencias() {
+  if (!haySesionNube()) return false;
+  try {
+    const datos = cargarIncidencias();
+    for (const item of datos.items.filter(i => i.envio !== 'enviada')) {
+      const fila = await enviarIncidenciaNube(item);
+      actualizarIncidencia(item.id, { envio: 'enviada', servidorId: fila?.id || null });
+    }
+    const filas = soyDueno() ? await listarIncidenciasAdminNube() : await listarMisIncidenciasNube();
+    fusionarIncidenciasServidor(filas);
+    return true;
+  } catch { return false; }
+}
+let sincronizandoInc = false;
+function sincronizarIncidenciasYRepintar() {
+  if (sincronizandoInc || !haySesionNube()) return;
+  sincronizandoInc = true;
+  sincronizarIncidencias().then(ok => { sincronizandoInc = false; if (ok && ['ajustes/idea','ajustes/incidencias'].includes(ruta())) render(); });
+}
+
 // Aviso para el dueño en la pantalla de inicio: mensajes sin leer.
 function avisoIncidencias() {
   if (!soyDueno()) return '';
@@ -9005,6 +9047,7 @@ function avisoIncidencias() {
 
 // Formulario para que cualquier usuario cuente una idea o un problema.
 function ajIdea() {
+  sincronizarIncidenciasYRepintar();
   const yo = usuarioActual();
   const d = cargarIncidencias();
   const mios = d.items.filter(i => i.autorId === yo.id);
@@ -9028,11 +9071,14 @@ function ajIdea() {
  <label class="campo">Cuéntame más<textarea name="texto" rows="5" maxlength="1500" required placeholder="¿Qué te gustaría que hiciera la app? ¿Qué pasó exactamente?"></textarea></label>
  <button class="btn" type="submit">Enviar a ${esc(destino)}</button>
  </form>
- <p class="tenue">Tu mensaje se guarda en este dispositivo y solo lo ve la cuenta de administrador. Nadie más lo lee. Si es algo sencillo, intentaré resolverlo al momento; si no, se lo paso para que lo revise.</p>
+ <p class="tenue">Con tu cuenta, tu mensaje se envía al servidor de DanTal y solo lo ve la cuenta de administrador. Sin conexión o sin cuenta queda guardado en este dispositivo como pendiente y se envía cuando se pueda. Si es algo sencillo y seguro, intentaré resolverlo al momento; si no, se lo paso para que lo revise.</p>
  ${mios.length ? `<h3 class="sub-leg">Tus mensajes</h3>` + mios.map(i => `<div class="tarjeta ${i.estado === 'resuelta' ? 'activo' : ''}">
  <div class="fila"><b>${icoDe(TIPOS_INCIDENCIA[i.tipo]?.icono || 'nota')} ${esc(i.titulo)}</b><span class="badge">${icoDe(ESTADOS_INCIDENCIA[i.estado]?.icono)} ${ESTADOS_INCIDENCIA[i.estado]?.nombre || i.estado}</span></div>
  <div class="badges"><span class="badge">${esc(nombreCategoria(i.categoria))}</span><span class="badge">${fmtCorta(i.fecha)}</span></div>
  ${i.estado === 'resuelta' && i.respuesta ? `<p class="respuesta-inc">${ico('chat')} ${esc(i.respuesta)}</p>` : ''}
+ <p class="tenue">${i.envio === 'enviada' ? 'Enviado al servidor' : 'Pendiente de enviar desde este dispositivo'}</p>
+ ${i.estado === 'resuelta' && !i.confirmacion ? `<p><b>¿Quedó resuelto?</b></p><div class="botones"><button class="btn" data-a="incConfirmar" data-id="${i.id}" data-v="si">Sí, resuelto</button><button class="btn sec" data-a="incConfirmar" data-id="${i.id}" data-v="no">No, sigue pasando</button></div>` : ''}
+ ${i.confirmacion ? `<p class="tenue">${i.confirmacion === 'confirmada' ? 'Confirmaste que quedó resuelto.' : 'Avisaste de que sigue pasando; vuelve a revisión.'}</p>` : ''}
  </div>`).join('') : ''}
  `,
   });
@@ -9040,6 +9086,7 @@ function ajIdea() {
 
 // Bandeja privada del dueño: solo la ve la cuenta administradora.
 function ajIncidencias() {
+  sincronizarIncidenciasYRepintar();
   if (!soyDueno()) {
     return pagina({
       titulo: 'Ideas e incidencias', padre: 'ajustes',
@@ -14107,6 +14154,13 @@ document.addEventListener('click', async ev => {
     case 'incAprobar': aprobarIncidencia(d.id); break;
     case 'incRechazar': rechazarIncidencia(d.id); break;
     case 'incRecargar': recargarApp(); break;
+    case 'incConfirmar': {
+      const item = cargarIncidencias().items.find(i => i.id === d.id);
+      const ok = d.v === 'si';
+      actualizarIncidencia(d.id, ok ? { confirmacion: 'confirmada', estado: 'hecha' } : { confirmacion: 'sigue', estado: 'escalada' });
+      if (item?.servidorId && haySesionNube()) confirmarIncidenciaNube(item.servidorId, ok).catch(() => {});
+      render(); toast(ok ? 'Gracias por confirmarlo' : 'Vuelve a revisión; gracias por avisar'); break;
+    }
     case 'actualizarApp': aplicarActualizacion(); break;
     case 'actualizarMasTarde': diferirAvisoActualizacion(24); const bMasTarde = document.getElementById('avisoActualizacion'); if (bMasTarde) bMasTarde.hidden = true; actualizarIndicadorConexion(); break;
     case 'comprobarActualizaciones': comprobarActualizaciones(true).then(() => { if (hayActualizacionDisponible()) avisarActualizacion(); else toast('No hay actualizaciones disponibles', { ms: 3000 }); }); break;
@@ -14439,6 +14493,11 @@ document.addEventListener('change', async ev => {
   if (t.dataset.a === 'hora') { estado.ajustes.hora = t.value; guardar(); }
   if (t.dataset.a === 'betaToggle') { const c = $('#betaCampos'); if (c) c.hidden = !t.checked; }
   if (t.dataset.a === 'calcCar') { actualizarCalcCarrera(); }
+  if (t.dataset.a === 'globoIdea') {
+    estado.ajustes.globoIdea = t.checked; guardar(); render();
+    toast(t.checked ? 'Botón de idea activado' : 'Botón de idea oculto. Sigue en Perfil y en Hoy');
+    return;
+  }
   if (t.dataset.a === 'ayudas') {
     estado.ajustes.ayudas = t.checked; guardar(); render();
     toast(t.checked ? 'Iconos de ayuda activados' : 'Iconos de ayuda ocultos. Las ayudas de los botones siguen disponibles');
@@ -15292,9 +15351,11 @@ document.addEventListener('submit', async ev => {
       tipo: f.get('tipo') === 'problema' ? 'problema' : 'idea',
       categoria: String(f.get('categoria') || 'otro'),
       titulo, texto, autorId: usuarioActual().id, autorNombre: usuarioActual().nombre,
+      pantalla: ui.incOrigen || ruta(), versionApp: APP_VERSION,
     });
     ev.target.reset();
     await tramitarIncidencia(item);
+    await sincronizarIncidencias();
     return;
   }
   if (ev.target.id === 'formIncAprobar') {

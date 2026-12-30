@@ -202,3 +202,17 @@ devuelven en Access-Control-Allow-Origin y un Origin ajeno sale sin
 esa cabecera. Sin publicar versión nueva por esta acción: publicar
 sigue necesitando autorización expresa aparte de Daniel. Con esto el
 P0-1 queda TERMINADO.
+
+## Bloque 3 publicado como 2.91 (2026-12-30)
+- Globo A+C: botón redondo bombilla desactivable (Perfil → Ayuda),
+  tarjeta destacada en Hoy (al final) y Perfil, entrada Perfil y botón
+  en el coach, sobre el formulario/bandeja existentes.
+- Envío a Supabase por RPC (sin Edge Function nueva):
+  supabase/esquema-incidencias.sql ejecutado en Supabase con autorización expresa de Daniel («Success. No rows returned», tabla incidencias verificada). Cola local
+  «pendiente» sin sesión/red/SQL; idempotente por cliente_id; RLS,
+  admin por perfiles.admin, límite 10/hora.
+- Corrección supervisada: auto-resolver solo problema con coincidencia
+  real y puntos>=4 (idea o pista IA sola escalan); cierre del círculo
+  «¿Quedó resuelto?»; si sigue, vuelve a escalada.
+- Detector bloque 3, regresiones 27. --rapido 55/56, 0 fallos, 1 omitida.
+- Publicado como 2.91 (dantal-v10.69) el 2026-12-30 con autorización expresa de Daniel. Pendiente prueba real envío/bandeja/confirmación y vistazo en su móvil.

@@ -2179,3 +2179,12 @@ details[open] > summary::before { content: "▾ "; }
 .series td:first-child { width: 72px; }
 .tipo-serie { font-size: .74rem; padding: 4px 6px; }
 .info::before { z-index: -1; }
+/* Bloque 3: globo idea/problema A+C. Flotante sobre la barra inferior,
+   con hueco seguro; desactivable en Perfil → Ayuda. */
+.globo-idea { position: fixed; right: max(16px, env(safe-area-inset-right));
+  bottom: calc(92px + env(safe-area-inset-bottom)); z-index: 40;
+  width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--amarillo, #f2b705); color: #123c50; text-decoration: none;
+  box-shadow: 0 6px 18px rgb(0 0 0 / .28); border: 2px solid var(--tarjeta); }
+.globo-idea svg { width: 26px; height: 26px; }
+.tarjeta-idea { display: flex; align-items: center; gap: 12px; border-color: color-mix(in srgb, var(--amarillo) 55%, var(--borde)); }

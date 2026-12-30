@@ -821,6 +821,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'bloque 2: flechas circulares sin texto visible, destino en aria-label y hueco reservado',
     estado: 'parcial',
     hueco: 'detector estructural y barrido de pantallas pintadas; el centrado en píxeles y el vistazo en el móvil los confirma Daniel tras publicar',
+  },
+  {
+    clase: 'Idea/problema solo en el dispositivo, sin envío ni cierre del círculo',
+    origen: 'Daniel eligió A+C el 2026-12-28; bloque 3 del paquete aparcado, 2026-12-30',
+    comprobacion: 'bloque 3: globo A+C, envío a servidor con cola y cierre del círculo',
+    estado: 'parcial',
+    hueco: 'SQL/RPC sin ejecutar ni desplegar hasta autorización; envío real y móvil sin comprobar',
   }
 ];
 
@@ -1382,6 +1389,23 @@ export function detectarBloque2(app, css) {
     hallazgos.push('el título con flechas puede solaparse en vez de recortarse con puntos suspensivos');
   }
   return hallazgos;
+}
+
+// Bloque 3: globo A+C + envío a servidor con cola + cierre del círculo.
+export function detectarBloque3(app, css, nube, sql, asistente) {
+  const h = [];
+  if (!/class="globo-idea" href="#ajustes\/idea"/.test(app)) h.push('falta el globo redondo con bombilla');
+  if (!/estado\.ajustes\.globoIdea === false/.test(app) || !/data-a="globoIdea"/.test(app)) h.push('el globo no es desactivable en Perfil');
+  if ((app.match(/tarjetaIdea\(\)/g) || []).length < 2) h.push('falta tarjeta destacada en Hoy/Perfil');
+  if (!/href="#ajustes\/idea">\$\{ico\('bombilla'\)\} ¿Una idea/.test(app)) h.push('falta botón dentro del coach');
+  if (!/sincronizarIncidencias/.test(app) || !/envio !== 'enviada'/.test(app)) h.push('sin cola local pendiente de enviar');
+  if (!/¿Quedó resuelto\?/.test(app) || !/incConfirmar/.test(app)) h.push('sin cierre del círculo (preguntar si se resolvió)');
+  if (!/enviar_incidencia/.test(nube) || !/listar_incidencias_admin/.test(nube)) h.push('cliente sin RPC de incidencias');
+  if (!/enable row level security/.test(sql) || !/es_admin_dantal/.test(sql) || !/confirmar_incidencia/.test(sql)) h.push('SQL sin RLS/admin/confirmación');
+  if (!/item\.tipo === 'problema'/.test(asistente) || !/mejor\.puntos >= 4/.test(asistente)) h.push('triaje sin endurecer (idea o pista IA auto-resuelven)');
+  const globo = css.match(/\.globo-idea \{([^}]*)\}/)?.[1] || '';
+  if (!/position: fixed/.test(globo) || !/border-radius: 50%/.test(globo) || !/width: 52px/.test(globo)) h.push('.globo-idea no es redondo fijo de 52 px');
+  return h;
 }
 
 // Tanda del cuestionario (2026-12-28, vista por Daniel en su móvil):
@@ -2708,7 +2732,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 26, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 26`);
+    afirmar(REGISTRO_REGRESIONES.length === 27, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 27`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -2796,6 +2820,16 @@ async function principal() {
     afirmar(detectarVuelta('<button class="atras" data-a="navAtras" aria-label="Volver a Recetas"><span aria-hidden="true">‹</span></button>', 'nutricion/receta/pos_012').length >= 1,
       'atrás sin hueco reservado a la derecha no se caza');
     return `flechas ‹/› circulares de 44 px sin texto, destino en aria-label, hueco reservado y título centrado; el código de antes caza ${cazados.length} hallazgos`;
+  });
+
+  await prueba('bloque 3: globo A+C, envío a servidor con cola y cierre del círculo', () => {
+    const args = [leer('js/app.js'), leer('css/estilos.css'), leer('js/nube.js'),
+      leer('supabase/esquema-incidencias.sql'), leer('js/asistente.js')];
+    afirmarSin(detectarBloque3(...args), 'bloque 3 roto');
+    const antes = [args[0].replaceAll('globo-idea','x').replaceAll('tarjetaIdea()','').replace('¿Quedó resuelto?',''),
+      args[1].replace('.globo-idea','.x'), '', '', ''];
+    afirmar(detectarBloque3(...antes).length >= 5, 'el detector no caza el código de antes del bloque 3');
+    return 'globo desactivable, tarjeta Hoy/Perfil, botón en coach, cola pendiente, RPC+RLS y confirmación; el código de antes caza hallazgos';
   });
 
   await prueba('cuestionario: icono robot, marca centrada y «Recomposición corporal»', () => {
