@@ -1488,6 +1488,13 @@ export function detectarTusMensajes(app, nube, sql) {
   if (!/incBorrarMio/.test(app) || !/¿Eliminar este mensaje\?/.test(app)) h.push('sin eliminar con confirmación');
   if (!/borrar_mi_incidencia/.test(nube) || !/borrar_mi_incidencia/.test(sql)) h.push('sin RPC de borrado propio en cliente y SQL');
   if (!/Marcar solucionado/.test(app)) h.push('administración sin marcar solucionado');
+  // Captura 2026-12-30 18:29 «No se despliega»: el repintado tras
+  // sincronizar cerraba el plegable y relanzaba la sincronización.
+  if (!/tus-mensajes/.test(app) || !/addEventListener\('toggle'/.test(app)
+    || !/ui\.incMensajesAbierto = ev\.target\.open/.test(app))
+    h.push('el plegable no recuerda si está abierto al repintar');
+  if (!/JSON\.stringify\(cargarIncidencias\(\)\.items\) !== antes/.test(app))
+    h.push('sincronizar repinta siempre: bucle que cierra el plegable al tocarlo');
   return h;
 }
 
@@ -2948,7 +2955,12 @@ async function principal() {
     const args = [leer('js/app.js'), leer('js/nube.js'), leer('supabase/esquema-incidencias.sql')];
     afirmarSin(detectarTusMensajes(...args), 'Tus mensajes sin tratar');
     afirmar(detectarTusMensajes('', '', '').length >= 6, 'el detector no caza la lista interminable de antes');
-    return 'plegado, filtros, tandas de 10, solucionado visible y eliminar con confirmación; antes caza hallazgos';
+    const antes294 = args[0]
+      .replace("addEventListener('toggle'", "addEventListener('toggleX'")
+      .replace('!== antes', '=== antes');
+    afirmar(detectarTusMensajes(antes294, args[1], args[2]).length >= 2,
+      'el detector no caza el «No se despliega» de la 2.94');
+    return 'plegado que despliega al tocar y recuerda su estado, filtros, tandas de 10, solucionado visible y eliminar con confirmación; el código de la captura caza hallazgos';
   });
 
   await prueba('cuestionario: icono robot, marca centrada y «Recomposición corporal»', () => {

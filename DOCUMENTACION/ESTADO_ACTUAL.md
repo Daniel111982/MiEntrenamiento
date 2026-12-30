@@ -7,6 +7,12 @@
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `origin`, presupuesto **0 €**, sin npm ni compilación, sin `commit`, `push` ni publicación sin autorización expresa; no duplicar módulos ni mecanismos; sin secretos en repo ni informes).
 
 
+### «Tus mensajes» ya se despliega: publicado como 2.95 (2026-12-30)
+
+- Captura de Daniel 18:29 sobre la 2.94 en vivo: «Tus mensajes» no se desplegaba al tocarlo. Causa: bucle render→sincronizar→render que repintaba el plegable cerrado y relanzaba la sincronización.
+- Estado abierto recordado, repintado solo si cambió algo, zona tocable de 44 px y flecha que gira. Detector permanente ampliado.
+- --rapido 59 pasan, 0 fallan, 1 omitida; visual 56 capturas tocando de verdad desplegar/plegar/filtro/eliminar. Pendiente prueba en móvil de Daniel.
+
 ### Servicio técnico y «Tus mensajes» tratable: publicado como 2.94 (2026-12-30)
 
 - Botón «Enviar a servicio técnico»: ningún nombre personal en pantallas de uso (captura de Daniel 18:08), con detector permanente.

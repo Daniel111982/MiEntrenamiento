@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.94'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.95'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -9040,8 +9040,22 @@ let sincronizandoInc = false;
 function sincronizarIncidenciasYRepintar() {
   if (sincronizandoInc || !haySesionNube()) return;
   sincronizandoInc = true;
-  sincronizarIncidencias().then(ok => { sincronizandoInc = false; if (ok && ['ajustes/idea','ajustes/incidencias'].includes(ruta())) render(); });
+  // Solo repintar si la sincronización cambió algo: repintar siempre
+  // relanzaba la sincronización al pintar (ajIdea la llama) y cerraba
+  // el plegable «Tus mensajes» nada más tocarlo (captura 2026-12-30).
+  const antes = JSON.stringify(cargarIncidencias().items);
+  sincronizarIncidencias().then(ok => {
+    sincronizandoInc = false;
+    if (ok && JSON.stringify(cargarIncidencias().items) !== antes
+      && ['ajustes/idea','ajustes/incidencias'].includes(ruta())) render();
+  });
 }
+// El estado abierto de «Tus mensajes» se recuerda al tocarlo: cualquier
+// repintado posterior (sincronización, filtros) lo respeta en vez de
+// volver a plegarlo. toggle no burbujea en todos los navegadores: captura.
+document.addEventListener('toggle', ev => {
+  if (ev.target?.classList?.contains('tus-mensajes')) ui.incMensajesAbierto = ev.target.open;
+}, true);
 
 // Aviso para el dueño en la pantalla de inicio: mensajes sin leer.
 function avisoIncidencias() {
@@ -9080,7 +9094,7 @@ function htmlTusMensajes(mios) {
     : !esSolucionadoInc(i) && i.estado !== 'archivada');
   const ver = ui.incVerMios || 10;
   const chip = (f, txt) => `<button type="button" class="chip ${filtro === f ? 'on' : ''}" data-a="incFiltroMios" data-f="${f}">${txt}</button>`;
-  return `<details class="tarjeta plegable" ${ui.incMensajesAbierto ? 'open' : ''}>
+  return `<details class="tarjeta plegable tus-mensajes" ${ui.incMensajesAbierto ? 'open' : ''}>
  <summary>Tus mensajes (${ordenados.length}) · ${pendientes} pendiente${pendientes === 1 ? '' : 's'} · ${solucionados} solucionado${solucionados === 1 ? '' : 's'}</summary>
  <div class="chips">${chip('pendientes', `Pendientes (${pendientes})`)}${chip('solucionados', `Solucionados (${solucionados})`)}${chip('todos', `Todos (${ordenados.length})`)}</div>
  ${lista.length ? lista.slice(0, ver).map(i => { const est = estadoVisibleInc(i); return `<div class="tarjeta ${esSolucionadoInc(i) ? 'activo' : ''}">

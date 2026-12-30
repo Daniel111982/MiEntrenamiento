@@ -1,9 +1,20 @@
 {
-  "appVersion": "2.94",
-  "swVersion": "dantal-v10.72",
+  "appVersion": "2.95",
+  "swVersion": "dantal-v10.73",
   "releaseDate": "2026-12-30",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.95",
+      "swVersion": "dantal-v10.73",
+      "date": "2026-12-30",
+      "type": "fix",
+      "title": "«Tus mensajes» ya se despliega",
+      "changes": [
+        "Al tocar «Tus mensajes» se despliega y se queda abierto: el repintado tras sincronizar ya no lo cierra ni entra en bucle.",
+        "La pestaña del plegable tiene zona tocable de 44 px y flecha que gira al abrir y cerrar."
+      ]
+    },
     {
       "version": "2.94",
       "swVersion": "dantal-v10.72",

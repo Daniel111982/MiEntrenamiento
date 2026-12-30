@@ -1968,7 +1968,7 @@ details.coach-panel > summary::-webkit-details-marker { display: none; }
 details.coach-panel > summary::before { content: '▸ '; }
 details.coach-panel[open] > summary::before { content: '▾ '; }
 /* Plegables secundarios: una acción principal por pantalla. */
-details.plegable > summary { cursor: pointer; font-weight: 800; list-style: none; padding: 2px 0; }
+details.plegable > summary { cursor: pointer; font-weight: 800; list-style: none; padding: 10px 0; min-height: 44px; display: flex; align-items: center; }
 details.plegable > summary::-webkit-details-marker { display: none; }
 details.plegable > summary::before { content: '▸ '; color: var(--acento-texto); }
 details.plegable[open] > summary::before { content: '▾ '; }
