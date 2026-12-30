@@ -4,6 +4,8 @@ App web instalable (PWA) de entrenamiento y nutrición. **Entrena · Nutre · Ev
 
 **Probarla:** https://dantal-app.pages.dev/ (también disponible en GitHub Pages)
 
+**Derechos:** © 2026 DanTal. Todos los derechos reservados. Que el repositorio sea accesible no concede permiso para copiar, modificar, redistribuir ni explotar DanTal; ver [`AVISO_DERECHOS.md`](AVISO_DERECHOS.md). Los componentes y datos de terceros conservan sus licencias y atribuciones.
+
 **Cuentas:** acceso con correo y contraseña (Supabase, plan gratis). La primera cuenta es la administradora; las demás entran con un código beta que reparte el dueño, con caducidad o sin límite. Sin conexión se sigue usando igual; al volver la red se sincroniza. El dueño gestiona desde el panel de administración los catálogos globales y las cuentas cloud.
 
 ## Funciones

@@ -229,3 +229,9 @@ P0-1 queda TERMINADO.
   sin red, piezas de serie. Publicado como 2.92 (dantal-v10.70) el 2026-12-30 con autorización expresa de Daniel. Pendiente: prueba real metiendo pieza en cola y publicándola, y vistazo en su móvil.
 - Pruebas --rapido: 56 pasan, 0 fallan, 1 omitida. Detector bloque 4
   caza el código anterior; registro de regresiones 27→28.
+
+## Bloque 5 seguridad anti-copia gratuita (preparado en local 2026-12-30, sin publicar)
+- AVISO_DERECHOS.md + aviso en README + tarjeta «Derechos de DanTal» en Perfil → Cómo funciona.
+- DOCUMENTACION/CONDICIONES_USO_BORRADOR.md: no mostrar ni pedir aceptación hasta titular/contacto legal y revisión profesional.
+- DOCUMENTACION/SEGURIDAD_ANTICOPIA.md: lista doble factor para que Daniel la active cuenta a cuenta (no activado), especificación pruebas entre cuentas y copia restaurada solo con autorización aparte, y lo de pago a futuro solo con usuarios/ingresos.
+- Detector bloque 5 en scripts/probar-app.mjs (registro 29 clases); --rapido 57 pasan, 0 fallan, 1 omitida.

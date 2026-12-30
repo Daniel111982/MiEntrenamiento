@@ -835,6 +835,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'bloque 4: revista con carrusel y guardadas, fuente viva con caché diaria y SQL por estados',
     estado: 'parcial',
     hueco: 'SQL sin ejecutar hasta autorización; lectura real y móvil sin comprobar',
+  },
+  {
+    clase: 'Sin aviso de derechos: repo accesible sin reservar copia ni explotación',
+    origen: 'Seguridad anti-copia gratuita preparada el 2026-12-29; bloque 5 del paquete aparcado, 2026-12-30',
+    comprobacion: 'bloque 5: aviso de derechos en repo, README y Cómo funciona, borrador y lista de seguridad',
+    estado: 'parcial',
+    hueco: 'titular/contacto legal y revisión profesional pendientes; doble factor y pruebas entre cuentas/restauración solo con autorización aparte',
   }
 ];
 
@@ -1424,6 +1431,17 @@ export function detectarBloque4(app, ciencia, css, nube, sql) {
   if (!/listar_ciencia_publicada/.test(nube) || !/86400000/.test(app)) h.push('sin consulta diaria con caché');
   if (!/estado = 'publicada' and publicar_en/.test(sql) || !/es_admin_dantal/.test(sql)) h.push('SQL sin lectura pública solo publicadas ni escritura admin');
   if (!/Máximo 2 piezas por semana/.test(sql)) h.push('SQL sin tope de 2 por semana');
+  return h;
+}
+
+export function detectarBloque5(app, readme, aviso, condiciones, seguridad) {
+  const h = [];
+  if (!/© 2026 DanTal\. Todos los derechos reservados/.test(aviso)) h.push('sin AVISO_DERECHOS.md con derechos reservados');
+  if (!/AVISO_DERECHOS\.md/.test(readme) || !/no concede permiso/.test(readme)) h.push('README sin aviso de derechos');
+  if (!/Derechos de DanTal/.test(app) || !/no se pueden copiar ni usar comercialmente/.test(app)) h.push('sin tarjeta Derechos de DanTal en Cómo funciona');
+  if (!/BORRADOR|borrador/.test(condiciones)) h.push('sin borrador de condiciones marcado como borrador');
+  if (!/doble factor/i.test(seguridad) || !/Acceso entre cuentas/.test(seguridad) || !/Copia restaurada/.test(seguridad)) h.push('sin lista doble factor ni especificación de pruebas');
+  if (!/solo\s+si hay usuarios e ingresos|solo con usuarios\/ingresos/.test(seguridad)) h.push('lo de pago sin disparador usuarios/ingresos');
   return h;
 }
 
@@ -2751,7 +2769,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 28, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 28`);
+    afirmar(REGISTRO_REGRESIONES.length === 29, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 29`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -2859,6 +2877,14 @@ async function principal() {
       args[1].replaceAll('Ver todo','').replaceAll('fijarPiezasRemotas','x'), '', '', ''];
     afirmar(detectarBloque4(...antes).length >= 5, 'el detector no caza el código de antes del bloque 4');
     return 'revista Ver todo + carrusel 8 + guardadas, remotas validadas, caché diaria y SQL estados/2-semana; el código de antes caza hallazgos';
+  });
+
+  await prueba('bloque 5: aviso de derechos en repo, README y Cómo funciona, borrador y lista de seguridad', () => {
+    const args = [leer('js/app.js'), leer('README.md'), leer('AVISO_DERECHOS.md'),
+      leer('DOCUMENTACION/CONDICIONES_USO_BORRADOR.md'), leer('DOCUMENTACION/SEGURIDAD_ANTICOPIA.md')];
+    afirmarSin(detectarBloque5(...args), 'bloque 5 roto');
+    afirmar(detectarBloque5('', '', '', '', '').length >= 5, 'el detector no caza el código de antes del bloque 5');
+    return 'derechos reservados en repo/README/app, borrador sin mostrar y lista 2FA/pruebas con disparador de pago';
   });
 
   await prueba('cuestionario: icono robot, marca centrada y «Recomposición corporal»', () => {

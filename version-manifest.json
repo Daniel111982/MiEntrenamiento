@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.92",
-  "swVersion": "dantal-v10.70",
+  "appVersion": "2.93",
+  "swVersion": "dantal-v10.71",
   "releaseDate": "2026-12-30",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.93",
+      "swVersion": "dantal-v10.71",
+      "date": "2026-12-30",
+      "type": "fix",
+      "title": "Derechos de DanTal",
+      "changes": [
+        "Aviso de derechos reservados en Perfil → Cómo funciona, junto a las atribuciones."
+      ]
+    },
     {
       "version": "2.92",
       "swVersion": "dantal-v10.70",

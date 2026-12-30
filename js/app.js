@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.92'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.93'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -8593,6 +8593,8 @@ function ajAcerca() {
  <p>Animaciones anatómicas de ejercicios por <a href="https://github.com/JahelCuadrado/ExerciseGymGifsDB" target="_blank" rel="noopener">Exercise Gym GIFs DB</a>; las miniaturas de inicio y fin salen de esas mismas animaciones o de imágenes anatómicas propias de DanTal. Mapa muscular por <a href="https://github.com/Jsplice/MuscleMap" target="_blank" rel="noopener">MuscleMap</a> (MIT).</p></div>
  <div class="tarjeta"><h2>${ico('recibo')} Datos, recetas y créditos</h2>
  <p>Datos de alimentos de <a href="https://fdc.nal.usda.gov" target="_blank" rel="noopener">USDA FoodData Central</a> (CC0), de los colaboradores de <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a> (<a href="https://opendatacommons.org/licenses/odbl/1.0/" target="_blank" rel="noopener">ODbL 1.0</a>) y, en algunos alimentos españoles, de AESAN/BEDCA Base de Datos Española de Composición de Alimentos v1.0 (2010). Recetas adaptadas de UniTools y propuestas de BioMuscleLab (CC BY-SA 4.0), con las fotos acreditadas a sus autores en los datos de cada receta. Los valores marcados como estimados o incompletos son una orientación, no un dato exacto.</p></div>
+ <div class="tarjeta"><h2>${ico('candado')} Derechos de DanTal</h2>
+ <p>© 2026 DanTal. Todos los derechos reservados. DanTal es para tu uso personal; su nombre, diseño, textos y contenidos propios no se pueden copiar ni usar comercialmente sin autorización. Los datos y materiales de terceros conservan sus licencias y créditos, recogidos en esta misma pantalla.</p></div>
  <div class="tarjeta"><h2>${ico('correo')} Contacto y privacidad</h2>
  <p>Para dudas, sugerencias o para ejercer tus derechos de privacidad, escribe a <a href="mailto:dantal.admin@gmail.com">dantal.admin@gmail.com</a>. También puedes abrir la <a href="#ajustes/privacidad">política de privacidad</a> desde Perfil.</p></div>
 
