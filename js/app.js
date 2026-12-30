@@ -54,7 +54,7 @@ import {
   resolverConflictoNubeServidor, borrarConflictoNubeServidor,
   listarContenidosNube, guardarContenidoNube, borrarContenidoNube,
   listarCatalogoNube, guardarCatalogoNube, borrarCatalogoNube, borrarUsuarioAdminNube, googleHealthNube, cuentaCatalogoGlobal, cuentaVisiblesOcultos,
-  enviarIncidenciaNube, listarMisIncidenciasNube, listarIncidenciasAdminNube, actualizarIncidenciaAdminNube, confirmarIncidenciaNube, listarCienciaNube,
+  enviarIncidenciaNube, listarMisIncidenciasNube, listarIncidenciasAdminNube, actualizarIncidenciaAdminNube, confirmarIncidenciaNube, borrarMiIncidenciaNube, listarCienciaNube,
 } from './nube.js';
 import { LOGROS, RETOS, retoDelMes, calcularLogros, progresoReto } from './logros.js';
 import { informeSemanal, textoInforme } from './informe.js';
@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.93'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.94'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -9001,7 +9001,7 @@ function incCard(i) {
  ${escalada ? `<button class="btn" data-a="incAprobar" data-id="${i.id}">${ico('hecho')} Aprobar y resolver</button>
  <button class="btn sec" data-a="incRechazar" data-id="${i.id}">${ico('mano')} No por ahora</button>` : ''}
  ${nuevo ? `<button class="btn sec" data-a="incLeida" data-id="${i.id}">${ico('ojo')} Leída</button>` : ''}
- ${i.estado !== 'hecha' && !escalada ? `<button class="btn sec" data-a="incHecha" data-id="${i.id}">${ico('hecho')} Hecha</button>` : ''}
+ ${!['resuelta','hecha'].includes(i.estado) && !escalada ? `<button class="btn sec" data-a="incSolucionado" data-id="${i.id}">${ico('hecho')} Marcar solucionado</button>` : ''}
  ${i.estado !== 'archivada' ? `<button class="btn sec" data-a="incArchivar" data-id="${i.id}">${ico('caja')} Archivar</button>` : ''}
  <button class="btn sec" data-a="incCopiar" data-id="${i.id}">${ico('lista')} Copiar</button>
  <button class="btn peligro" data-a="incBorrar" data-id="${i.id}">${ico('papelera')} Borrar</button>
@@ -9058,13 +9058,62 @@ function avisoIncidencias() {
  </a>`;
 }
 
+
+// «Tus mensajes» plegado por defecto (captura de Daniel, 2026-12-30
+// 18:13): con muchos mensajes la pantalla se hacía interminable.
+// Contador y resumen en la pestaña, filtros por estado, tandas de 10,
+// «Solucionado» identificado con fecha y respuesta, y eliminar con
+// confirmación. El formulario queda siempre primero y visible.
+const estadoVisibleInc = i => ['resuelta','hecha'].includes(i.estado)
+  ? { nombre: 'Solucionado', icono: 'hecho', clase: 'ok' }
+  : i.estado === 'archivada' ? { nombre: 'Archivado', icono: 'caja', clase: '' }
+  : i.estado === 'nueva' ? { nombre: 'Nueva', icono: 'nuevo', clase: 'prim' }
+  : { nombre: 'En revisión', icono: 'ojo', clase: '' };
+const esSolucionadoInc = i => ['resuelta','hecha'].includes(i.estado);
+function htmlTusMensajes(mios) {
+  const ordenados = [...mios].sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)));
+  const pendientes = ordenados.filter(i => !esSolucionadoInc(i) && i.estado !== 'archivada').length;
+  const solucionados = ordenados.filter(esSolucionadoInc).length;
+  const filtro = ui.incFiltroMios || 'pendientes';
+  const lista = ordenados.filter(i => filtro === 'todos' ? true
+    : filtro === 'solucionados' ? esSolucionadoInc(i)
+    : !esSolucionadoInc(i) && i.estado !== 'archivada');
+  const ver = ui.incVerMios || 10;
+  const chip = (f, txt) => `<button type="button" class="chip ${filtro === f ? 'on' : ''}" data-a="incFiltroMios" data-f="${f}">${txt}</button>`;
+  return `<details class="tarjeta plegable" ${ui.incMensajesAbierto ? 'open' : ''}>
+ <summary>Tus mensajes (${ordenados.length}) · ${pendientes} pendiente${pendientes === 1 ? '' : 's'} · ${solucionados} solucionado${solucionados === 1 ? '' : 's'}</summary>
+ <div class="chips">${chip('pendientes', `Pendientes (${pendientes})`)}${chip('solucionados', `Solucionados (${solucionados})`)}${chip('todos', `Todos (${ordenados.length})`)}</div>
+ ${lista.length ? lista.slice(0, ver).map(i => { const est = estadoVisibleInc(i); return `<div class="tarjeta ${esSolucionadoInc(i) ? 'activo' : ''}">
+  <div class="fila"><b>${icoDe(TIPOS_INCIDENCIA[i.tipo]?.icono || 'nota')} ${esc(i.titulo)}</b><span class="badge ${est.clase}">${icoDe(est.icono)} ${est.nombre}</span></div>
+  <div class="badges"><span class="badge">${esc(nombreCategoria(i.categoria))}</span><span class="badge">${fmtCorta(i.fecha)}</span></div>
+  ${esSolucionadoInc(i) ? `<p class="respuesta-inc">${ico('hecho')} <b>Solucionado</b>${i.resueltoEn ? ` el ${fmtCorta(i.resueltoEn)}` : ''} por servicio técnico.${i.respuesta ? ` ${esc(i.respuesta)}` : ''}</p>` : ''}
+  <p class="tenue">${i.envio === 'enviada' ? 'Enviado al servidor' : 'Pendiente de enviar desde este dispositivo'}</p>
+  ${i.estado === 'resuelta' && !i.confirmacion ? `<p><b>¿Quedó resuelto?</b></p><div class="botones"><button class="btn" data-a="incConfirmar" data-id="${i.id}" data-v="si">Sí, resuelto</button><button class="btn sec" data-a="incConfirmar" data-id="${i.id}" data-v="no">No, sigue pasando</button></div>` : ''}
+  ${i.confirmacion ? `<p class="tenue">${i.confirmacion === 'confirmada' ? 'Confirmaste que quedó resuelto.' : 'Avisaste de que sigue pasando; vuelve a revisión.'}</p>` : ''}
+  <div class="botones"><button class="btn peligro" data-a="incBorrarMio" data-id="${i.id}">${ico('papelera')} Eliminar</button></div>
+ </div>`; }).join('') : '<p class="tenue">No tienes mensajes en este apartado.</p>'}
+ ${lista.length > ver ? `<button class="btn sec bloque" data-a="incVerMasMios">Ver más (${lista.length - ver} más)</button>` : ''}
+ </details>`;
+}
+async function borrarMiMensaje(id) {
+  const item = cargarIncidencias().items.find(i => i.id === id);
+  if (!item) return;
+  if (!await confirmar(`Se eliminará «${item.titulo}» de tus mensajes${item.servidorId ? ' y del servidor' : ''}. No se puede deshacer.`,
+    { titulo: '¿Eliminar este mensaje?', ok: 'Eliminar', peligro: true })) return;
+  if (item.servidorId && haySesionNube()) {
+    try { await borrarMiIncidenciaNube(item.servidorId); }
+    catch { toast('No se ha podido eliminar del servidor. El mensaje sigue en tu lista; inténtalo de nuevo cuando haya conexión.', { ms: 8000 }); return; }
+  }
+  const inc = cargarIncidencias(); inc.items = inc.items.filter(i => i.id !== id); guardarIncidencias(inc);
+  render(); toast('Mensaje eliminado');
+}
+
 // Formulario para que cualquier usuario cuente una idea o un problema.
 function ajIdea() {
   sincronizarIncidenciasYRepintar();
   const yo = usuarioActual();
   const d = cargarIncidencias();
   const mios = d.items.filter(i => i.autorId === yo.id);
-  const destino = dueno()?.nombre || 'quien administra la app';
   return pagina({
     titulo: '¿Una idea o un problema?',
     padre: 'ajustes',
@@ -9082,18 +9131,11 @@ function ajIdea() {
  </label>
  <label class="campo">Título<input type="search" name="titulo" maxlength="70" required autocomplete="off" placeholder="Resúmelo en una frase"></label>
  <label class="campo">Cuéntame más<textarea name="texto" rows="5" maxlength="1500" required placeholder="¿Qué te gustaría que hiciera la app? ¿Qué pasó exactamente?"></textarea></label>
- <button class="btn" type="submit">Enviar a ${esc(destino)}</button>
+ <button class="btn" type="submit">Enviar a servicio técnico</button>
  </form>
  <p class="tenue">Con tu cuenta, tu mensaje se envía al servidor de DanTal y solo lo ve la cuenta de administrador. Sin conexión o sin cuenta queda guardado en este dispositivo como pendiente y se envía cuando se pueda. Si es algo sencillo y seguro, intentaré resolverlo al momento; si no, se lo paso para que lo revise.</p>
- ${mios.length ? `<h3 class="sub-leg">Tus mensajes</h3>` + mios.map(i => `<div class="tarjeta ${i.estado === 'resuelta' ? 'activo' : ''}">
- <div class="fila"><b>${icoDe(TIPOS_INCIDENCIA[i.tipo]?.icono || 'nota')} ${esc(i.titulo)}</b><span class="badge">${icoDe(ESTADOS_INCIDENCIA[i.estado]?.icono)} ${ESTADOS_INCIDENCIA[i.estado]?.nombre || i.estado}</span></div>
- <div class="badges"><span class="badge">${esc(nombreCategoria(i.categoria))}</span><span class="badge">${fmtCorta(i.fecha)}</span></div>
- ${i.estado === 'resuelta' && i.respuesta ? `<p class="respuesta-inc">${ico('chat')} ${esc(i.respuesta)}</p>` : ''}
- <p class="tenue">${i.envio === 'enviada' ? 'Enviado al servidor' : 'Pendiente de enviar desde este dispositivo'}</p>
- ${i.estado === 'resuelta' && !i.confirmacion ? `<p><b>¿Quedó resuelto?</b></p><div class="botones"><button class="btn" data-a="incConfirmar" data-id="${i.id}" data-v="si">Sí, resuelto</button><button class="btn sec" data-a="incConfirmar" data-id="${i.id}" data-v="no">No, sigue pasando</button></div>` : ''}
- ${i.confirmacion ? `<p class="tenue">${i.confirmacion === 'confirmada' ? 'Confirmaste que quedó resuelto.' : 'Avisaste de que sigue pasando; vuelve a revisión.'}</p>` : ''}
- </div>`).join('') : ''}
- `,
+ ${mios.length ? htmlTusMensajes(mios) : ''}
+`,
   });
 }
 
@@ -9299,7 +9341,6 @@ function modalResuelta(r, recargar) {
 }
 
 function modalEscalada(item) {
-  const destino = dueno()?.nombre || 'quien administra la app';
   const enlaces = enlacesContacto(item);
   modal(`<h2>Gracias por avisar ${ico('mano')}</h2>
  <p>He guardado tu mensaje. Como no es algo que pueda arreglar sola con seguridad, se lo paso a <b>${esc(destino)}</b> para que lo revise.</p>
@@ -14142,8 +14183,11 @@ document.addEventListener('click', async ev => {
       break;
     // ---- Ideas e incidencias ----
     case 'incFiltro': ui.incFiltro = d.f; render(); break;
+    case 'incFiltroMios': ui.incFiltroMios = d.f; ui.incVerMios = 10; ui.incMensajesAbierto = true; render(); break;
+    case 'incVerMasMios': ui.incVerMios = (ui.incVerMios || 10) + 10; ui.incMensajesAbierto = true; render(); break;
+    case 'incBorrarMio': borrarMiMensaje(d.id); break;
     case 'incLeida': conDeshacerInc('Marcada como leída', () => cambiarEstadoInc(d.id, 'leida')); break;
-    case 'incHecha': conDeshacerInc('Marcada como hecha', () => cambiarEstadoInc(d.id, 'hecha')); break;
+    case 'incSolucionado': conDeshacerInc('Marcado como solucionado', () => cambiarEstadoInc(d.id, 'resuelta')); break;
     case 'incArchivar': conDeshacerInc('Archivada', () => cambiarEstadoInc(d.id, 'archivada')); break;
     case 'incTodasLeidas':
       conDeshacerInc('Todo marcado como leído', () => { const inc = cargarIncidencias(); inc.items.forEach(i => { if (i.estado === 'nueva') i.estado = 'leida'; }); guardarIncidencias(inc); });

@@ -842,6 +842,19 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'bloque 5: aviso de derechos en repo, README y Cómo funciona, borrador y lista de seguridad',
     estado: 'parcial',
     hueco: 'titular/contacto legal y revisión profesional pendientes; doble factor y pruebas entre cuentas/restauración solo con autorización aparte',
+  },
+  {
+    clase: 'Nombre personal del administrador en pantallas de uso («Enviar a Daniel»)',
+    origen: 'Captura de Daniel, 2026-12-30 18:08: «Ahí pone mi nombre y eso no debe aparecer. Debería poner administrador o servicio técnico»',
+    comprobacion: 'sin nombre personal en pantallas de uso: botón «Enviar a servicio técnico» y barrido de fuentes visibles',
+    estado: 'automática',
+  },
+  {
+    clase: '«Tus mensajes» interminable y sin tratar: ni plegar, ni filtrar, ni eliminar, ni ver solucionado',
+    origen: 'Captura de Daniel, 2026-12-30 18:13: sección muy larga con muchos mensajes',
+    comprobacion: 'tus mensajes: plegado con contador, filtros, tandas de 10, solucionado con fecha/respuesta y eliminar con confirmación',
+    estado: 'parcial',
+    hueco: 'borrado en servidor exige SQL borrar_mi_incidencia con autorización; sin él, eliminar enviado falla en claro',
   }
 ];
 
@@ -1442,6 +1455,39 @@ export function detectarBloque5(app, readme, aviso, condiciones, seguridad) {
   if (!/BORRADOR|borrador/.test(condiciones)) h.push('sin borrador de condiciones marcado como borrador');
   if (!/doble factor/i.test(seguridad) || !/Acceso entre cuentas/.test(seguridad) || !/Copia restaurada/.test(seguridad)) h.push('sin lista doble factor ni especificación de pruebas');
   if (!/solo\s+si hay usuarios e ingresos|solo con usuarios\/ingresos/.test(seguridad)) h.push('lo de pago sin disparador usuarios/ingresos');
+  return h;
+}
+
+// Nombre personal fuera de pantallas de uso (captura de Daniel,
+// 2026-12-30 18:08): el botón decía «Enviar a Daniel» porque salía
+// del nombre de la cuenta administradora. Debe decir servicio
+// técnico/administrador; el titular legal sigue aparcado sin inventar.
+export function detectarNombrePersonal(fuentes = {}) {
+  const h = [];
+  for (const [nombre, codigo] of Object.entries(fuentes)) {
+    const sinComentarios = String(codigo || '')
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/\/\*[\s\S]*?\*\//g, ' ')
+      .split('\n').map(l => l.replace(/(^|\s)\/\/.*$/, '')).join('\n');
+    if (/\bDaniel\b|Rodr[ií]guez/.test(sinComentarios)) h.push(`${nombre}: nombre personal visible en código de uso`);
+    if (/dueno\(\)\?\.nombre/.test(sinComentarios)) h.push(`${nombre}: se pinta el nombre de la cuenta administradora`);
+  }
+  const app = fuentes['js/app.js'] || '';
+  if (!/Enviar a servicio técnico/.test(app)) h.push('el botón de ideas no dice «Enviar a servicio técnico»');
+  return h;
+}
+
+
+// «Tus mensajes» tratable (captura de Daniel, 2026-12-30 18:13).
+export function detectarTusMensajes(app, nube, sql) {
+  const h = [];
+  if (!/details class="tarjeta plegable"/.test(app) || !/Tus mensajes \(\$\{ordenados\.length\}\)/.test(app)) h.push('Tus mensajes no va plegado con contador');
+  if (!/incFiltroMios/.test(app) || !/Solucionados \(/.test(app) || !/Pendientes \(/.test(app)) h.push('sin filtros pendientes/solucionados/todos');
+  if (!/slice\(0, ver\)/.test(app) || !/incVerMasMios/.test(app)) h.push('sin tandas con Ver más');
+  if (!/nombre: 'Solucionado'/.test(app) || !/por servicio técnico/.test(app)) h.push('solucionado no se identifica con fecha y respuesta');
+  if (!/incBorrarMio/.test(app) || !/¿Eliminar este mensaje\?/.test(app)) h.push('sin eliminar con confirmación');
+  if (!/borrar_mi_incidencia/.test(nube) || !/borrar_mi_incidencia/.test(sql)) h.push('sin RPC de borrado propio en cliente y SQL');
+  if (!/Marcar solucionado/.test(app)) h.push('administración sin marcar solucionado');
   return h;
 }
 
@@ -2769,7 +2815,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 29, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 29`);
+    afirmar(REGISTRO_REGRESIONES.length === 31, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 31`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -2885,6 +2931,24 @@ async function principal() {
     afirmarSin(detectarBloque5(...args), 'bloque 5 roto');
     afirmar(detectarBloque5('', '', '', '', '').length >= 5, 'el detector no caza el código de antes del bloque 5');
     return 'derechos reservados en repo/README/app, borrador sin mostrar y lista 2FA/pruebas con disparador de pago';
+  });
+
+  await prueba('sin nombre personal en pantallas de uso: «Enviar a servicio técnico»', () => {
+    const fuentes = Object.fromEntries(['js/app.js','js/asistente.js','js/coach.js','js/ayudas.js','js/incidencias.js','index.html']
+      .map(f => [f, leer(f)]));
+    afirmarSin(detectarNombrePersonal(fuentes), 'nombre personal en pantallas de uso');
+    const antes = { ...fuentes, 'js/app.js': fuentes['js/app.js']
+      .replace('Enviar a servicio técnico', 'Enviar a ${esc(dueno()?.nombre)}') };
+    afirmar(detectarNombrePersonal(antes).length >= 2,
+      'el detector no caza el «Enviar a Daniel» de la captura');
+    return 'botón a servicio técnico y barrido sin nombre personal; el código de la captura caza hallazgos';
+  });
+
+  await prueba('tus mensajes: plegado con contador, filtros, tandas, solucionado y eliminar', () => {
+    const args = [leer('js/app.js'), leer('js/nube.js'), leer('supabase/esquema-incidencias.sql')];
+    afirmarSin(detectarTusMensajes(...args), 'Tus mensajes sin tratar');
+    afirmar(detectarTusMensajes('', '', '').length >= 6, 'el detector no caza la lista interminable de antes');
+    return 'plegado, filtros, tandas de 10, solucionado visible y eliminar con confirmación; antes caza hallazgos';
   });
 
   await prueba('cuestionario: icono robot, marca centrada y «Recomposición corporal»', () => {

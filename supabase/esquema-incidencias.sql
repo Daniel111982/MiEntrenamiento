@@ -104,11 +104,23 @@ begin
   return fila;
 end $$;
 
+create or replace function public.borrar_mi_incidencia(p_id uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if auth.uid() is null then raise exception 'Inicia sesión'; end if;
+  delete from public.incidencias where id = p_id and autor_id = auth.uid();
+  get diagnostics n = row_count;
+  return n > 0;
+end $$;
+revoke all on function public.borrar_mi_incidencia(uuid) from public, anon;
+grant execute on function public.borrar_mi_incidencia(uuid) to authenticated;
+
 revoke all on function public.es_admin_dantal(), public.enviar_incidencia(text,text,text,text,text,text,text,text),
   public.listar_mis_incidencias(), public.listar_incidencias_admin(),
-  public.actualizar_incidencia_admin(uuid,text,text), public.confirmar_incidencia(uuid,boolean)
-  from public, anon;
+  public.actualizar_incidencia_admin(uuid,text,text), public.confirmar_incidencia(uuid,boolean),
+  public.borrar_mi_incidencia(uuid) from public, anon;
 grant execute on function public.enviar_incidencia(text,text,text,text,text,text,text,text),
   public.listar_mis_incidencias(), public.listar_incidencias_admin(),
-  public.actualizar_incidencia_admin(uuid,text,text), public.confirmar_incidencia(uuid,boolean)
-  to authenticated;
+  public.actualizar_incidencia_admin(uuid,text,text), public.confirmar_incidencia(uuid,boolean),
+  public.borrar_mi_incidencia(uuid) to authenticated;

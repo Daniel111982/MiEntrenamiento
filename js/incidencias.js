@@ -146,6 +146,7 @@ export function fusionarIncidenciasServidor(filas = []) {
     const i = datos.items.find(x => x.servidorId === f.id || x.id === f.cliente_id);
     const cambios = { servidorId: f.id, envio: 'enviada', estado: f.estado || 'nueva',
       respuesta: f.respuesta || '', confirmacion: f.confirmacion || null,
+      resueltoEn: ['resuelta','hecha'].includes(f.estado) ? (f.actualizado_en || null) : null,
       autorNombre: f.autor_nombre || i?.autorNombre || 'Anónimo' };
     if (i) Object.assign(i, cambios);
     else datos.items.push({ id: f.cliente_id || ('srv' + f.id), tipo: f.tipo, categoria: f.categoria,

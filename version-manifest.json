@@ -1,9 +1,20 @@
 {
-  "appVersion": "2.93",
-  "swVersion": "dantal-v10.71",
+  "appVersion": "2.94",
+  "swVersion": "dantal-v10.72",
   "releaseDate": "2026-12-30",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.94",
+      "swVersion": "dantal-v10.72",
+      "date": "2026-12-30",
+      "type": "fix",
+      "title": "Servicio técnico, sin nombres personales",
+      "changes": [
+        "En «¿Una idea o un problema?», el botón dice «Enviar a servicio técnico»: ningún nombre personal en pantallas de uso.",
+        "«Tus mensajes» va plegado con contador: filtros de pendientes y solucionados, tandas de 10, solucionado identificado y opción de eliminar cada mensaje."
+      ]
+    },
     {
       "version": "2.93",
       "swVersion": "dantal-v10.71",

@@ -7,6 +7,12 @@
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `origin`, presupuesto **0 €**, sin npm ni compilación, sin `commit`, `push` ni publicación sin autorización expresa; no duplicar módulos ni mecanismos; sin secretos en repo ni informes).
 
 
+### Servicio técnico y «Tus mensajes» tratable: publicado como 2.94 (2026-12-30)
+
+- Botón «Enviar a servicio técnico»: ningún nombre personal en pantallas de uso (captura de Daniel 18:08), con detector permanente.
+- «Tus mensajes» plegado con contador, filtros Pendientes/Solucionados/Todos, tandas de 10, solucionado con fecha/respuesta y eliminar con confirmación (captura 18:13). Borrado en servidor por RPC `borrar_mi_incidencia`, SQL autorizado aparte.
+- --rapido 59 pasan, 0 fallan, 1 omitida; visual 56 capturas con 25 mensajes sembrados. Pendiente prueba en móvil de Daniel.
+
 ### Bloque 4 Ciencia en claro: publicado como 2.92 (2026-12-30)
 
 - Revista en Hoy (Ver todo, carrusel de 8 con categoría/evidencia), guardar piezas con filtro Guardadas, automática A: consulta a Supabase como mucho 1 vez/día con caché local, solo piezas con fuente primaria completa.
