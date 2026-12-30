@@ -1,9 +1,22 @@
 {
-  "appVersion": "2.88",
-  "swVersion": "dantal-v10.66",
+  "appVersion": "2.89",
+  "swVersion": "dantal-v10.67",
   "releaseDate": "2026-12-30",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.89",
+      "swVersion": "dantal-v10.67",
+      "date": "2026-12-30",
+      "type": "fix",
+      "title": "Tabata con contador y tabla de series clara",
+      "changes": [
+        "El Tabata vuelve a lanzarse desde la tarjeta del ejercicio, con contador en grande de 20 s de trabajo y 10 s de descanso.",
+        "La tabla de series tiene una sola línea de objetivo y consejo, la serie actual destacada y las hechas atenuadas; el círculo de ayuda ya no tapa la tabla.",
+        "El nombre del ejercicio se ve pulsable y lleva a «Cómo se hace».",
+        "«Jalón al pecho con agarre abierto» con su animación e imágenes correctas, en vez del cruce de poleas."
+      ]
+    },
     {
       "version": "2.88",
       "swVersion": "dantal-v10.66",

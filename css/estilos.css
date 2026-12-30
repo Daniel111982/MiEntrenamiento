@@ -2136,3 +2136,41 @@ main { overflow-wrap: break-word; }
 .receta-ficha .receta-ing { grid-template-columns: minmax(0, 1fr) auto; }
 .receta-ficha .receta-ing > * { min-width: 0; overflow-wrap: anywhere; }
 .receta-ficha .receta-ing small { text-align: right; }
+
+/* Bloque 1 (2026-12-30): tabla de series opción A, círculo i sin solape
+   y nombre de ejercicio pulsable con señal visible. */
+.series tr.actual td { background: color-mix(in srgb, var(--acento2) 14%, transparent); }
+.series tr.actual td:first-child { border-radius: 12px 0 0 12px; box-shadow: inset 3px 0 0 var(--acento); }
+.series tr.actual td:last-child { border-radius: 0 12px 12px 0; }
+.series tr.hecho { opacity: .55; }
+.series tr.hecho td { background: transparent; }
+.ayuda-series { margin-top: 6px; }
+.ayuda-series summary { display: inline-grid; place-items: center; width: 44px; height: 44px;
+  border-radius: 50%; border: 1.5px solid currentColor; color: var(--tenue);
+  font: italic 800 .95rem/1 Georgia, serif; cursor: pointer; list-style: none; }
+.ayuda-series summary::-webkit-details-marker { display: none; }
+.ayuda-series .nota-tipos { margin: 4px 0 0; }
+.enlace.fuerte { text-decoration: underline dotted color-mix(in srgb, var(--acento) 65%, transparent) 2px; text-underline-offset: 4px; }
+.enlace.fuerte::after { content: " ›"; color: var(--acento-texto); font-weight: 900; }
+.info { margin: 0 0 0 6px; vertical-align: middle; }
+.con-info { padding-right: 58px; }
+.con-info > .info { top: 6px; right: 6px; }
+.tira.con-info, .progreso-ses.con-info, .usuario-card.con-info { padding-right: 0; }
+.sugerencia.con-info { min-height: 44px; display: flex; align-items: center; }
+.objetivo-linea { display: flex; align-items: center; gap: 6px; margin: 10px 0 0;
+  background: color-mix(in srgb, var(--acento2) 10%, transparent); border-radius: 12px;
+  padding: 4px 6px 4px 12px; color: var(--acento-texto); font-weight: 700; font-size: .92rem; }
+.objetivo-linea span { flex: 1; min-width: 0; }
+.objetivo-linea .info { flex: none; }
+.info { position: relative; border: 0; background: transparent; }
+.info::before { content: ""; position: absolute; inset: 10px; border-radius: 50%;
+  border: 1.5px solid currentColor; background: var(--tarjeta); }
+.info { isolation: isolate; }
+.con-info > .info::before { background: var(--tarjeta); }
+.enlace { text-decoration: underline; text-underline-offset: 3px; }
+details > summary::before { content: "▸ "; color: var(--acento-texto); font-weight: 900; }
+details[open] > summary::before { content: "▾ "; }
+.receta-titulo::after, .verbo-enlace::after, .ciencia-hoy::after { content: "›"; color: var(--acento-texto); font-weight: 900; margin-left: auto; padding-left: 8px; }
+.series td:first-child { width: 72px; }
+.tipo-serie { font-size: .74rem; padding: 4px 6px; }
+.info::before { z-index: -1; }

@@ -36,10 +36,37 @@
 // =====================================================================
 
 const CORS = {
-  'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
 };
+
+// CORS por lista de orígenes (P0-1 fase 4): solo la app publicada
+// puede leer las respuestas desde el navegador. El bloque va completo
+// en cada función (lección del «CORS is not defined»): no compartirlo
+// ni recortarlo al desplegar. conCors envuelve TODA respuesta en
+// Deno.serve: si el Origin está en la lista, se devuelve tal cual; si
+// no, la respuesta sale sin Access-Control-Allow-Origin y el
+// navegador ajeno no puede leerla. Sin Origin (servidor a servidor,
+// callback de Google) no cambia nada.
+const ORIGENES_PERMITIDOS = [
+  'https://daniel111982.github.io',
+  'https://dantal-app.pages.dev',
+];
+function conCors(req, res) {
+  const origen = req.headers.get('origin') || '';
+  const cabeceras = new Headers(res.headers);
+  cabeceras.delete('Access-Control-Allow-Origin');
+  if (ORIGENES_PERMITIDOS.includes(origen)) {
+    cabeceras.set('Access-Control-Allow-Origin', origen);
+  }
+  cabeceras.append('Vary', 'Origin');
+  return new Response(res.body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: cabeceras,
+  });
+}
+
 
 const json = (datos, estado = 200) =>
   new Response(JSON.stringify(datos), {
@@ -668,5 +695,5 @@ export async function manejar(req, fetchFn = fetch) {
 }
 
 if (globalThis.Deno?.serve) {
-  Deno.serve(req => manejar(req));
+  Deno.serve(async (req) => conCors(req, await manejar(req)));
 }

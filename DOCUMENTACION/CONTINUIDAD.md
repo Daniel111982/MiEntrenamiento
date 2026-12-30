@@ -3,11 +3,10 @@
 Actualizado: 2026-12-30 por Papanatas. Este documento es el resumen corto y vigente.
 Si contradice a documentos viejos o a tu memoria de otra ventana, manda este documento,
 después DOCUMENTACION/TAREAS.md y la cabecera reciente de ESTADO_ACTUAL.md.
-OJO: la cabecera antigua de ESTADO_ACTUAL.md aún dice 2.83; está desactualizada.
 Los bloques fechados 2026-12-29 y 2026-12-30 son los vigentes.
 
 ## Estado real hoy
-- Publicado: 2.88 (dantal-v10.66) en main el 2026-12-30, con autorización expresa
+- Publicado: 2.89 (dantal-v10.67), bloque 1 + Tabata sobre la 2.88 (dantal-v10.66) en main el 2026-12-30, con autorización expresa
   de Daniel («Autorizo publicar la 2.88»): resolver el conflicto entre
   dispositivos ya no falla sin decir por qué. Incluye la 2.87 con P0-1
   Fase 3 (conflictos persistidos en servidor).
@@ -15,13 +14,21 @@ Los bloques fechados 2026-12-29 y 2026-12-30 son los vigentes.
   (tabla conflictos_sync + RPC guardar/listar/resolver/borrar).
 - Incluye P0-1 fase 2 (IDs estables, 2026-12-29) + fase 2.1 (4 reservas) + fase 2.2
   (6 puntos de la revisión/auditoría, 2026-12-30, hecha por Papanatas).
+- Daniel probó la 2.87 en su móvil y con dos dispositivos reales
+  (conflicto real contra Supabase) y confirmó «Todo ok» el 2026-12-30.
+- Fase 4 CORS DESPLEGADA el 2026-12-30 con autorización expresa de
+  Daniel («Autorizo redesplegar las 5 funciones»): beta-canjear,
+  beta-codigos, coach-ia, google-health y registro redesplegadas en
+  Supabase pegando cada index.ts entero. Sondas OPTIONS verificadas
+  por Papanatas en las 5: Origin https://dantal-app.pages.dev y
+  Origin https://daniel111982.github.io devuelven ese origen en
+  Access-Control-Allow-Origin; un Origin ajeno sale sin esa cabecera.
 - Pruebas en PC (2.87 local): --rapido 50/51 sin fallos (1 omitida);
   completa 70/84, 13 fallos y 1 omitida (fallos = hueco Windows de
-  rutas ESM al pintar pantallas, no regresión; detector de aviso de
-  actualización corregido para CRLF). No probado: navegador real,
-  móvil de Daniel, dos dispositivos reales, contra Supabase.
+  rutas ESM al pintar pantallas, no regresión). Limitación conocida
+  que sigue: herramienta entera en verde fuera de Windows.
 
-## P0-1: NO está terminado
+## P0-1: TERMINADO el 2026-12-30
 Orden obligatorio (DOCUMENTACION/P0-1_ENCARGO.md), sin renombrar ni reordenar:
 1. Comprobar servidor solo lectura: HECHA (2026-12-28). En Supabase solo existe lo
    de la 2.81 (revision + guardar_datos_revision) y guardar_aceptacion_politica.
@@ -34,10 +41,17 @@ Orden obligatorio (DOCUMENTACION/P0-1_ENCARGO.md), sin renombrar ni reordenar:
    + RPC guardar/listar/resolver/borrar, RLS propia, resolución
    atómica que borra la fila; cliente con recuperación al abrir.
    SQL ejecutado y verificado en Supabase el 2026-12-30.
-4. CORS por lista de orígenes: PENDIENTE, va al final, pieza separada. No romper
-   GitHub Pages ni dantal-app.pages.dev; bloque CORS completo en cada función.
-5. Pruebas: PARCIAL. Falta herramienta entera en verde fuera de Windows y prueba
-   de dos dispositivos/conflicto real antes de proponer publicación.
+4. CORS por lista de orígenes: HECHA Y DESPLEGADA el 2026-12-30 con
+   autorización expresa de Daniel. Las 5 Edge Functions solo devuelven
+   CORS a https://daniel111982.github.io y https://dantal-app.pages.dev,
+   bloque completo en cada función; sondas OPTIONS verificadas en las 5
+   (ambos orígenes devueltos, Origin ajeno sin cabecera).
+5. Pruebas: HECHAS para cerrar el P0-1. Herramienta --rapido 50/51 sin
+   fallos en el PC, simulación de las 5 funciones y sondas reales tras
+   desplegar; Daniel probó la 2.87 en su móvil y con dos dispositivos
+   reales y confirmó «Todo ok» el 2026-12-30. Sigue como limitación
+   conocida, ya fuera del P0-1, la herramienta entera en verde fuera
+   de Windows (hueco ESM al pintar pantallas).
 
 ## Siguiente paso exacto
 2.88 publicada el 2026-12-30 con autorización expresa de Daniel: corrige
@@ -52,11 +66,44 @@ en claro; aplicarContenidoNube espera la puerta siempre; guardar() exige
 puerta del activo; entrarComo/formNuevaClave/cambiarUsuario coherentes.
 Nadie publica, despliega ni ejecuta SQL sin autorización expresa
 de Daniel para esa acción concreta. Aprobar una fase no autoriza la siguiente.
+P0-1 TERMINADO el 2026-12-30: 2.86 y 2.87 publicadas, SQL de la fase 3
+ejecutado y verificado, prueba real con dos dispositivos confirmada por
+Daniel («Todo ok») y fase 4 CORS desplegada y verificada con sondas.
+El paquete que estaba aparcado hasta cerrar el P0-1 queda desbloqueado,
+pero NO autorizado en bloque: siguiente paso es traer a Daniel el orden
+propuesto y que él decida por dónde empezar. Nada se publica, despliega
+ni ejecuta en SQL sin autorización expresa de Daniel para esa acción
+concreta. Aprobar una fase no autoriza la siguiente.
+
+## Contador Tabata restaurado en local (2026-12-30, SIN publicar)
+- Captura de Daniel (Pierna A, Burpees): no había forma de lanzar los
+  intervalos. Causa: desde el rediseño 2.39 (2026-12-25) el botón solo
+  vivía en el panel guiado de arriba del todo y solo si el Tabata era
+  la siguiente serie en orden; en su tarjeta no existía. El contador en
+  grande (8 rondas, 20 s trabajo / 10 s descanso) seguía en el código.
+- Arreglo local en el PC: botón grande «Empezar los intervalos · 8 ×
+  20 s trabajo / 10 s descanso» dentro de la tarjeta del ejercicio,
+  donde se marca la serie (como el «Cronometrar» de tiempo); fuera el
+  panel guiado de arriba y su código muerto (guiado/stepper/
+  siguienteTexto). Detector nuevo en scripts/probar-app.mjs que caza el
+  código de antes (2 hallazgos) y pasa con la corrección; registro de
+  regresiones pasa a 21 clases. --rapido en el PC: 51 pasan, 0 fallan,
+  1 omitida. Respaldo previo en el escritorio:
+  respaldo-papanatas-tabata-20261230.
+- Similares revisados: métodos solo normal/pirámide/descendente/Tabata
+  (no hay EMOM/AMRAP/HIIT); ejercicios por tiempo conservan su
+  «Cronometrar» en la tarjeta y el detector lo vigila.
+- SIN publicar, sin commit: publicar requiere autorización expresa
+  aparte de Daniel. Ojo al integrar: el PC va sobre la 2.87 y el
+  remoto ya publicó la 2.88 (a41c4d7, conflictos) sin tocar la zona
+  Tabata; el arreglo se integra encima sin pisarla.
 
 ## No mezclar (esto confunde a las ventanas nuevas)
-- Paquete aparcado hasta cerrar P0-1: Ciencia en claro revista/automática, globo
-  idea/problema, corrección de errores, flechas sin texto, círculo i, nombre/vídeo,
-  botón invisible, tabla de series A. Preparado/decidido, NO implantar ni publicar.
+- Paquete que estaba aparcado hasta cerrar P0-1 (ya cerrado el 2026-12-30):
+  Ciencia en claro revista/automática, globo idea/problema, corrección de
+  errores, flechas sin texto, círculo i, nombre/vídeo, botón invisible,
+  tabla de series A. Preparado/decidido y desbloqueado, pero NO implantar
+  ni publicar en bloque: espera el orden y la autorización de Daniel.
 - Colisión 2.85: la 2.85 local de P0-1 y la 2.85 provisional aparcada de Ciencia
   en claro son cosas distintas. La 2.86 de P0-1 ya está publicada; la Ciencia
   en claro aparcada renumera cuando le toque.
@@ -115,3 +162,17 @@ Nunca dejar el estado solo en el chat.
   moverlos seria un cambio git y espera decision de Daniel.
 - Borrar cualquier otra cosa sigue exigiendo autorizacion expresa de
   Daniel, caso por caso.
+
+## Fase 4 CORS desplegada (2026-12-30) — P0-1 terminado
+Las 5 Edge Functions (beta-canjear, beta-codigos, coach-ia,
+google-health y registro) solo devuelven CORS a
+https://daniel111982.github.io y https://dantal-app.pages.dev, bloque
+completo en cada función, herramienta --rapido 50/51 sin fallos.
+Redesplegadas en Supabase el 2026-12-30 con autorización expresa de
+Daniel («Autorizo redesplegar las 5 funciones»), pegando cada index.ts
+entero, sin tocar configuración, secretos ni datos. Sondas OPTIONS
+verificadas por Papanatas en las 5: ambos orígenes permitidos se
+devuelven en Access-Control-Allow-Origin y un Origin ajeno sale sin
+esa cabecera. Sin publicar versión nueva por esta acción: publicar
+sigue necesitando autorización expresa aparte de Daniel. Con esto el
+P0-1 queda TERMINADO.

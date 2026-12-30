@@ -92,7 +92,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.88'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.89'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -3759,7 +3759,6 @@ function sesion() {
     <div class="progreso-ses"><i style="width:${total ? hechas / total * 100 : 0}%"></i></div>
     <p class="tenue centro">${hechas} de ${total} series${s.fase ? ` · Semana ${s.fase.semana} · ${s.fase.nombre}${s.fase.descarga ? ' (descarga)' : ''}` : ''}</p>
     ${s.pausado ? '<div class="alerta centro"><b>Sesión en pausa</b><br><button class="btn" data-a="pausa">Reanudar</button></div>' : ''}
-    ${pos && !s.pausado && s.ejercicios[pos.i].series[pos.k].tabata ? guiado(pos) : ''}
     ${!pos ? '<p class="alerta centro"><b>Todas las series hechas.</b> Termina la sesión cuando quieras.</p>' : ''}
     <div class="fila"><h2>Ejercicios</h2><span class="tenue">Anterior · kilos · repeticiones</span></div>
     ${s.ejercicios.map((e, i) => {
@@ -3772,7 +3771,7 @@ function sesion() {
           ${iconoEjercicio(ej)}
           <div><button class="enlace fuerte" data-a="detalle" data-id="${e.id}">${esc(nombreEj(e.id))}</button>
             ${e.metodo && e.metodo !== 'normal' && METODOS[e.metodo] ? `<span class="chip-mini alt">${METODOS[e.metodo].nombre}</span>` : ''}<br>
-            <span class="tenue">${completo ? '✓ ' : ''}${hechasEj}/${e.series.length} series · ${e.metodo === 'tabata' ? 'Tabata (intervalos)' : objetivoTxt(e)}</span>
+            <span class="tenue">${completo ? '✓ ' : ''}${hechasEj}/${e.series.length} series</span>
             ${tecnicaLinea(ej) ? `<br><span class="tenue tecnica-linea">${esc(tecnicaLinea(ej))}</span>` : ''}
             ${hechasEj ? '<br><span class="tenue motivo-cambio">⇄ No se puede cambiar: ya hay series hechas</span>' : ''}</div>
           <div class="acciones">
@@ -3782,9 +3781,10 @@ function sesion() {
               : `<button class="icono" title="Cambiar ejercicio" aria-label="Cambiar ejercicio" data-a="cambiarSes" data-i="${i}">⇄</button>`}
           </div>
         </div>`;
+      const kTabata = e.series.findIndex(r => r.tabata && !r.hecho);
       const cuerpoEj = `
         ${abierto ? playerVideo(ej) : ''}
-        ${pos?.i === i && sugerencia(e) ? `<p class="sugerencia">${esc(sugerencia(e).texto)}</p>` : ''}
+        ${kTabata !== -1 && !s.pausado ? `<button class="btn grande" data-a="tabata" data-i="${i}" data-k="${kTabata}">${ico('play')} Empezar los intervalos · 8 × 20 s trabajo / 10 s descanso</button>` : ''}
         ${tablaSeries(e, i)}
         ${e.tipo === 'tiempo' && e.series.some(r => !r.hecho) ? `<button class="btn sec" data-a="cronoSerie" data-s="${e.series.find(r => !r.hecho).objetivo}">Cronometrar ${e.series.find(r => !r.hecho).objetivo} s</button>` : ''}`;
       // Completado: fila-resumen plegada (se puede desplegar para corregir).
@@ -3845,95 +3845,37 @@ function tablaSeries(e, i) {
     return ult ? `Obj. ${reps}` : `Obj. ${reps} · sin historial`;
   };
   let nTrabajo = 0;
+  const kActual = e.series.findIndex(r => !r.hecho);
   const etiquetaSerie = r => {
-    if (r.tabata) return 'Tabata (intervalos)';
+    if (r.tabata) return 'Tabata';
     const t = tipoSerie(r);
     if (t === 'calentamiento') return 'Calentamiento';
     if (t === 'descendente') return 'Descendente';
     nTrabajo += 1;
     return t === 'fallo' ? `${nTrabajo} · al fallo` : `${nTrabajo}`;
   };
-  return `<table class="series">
+  const rAct = kActual >= 0 ? e.series[kActual] : null;
+  const lineaObjetivo = rAct?.tabata ? 'Objetivo: 8 rondas · 20 s trabajo / 10 s descanso'
+    : tiempo ? `Objetivo: ${rAct?.objetivo ?? '—'} s por serie`
+    : sug ? `Objetivo: ${rAct?.kgSug ? `${rAct.kgSug} kg · ` : ''}${esc(sug.texto)}`
+    : 'Sin historial: elige una carga que te deje 2 repeticiones en reserva';
+  const ayudaLarga = 'Carga sugerida|Se calcula con tu última sesión de este ejercicio: si completaste el rango, sube; si te quedaste corto, mantiene o baja. Toca el tipo de serie para cambiarlo: Normal, Calentamiento, Descendente, Al fallo. El calentamiento no cuenta como serie efectiva.';
+  return `<p class="objetivo-linea"><span>${lineaObjetivo}</span><button type="button" class="info" aria-label="Ayuda: carga sugerida y tipos de serie" data-info="${ayudaLarga}">i</button></p>
+  <table class="series">
     <thead><tr><th scope="col">Serie</th><th scope="col">Anterior</th>${tiempo ? '' : '<th scope="col">Kilos</th>'}<th scope="col">${tiempo ? 'Segundos' : 'Veces'}</th><th scope="col">Hecho</th></tr></thead>
     <tbody>${e.series.map((r, k) => `
-      <tr class="${r.hecho ? 'hecho' : ''} tipo-${tipoSerie(r)}">
-        <td>${r.tabata ? etiquetaSerie(r) : `<button class="tipo-serie" data-a="tipoSerie" data-i="${i}" data-k="${k}" aria-label="Tipo de serie: ${TIPOS_SERIE[tipoSerie(r)]}. Tocar para cambiar">${etiquetaSerie(r)}</button>`}<br><small class="objetivo-serie">${objetivoTxt(r)}</small></td>
+      <tr class="${r.hecho ? 'hecho' : k === kActual ? 'actual' : ''} tipo-${tipoSerie(r)}"${k === kActual ? ' aria-current="true"' : ''}>
+        <td>${r.tabata ? `<span class="chip-mini alt">${etiquetaSerie(r)}</span>` : `<button class="tipo-serie" data-a="tipoSerie" data-i="${i}" data-k="${k}" aria-label="Tipo de serie: ${TIPOS_SERIE[tipoSerie(r)]}. Tocar para cambiar">${etiquetaSerie(r)}</button>`}</td>
         <td class="anterior">${anterior(r, k)}</td>
-        ${tiempo ? '' : `<td><input type="number" inputmode="decimal" step="0.5" min="0" value="${r.kg ?? ''}" placeholder="${r.kgSug || 0}" data-a="dato" data-i="${i}" data-k="${k}" data-c="kg" aria-label="Kilos, serie ${k + 1}"></td>`}
-        <td><input type="number" inputmode="numeric" min="0" value="${r.reps ?? ''}" placeholder="${r.objetivo}" data-a="dato" data-i="${i}" data-k="${k}" data-c="reps" aria-label="${tiempo ? 'Segundos' : 'Repeticiones'}, serie ${k + 1}"></td>
+        ${tiempo ? '' : `<td><input type="number" inputmode="decimal" step="0.5" min="0" value="${r.kg ?? ''}" placeholder="${r.kgSug || '—'}" data-a="dato" data-i="${i}" data-k="${k}" data-c="kg" aria-label="Kilos, serie ${k + 1}"></td>`}
+        <td><input type="number" inputmode="numeric" min="0" value="${r.reps ?? ''}" placeholder="${r.objetivo === 'fallo' ? '—' : r.objetivo}" data-a="dato" data-i="${i}" data-k="${k}" data-c="reps" aria-label="${tiempo ? 'Segundos' : 'Repeticiones'}, serie ${k + 1}"></td>
         <td><button class="check" data-a="hecho" data-i="${i}" data-k="${k}" aria-pressed="${r.hecho ? 'true' : 'false'}" aria-label="Serie ${k + 1} ${r.hecho ? 'hecha' : 'sin hacer'}">${r.hecho ? '✓' : ''}</button></td>
       </tr>`).join('')}</tbody>
   </table>
-  ${sug ? `<p class="tenue sugerencia-serie">${ico('robot')} ${esc(sug.texto)}${sug.kg ? ` · objetivo ${sug.kg} kg` : ''}</p>` : (!ult && !tiempo ? '<p class="tenue sugerencia-serie">Sin historial de este ejercicio: elige una carga que te deje 2 repeticiones en reserva.</p>' : '')}
   <div class="fila series-acciones"><button class="enlace" data-a="serie" data-i="${i}" data-d="1">+ Serie</button>
   ${tiempo ? '' : `<button class="enlace" data-a="calentamiento" data-i="${i}">+ Calentamiento</button>`}
   ${e.series.length > 1 ? `<button class="enlace" data-a="serie" data-i="${i}" data-d="-1">− Serie</button>` : ''}</div>
-  <p class="tenue nota-tipos">Toca el tipo de serie para cambiarlo: Normal → Calentamiento → Descendente → Al fallo. El calentamiento no cuenta como serie efectiva.</p>`;
-}
-
-function guiado({ i, k }) {
-  const e = estado.enCurso.ejercicios[i];
-  const r = e.series[k];
-  const ej = porId[e.id];
-  const tiempo = e.tipo === 'tiempo';
-  const sug = sugerencia(e);
-  const nSeries = seriesEfectivas(e.series).length;
-  if (r.tabata) {
-    return `<div class="guiado">
-      <p class="eyebrow">Tabata (intervalos cortos) · ${esc(ej.nombre)}</p>
-      <h2>8 rondas · 20 s trabajo / 10 s descanso</h2>
-      <p class="tenue">${esc(ej.desc)}</p>
-      <button class="btn grande" data-a="tabata" data-i="${i}" data-k="${k}">${ico('play')} Empezar los intervalos</button>
-    </div>`;
-  }
-  // Los campos vienen ya rellenos con lo sugerido: si lo haces tal cual, basta con pulsar «Serie hecha».
-  const kgVal = r.kg ?? (r.kgSug || '');
-  const repsVal = r.reps ?? (typeof r.objetivo === 'number' ? r.objetivo : '');
-  const paso = !ej.compuesto ? 1 : 2.5;
-  const ult = ultimoRegistro(e.id)?.series.filter(x => !!x.drop === !!r.drop)[r.drop ? 0 : k];
-  const sig = siguienteTexto(i, k);
-  return `<div class="guiado">
-    <div class="fila">
-      <p class="eyebrow">${tipoSerie(r) === 'descendente' ? 'Serie descendente · sin descanso' : tipoSerie(r) === 'calentamiento' ? 'Calentamiento' : tipoSerie(r) === 'fallo' ? 'Serie al fallo' : `Serie ${k + 1} de ${nSeries}`}${e.foco ? ' · prioritario' : ''}</p>
-      <button class="icono peq" data-a="detalle" data-id="${e.id}" title="Cómo se hace">?</button>
-    </div>
-    <h2>${esc(ej.nombre)}</h2>
-    <p class="tenue">Objetivo: <b>${tiempo ? `${r.objetivo} s` : r.objetivo === 'fallo' ? 'al fallo (hasta no poder hacer otra)' : `${r.objetivo} repeticiones`}</b>${!tiempo && !ej.equipo.length ? ' · peso corporal' : ''}${ult ? ` · la última vez: <b>${ult.kg ? `${ult.kg} kg × ${ult.reps}` : `${ult.reps}`}</b>` : ''}</p>
-    ${sug && k === 0 ? `<p class="sugerencia">${ico('robot')} ${esc(sug.texto)}</p>` : ''}
-    <div class="entradas">
-      ${tiempo || !ej.equipo.length ? '' : stepper('kg', kgVal, paso, i, k, 'decimal')}
-      ${stepper(tiempo ? 'segundos' : 'repeticiones', repsVal, tiempo ? 5 : 1, i, k, 'numeric', 'reps')}
-    </div>
-    ${tiempo ? `<button class="btn sec" data-a="cronoSerie" data-s="${r.objetivo}">${ico('reloj')} Cronometrar ${r.objetivo} s</button>` : ''}
-    <button class="btn grande" data-a="hecho" data-i="${i}" data-k="${k}">✓ Serie hecha</button>
-    ${sig ? `<p class="tenue centro siguiente">Después: ${esc(sig)}</p>` : ''}
-    ${estado.enCurso.ejercicios.length - i > 1 ? `<button class="enlace centro bloque" data-a="saltarEj" data-i="${i}">Hacer este ejercicio más tarde</button>` : ''}
-  </div>`;
-}
-
-function stepper(etiqueta, valor, paso, i, k, modo, campo = 'kg') {
-  return `<div class="stepper">
-    <small>${etiqueta}</small>
-    <div>
-      <button type="button" data-a="paso" data-i="${i}" data-k="${k}" data-c="${campo}" data-d="${-paso}" aria-label="Restar ${paso} ${etiqueta}">−</button>
-      <input type="number" inputmode="${modo}" step="${campo === 'kg' ? 0.5 : 1}" min="0" value="${valor}" placeholder="0" data-a="dato" data-i="${i}" data-k="${k}" data-c="${campo}" aria-label="${etiqueta}" enterkeyhint="done">
-      <button type="button" data-a="paso" data-i="${i}" data-k="${k}" data-c="${campo}" data-d="${paso}" aria-label="Sumar ${paso} ${etiqueta} + ">+</button>
-    </div>
-  </div>`;
-}
-
-// Texto de lo que viene después de la serie (i, k).
-function siguienteTexto(i, k) {
-  const ejs = estado.enCurso.ejercicios;
-  const e = ejs[i];
-  const resto = e.series.slice(k + 1).findIndex(r => !r.hecho);
-  if (resto !== -1) {
-    const r = e.series[k + 1 + resto];
-    return tipoSerie(r) === 'descendente' ? 'serie descendente' : tipoSerie(r) === 'calentamiento' ? 'calentamiento' : `serie ${k + 2 + resto} de ${nombreEj(e.id)}`;
-  }
-  for (let j = i + 1; j < ejs.length; j++) if (ejs[j].series.some(r => !r.hecho)) return nombreEj(ejs[j].id);
-  for (let j = 0; j < i; j++) if (ejs[j].series.some(r => !r.hecho)) return nombreEj(ejs[j].id);
-  return null;
+`;
 }
 
 // =====================================================================

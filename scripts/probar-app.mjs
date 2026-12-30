@@ -197,6 +197,21 @@ export function detectarFuncionServidor(codigo, donde = '') {
   if (!/console\.error/.test(codigo)) {
     hallazgos.push(`${donde}: sin console.error; un fallo en el servidor no deja motivo en los registros`);
   }
+  // CORS por lista de orígenes (P0-1 fase 4): nada de '*' (cualquier
+  // web podría leer respuestas con el token de quien la visite) y el
+  // bloque completo en cada función, con los dos orígenes publicados
+  // y conCors envolviendo la respuesta en Deno.serve.
+  if (/'Access-Control-Allow-Origin':\s*'\*'/.test(codigo)) {
+    hallazgos.push(`${donde}: CORS abierto con '*'; debe ser por lista de orígenes (fase 4)`);
+  }
+  for (const origen of ['https://daniel111982.github.io', 'https://dantal-app.pages.dev']) {
+    if (!codigo.includes(origen)) {
+      hallazgos.push(`${donde}: falta el origen permitido ${origen}; esa copia de la app quedaría sin servidor`);
+    }
+  }
+  if (!/function conCors\b/.test(codigo) || !/conCors\(req,/.test(codigo)) {
+    hallazgos.push(`${donde}: sin conCors envolviendo la respuesta; el CORS por orígenes no se aplica`);
+  }
   return hallazgos;
 }
 
@@ -764,6 +779,41 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'identidades estables de chat y avisos (P0-1 Fase 2)',
     estado: 'parcial',
     hueco: 'la fusión real entre dos dispositivos y contra Supabase no se prueba en Node; queda para la prueba con dos dispositivos antes de publicar',
+  },
+  {
+    clase: 'El contador Tabata desaparece: el botón de intervalos no está donde se marca la serie',
+    origen: 'Captura de Daniel, 2026-12-30: sesión Pierna A, Burpees Tabata sin contador; el botón solo vivía en el panel guiado de arriba y solo si el Tabata era la siguiente serie en orden (desde el rediseño 2.39)',
+    comprobacion: 'el Tabata se lanza desde su tarjeta y alterna 20 s trabajo / 10 s descanso',
+    estado: 'parcial',
+    hueco: 'el detector es estructural sobre js/app.js; ver el contador en grande en el móvil lo confirma Daniel tras publicar',
+  },
+  {
+    clase: 'El círculo i tapa texto y controles (HECHO en la captura de Burpees)',
+    origen: 'Capturas de Daniel, 2026-12-28 y 2026-12-30: la i absoluta de 44 px sin hueco reservado caía sobre la cabecera de la tabla',
+    comprobacion: 'bloque 1: i sin solape, nombre pulsable, tabla A y jalón coherente',
+    estado: 'parcial',
+    hueco: 'detector estructural; el solape en píxeles se confirma en navegador/móvil tras publicar',
+  },
+  {
+    clase: 'Nombre de ejercicio pulsable sin señal de botón (Press de banca)',
+    origen: 'Daniel, 2026-12-28: el nombre llevaba a «Cómo se hace» sin parecer pulsable',
+    comprobacion: 'bloque 1: i sin solape, nombre pulsable, tabla A y jalón coherente',
+    estado: 'parcial',
+    hueco: 'detector estructural sobre CSS; la lectura en el móvil la confirma Daniel',
+  },
+  {
+    clase: 'Tabla de series con objetivo y consejo duplicados y serie actual sin destacar',
+    origen: 'Opción A elegida por Daniel el 2026-12-28; captura Burpees 2026-12-30 con el consejo dos veces',
+    comprobacion: 'bloque 1: i sin solape, nombre pulsable, tabla A y jalón coherente',
+    estado: 'parcial',
+    hueco: 'detector estructural; el vistazo en el móvil lo confirma Daniel',
+  },
+  {
+    clase: 'Nombre, vídeo y animación de un ejercicio no coinciden (Lat Machine / cruce de poleas)',
+    origen: 'Daniel, 2026-12-28: «Lat Machine» con vídeo de jalón y animación de cruce de poleas; el GIF asignado era de cruce pese a su nombre de archivo',
+    comprobacion: 'bloque 1: i sin solape, nombre pulsable, tabla A y jalón coherente',
+    estado: 'parcial',
+    hueco: 'la coincidencia visual de cada medio exige mirar imagen/vídeo; el detector caza duplicados y el caso jalón',
   }
 ];
 
@@ -1208,6 +1258,58 @@ export function detectarEditarPerfilNube(app) {
   return hallazgos;
 }
 
+
+// Contador Tabata (captura de Daniel, 2026-12-30): en Burpees no
+// había forma de lanzar los intervalos porque el botón solo vivía en
+// el panel guiado de arriba del todo y solo si el Tabata era la
+// siguiente serie en orden. Debe lanzarse desde la tarjeta del
+// ejercicio, donde se marca la serie, igual que el «Cronometrar» de
+// los ejercicios por tiempo; y el contador en grande debe alternar
+// 20 s de trabajo y 10 s de descanso durante 8 rondas.
+export function detectarTabataEnTarjeta(app) {
+  const hallazgos = [];
+  if (/series\[pos\.k\]\.tabata \? guiado\(pos\)/.test(app)) {
+    hallazgos.push('el botón de intervalos solo sale en el panel de arriba si el Tabata es la siguiente serie');
+  }
+  if (!/const kTabata = e\.series\.findIndex\(r => r\.tabata && !r\.hecho\)[\s\S]{0,600}?data-a="tabata" data-i="\$\{i\}" data-k="\$\{kTabata\}"/.test(app)) {
+    hallazgos.push('la tarjeta del ejercicio Tabata no ofrece empezar los intervalos donde se marca la serie');
+  }
+  const fn = app.match(/function tabata\(i, k\) \{[\s\S]*?\n\}/);
+  if (!fn || !/20000/.test(fn[0]) || !/10000/.test(fn[0]) || !/ronda < 8/.test(fn[0])) {
+    hallazgos.push('el contador en grande no alterna 20 s trabajo / 10 s descanso en 8 rondas');
+  }
+  if (!/e\.tipo === 'tiempo' && e\.series\.some\(r => !r\.hecho\)[\s\S]{0,200}?data-a="cronoSerie"/.test(app)) {
+    hallazgos.push('los ejercicios por tiempo perdieron su «Cronometrar» en la tarjeta');
+  }
+  return hallazgos;
+}
+
+// Bloque 1 (2026-12-30): i sin solape, nombre pulsable visible,
+// tabla de series opción A y medio del jalón coherente.
+export function detectarBloque1(app, css, ayudas, ejercicios, gifs, medios) {
+  const hallazgos = [];
+  if (/\['\.sugerencia',/.test(ayudas)) hallazgos.push('la i de la sugerencia sigue absoluta sobre la tabla (tapa HECHO)');
+  if (/\['\.ses-card/.test(ayudas)) hallazgos.push('la i sigue anidada como botón dentro del enlace de la tarjeta de sesión');
+  if (/\.info \{ width: 44px; height: 44px; margin: -11px/.test(css) && !/\.info \{ margin: 0/.test(css)) hallazgos.push('la i de 44 px sigue con márgenes negativos invadiendo líneas vecinas');
+  if (!/\.con-info \{ padding-right: 58px; \}/.test(css)) hallazgos.push('las zonas con i absoluta no reservan hueco');
+  if (!/\.enlace\.fuerte::after \{ content: " ›"/.test(css)) hallazgos.push('el nombre de ejercicio pulsable no lleva señal visible');
+  if (!/details > summary::before/.test(css)) hallazgos.push('los plegables no llevan marca visible');
+  if (/class="sugerencia"/.test(app) || /sugerencia-serie/.test(app) || /objetivo-serie/.test(app)) hallazgos.push('objetivo/consejo duplicado en la tarjeta de series');
+  if (!/class="objetivo-linea"/.test(app)) hallazgos.push('falta la línea única de objetivo/consejo');
+  if (!/aria-current="true"/.test(app) || !/\.series tr\.actual/.test(css)) hallazgos.push('la serie actual no se destaca');
+  if (!/\.series tr\.hecho \{ opacity: \.55; \}/.test(css)) hallazgos.push('las series hechas no se atenúan');
+  if (!/nombre: 'Jalón al pecho con agarre abierto'/.test(ejercicios)) hallazgos.push('el jalón no se llama «Jalón al pecho con agarre abierto»');
+  if (/cable-lat-pulldown-full-range-of-motion/.test(gifs)) hallazgos.push('el jalón sigue con la animación de cruce de poleas');
+  if (!/cable-pulldown-pro-lat-bar/.test(gifs)) hallazgos.push('el jalón no usa la animación de barra ancha');
+  // Medios paso1/paso2 duplicados entre ejercicios distintos = incoherencia.
+  const vistos = new Map();
+  for (const m of medios.matchAll(/'([a-z0-9-]+)-(ini|fin)': 'data:image\/webp;base64,([^']+)'/g)) {
+    const clave = m[3].slice(0, 120);
+    if (vistos.has(clave) && vistos.get(clave) !== m[1]) hallazgos.push(`miniatura duplicada entre ${vistos.get(clave)} y ${m[1]} (${m[2]})`);
+    vistos.set(clave, m[1]);
+  }
+  return hallazgos;
+}
 
 // Tanda del cuestionario (2026-12-28, vista por Daniel en su móvil):
 // «robot» como palabra, marca descuadrada y objetivo mal nombrado.
@@ -2530,7 +2632,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 20, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 20`);
+    afirmar(REGISTRO_REGRESIONES.length === 25, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 25`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -2562,6 +2664,31 @@ async function principal() {
     return 'entrada «Editar perfil» en nube, editor sin controles locales y PATCH a perfiles; el código de antes caza hallazgos';
   });
 
+
+  await prueba('el Tabata se lanza desde su tarjeta y alterna 20 s trabajo / 10 s descanso', () => {
+    const app = leer('js/app.js');
+    afirmarSin(detectarTabataEnTarjeta(app), 'contador Tabata no lanzable desde su tarjeta');
+    // El código de antes (captura de Daniel): botón solo en el panel
+    // de arriba si el Tabata era la siguiente serie en orden.
+    const antes = app
+      .replace(/const kTabata = e\.series\.findIndex\(r => r\.tabata && !r\.hecho\);/, '')
+      .replace(/\$\{kTabata !== -1[\s\S]*?data-a="tabata"[\s\S]*?\}/, '')
+      .replace("${!pos ?", "${pos && !s.pausado && s.ejercicios[pos.i].series[pos.k].tabata ? guiado(pos) : ''}\n    ${!pos ?");
+    afirmar(detectarTabataEnTarjeta(antes).length >= 2,
+      'el detector no caza el código de antes sin botón en la tarjeta');
+    return 'botón de intervalos en la tarjeta del Tabata, contador 20/10 × 8 y «Cronometrar» de tiempo intacto; el código de antes caza hallazgos';
+  });
+
+  await prueba('bloque 1: i sin solape, nombre pulsable, tabla A y jalón coherente', () => {
+    const args = [leer('js/app.js'), leer('css/estilos.css'), leer('js/ayudas.js'), leer('js/ejercicios.js'), leer('js/gifs.js'), leer('js/medios-locales.js')];
+    afirmarSin(detectarBloque1(...args), 'bloque 1 roto');
+    const antes = [...args];
+    antes[2] = antes[2] + "\n['.sugerencia', 'x', 'y'],";
+    antes[0] = antes[0] + '<p class="sugerencia">x</p>';
+    antes[4] = antes[4].replace('cable-pulldown-pro-lat-bar', 'cable-lat-pulldown-full-range-of-motion');
+    afirmar(detectarBloque1(...antes).length >= 3, 'el detector no caza el código de antes del bloque 1');
+    return 'i en flujo/con hueco, nombre con señal, una línea objetivo y jalón con medio correcto; el código de antes caza hallazgos';
+  });
 
   await prueba('cuestionario: icono robot, marca centrada y «Recomposición corporal»', () => {
     const app = leer('js/app.js');
@@ -2709,7 +2836,7 @@ async function principal() {
       "fetch(url, { headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } });",
     ].join('\n');
     const cazados = detectarFuncionServidor(antes, 'beta-canjear');
-    afirmar(cazados.length === 5, `el detector caza ${cazados.length} de 5 fallos de antes: ${cazados.join(' | ')}`);
+    afirmar(cazados.length === 8, `el detector caza ${cazados.length} de 8 fallos de antes: ${cazados.join(' | ')}`);
     // La política del servidor y la de la app, sincronizadas.
     const registro = leer('supabase/functions/registro/index.ts');
     const rgpd = leer('js/rgpd.js');
@@ -2717,7 +2844,7 @@ async function principal() {
     const vApp = rgpd.match(/version: '([\d.]+)'/)?.[1];
     afirmar(vServidor && vServidor === vApp,
       `política desincronizada: servidor v${vServidor} y app v${vApp}; el registro rechazaría la aceptación vigente`);
-    return `5/5 funciones limpias · el código de antes caza 5/5 · política v${vServidor} sincronizada app/servidor`;
+    return `5/5 funciones limpias · el código de antes caza 8/8 · política v${vServidor} sincronizada app/servidor`;
   });
   await prueba('códigos y registro con fetch simulado: 401/403/400/503 legibles con CORS', async () => {
     const { stripTypeScriptTypes } = await import('node:module');
@@ -2757,14 +2884,14 @@ async function principal() {
     const usuarioNo = ['/auth/v1/user', () => respuestaJson({ message: 'sin sesión' }, 401)];
     const peticion = (cuerpo, auth) => new Request('https://ejemplo.supabase.co/functions/v1/x', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: auth } : {}) },
+      headers: { 'Content-Type': 'application/json', Origin: 'https://dantal-app.pages.dev', ...(auth ? { Authorization: auth } : {}) },
       body: JSON.stringify(cuerpo ?? {}),
     });
     const comprobar = async (handler, req, estado, que) => {
       const res = await handler(req);
       const datos = await res.json().catch(() => null);
       afirmar(res.status === estado, `${que}: estado ${res.status}, se esperaba ${estado} (${JSON.stringify(datos)})`);
-      afirmar(res.headers.get('access-control-allow-origin') === '*', `${que}: respuesta sin CORS, el móvil la vería como fallo de red`);
+      afirmar(res.headers.get('access-control-allow-origin') === 'https://dantal-app.pages.dev', `${que}: CORS no devuelve el origen permitido, el móvil lo vería como fallo de red`);
       if (estado >= 400) afirmar(typeof datos?.error === 'string' && datos.error.length > 3,
         `${que}: error sin texto legible en español`);
       return datos;
@@ -2798,6 +2925,11 @@ async function principal() {
         ['/rpc/activar_beta_registro', () => respuestaJson({ dias: 30, etiqueta: '1 mes', expira: null })]]);
       red.actual = sim.actual;
       const ok = await comprobar(handler, peticion({ codigo: 'ABCD1234' }, 'Bearer jwt'), 200, 'canjear código bueno'); casos++;
+      // Fase 4: origen ajeno sin ACAO; GitHub Pages con su origen.
+      const ajeno = await handler(new Request('https://ejemplo.supabase.co/functions/v1/x', { method: 'OPTIONS', headers: { Origin: 'https://web-ajena.example' } }));
+      afirmar(!ajeno.headers.get('access-control-allow-origin'), 'canjear: un origen ajeno recibió CORS'); casos++;
+      const gh = await handler(new Request('https://ejemplo.supabase.co/functions/v1/x', { method: 'OPTIONS', headers: { Origin: 'https://daniel111982.github.io' } }));
+      afirmar(gh.headers.get('access-control-allow-origin') === 'https://daniel111982.github.io', 'canjear: GitHub Pages quedó sin CORS'); casos++;
       afirmar(ok.ok === true && ok.dias === 30, 'canjear bueno: respuesta cambiada');
       sinBearerSb(sim, 'canjear');
       const sinPepper = await cargar('beta-canjear', { ...envBase, BETA_CODIGO_PEPPER: '' }, red);

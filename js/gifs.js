@@ -32,7 +32,7 @@ const GIF_POR_EJERCICIO = {
   'remo-bandas': 'upper-back/band-one-arm-standing-low-row.gif',
   'remo-invertido': 'upper-back/inverted-row.gif',
   'dominadas': 'lats/pull-up.gif',
-  'jalon': 'lats/cable-lat-pulldown-full-range-of-motion.gif',
+  'jalon': 'lats/cable-pulldown-pro-lat-bar.gif', // barra ancha agarre abierto; el anterior (full-range) era en realidad cruce de poleas
   'jalon-bandas': 'lats/band-close-grip-pulldown.gif',
   'pullover-mancuerna': 'pectorals/dumbbell-pullover.gif',
   'extension-cuadriceps': 'quads/lever-leg-extension.gif',

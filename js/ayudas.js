@@ -100,23 +100,18 @@ const TIPS = [
 
 // [selector de la zona, título, explicación]
 const ZONAS = [
-  ['.tira', 'Tu semana', '✓ sesión hecha · ● pendiente · ! perdida. El día de hoy va recuadrado. Toca un día para ver su sesión.'],
   ['.ciclo-card', 'Ciclo y fases', 'El programa dura 12 semanas en tres fases: acumulación (más repeticiones), intensificación (más carga) y realización (menos repeticiones, más descanso). Cada 4.ª semana es de descarga para recuperarte. La barra marca la semana en la que estás.'],
   ['.semana-lista', 'Calendario', 'empezar · ⇆ mover a otro día libre · ＋ entrenar un día de descanso. Las sesiones no hechas de días pasados se marcan como perdidas. Usa ‹ › para cambiar de semana.'],
-  ['.enlace-tarjeta:has(.cuerpo)', 'Recuperación muscular', 'Rojo: fatigado · amarillo: recuperándose · verde: listo. Se calcula con las series de cada músculo y las horas desde que lo entrenaste (36-72 h).'],
   ['.guiado', 'Modo guiado', 'Ajusta kilos y repeticiones con − / + (ya vienen con lo sugerido) y pulsa «Serie hecha». Empezará el descanso y verás qué viene después. «?» explica la técnica.'],
-  ['.sugerencia', 'Carga sugerida', 'Se calcula con tu última sesión de este ejercicio: si completaste el rango, sube; si te quedaste corto, mantiene o baja. Tu valoración (fácil, bien o duro) también cuenta.'],
   ['.progreso-ses', 'Progreso de la sesión', 'Series hechas sobre el total. Arriba tienes el cronómetro; ❚❚ lo pausa.'],
   ['#descanso', 'Descanso', 'Cuenta atrás hasta la siguiente serie. Pitará en los últimos 3 segundos y al terminar. Puedes sumar o quitar 15 s, saltarlo o deshacer la serie.'],
   ['.frec-grid', 'Frecuencia por músculo', 'Cuántos días por semana es protagonista cada músculo. Para ganar músculo se recomienda trabajar cada uno unas 2 veces por semana.'],
   ['.tarjeta:has(.barra-m.vol)', 'Equilibrio muscular', 'Series efectivas por músculo en los últimos 7 días. La franja verde (10-20) es el rango orientativo para ganar músculo. Los músculos secundarios cuentan media serie.'],
   ['.tarjeta:has(#grafica)', 'Gráfica de progreso', 'Con carga: peso máximo estimado de tu mejor serie en cada sesión. Sin carga: repeticiones. El punto amarillo es tu récord.'],
   ['.tarjeta:has(.mes)', 'Calendario de actividad', 'Verde: días entrenados (toca para ver la sesión). Borde azul: sesiones planificadas.'],
-  ['.tarjeta:has(.rm-res)', 'Calculadora de 1RM', 'Estima el peso máximo que podrías levantar una vez. La tabla te da la carga para cada porcentaje, útil si un programa te pide trabajar al 80 %, por ejemplo.'],
   ['.tecnica', 'Dibujo del movimiento', 'La figura grande muestra el movimiento completo en bucle. Debajo, la posición inicial (1) y la final (2).'],
   ['.guia', 'Paso a paso', 'Sigue los pasos en orden. Las claves y los errores comunes te ayudan a revisar tu técnica.'],
   ['.usuario-card.activo', 'Usuarios', 'Cada usuario tiene su propio programa, historial, récords, vídeos y fotos. El marcado como «activo» es el que estás usando. Cambia de usuario con el botón de cada tarjeta o tocando tu avatar en Hoy.'],
-  ['.ses-card:first-of-type', 'Sesiones', 'Estas sesiones se repiten cada semana. Las repeticiones y descansos cambian según la fase del ciclo.'],
 ];
 
 // ---------------------------------------------------------------------

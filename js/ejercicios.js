@@ -216,7 +216,7 @@ export const EJERCICIOS = [
   { id: 'dominadas', nombre: 'Dominadas', patron: 'tiron_v', musculos: ['espalda', 'biceps'], equipo: ['dominadas'], compuesto: true,
     tecnica: { implemento: 'barra-dominadas', posicion: 'colgado', agarre: 'ancho-prono', lado: 'bilateral', apoyo: 'sin-apoyo' },
     desc: 'Agarre algo más ancho que los hombros. Tira hasta pasar la barbilla por encima de la barra y baja hasta extender los brazos. Si no puedes, haz solo la bajada en 4 segundos.' },
-  { id: 'jalon', nombre: 'Jalón al pecho', patron: 'tiron_v', musculos: ['espalda', 'biceps'], equipo: ['polea'], compuesto: true,
+  { id: 'jalon', nombre: 'Jalón al pecho con agarre abierto', patron: 'tiron_v', musculos: ['espalda', 'biceps'], equipo: ['polea'], compuesto: true,
     tecnica: { implemento: 'polea', posicion: 'sentado', agarre: 'ancho-prono', maneral: 'barra-ancha', alturaPolea: 'alta', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Barra a la parte alta del pecho' },
     desc: 'Tira de la barra hacia la parte alta del pecho llevando los codos hacia abajo y atrás, sin balancearte.' },
   { id: 'jalon-bandas', nombre: 'Jalón con banda', patron: 'tiron_v', musculos: ['espalda', 'biceps'], equipo: ['bandas'], compuesto: true,
