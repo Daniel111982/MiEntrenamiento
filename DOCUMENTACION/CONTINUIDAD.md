@@ -28,6 +28,31 @@ Los bloques fechados 2026-12-29 y 2026-12-30 son los vigentes.
   rutas ESM al pintar pantallas, no regresión). Limitación conocida
   que sigue: herramienta entera en verde fuera de Windows.
 
+## Bloque 2 publicado como 2.90 (2026-12-30)
+- Opción A de Daniel (2026-12-28): atrás/adelante como flechas
+  circulares ‹/› de 44×44 px sin texto visible, en la misma fila que
+  el título centrado; el destino va solo en aria-label («Volver a …»
+  / «Adelante a …»). Si falta una flecha se reserva su hueco
+  (.atras-hueco, 44 px) para que el título no salte. Sin atrás falso
+  en entrada directa: la lógica origen real o padre no cambió.
+  Hecho sobre la 2.89 y publicado como 2.90 (dantal-v10.68) el
+  2026-12-30 con autorización expresa de Daniel («Autorizo publicar
+  el bloque 2 como 2.90»), sin tocar servidor.
+- Archivos: js/app.js (pagina()), css/estilos.css (.atras circular,
+  .atras-hueco, .barra.con-nav), scripts/probar-app.mjs
+  (detectarBloque2 nuevo, detectarVuelta invertido a flecha sola,
+  viaje y autoprueba actualizados, registro de regresiones 25→26).
+- Pruebas: detector contra el código anterior (2.89) 12 hallazgos y
+  0 con el bloque 2; autoprueba reconstruyendo el código anterior
+  caza 8. --rapido: 54 pasan, 0 fallan, 1 omitida (pintar
+  pantallas). Completa: 97 pasan, 7 fallan, 0 omitidas; los 7 son
+  del coach («sigue pensando») y ya fallaban igual en la base 2.89
+  sin tocar en este entorno (96 pasan, 7 fallan), no son del bloque
+  2. En la completa, supervisión de navegación: 92 pantallas con
+  origen real con su flecha, y contraste de flechas en claro y
+  oscuro en verde. Sin comprobar: centrado en píxeles y vistazo en
+  el móvil real de Daniel (tras publicar).
+
 ## P0-1: TERMINADO el 2026-12-30
 Orden obligatorio (DOCUMENTACION/P0-1_ENCARGO.md), sin renombrar ni reordenar:
 1. Comprobar servidor solo lectura: HECHA (2026-12-28). En Supabase solo existe lo
@@ -100,10 +125,11 @@ concreta. Aprobar una fase no autoriza la siguiente.
 
 ## No mezclar (esto confunde a las ventanas nuevas)
 - Paquete que estaba aparcado hasta cerrar P0-1 (ya cerrado el 2026-12-30):
-  Ciencia en claro revista/automática, globo idea/problema, corrección de
-  errores, flechas sin texto, círculo i, nombre/vídeo, botón invisible,
-  tabla de series A. Preparado/decidido y desbloqueado, pero NO implantar
-  ni publicar en bloque: espera el orden y la autorización de Daniel.
+  Ciencia en claro revista/automática, globo idea/problema y corrección de
+  errores siguen esperando el orden y la autorización de Daniel. El
+  bloque 1 (círculo i, nombre/vídeo, botón invisible, tabla de series A)
+  se publicó en la 2.89 y el bloque 2 (flechas sin texto) en la 2.90
+  (ver arriba).
 - Colisión 2.85: la 2.85 local de P0-1 y la 2.85 provisional aparcada de Ciencia
   en claro son cosas distintas. La 2.86 de P0-1 ya está publicada; la Ciencia
   en claro aparcada renumera cuando le toque.

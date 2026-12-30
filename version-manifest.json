@@ -1,9 +1,20 @@
 {
-  "appVersion": "2.89",
-  "swVersion": "dantal-v10.67",
+  "appVersion": "2.90",
+  "swVersion": "dantal-v10.68",
   "releaseDate": "2026-12-30",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.90",
+      "swVersion": "dantal-v10.68",
+      "date": "2026-12-30",
+      "type": "fix",
+      "title": "Flechas circulares para moverte entre pantallas",
+      "changes": [
+        "Atrás y adelante son ahora flechas circulares a cada lado del título, sin texto visible.",
+        "En la pantalla de entrada directa no aparece una flecha atrás falsa."
+      ]
+    },
     {
       "version": "2.89",
       "swVersion": "dantal-v10.67",

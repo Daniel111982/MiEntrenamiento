@@ -92,7 +92,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.89'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.90'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1689,7 +1689,11 @@ function botonCoachFijo(sugerencia = '') {
 const coachFijoVisible = () => desbloqueado && Boolean(estado.plan && estado.perfil) && !debeReaceptar();
 function pagina({ titulo, padre = null, sub = '', extra = '', cuerpo, sinCoach = false, coachSugerencia = '' }) {
   // Patrón único de vuelta (2.76, raíces incluidas en la 2.77): mismo
-  // sitio y aspecto en toda la app, con el nombre de adónde vuelves.
+  // sitio y aspecto en toda la app. Bloque 2 (opción A de Daniel,
+  // 2026-12-30): flechas circulares ‹/› sin texto visible en la misma
+  // fila que el título; el destino va solo en aria-label. Si falta
+  // una flecha se reserva su hueco (44 px) para que el título
+  // centrado no salte entre atrás solo y atrás+adelante.
   // Si hay origen real en la cadena, el control recorre el historial
   // (history.back) para que atrás y adelante sean simétricos, también
   // en las pantallas raíz y de pestaña (Recetas, Hoy, Entrena…), que
@@ -1702,16 +1706,17 @@ function pagina({ titulo, padre = null, sub = '', extra = '', cuerpo, sinCoach =
   const origenReal = enRutaActual && esOrigenNavValido(navActual.origen) ? navActual.origen : null;
   const destinoAtras = origenReal || padre;
   const nombreAtras = destinoAtras ? nombreRutaNav(destinoAtras) : '';
-  const controlAtras = !destinoAtras ? ''
-    : origenReal
-      ? `<button type="button" class="atras" data-a="navAtras" aria-label="Volver a ${esc(nombreAtras)}"><span aria-hidden="true">‹</span><span class="atras-txt">${esc(nombreAtras)}</span></button>`
-      : `<a class="atras" href="#${esc(destinoAtras)}" aria-label="Volver a ${esc(nombreAtras)}"><span aria-hidden="true">‹</span><span class="atras-txt">${esc(nombreAtras)}</span></a>`;
   const adelanteReal = enRutaActual && esOrigenNavValido(navActual.adelante) ? navActual.adelante : null;
   const nombreAdelante = adelanteReal ? nombreRutaNav(adelanteReal) : '';
+  const huecoNav = '<span class="atras-hueco" aria-hidden="true"></span>';
+  const controlAtras = !destinoAtras ? (adelanteReal ? huecoNav : '')
+    : origenReal
+      ? `<button type="button" class="atras" data-a="navAtras" aria-label="Volver a ${esc(nombreAtras)}"><span aria-hidden="true">‹</span></button>`
+      : `<a class="atras" href="#${esc(destinoAtras)}" aria-label="Volver a ${esc(nombreAtras)}"><span aria-hidden="true">‹</span></a>`;
   const controlAdelante = adelanteReal
-    ? `<button type="button" class="atras adelante" data-a="navAdelante" aria-label="Adelante a ${esc(nombreAdelante)}"><span class="atras-txt">${esc(nombreAdelante)}</span><span aria-hidden="true">›</span></button>`
-    : '';
-  return `<header class="barra ${destinoAtras ? 'con-atras' : ''} ${adelanteReal ? 'con-adelante' : ''}">
+    ? `<button type="button" class="atras adelante" data-a="navAdelante" aria-label="Adelante a ${esc(nombreAdelante)}"><span aria-hidden="true">›</span></button>`
+    : (destinoAtras ? huecoNav : '');
+  return `<header class="barra ${destinoAtras || adelanteReal ? 'con-nav' : ''} ${destinoAtras ? 'con-atras' : ''} ${adelanteReal ? 'con-adelante' : ''}">
       <div class="barra-fila">
         ${controlAtras}
         <div class="barra-tit"><h1>${titulo}</h1>${sub ? `<p class="tenue">${sub}</p>` : ''}</div>

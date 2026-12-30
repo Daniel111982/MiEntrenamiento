@@ -814,6 +814,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'bloque 1: i sin solape, nombre pulsable, tabla A y jalón coherente',
     estado: 'parcial',
     hueco: 'la coincidencia visual de cada medio exige mirar imagen/vídeo; el detector caza duplicados y el caso jalón',
+  },
+  {
+    clase: 'Atrás/adelante como píldora con el destino en texto visible que estrecha el título',
+    origen: 'Daniel eligió el 2026-12-28 flechas sin texto visible con el destino solo en aria-label (opción A); bloque 2 del paquete aparcado, 2026-12-30',
+    comprobacion: 'bloque 2: flechas circulares sin texto visible, destino en aria-label y hueco reservado',
+    estado: 'parcial',
+    hueco: 'detector estructural y barrido de pantallas pintadas; el centrado en píxeles y el vistazo en el móvil los confirma Daniel tras publicar',
   }
 ];
 
@@ -945,18 +952,20 @@ export function detectarRutasCoach(texto, donde = 'respuesta del coach') {
   return hallazgos;
 }
 
-// Navegación atrás/adelante (2.76, Daniel: «en muchas pantallas es
-// difícil saber cómo volver atrás» y «atrás y adelante tiene que ser
-// coherente»; raíces en la 2.77, captura en Recetas sin píldora):
-// toda pantalla pintada lleva el control de vuelta único con el
-// nombre del destino; la flecha sola sin texto y la píldora vieja
-// del coach bajo la cabecera son la clase a cazar. Las pantallas
-// raíz y de pestaña (Hoy, Entrena, Nutre y sus pestañas, Recetas,
-// Evoluciona, Perfil…) solo quedan sin atrás en entrada directa sin
-// origen: con origen real en la cadena también enseñan «‹ Destino»,
-// igual que las secundarias. Sesión/carrera en curso salen con
-// «‹ Salir». El barrido pinta cada pantalla suelta (sin origen), así
-// que las raíces se exigen con origen simulado en el viaje real.
+// Navegación atrás/adelante (2.76 coherente, raíces en la 2.77;
+// bloque 2, opción A de Daniel 2026-12-28): flechas circulares
+// ‹/› sin texto visible a cada lado del título, con el destino
+// solo en aria-label («Volver a …» / «Adelante a …») y hueco
+// reservado cuando falta una flecha, para que el título centrado
+// no salte. La píldora con el destino en texto (.atras-txt, hasta
+// la 2.89) y la píldora vieja del coach bajo la cabecera son la
+// clase a cazar. Las pantallas raíz y de pestaña (Hoy, Entrena,
+// Nutre y sus pestañas, Recetas, Evoluciona, Perfil…) solo quedan
+// sin atrás en entrada directa sin origen: con origen real en la
+// cadena también enseñan la flecha ‹, igual que las secundarias.
+// Sesión/carrera en curso salen con «‹ Salir». El barrido pinta
+// cada pantalla suelta (sin origen), así que las raíces se exigen
+// con origen simulado en el viaje real.
 const RUTAS_RAIZ_NAV = new Set(['', 'hoy', 'inicio', 'programa', 'programa/sesiones',
   'seguimiento', 'nutricion', 'nutricion/diario', 'nutricion/recetas', 'ajustes',
   'ejercicios', 'carrera', 'coach', 'bienvenida', 'login', 'registro', 'beta',
@@ -969,26 +978,41 @@ export function detectarVuelta(html, ruta = 'pantalla', { conOrigen = false } = 
   if (/class="coach-volver"/.test(html)) {
     hallazgos.push(`${ruta}: píldora de vuelta vieja del coach bajo la cabecera (dos patrones de vuelta)`);
   }
+  if (/atras-txt/.test(html)) {
+    hallazgos.push(`${ruta}: flecha de vuelta con el destino en texto visible (.atras-txt, píldora de antes del bloque 2)`);
+  }
   // Atrás y adelante comparten clase; el adelante solo no cuenta
-  // como vuelta (así se veía Recetas en la captura: «Receta ›» sin
-  // «‹ Nutre»).
+  // como vuelta (así se veía Recetas en la captura: adelante sin
+  // atrás).
   const controles = [...html.matchAll(/<(a|button)\b[^>]*class="(atras[^"]*)"[^>]*>([\s\S]*?)<\/\1>/g)];
   const atras = controles.find(c => !/\badelante\b/.test(c[2]));
   const adelante = controles.find(c => /\badelante\b/.test(c[2]));
-  if (adelante && !/aria-label="Adelante a [^"]+"/.test(adelante[0])) {
-    hallazgos.push(`${ruta}: control de adelante sin «Adelante a …» accesible`);
+  if (adelante) {
+    if (!/aria-label="Adelante a [^"]+"/.test(adelante[0])) {
+      hallazgos.push(`${ruta}: control de adelante sin «Adelante a …» accesible`);
+    }
+    if (textoVisibleDe(adelante[3]).trim() !== '›') {
+      hallazgos.push(`${ruta}: la flecha de adelante no es › sola sin texto visible (bloque 2)`);
+    }
+    if (!atras && !/atras-hueco/.test(html)) {
+      hallazgos.push(`${ruta}: adelante sin hueco reservado a la izquierda (el título salta)`);
+    }
   }
   if (atras) {
-    const texto = textoVisibleDe(atras[3]).replace(/[‹›]/g, '').trim();
-    if (!texto) hallazgos.push(`${ruta}: flecha de vuelta sin nombre de destino (no se sabe adónde vuelves)`);
+    if (textoVisibleDe(atras[3]).trim() !== '‹') {
+      hallazgos.push(`${ruta}: la flecha de vuelta no es ‹ sola sin texto visible (bloque 2)`);
+    }
     if (!/aria-label="Volver a [^"]+"/.test(atras[0])) {
       hallazgos.push(`${ruta}: control de vuelta sin «Volver a …» accesible`);
+    }
+    if (!adelante && !/atras-hueco/.test(html)) {
+      hallazgos.push(`${ruta}: atrás sin hueco reservado a la derecha (el título salta al aparecer adelante)`);
     }
     return hallazgos;
   }
   if (/data-a="(salirSesion|carSalir)"/.test(html)) return hallazgos;
   if (conOrigen) {
-    hallazgos.push(`${ruta}: con origen real en la cadena no enseña «‹ Destino» (raíz sin atrás, como Recetas en la captura)`);
+    hallazgos.push(`${ruta}: con origen real en la cadena no enseña la flecha de vuelta ‹ (raíz sin atrás, como Recetas en la captura)`);
   } else if (!RUTAS_RAIZ_NAV.has(ruta)) {
     hallazgos.push(`${ruta}: pantalla secundaria sin control de vuelta visible`);
   }
@@ -1307,6 +1331,55 @@ export function detectarBloque1(app, css, ayudas, ejercicios, gifs, medios) {
     const clave = m[3].slice(0, 120);
     if (vistos.has(clave) && vistos.get(clave) !== m[1]) hallazgos.push(`miniatura duplicada entre ${vistos.get(clave)} y ${m[1]} (${m[2]})`);
     vistos.set(clave, m[1]);
+  }
+  return hallazgos;
+}
+
+// Bloque 2 (2026-12-30, opción A de Daniel): atrás/adelante como
+// flechas circulares sin texto visible en la fila del título,
+// destino solo en aria-label, táctil de 44 px, título centrado y
+// hueco reservado cuando falta una flecha. El contraste de la
+// flecha en claro y oscuro lo sigue cazando
+// detectarContrasteFlechas sobre la misma regla .atras.
+export function detectarBloque2(app, css) {
+  const hallazgos = [];
+  if (/atras-txt/.test(app)) hallazgos.push('sigue el texto visible del destino (.atras-txt) en las flechas de vuelta');
+  if (!/class="atras" data-a="navAtras" aria-label="Volver a \$\{esc\(nombreAtras\)\}"><span aria-hidden="true">‹<\/span><\/button>/.test(app)) {
+    hallazgos.push('el atrás por historial no es la flecha ‹ sola con destino en aria-label');
+  }
+  if (!/<a class="atras" href="#\$\{esc\(destinoAtras\)\}" aria-label="Volver a \$\{esc\(nombreAtras\)\}"><span aria-hidden="true">‹<\/span><\/a>/.test(app)) {
+    hallazgos.push('el atrás al padre en entrada directa no es la flecha ‹ sola con destino en aria-label');
+  }
+  if (!/class="atras adelante" data-a="navAdelante" aria-label="Adelante a \$\{esc\(nombreAdelante\)\}"><span aria-hidden="true">›<\/span><\/button>/.test(app)) {
+    hallazgos.push('el adelante no es la flecha › sola con destino en aria-label');
+  }
+  // Sin atrás falso: el destino sigue siendo origen real o padre.
+  if (!/const destinoAtras = origenReal \|\| padre;/.test(app)) {
+    hallazgos.push('cambió la lógica de destino de atrás (riesgo de atrás falso en entrada directa)');
+  }
+  if (!/class="atras-hueco" aria-hidden="true"/.test(app)
+    || !/!destinoAtras \? \(adelanteReal \? huecoNav : ''\)/.test(app)
+    || !/: \(destinoAtras \? huecoNav : ''\);/.test(app)) {
+    hallazgos.push('falta el hueco reservado cuando falta una flecha (el título salta)');
+  }
+  if (!/'con-nav'/.test(app)) hallazgos.push('la cabecera no marca con-nav para centrar el título con flechas');
+  const reglaAtras = css.match(/(?:^|\n)\.atras \{([^}]*)\}/)?.[1] || '';
+  if (!/width: 44px/.test(reglaAtras) || !/height: 44px/.test(reglaAtras)
+    || !/min-width: 44px/.test(reglaAtras) || !/min-height: 44px/.test(reglaAtras)) {
+    hallazgos.push('.atras sin táctil fijo de 44×44 px');
+  }
+  if (!/border-radius: 50%/.test(reglaAtras)) hallazgos.push('.atras no es circular (border-radius: 50%)');
+  if (/max-width: 38vw/.test(reglaAtras) || /\.atras-txt/.test(css)) {
+    hallazgos.push('sigue la píldora ancha de antes (max-width o .atras-txt en el CSS)');
+  }
+  if (!/\.atras-hueco \{ flex: none; width: 44px; height: 44px; \}/.test(css)) {
+    hallazgos.push('.atras-hueco no reserva los mismos 44×44 px que la flecha');
+  }
+  if (!/\.barra\.con-nav \.barra-tit \{[^}]*text-align: center;/.test(css)) {
+    hallazgos.push('el título no va centrado entre las flechas');
+  }
+  if (!/\.barra\.con-nav h1 \{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis;/.test(css)) {
+    hallazgos.push('el título con flechas puede solaparse en vez de recortarse con puntos suspensivos');
   }
   return hallazgos;
 }
@@ -1772,8 +1845,9 @@ async function hijo(escenario) {
           if (ruta !== 'ajustes/acerca' && !/privacidad/.test(ruta)) {
             problemas.push(...detectarTextosTecnicos(html, ruta));
           }
-          // Vuelta clara y única (2.76): secundaria sin control con
-          // destino, flecha sola o píldora vieja del coach = fallo.
+          // Vuelta clara y única (bloque 2): secundaria sin flecha
+          // circular, texto visible del destino o píldora vieja
+          // del coach = fallo.
           problemas.push(...detectarVuelta(html, ruta));
           // Iconos como texto (2.84): «trofeo» en el modal de sesión
           // completada y «robot» en el cuestionario.
@@ -1868,27 +1942,28 @@ async function hijo(escenario) {
       try {
         // Raíces con origen real (2.77, captura de Daniel en
         // Recetas): llegar a una raíz o pestaña desde otra pantalla
-        // enseña «‹ Destino» igual que una secundaria, y volver del
+        // enseña la flecha ‹ igual que una secundaria, y volver del
         // coach a Recetas conserva atrás y adelante a la vez.
         P.reiniciarNav();
         irA('hoy', 0);
         let html = irA('nutricion/recetas', 500);
-        if (!/data-a="navAtras"[^>]*>[\s\S]*?Hoy/.test(html)) {
-          problemas.push('Recetas llegada desde Hoy no ofrece «‹ Hoy» (captura de Daniel)');
+        if (!/data-a="navAtras" aria-label="Volver a Hoy"><span aria-hidden="true">‹<\/span>/.test(html)) {
+          problemas.push('Recetas llegada desde Hoy no ofrece flecha ‹ con destino Hoy en aria-label (captura de Daniel)');
         }
+        if (/atras-txt/.test(html)) problemas.push('Recetas enseña el destino en texto visible (píldora de antes del bloque 2)');
         problemas.push(...detectarVuelta(html, 'nutricion/recetas', { conOrigen: true }));
         if (/data-a="navAdelante"/.test(html)) problemas.push('adelante visible sin adelante real en Recetas');
         html = irA('coach', 640);
-        if (!/data-a="navAtras"[^>]*>[\s\S]*?Recetas/.test(html)) {
-          problemas.push('el coach llegado desde Recetas no ofrece «‹ Recetas»');
+        if (!/data-a="navAtras" aria-label="Volver a Recetas"><span aria-hidden="true">‹<\/span>/.test(html)) {
+          problemas.push('el coach llegado desde Recetas no ofrece flecha ‹ con destino Recetas en aria-label');
         }
         html = irA('nutricion/recetas', 0); // atrás desde el coach
         if (scrollDestino !== 640) problemas.push(`volver del coach a Recetas pierde el punto (scroll ${scrollDestino}, era 640)`);
-        if (!/data-a="navAtras"[^>]*>[\s\S]*?Hoy/.test(html)) {
-          problemas.push('tras volver del coach, Recetas pierde su «‹ Hoy»');
+        if (!/data-a="navAtras" aria-label="Volver a Hoy"><span aria-hidden="true">‹<\/span>/.test(html)) {
+          problemas.push('tras volver del coach, Recetas pierde su flecha ‹ a Hoy');
         }
-        if (!/data-a="navAdelante"[^>]*>[\s\S]*?Tu coach/.test(html)) {
-          problemas.push('tras volver del coach, Recetas no ofrece adelante «Tu coach ›»');
+        if (!/data-a="navAdelante" aria-label="Adelante a Tu coach"><span aria-hidden="true">›<\/span>/.test(html)) {
+          problemas.push('tras volver del coach, Recetas no ofrece adelante › a Tu coach en aria-label');
         }
         html = irA('coach', 0); // adelante
         if (P.navActual.movimiento !== 'adelante') problemas.push('rehacer al coach no se registra como adelante');
@@ -1898,8 +1973,8 @@ async function hijo(escenario) {
           P.reiniciarNav();
           irA('hoy', 0);
           html = irA(raiz, 0);
-          if (!/data-a="navAtras"[^>]*>[\s\S]*?Hoy/.test(html)) {
-            problemas.push(`la raíz ${raiz} llegada desde Hoy no ofrece «‹ Hoy»`);
+          if (!/data-a="navAtras" aria-label="Volver a Hoy"><span aria-hidden="true">‹<\/span>/.test(html)) {
+            problemas.push(`la raíz ${raiz} llegada desde Hoy no ofrece flecha ‹ a Hoy en aria-label`);
           }
           problemas.push(...detectarVuelta(html, raiz, { conOrigen: true }));
         }
@@ -1907,8 +1982,8 @@ async function hijo(escenario) {
         P.reiniciarNav();
         irA('nutricion/recetas', 0);
         html = irA('hoy', 0);
-        if (!/data-a="navAtras"[^>]*>[\s\S]*?Recetas/.test(html)) {
-          problemas.push('Hoy llegado desde Recetas no ofrece «‹ Recetas»');
+        if (!/data-a="navAtras" aria-label="Volver a Recetas"><span aria-hidden="true">‹<\/span>/.test(html)) {
+          problemas.push('Hoy llegado desde Recetas no ofrece flecha ‹ a Recetas en aria-label');
         }
         // Entrada directa a Recetas: sin origen no se inventa atrás.
         P.reiniciarNav();
@@ -1917,22 +1992,22 @@ async function hijo(escenario) {
         if (/data-a="navAdelante"/.test(html)) problemas.push('entrada directa a Recetas inventa un adelante falso');
         html = irA('nutricion/receta/pos_012', 640);
         html = irA('nutricion/receta/pos_012', 640);
-        if (!/data-a="navAtras"[^>]*>[\s\S]*?Recetas/.test(html)) {
-          problemas.push('la ficha de receta no ofrece «‹ Recetas» recorriendo el historial');
+        if (!/data-a="navAtras" aria-label="Volver a Recetas"><span aria-hidden="true">‹<\/span>/.test(html)) {
+          problemas.push('la ficha de receta no ofrece flecha ‹ a Recetas recorriendo el historial');
         }
         if (/data-a="navAdelante"/.test(html)) problemas.push('adelante visible sin adelante real en la ficha');
         html = irA('nutricion/recetas', 300); // atrás
         if (P.navActual.movimiento !== 'atras') problemas.push(`volver a Recetas no se registra como atrás (${P.navActual.movimiento})`);
         if (scrollDestino !== 640) problemas.push(`atrás no restaura el punto de Recetas (scroll ${scrollDestino}, era 640)`);
-        if (!/data-a="navAdelante"[^>]*>[\s\S]*?Receta/.test(html)) {
-          problemas.push('tras atrás, Recetas no ofrece adelante a la receta con el mismo patrón');
+        if (!/data-a="navAdelante" aria-label="Adelante a Receta"><span aria-hidden="true">›<\/span>/.test(html)) {
+          problemas.push('tras atrás, Recetas no ofrece adelante › a la receta con el mismo patrón');
         }
         html = irA('nutricion/receta/pos_012', 0); // adelante
         if (P.navActual.movimiento !== 'adelante') problemas.push(`rehacer a la receta no se registra como adelante (${P.navActual.movimiento})`);
         if (scrollDestino !== 300) problemas.push(`adelante no restaura el punto de la receta (scroll ${scrollDestino}, era 300)`);
         // Coach desde la ficha y vuelta al punto exacto.
         html = irA('coach', 300);
-        if (!/class="atras"[^>]*>[\s\S]*?Receta/.test(html)) problemas.push('el coach no vuelve con el patrón único «‹ Receta»');
+        if (!/class="atras" data-a="navAtras" aria-label="Volver a Receta"><span aria-hidden="true">‹<\/span>/.test(html)) problemas.push('el coach no vuelve con el patrón único de flecha ‹ a Receta en aria-label');
         if (/coach-volver/.test(html)) problemas.push('el coach sigue con su píldora vieja bajo la cabecera');
         html = irA('nutricion/receta/pos_012', 0); // atrás desde coach
         if (scrollDestino !== 300) problemas.push(`volver del coach pierde el punto de la receta (scroll ${scrollDestino})`);
@@ -1942,15 +2017,15 @@ async function hijo(escenario) {
         if (/data-a="navAdelante"/.test(html)) problemas.push('cambiar de sección no corta el adelante anterior');
         html = irA('nutricion/receta/pos_012', 0); // atrás de navegador
         if (P.navActual.movimiento !== 'atras') problemas.push('atrás tras cambiar de sección no vuelve a la ficha');
-        if (!/data-a="navAdelante"[^>]*>[\s\S]*?Evoluciona/.test(html)) {
-          problemas.push('tras atrás desde Evoluciona, la ficha no ofrece adelante a Evoluciona');
+        if (!/data-a="navAdelante" aria-label="Adelante a Evoluciona"><span aria-hidden="true">›<\/span>/.test(html)) {
+          problemas.push('tras atrás desde Evoluciona, la ficha no ofrece adelante › a Evoluciona en aria-label');
         }
-        // Perfil → Conexiones: destino con nombre, no padre fijo ciego.
+        // Perfil → Conexiones: destino en aria-label, no padre fijo ciego.
         P.reiniciarNav();
         irA('ajustes', 0);
         html = irA('ajustes/conexiones', 120);
-        if (!/data-a="navAtras"[^>]*>[\s\S]*?Perfil/.test(html)) {
-          problemas.push('Conexiones no ofrece «‹ Perfil»');
+        if (!/data-a="navAtras" aria-label="Volver a Perfil"><span aria-hidden="true">‹<\/span>/.test(html)) {
+          problemas.push('Conexiones no ofrece flecha ‹ a Perfil en aria-label');
         }
       } catch (err) {
         problemas.push(`el viaje atrás/adelante se cae: ${err.message}`);
@@ -1958,7 +2033,8 @@ async function hijo(escenario) {
       // Supervisión permanente (2.77, petición expresa de Daniel):
       // TODAS las pantallas pintadas en este escenario, raíces y
       // pestañas incluidas, alcanzadas con origen real por render():
-      // atrás visible con destino y adelante solo si hay adelante
+      // flecha atrás visible sin texto, destino en aria-label y
+      // adelante solo si hay adelante
       // real (un paso nuevo no lo hay). Se cuentan además los
       // controles de flecha/paso pintados en el barrido.
       const supervision = { pantallas: 0, controlesFlecha: 0, problemas: [], excluidas: [] };
@@ -2632,7 +2708,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 25, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 25`);
+    afirmar(REGISTRO_REGRESIONES.length === 26, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 26`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -2688,6 +2764,38 @@ async function principal() {
     antes[4] = antes[4].replace('cable-pulldown-pro-lat-bar', 'cable-lat-pulldown-full-range-of-motion');
     afirmar(detectarBloque1(...antes).length >= 3, 'el detector no caza el código de antes del bloque 1');
     return 'i en flujo/con hueco, nombre con señal, una línea objetivo y jalón con medio correcto; el código de antes caza hallazgos';
+  });
+
+  await prueba('bloque 2: flechas circulares sin texto visible, destino en aria-label y hueco reservado', () => {
+    const app = leer('js/app.js');
+    const css = leer('css/estilos.css');
+    afirmarSin(detectarBloque2(app, css), 'bloque 2 roto');
+    // El código de antes (2.89): píldora con .atras-txt visible,
+    // border-radius de píldora y sin hueco reservado.
+    const appAntes = app
+      .replace('<span aria-hidden="true">‹</span></button>',
+        '<span aria-hidden="true">‹</span><span class="atras-txt">${esc(nombreAtras)}</span></button>')
+      .replace('<span aria-hidden="true">‹</span></a>',
+        '<span aria-hidden="true">‹</span><span class="atras-txt">${esc(nombreAtras)}</span></a>')
+      .replace('aria-label="Adelante a ${esc(nombreAdelante)}"><span aria-hidden="true">›</span>',
+        'aria-label="Adelante a ${esc(nombreAdelante)}"><span class="atras-txt">${esc(nombreAdelante)}</span><span aria-hidden="true">›</span>')
+      .replace("const huecoNav = '<span class=\"atras-hueco\" aria-hidden=\"true\"></span>';", "const huecoNav = '';")
+      .replace("'con-nav'", "'con-atras'");
+    const cssAntes = css
+      .replace('width: 44px; height: 44px;', 'max-width: 38vw;')
+      .replace('border-radius: 50%', 'border-radius: 99px')
+      + '\n.atras-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }';
+    const cazados = detectarBloque2(appAntes, cssAntes);
+    afirmar(cazados.length >= 3,
+      `el detector no caza el código de antes del bloque 2 (solo ${cazados.length} hallazgos)`);
+    // Y sobre HTML pintado: la píldora de antes cae, la flecha pasa.
+    afirmar(detectarVuelta('<button class="atras" data-a="navAtras" aria-label="Volver a Recetas"><span aria-hidden="true">‹</span><span class="atras-txt">Recetas</span></button><span class="atras-hueco" aria-hidden="true"></span>', 'nutricion/receta/pos_012').length >= 1,
+      'la píldora con texto visible de antes no se caza en el HTML pintado');
+    afirmarSin(detectarVuelta('<button class="atras" data-a="navAtras" aria-label="Volver a Recetas"><span aria-hidden="true">‹</span></button><span class="atras-hueco" aria-hidden="true"></span>', 'nutricion/receta/pos_012'),
+      'la flecha circular con hueco no pasa el detector de vuelta');
+    afirmar(detectarVuelta('<button class="atras" data-a="navAtras" aria-label="Volver a Recetas"><span aria-hidden="true">‹</span></button>', 'nutricion/receta/pos_012').length >= 1,
+      'atrás sin hueco reservado a la derecha no se caza');
+    return `flechas ‹/› circulares de 44 px sin texto, destino en aria-label, hueco reservado y título centrado; el código de antes caza ${cazados.length} hallazgos`;
   });
 
   await prueba('cuestionario: icono robot, marca centrada y «Recomposición corporal»', () => {
@@ -4451,22 +4559,26 @@ async function principal() {
       return 'captura cazada y traducida · mapa sin rutas · 36 temas locales limpios · instrucción en cliente y servidor';
     });
     await prueba('atrás y adelante coherentes con destino y punto restaurado (2.76, raíces 2.77)', () => {
-      // Autoprueba con el patrón anterior a la 2.76: flecha sola,
-      // secundaria sin vuelta y píldora vieja del coach se cazan; la
-      // píldora con destino pasa. Y el caso de la captura de la 2.77:
-      // Recetas con origen real y sin píldora (o solo con adelante)
-      // se caza; en entrada directa sin origen no se exige atrás.
+      // Autoprueba: flecha sin destino en aria-label, secundaria
+      // sin vuelta, píldora vieja del coach y píldora con el
+      // destino en texto visible (hasta la 2.89) se cazan; la
+      // flecha circular sola con hueco pasa (bloque 2). Y el caso
+      // de la captura de la 2.77: Recetas con origen real y sin
+      // flecha (o solo con adelante) se caza; en entrada directa
+      // sin origen no se exige atrás inventado.
       afirmar(detectarVuelta('<a class="atras" href="#nutricion/recetas" aria-label="Volver">‹</a>', 'nutricion/receta/pos_012').length >= 1,
         'la flecha sola sin destino de antes no se caza');
       afirmar(detectarVuelta('<div>sin vuelta</div>', 'ajustes/conexiones').length === 1,
         'la secundaria sin control de vuelta no se caza');
       afirmar(detectarVuelta('<a class="coach-volver" href="#hoy">‹ Volver a donde estabas</a>', 'coach').length === 1,
         'la píldora vieja del coach no se caza');
-      afirmarSin(detectarVuelta('<button class="atras" data-a="navAtras" aria-label="Volver a Recetas"><span aria-hidden="true">‹</span><span class="atras-txt">Recetas</span></button>', 'nutricion/receta/pos_012'),
-        'la píldora con destino no pasa el detector');
+      afirmar(detectarVuelta('<button class="atras" data-a="navAtras" aria-label="Volver a Recetas"><span aria-hidden="true">‹</span><span class="atras-txt">Recetas</span></button><span class="atras-hueco" aria-hidden="true"></span>', 'nutricion/receta/pos_012').length >= 1,
+        'la píldora con destino en texto visible de antes no se caza');
+      afirmarSin(detectarVuelta('<button class="atras" data-a="navAtras" aria-label="Volver a Recetas"><span aria-hidden="true">‹</span></button><span class="atras-hueco" aria-hidden="true"></span>', 'nutricion/receta/pos_012'),
+        'la flecha circular sola con hueco no pasa el detector');
       afirmar(detectarVuelta('<header class="barra"><h1>Recetas</h1></header>', 'nutricion/recetas', { conOrigen: true }).length === 1,
-        'Recetas con origen real y sin píldora (captura de Daniel) no se caza');
-      afirmar(detectarVuelta('<button class="atras adelante" data-a="navAdelante" aria-label="Adelante a Receta"><span class="atras-txt">Receta</span><span aria-hidden="true">›</span></button>', 'nutricion/recetas', { conOrigen: true }).length === 1,
+        'Recetas con origen real y sin flecha (captura de Daniel) no se caza');
+      afirmar(detectarVuelta('<button class="atras adelante" data-a="navAdelante" aria-label="Adelante a Receta"><span aria-hidden="true">›</span></button>', 'nutricion/recetas', { conOrigen: true }).length >= 1,
         'Recetas solo con adelante y sin atrás no se caza');
       afirmarSin(detectarVuelta('<header class="barra"><h1>Recetas</h1></header>', 'nutricion/recetas'),
         'en entrada directa sin origen se exige un atrás inventado');
@@ -4477,14 +4589,14 @@ async function principal() {
       // Supervisión permanente: todas las pantallas con origen real.
       afirmar(nav.supervision?.pantallas >= 80,
         `supervisión de navegación solo barre ${nav.supervision?.pantallas} pantallas con origen`);
-      afirmarSin(nav.supervision.problemas, 'pantallas con origen sin atrás visible o con adelante inventado');
+      afirmarSin(nav.supervision.problemas, 'pantallas con origen sin flecha atrás visible, con texto de destino o con adelante inventado');
       // Toda pantalla secundaria pintada en los escenarios lleva el
       // control único (el barrido ya lo exige pantalla a pantalla).
       const sinVuelta = hijos.flatMap(h => (h.pantallas || [])
         .filter(p => p.pintada && (p.problemas || []).some(x => /vuelta|flecha/.test(x)))
         .map(p => `${h.escenario}/${p.ruta}`));
       afirmarSin(sinVuelta, 'pantallas pintadas sin vuelta clara');
-      return `autoprueba caza flecha sola, sin vuelta, píldora vieja y raíz sin atrás · supervisión: ${nav.supervision.pantallas} pantallas con origen real, ${nav.supervision.controlesFlecha} controles de flecha contados, excluidas ${nav.supervision.excluidas.length} transitorias · viaje ${nav.pasos.join(' → ')} conservando el punto en ambos sentidos`;
+      return `autoprueba caza flecha sin destino en aria-label, sin vuelta, píldoras viejas y raíz sin atrás · supervisión: ${nav.supervision.pantallas} pantallas con origen real, ${nav.supervision.controlesFlecha} controles de flecha contados, excluidas ${nav.supervision.excluidas.length} transitorias · viaje ${nav.pasos.join(' → ')} conservando el punto en ambos sentidos`;
     });
     await prueba('IA sin sesión: aviso claro, no cuelgue', () => {
       const llm = leer('js/llm.js');
