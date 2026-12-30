@@ -7,7 +7,7 @@ OJO: la cabecera antigua de ESTADO_ACTUAL.md aún dice 2.83; está desactualizad
 Los bloques fechados 2026-12-29 y 2026-12-30 son los vigentes.
 
 ## Estado real hoy
-- Publicado en vivo: 2.84 (commit 56d95c1 en main del PC).
+- Publicado en vivo: 2.84 (codigo 56d95c1; encima solo commits de documentacion).
 - En el PC, SIN publicar, sin commit, sin push, sin SQL: 2.86 local (dantal-v10.64).
   Incluye P0-1 fase 2 (IDs estables, 2026-12-29) + fase 2.1 (4 reservas, 2026-12-30).
 - Pruebas en PC: --rapido 48/49 sin fallos; completa 68/82 (13 fallos = hueco Windows
@@ -78,16 +78,20 @@ Nunca dejar el estado solo en el chat.
   actualizar este documento y TAREAS.md al cerrar. Sin publicar, desplegar,
   SQL ni fase 3 sin autorizacion expresa de Daniel.
 
-## Organizacion de carpetas (2026-12-30, sin borrar nada)
+## Organizacion de carpetas (2026-12-30)
 - `Proyectos open code\MiEntrenamiento`: repo vigente, raiz limpia.
 - `Proyectos open code\_archivo`: historico movido (P0-1 viejo, documentacion
   historica no registrada, scripts historicos, sueltos). Registro completo en
   `_archivo\REGISTRO-ORGANIZACION-20261230.txt`.
 - `Proyectos open code\_respaldos`: respaldos, incluidos los 46 `backups_*`
   y 53 archivos `.backup_` que estaban sueltos en el repo.
-- `_respaldo-antes-de-sincronizar-20261228` y `Versiones`: fotos historicas,
-  no tocar sin decision de Daniel.
+- `_respaldo-antes-de-sincronizar-20261228` y `Versiones`: fotos historicas
+  BORRADAS el 2026-12-30 con autorizacion expresa de Daniel, tras comprobar
+  archivo a archivo que casi todo estaba en git y rescatar los documentos
+  unicos a `_archivo\rescate-fotos-historicas-20261230\`. Tambien se
+  borraron las copias del .env y de fase1-6-db-password.txt que habia en
+  el respaldo, en MiEntrenamiento\.tmp y en _respaldos.
 - Documentos viejos de DOCUMENTACION registrados en git: se quedan donde estan;
   moverlos seria un cambio git y espera decision de Daniel.
-- Nada se borro el 2026-12-30. Borrar cualquier cosa exige autorizacion
-  expresa de Daniel, caso por caso.
+- Borrar cualquier otra cosa sigue exigiendo autorizacion expresa de
+  Daniel, caso por caso.
