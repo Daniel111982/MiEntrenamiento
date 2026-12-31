@@ -316,3 +316,39 @@ P0-1 queda TERMINADO.
 - Publicada el 2026-12-31 con autorización expresa de Daniel
   («Autorizo publicar la 2.98»); pendiente su prueba en el móvil
   en Hoy y en la pieza de Ciencia.
+
+## 2.99 publicada: tanda 1 de incoherencias de catálogo (2026-12-31)
+- Daniel confirmó orden 1-2-3 con alcance: tanda 1 completa
+  (nombre/técnica + guías por patrón + vídeo Technogym preset casa),
+  tanda 2 mínima y tanda 3 títulos/generador primero. Reparto con
+  Duende sin duplicar; su listado de tanda 2/3 va en texto.
+- Auditoría ejercicio a ejercicio sobre los 228: guías 85 correctas,
+  66 genéricas aceptables y 77 mal guiadas (44 de otro movimiento y
+  33 con frase errónea); nombre/técnica 15 contradicciones
+  confirmadas y 14 entradas dudosas.
+- Corrección: guías propias (abductores, aductores, patada de glúteo,
+  core en flexión/elevación/antirrotación, rueda, dead bug,
+  antebrazo, agarre, pullover, fondos, frontal, salto, cardio,
+  tibial, sissy, nórdico, prensa, isométrico, deslizante, thruster,
+  landmine, unilateral de pierna, pike), GUIA_EJERCICIO desacoplado
+  del dibujo y reedición neutra de bíceps/bisagra/empuje/tirón.
+  Nombre/técnica: 15 confirmadas corregidas (unidades, equipo,
+  apoyos, búlgara con peso corporal, aductores y tibial como
+  músculos propios, tobillera, agarre estrecho, zancadas alternadas)
+  y dudosas claras; prensa horizontal y press militar quedan como
+  estaban porque el medio verificado (GIF lying/wide) manda.
+- Vídeo Technogym: con preset casa/corporal se ocultaba la tarjeta
+  y también el reproductor (21 ejercicios sin vídeo en ficha).
+  Ahora tarjetaTechnogymVisible decide solo la máquina; el vídeo
+  de técnica se ve siempre.
+- Detector permanente en lint-catalogo (guiaClave por patrón +
+  contradicciones nombre/técnica/desc), autoprueba cazando el alias
+  viejo abductores→zancada; registro de regresiones 36 clases.
+  Sin tocar ids, historial ni récords.
+- Pruebas: lint 228/228; --rapido 63 pasan, 0 fallan, 1 omitida;
+  completa 105/113 con los 8 fallos coach/Hoy ya presentes en la
+  base; visual 84 capturas salida 0 y fichas abductores/crunch con
+  preset casa fotografiadas con vídeo presente (iframe) y guía propia.
+  Publicada el 2026-12-31 con autorización expresa de Daniel
+  («Publica», tras aparcarla por el problema del ordenador);
+  pendiente su prueba en el móvil.

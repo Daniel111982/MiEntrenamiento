@@ -543,7 +543,7 @@ const GUIA = {
     claves: ['Empuja el suelo con todo el pie', 'Rodillas en la dirección de las puntas de los pies', 'Pecho alto y mirada al frente'],
   },
   bisagra: {
-    resp: 'Inspira arriba, bloquea el abdomen durante la bajada y suelta el aire al volver a la posición erguida.',
+    resp: 'Coge aire y bloquea el abdomen antes de cada repetición; suelta el aire al completar la extensión de cadera.',
     errores: ['Redondear la espalda', 'Convertirlo en una sentadilla doblando mucho las rodillas', 'Separar el peso de las piernas'],
     claves: ['Piensa en llevar la cadera hacia la pared de atrás', 'Peso pegado al cuerpo todo el recorrido', 'Aprieta glúteos al final'],
   },
@@ -554,8 +554,8 @@ const GUIA = {
   },
   empuje_h: {
     resp: 'Inspira al bajar el peso y suelta el aire al empujar.',
-    errores: ['Codos muy abiertos a 90°', 'Rebotar el peso en el pecho', 'Despegar los glúteos del banco'],
-    claves: ['Escápulas juntas y hacia abajo', 'Codos a unos 45° del cuerpo', 'Bajada controlada de 2 segundos'],
+    errores: ['Codos muy abiertos a 90°', 'Dejar caer el peso sin control', 'Despegar los glúteos del apoyo'],
+    claves: ['Escápulas juntas y hacia abajo', 'Codos a unos 45° del cuerpo (pegados si el agarre es estrecho)', 'Bajada controlada de 2 segundos'],
   },
   flexion: {
     resp: 'Inspira al bajar y suelta el aire al empujar.',
@@ -564,13 +564,13 @@ const GUIA = {
   },
   empuje_v: {
     resp: 'Coge aire con el peso en los hombros y suéltalo al terminar de empujar.',
-    errores: ['Arquear la zona lumbar', 'Empujar el peso hacia delante', 'Encoger el cuello'],
-    claves: ['Glúteos y abdomen apretados', 'Peso en línea vertical con los pies', 'Mete la cabeza bajo el peso al final'],
+    errores: ['Arquear la zona lumbar', 'Encoger el cuello hacia las orejas', 'Dejar caer el peso sin control'],
+    claves: ['Glúteos y abdomen apretados', 'Empuja hasta extender los brazos sobre los hombros', 'Termina con el peso sobre la línea de los pies'],
   },
   tiron_h: {
     resp: 'Suelta el aire al tirar y coge aire al estirar los brazos.',
     errores: ['Tirar con impulso del cuerpo', 'Encoger los hombros hacia las orejas', 'Redondear la espalda'],
-    claves: ['Empieza el movimiento juntando las escápulas', 'Codos hacia la cadera', 'Pausa de 1 segundo atrás'],
+    claves: ['Empieza el movimiento juntando las escápulas', 'Codos atrás, hacia la cadera o el pecho según el agarre', 'Controla la vuelta sin dejar caer el peso'],
   },
   tiron_v: {
     resp: 'Suelta el aire al subir y coge aire al bajar despacio.',
@@ -614,8 +614,8 @@ const GUIA = {
   },
   biceps: {
     resp: 'Suelta el aire al subir y coge aire al bajar.',
-    errores: ['Balancear el cuerpo', 'Mover los codos hacia delante', 'Bajar de golpe'],
-    claves: ['Codos pegados al cuerpo', 'Gira las palmas hacia arriba', 'Baja en 2-3 segundos'],
+    errores: ['Balancear el cuerpo', 'Mover los codos de su sitio', 'Bajar de golpe'],
+    claves: ['Codos quietos en su sitio', 'Muñecas firmes y agarre constante', 'Baja en 2-3 segundos'],
   },
   triceps: {
     resp: 'Suelta el aire al extender los brazos.',
@@ -637,6 +637,134 @@ const GUIA = {
     errores: ['Echar la cabeza atrás', 'Movimientos bruscos'],
     claves: ['Mira al suelo', 'Sube despacio y aguanta 1-2 segundos'],
   },
+  // Tanda 1 de catálogo (2026-12-31): guías propias donde la del patrón
+  // describía otro ejercicio (abductores con guía de zancada, core con
+  // guía de plancha, antebrazo con guía de bíceps…).
+  abductores: {
+    resp: 'Suelta el aire al abrir las piernas y coge aire al volver.',
+    errores: ['Inclinar el tronco para ayudarte', 'Abrir con impulso y dejar caer el peso'],
+    claves: ['Tronco quieto y pelvis nivelada', 'Abre hasta notar el glúteo lateral y vuelve despacio'],
+  },
+  aductores: {
+    resp: 'Suelta el aire al cerrar las piernas y coge aire al abrir.',
+    errores: ['Cerrar con impulso', 'Forzar la apertura inicial más allá de lo cómodo'],
+    claves: ['Aprieta la cara interna del muslo al cerrar', 'Vuelve controlando sin que el peso caiga'],
+  },
+  patada_gluteo: {
+    resp: 'Suelta el aire al empujar la pierna atrás.',
+    errores: ['Arquear la zona lumbar para subir más', 'Girar la pelvis hacia fuera'],
+    claves: ['Pelvis nivelada y abdomen apretado', 'Aprieta el glúteo al final sin balancear'],
+  },
+  core_crunch: {
+    resp: 'Suelta el aire al flexionar el tronco y coge aire al volver.',
+    errores: ['Tirar del cuello con las manos', 'Mover solo los brazos sin flexionar el tronco'],
+    claves: ['Esternón hacia la pelvis, como enrollándote', 'Vuelve despacio sin dejar caer el tronco'],
+  },
+  core_elevacion: {
+    resp: 'Suelta el aire al subir las piernas.',
+    errores: ['Balancearte para ayudarte', 'Arquear la zona lumbar al bajar'],
+    claves: ['Inclina la pelvis hacia atrás al subir', 'Baja despacio; si arqueas, flexiona las rodillas'],
+  },
+  core_antirrotacion: {
+    resp: 'Respira corto y constante sin soltar la tensión del abdomen.',
+    errores: ['Dejar que el tronco gire hacia la carga', 'Encoger los hombros'],
+    claves: ['Cadera y hombros mirando al frente', 'Aprieta abdomen y glúteos todo el recorrido'],
+  },
+  rueda: {
+    resp: 'Coge aire antes de salir y suéltalo al volver.',
+    errores: ['Hundir la zona lumbar al alejarte', 'Salir más lejos de lo que puedes volver'],
+    claves: ['Abdomen y glúteos apretados: cuerpo como una tabla', 'Empieza con recorridos cortos o de rodillas'],
+  },
+  deadbug: {
+    resp: 'Suelta el aire al extender brazo y pierna.',
+    errores: ['Despegar la zona lumbar del suelo', 'Ir tan rápido que pierdes el control'],
+    claves: ['Espalda baja pegada al suelo todo el tiempo', 'Alterna lados despacio y con control'],
+  },
+  antebrazo: {
+    resp: 'Respira con normalidad, sin aguantar el aire.',
+    errores: ['Mover todo el brazo en vez de solo la muñeca', 'Usar tanto peso que pierdes el recorrido'],
+    claves: ['Antebrazo apoyado y quieto', 'Recorrido completo y bajada lenta'],
+  },
+  agarre: {
+    resp: 'Respira de forma constante mientras caminas.',
+    errores: ['Encoger los hombros hacia las orejas', 'Inclinar el tronco hacia un lado'],
+    claves: ['Hombros abajo y pecho alto', 'Pasos cortos y firmes, sin balancear las cargas'],
+  },
+  pullover: {
+    resp: 'Coge aire al llevar los brazos atrás y suéltalo al volver.',
+    errores: ['Flexionar mucho los codos y convertirlo en otro ejercicio', 'Arquear la zona lumbar al estirar'],
+    claves: ['Codos casi rectos y fijos, movimiento en arco', 'Aprieta la espalda al bajar las manos'],
+  },
+  fondos: {
+    resp: 'Inspira al bajar y suelta el aire al empujar.',
+    errores: ['Bajar más allá de lo cómodo para el hombro', 'Balancear el cuerpo'],
+    claves: ['Codos hacia atrás, no hacia fuera', 'Empuja hasta extender sin encoger el cuello'],
+  },
+  frontal_elevacion: {
+    resp: 'Suelta el aire al subir los brazos al frente.',
+    errores: ['Subir por encima de los hombros', 'Balancear el tronco para ayudarte'],
+    claves: ['Hasta la altura de los hombros, no más', 'Peso ligero y bajada en 2 segundos'],
+  },
+  salto: {
+    resp: 'Respira de forma rítmica; no aguantes el aire.',
+    errores: ['Aterrizar con las piernas rígidas', 'Perder el ritmo por ir demasiado rápido'],
+    claves: ['Saltos bajos sobre las puntas de los pies', 'Aterriza suave flexionando las rodillas'],
+  },
+  cardio: {
+    resp: 'Respira de forma rítmica y constante.',
+    errores: ['Perder la postura por subir la intensidad', 'Empezar demasiado fuerte y no aguantar el tramo'],
+    claves: ['Ritmo que puedas mantener todo el intervalo', 'Tronco erguido y movimiento completo'],
+  },
+  tibial: {
+    resp: 'Respira con normalidad, sin aguantar el aire.',
+    errores: ['Mover la rodilla en vez de solo el tobillo', 'Dejar caer la punta de golpe'],
+    claves: ['Tira de la punta del pie hacia ti', 'Vuelve despacio sin soltar la tensión'],
+  },
+  sissy: {
+    resp: 'Coge aire antes de inclinarte y suéltalo al volver.',
+    errores: ['Doblar la cadera y convertirlo en una sentadilla', 'Inclinarte más de lo que puedes volver'],
+    claves: ['Cuerpo en línea recta de rodillas a hombros', 'Agárrate a un apoyo y controla la bajada'],
+  },
+  nordico: {
+    resp: 'Coge aire antes de bajar y suéltalo al volver.',
+    errores: ['Doblar la cadera para frenar la caída', 'Dejarte caer de golpe al final'],
+    claves: ['Cuerpo en línea recta de rodillas a hombros', 'Baja lo más despacio que puedas; ayuda con las manos al volver'],
+  },
+  prensa: {
+    resp: 'Coge aire al bajar y suelta el aire al empujar.',
+    errores: ['Despegar la zona lumbar del respaldo', 'Bloquear las rodillas de golpe arriba'],
+    claves: ['Empuja con todo el pie', 'Rodillas en la dirección de las puntas de los pies'],
+  },
+  isometrico: {
+    resp: 'Respira corto sin soltar la tensión.',
+    errores: ['Aguantar la respiración', 'Perder la posición de los codos'],
+    claves: ['Codos a 90° y pegados al cuerpo', 'Tira con fuerza constante todo el tiempo'],
+  },
+  deslizante: {
+    resp: 'Suelta el aire al acercar los talones.',
+    errores: ['Dejar caer la cadera', 'Deslizar tan lejos que pierdes el control'],
+    claves: ['Cadera alta y nivelada', 'Talones hacia ti apretando femorales y glúteos'],
+  },
+  thruster: {
+    resp: 'Coge aire al bajar y suelta el aire al empujar arriba.',
+    errores: ['Separar la sentadilla y el empuje en dos tiempos', 'Arquear la zona lumbar al terminar arriba'],
+    claves: ['Un solo movimiento: piernas y brazos a la vez', 'Termina con los brazos extendidos sobre la cabeza'],
+  },
+  pike: {
+    resp: 'Inspira al bajar y suelta el aire al empujar.',
+    errores: ['Convertirlo en una flexión normal bajando la cadera', 'Abrir los codos hacia fuera'],
+    claves: ['Cadera alta en V invertida todo el recorrido', 'Cabeza hacia el suelo entre las manos'],
+  },
+  landmine: {
+    resp: 'Suelta el aire al empujar la barra arriba y al frente.',
+    errores: ['Girar el tronco hacia el lado de la barra', 'Encoger el hombro al final'],
+    claves: ['Abdomen apretado y cadera mirando al frente', 'Empuja en diagonal hasta extender el brazo'],
+  },
+  unilateral_pierna: {
+    resp: 'Inspira al bajar y suelta el aire al empujar para subir.',
+    errores: ['Empujar con la pierna de apoyo para ayudarte', 'Rodilla que se va hacia dentro'],
+    claves: ['Empuja solo con la pierna que trabaja', 'Baja controlando, sin dejarte caer'],
+  },
   metabolico: {
     resp: 'Respira de forma rítmica; no aguantes el aire.',
     errores: ['Perder la técnica por ir rápido', 'Aterrizar con las piernas rígidas'],
@@ -645,16 +773,46 @@ const GUIA = {
 };
 
 const GUIA_ALIAS = {
-  remo_sentado: 'tiron_h', jalon_sentado: 'tiron_v', pec_deck: 'pecho_aisl', prensa_sentado: 'sentadilla',
-  hip_maquina: 'puente', pullover_maquina: 'tiron_v', remo_alto: 'hombro_post', curl_maquina: 'biceps',
-  extension_maquina: 'triceps', gemelos_sentado: 'gemelo', abductores: 'zancada', aductores: 'zancada',
-  patada_maquina: 'puente', crunch_maquina: 'plancha', pared: 'sentadilla', bulgara: 'zancada',
-  deslizante: 'femoral', isometrico_biceps: 'biceps', overhead_triceps: 'triceps', pajaro: 'hombro_post',
-  invertido: 'tiron_h', fondos: 'triceps', deadbug: 'plancha', press_banda: 'empuje_h',
+  remo_sentado: 'tiron_h', jalon_sentado: 'tiron_v', pec_deck: 'pecho_aisl', prensa_sentado: 'prensa',
+  hip_maquina: 'puente', pullover_maquina: 'pullover', remo_alto: 'hombro_post', curl_maquina: 'biceps',
+  extension_maquina: 'triceps', gemelos_sentado: 'gemelo', abductores: 'abductores', aductores: 'aductores',
+  patada_maquina: 'patada_gluteo', crunch_maquina: 'core_crunch', pared: 'sentadilla', bulgara: 'zancada',
+  deslizante: 'deslizante', isometrico_biceps: 'isometrico', overhead_triceps: 'triceps', pajaro: 'hombro_post',
+  invertido: 'tiron_h', fondos: 'fondos', deadbug: 'deadbug', press_banda: 'empuje_h',
 };
-export function guiaEjercicio(ej) {
+// Guía propia donde ni el patrón ni el dibujo describen el ejercicio
+// (tanda 1 de catálogo, 2026-12-31).
+const GUIA_EJERCICIO = {
+  'patada-gluteo-polea': 'patada_gluteo', 'patada-gluteo-banda': 'patada_gluteo',
+  'puente-gluteo-una-pierna': 'puente', 'hip-thrust-mancuerna': 'puente', 'puente-gluteo-barra': 'puente',
+  'rueda-abdominal': 'rueda', 'press-pallof': 'core_antirrotacion', 'rotacion-polea': 'core_antirrotacion',
+  'giro-ruso': 'core_antirrotacion', 'elevacion-rodillas-colgado': 'core_elevacion',
+  'elevacion-piernas-banco': 'core_elevacion', 'elevacion-piernas': 'core_elevacion',
+  'curl-muneca': 'antebrazo', 'curl-inverso-barra-z': 'antebrazo', 'extension-muneca-barra': 'antebrazo',
+  'curl-muneca-banda': 'antebrazo', 'rodillo-muneca': 'antebrazo', 'paseo-granjero': 'agarre',
+  'pullover-mancuerna': 'pullover', 'pullover-polea-cuerda': 'pullover', 'pullover-barra-inclinado': 'pullover',
+  'fondos-paralelas': 'fondos', 'fondos-maquina-sentado': 'fondos',
+  'flexiones-pies-elevados': 'flexion', 'flexiones-arquero': 'flexion', 'flexiones-manos-elevadas': 'flexion',
+  'frontal-polea-cuerda': 'frontal_elevacion', 'elevacion-frontal-bandas': 'frontal_elevacion',
+  'jumping-jacks': 'salto', 'salto-comba': 'salto', 'thruster-mancuernas': 'thruster',
+  'remo-ergometro': 'cardio', 'bicicleta-estatica': 'cardio', 'ergometro-esqui': 'cardio',
+  'tibial-banda': 'tibial', 'sentadilla-sissy': 'sissy', 'sentadilla-sissy-mancuerna': 'sissy',
+  'curl-nordico-asistido': 'nordico', 'press-landmine': 'landmine',
+  'subida-cajon': 'unilateral_pierna', 'pistol-asistida': 'unilateral_pierna',
+  'extension-lumbar-romano': 'superman', 'plancha-toque-hombro': 'plancha', 'zancada-lateral': 'unilateral_pierna',
+  'pike': 'pike', 'sentadilla-pared': 'isometrico', 'press-jm-smith': 'fondos',
+  'extension-triceps-corporal-rodillas': 'fondos',
+};
+// Clave de guía resuelta de un ejercicio (para el lint de coherencia).
+export function guiaClave(ej) {
+  if (GUIA_EJERCICIO[ej?.id]) return GUIA_EJERCICIO[ej.id];
   const tipo = tipoDibujo(ej);
-  const g = GUIA[tipo] || GUIA[GUIA_ALIAS[tipo]] ||
+  if (GUIA[tipo]) return tipo;
+  if (GUIA_ALIAS[tipo] && GUIA[GUIA_ALIAS[tipo]]) return GUIA_ALIAS[tipo];
+  return null;
+}
+export function guiaEjercicio(ej) {
+  const g = GUIA[guiaClave(ej)] ||
     { resp: 'Respira de forma constante, sin aguantar el aire.', errores: [], claves: [] };
   // Los pasos salen de la descripción, una frase por paso.
   const pasos = ej.desc.split(/(?<=\.)\s+/).map(s => s.trim()).filter(Boolean);

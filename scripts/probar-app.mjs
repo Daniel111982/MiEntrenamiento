@@ -883,6 +883,14 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'SQL sin referencias ambiguas: ninguna condición cita sin calificar una salida RETURNS TABLE en supabase/*.sql',
     estado: 'parcial',
     hueco: 'detector estructural sobre el SQL del repo; ejecutarlo contra Postgres/Supabase real y con cuenta real sigue sin poder hacerse en la herramienta',
+  },
+  {
+    clase: 'Ficha incoherente: guía de otro ejercicio, nombre/técnica contradictorios y vídeo oculto por el preset',
+    origen: 'Auditoría de catálogo del bloque 1 y tanda 1 confirmada por Daniel el 2026-12-31: abductores con guía de zancada, core con guía de plancha, antebrazo con guía de bíceps y vídeo Technogym oculto con preset casa',
+    comprobacion: 'guía de cada ejercicio es de su patrón y nombre/técnica no se contradicen (tanda 1)',
+    estado: 'parcial',
+    extra: 'vídeo de técnica visible también con preset casa o corporal (tanda 1)',
+    hueco: 'el lint caza la clase de guía y las contradicciones de texto; que el vídeo se vea en la ficha lo confirma la herramienta visual y el móvil de Daniel',
   }
 ];
 
@@ -2920,7 +2928,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 35, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 35`);
+    afirmar(REGISTRO_REGRESIONES.length === 36, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 36`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -3410,6 +3418,30 @@ async function principal() {
     const r = ejecutarScript('scripts/lint-catalogo.mjs');
     afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
     return r.salida.split('\n').filter(Boolean).pop() || 'sin avisos';
+  });
+  await prueba('guía de cada ejercicio es de su patrón y nombre/técnica no se contradicen (tanda 1)', () => {
+    // El lint lleva el detector (guiaClave por patrón + contradicciones
+    // nombre/técnica/desc); aquí se comprueba que existe y que el código
+    // de antes (alias a la guía de otro ejercicio) ya no está.
+    const lint = leer('scripts/lint-catalogo.mjs');
+    afirmar(lint.includes('GUIAS_POR_PATRON') && lint.includes('guiaClave'),
+      'el lint no caza la guía de otro ejercicio');
+    const tecnica = leer('js/tecnica.js');
+    afirmar(!/abductores: 'zancada'|aductores: 'zancada'|crunch_maquina: 'plancha'/.test(tecnica),
+      'sigue un alias a la guía de otro ejercicio');
+    const r = ejecutarScript('scripts/lint-catalogo.mjs');
+    afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
+    return '228 guías de su patrón · sin contradicciones nombre/técnica';
+  });
+  await prueba('vídeo de técnica visible también con preset casa o corporal (tanda 1)', () => {
+    const app = leer('js/app.js');
+    afirmar(app.includes('tarjetaTechnogymVisible'),
+      'no hay criterio único de tarjeta Technogym visible');
+    afirmar(!/esTechnogym\(e\) \? '' : playerVideo/.test(app),
+      'el reproductor sigue ocultándose por ser Technogym aunque la tarjeta no se pinte (preset casa)');
+    afirmar(/tarjetaTechnogymVisible\(e\) \? '' : playerVideo\(e\)/.test(app),
+      'el reproductor no depende de que la tarjeta se pinte');
+    return 'con preset casa se oculta la máquina, no el vídeo';
   });
 
   // ---------- Autoprueba: los detectores cazan los errores históricos ----------

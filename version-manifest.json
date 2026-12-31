@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.98",
-  "swVersion": "dantal-v10.76",
+  "appVersion": "2.99",
+  "swVersion": "dantal-v10.77",
   "releaseDate": "2026-12-31",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.99",
+      "swVersion": "dantal-v10.77",
+      "date": "2026-12-31",
+      "type": "fix",
+      "title": "Fichas de ejercicio coherentes",
+      "changes": [
+        "Cada ficha enseña la técnica de ese ejercicio: abductores ya no recibe la guía de zancada, el abdomen ya no recibe la de plancha y el antebrazo ya no recibe la de bíceps.",
+        "Nombre, técnica y descripción dejan de contradecirse: unidades, agarres, apoyos, lados y músculos corregidos en el catálogo, con aductores y tibial anterior como músculos propios.",
+        "Con tu gimnasio en casa o peso corporal, el vídeo de técnica se sigue viendo: se oculta la máquina, no el vídeo."
+      ]
+    },
     {
       "version": "2.98",
       "swVersion": "dantal-v10.76",

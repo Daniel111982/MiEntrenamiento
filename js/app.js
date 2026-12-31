@@ -20,7 +20,7 @@ import {
   quitarEntradaPlan, copiarComidaPlan, copiarDiaPlan, pasarComidaAlDiario,
   compararConObjetivos, proponerComidasPlan, normalizarRacionesReceta, listaCompraPlan, COMIDA_KEYS,
 } from './plan-comidas.js';
-import { EQUIPO_TECHNOGYM, urlVideoTechnogym, infoTechnogym, esTechnogym } from './technogym.js';
+import { EQUIPO_TECHNOGYM, urlVideoTechnogym, infoTechnogym } from './technogym.js';
 import { videoEjercicio } from './videos.js';
 import {
   CLAVE_INCIDENCIAS, TIPOS_INCIDENCIA, CATEGORIAS_INCIDENCIA, ESTADOS_INCIDENCIA, cargarIncidencias, guardarIncidencias,
@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.98'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.99'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -7646,13 +7646,19 @@ function ejercicios() {
  });
 }
 
+// ¿Se pinta la tarjeta de máquina Technogym? Con preset de casa o peso
+// corporal no (equivalencia opcional por marca), pero el vídeo de técnica
+// sí debe verse: es del ejercicio, no de la máquina (tanda 1 catálogo).
+function tarjetaTechnogymVisible(e) {
+ const info = infoTechnogym(e);
+ if (!info) return false;
+ const preset = estado.perfil?.equipamiento;
+ return info.personalizada || !(preset === 'casa' || preset === 'corporal');
+}
+
 function technogymHTML(e) {
  const info = infoTechnogym(e);
- if (!info) return '';
- // Equivalencia opcional por marca: el ejercicio genérico no cambia. Con
- // preset de casa o peso corporal no se muestra máquina de gimnasio.
- const preset = estado.perfil?.equipamiento;
- if (!info.personalizada && (preset === 'casa' || preset === 'corporal')) return '';
+ if (!info || !tarjetaTechnogymVisible(e)) return '';
  const vid = info.video || '';
  const esId = /^[A-Za-z0-9_-]{11}$/.test(vid); // identificador de YouTube incrustable
  const esUrl = /^https?:/i.test(vid);
@@ -11826,7 +11832,7 @@ function tecnicaHTML(e, { compacta = false } = {}) {
  </div>
  <p class="tenue centro nota-dibujo">Movimiento en animación e inicio/fin del mismo ejercicio.</p>
  ${zonas}
- ${esTechnogym(e) ? '' : playerVideo(e)}
+ ${tarjetaTechnogymVisible(e) ? '' : playerVideo(e)}
  </div>
  <div class="tarjeta guia">
  <h2>${ico('nota')} Paso a paso</h2>

@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { EJERCICIOS, EQUIPOS, TECNICA_VOCAB } from '../js/ejercicios.js';
 import { SIN_GIF_EN_REPO, ANATOMICOS_CREADOS, VIDEOS_RETIRADOS } from '../js/verificacion-medios.js';
+import { guiaClave, guiaEjercicio } from '../js/tecnica.js';
 
 const errores = [];
 const avisos = [];
@@ -120,6 +121,44 @@ for (const e of base) {
 const videosTxt = readFileSync(new URL('../js/videos.js', import.meta.url), 'utf8');
 for (const id of Object.keys(VIDEOS_RETIRADOS)) {
   if (new RegExp(`^  '${id}':`, 'm').test(videosTxt)) errores.push(`${id}: vídeo retirado por dudoso presente en js/videos.js`);
+}
+// Tanda 1 de catálogo (2026-12-31): la guía (claves/errores/respiración)
+// debe ser la del ejercicio, no la de otro patrón, y nombre/técnica/desc
+// no pueden contradecirse. Antes: abductores con guía de zancada, todo el
+// core con guía de plancha, antebrazo con guía de bíceps, «Dos mancuernas»
+// en un ejercicio de una, tobillera mostrada como «Agarre en D»…
+const GUIAS_POR_PATRON = {
+  sentadilla: ['sentadilla', 'prensa'], bisagra: ['bisagra', 'puente', 'superman'],
+  zancada: ['zancada', 'unilateral_pierna'], empuje_h: ['empuje_h', 'flexion'],
+  empuje_v: ['empuje_v', 'flexion', 'landmine', 'pike'], tiron_h: ['tiron_h'],
+  tiron_v: ['tiron_v', 'pullover', 'superman'], cuadriceps_aisl: ['cuadriceps_aisl', 'sentadilla', 'sissy', 'isometrico'],
+  femoral: ['femoral', 'deslizante', 'nordico'], gemelo: ['gemelo', 'tibial'],
+  pecho_aisl: ['pecho_aisl', 'flexion'], hombro_lat: ['frontal', 'frontal_elevacion'],
+  hombro_post: ['hombro_post', 'superman'], biceps: ['biceps', 'isometrico'],
+  triceps: ['triceps', 'fondos'], antebrazo: ['antebrazo', 'agarre'],
+  gluteos_aisl: ['abductores', 'aductores', 'patada_gluteo', 'puente'],
+  core: ['plancha', 'deadbug', 'core_crunch', 'core_elevacion', 'core_antirrotacion', 'rueda'],
+  metabolico: ['metabolico', 'plancha', 'salto', 'thruster', 'cardio'],
+};
+for (const e of base) {
+  const mal = msg => errores.push(`${e.id}: ${msg}`);
+  const clave = guiaClave(e);
+  if (!clave) mal('sin guía resuelta (claves/errores vacíos en la ficha)');
+  else if (GUIAS_POR_PATRON[e.patron] && !GUIAS_POR_PATRON[e.patron].includes(clave)) {
+    mal(`guía «${clave}» no es de su patrón ${e.patron}: describe otro ejercicio`);
+  }
+  const g = guiaEjercicio(e);
+  if (!g.claves.length || !g.errores.length) mal('guía sin claves o sin errores comunes');
+  const t = e.tecnica || {};
+  const texto = `${e.nombre} ${t.nota || ''} ${e.desc}`;
+  if (t.unidades === 2 && /una mancuerna(?![^.,]*\bcada\b)|una pesa rusa/i.test(texto)) mal('unidades 2 pero nombre/nota/desc dicen una');
+  if (t.unidades === 1 && /una mancuerna en cada mano|dos mancuernas/i.test(texto)) mal('unidades 1 pero el texto dice dos');
+  if (/tobillera/i.test(texto) && t.maneral && t.maneral !== 'tobillera') mal(`tobillera en el texto pero maneral ${t.maneral}`);
+  if (/agarrado a un apoyo/i.test(texto) && t.apoyo === 'sin-apoyo') mal('asistido/agarrado pero apoyo sin-apoyo');
+  if (/alterna/i.test(`${t.nota || ''} ${e.desc}`) && t.lado === 'unilateral') mal('el texto dice alterna pero lado unilateral');
+  if (/sin material/i.test(e.nombre) && e.equipo.length) mal(`nombre «sin material» pero equipo [${e.equipo.join(', ')}]`);
+  if (e.id.startsWith('aductores') && !e.musculos.includes('aductores')) mal('aductores sin músculo aductores');
+  if (e.id.startsWith('tibial') && !e.musculos.includes('tibial')) mal('tibial sin músculo tibial');
 }
 for (const a of avisos) console.log(`AVISO ${a}`);
 if (errores.length) {
