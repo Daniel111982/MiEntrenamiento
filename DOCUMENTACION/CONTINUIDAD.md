@@ -401,3 +401,25 @@ P0-1 queda TERMINADO.
   válidos. Sin vídeo nuevo. Detector nuevo en probar-app.mjs;
   --rapido 66 pasan, 0 fallan, 1 omitida. Publicada como 2.102
   (dantal-v10.80) con autorización expresa de Daniel el 2026-12-31.
+
+## Tarjeta de ejercicio opción A preparada en local como 2.103 (2026-12-31)
+- Captura de Daniel 15:12 (Torso B): el nombre parecía texto y
+  llevaba a cómo se hace; «Pirámide» parecía botón y no se tocaba,
+  «sugerido 80 s» al revés; rayo y ⇄ sin texto; nombre largo pisado.
+  «Esto pasara en más revisa todo y pásalo a la herramienta» (15:13).
+  Daniel eligió la opción A con símbolo en «Cómo se hace» (15:16).
+- Sobre la 2.102 publicada (tandas 2 y 3 ya en main): tarjeta por
+  ejercicio con nombre en negrita, etiqueta suave, descanso agrupado
+  con «Usar sugerido» y botones ▶ Cómo se hace / ⚡ Método /
+  ⇄ Cambiar; misma clase en sesión en curso y en toda la app
+  (iconos no universales con texto, enlace fuerte con caja, hueco
+  inferior para que el globo no tape). Sin leyenda recortada.
+- Herramienta: detector bloqueante nuevo de tocables en la visual
+  (tocable sin caja, etiqueta rellena, botón sin verbo, icono sin
+  texto, texto pisado, globo tapando) con la sesión sembrada con
+  los nombres más largos; contra la 2.102 cazó 207 en 90 capturas
+  y la demo de la captura caza 5 con la sesión actual en 0.
+  Detector estático en probar-app y registro de regresiones 38.
+- Pruebas: --rapido 67 pasan, 0 fallan, 1 omitida; visual 90
+  capturas salida 0 con tocables 0. Sin publicar: publicar la
+  2.103 requiere autorización expresa de Daniel.

@@ -2232,3 +2232,57 @@ details[open] > summary::before { content: "▾ "; }
 .ciencia-tarjeta { flex: 0 0 78%; max-width: 320px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 8px; margin: 0; }
 .ciencia-tarjeta-t { color: var(--texto); text-decoration: none; display: flex; flex-direction: column; gap: 6px; flex: 1; }
 .ciencia-guardar { align-self: flex-start; min-height: 44px; }
+
+/* Tocables claros (captura de Daniel, 2026-12-31 15:12, opción A):
+   lo que se toca parece botón y lo que no, no. Nombre del ejercicio
+   en negrita sin subrayado, etiqueta suave, «Usar sugerido» como
+   botón con verbo y fila ▶ Cómo se hace / ⚡ Método / ⇄ Cambiar. */
+main { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
+.enlace.fuerte { display: inline-flex; align-items: center; gap: 6px;
+  border: 1.5px solid var(--acento); border-radius: 12px;
+  background: color-mix(in srgb, var(--acento) 12%, var(--tarjeta));
+  color: var(--acento-texto); padding: 6px 12px; min-height: 44px;
+  text-decoration: none; line-height: 1.25; }
+.enlace.fuerte::after { content: '›'; font-weight: 900; }
+span.chip-mini { background: color-mix(in srgb, var(--acento) 14%, var(--tarjeta));
+  color: var(--acento-texto); border: 1px solid color-mix(in srgb, var(--acento) 35%, var(--borde)); }
+span.chip-mini.alt { background: color-mix(in srgb, var(--violeta) 14%, var(--tarjeta));
+  color: var(--texto); border-color: color-mix(in srgb, var(--violeta) 40%, var(--borde)); }
+span.chip-mini.oro { background: color-mix(in srgb, var(--amarillo) 22%, var(--tarjeta));
+  color: var(--texto); border-color: color-mix(in srgb, var(--amarillo) 55%, var(--borde)); }
+span.chip-mini.ok { background: color-mix(in srgb, var(--acento) 14%, var(--tarjeta)); color: var(--acento-texto); }
+button.chip-mini { background: var(--acento); color: var(--sobre-acento);
+  border: 1.5px solid var(--acento); cursor: pointer; font: inherit;
+  font-size: .8rem; font-weight: 800; padding: 8px 12px; min-height: 44px; }
+.icono.con-texto, .icono.peq.con-texto { width: auto; border-radius: 12px;
+  padding: 0 12px; font-size: .85rem; display: inline-flex;
+  align-items: center; gap: 6px; text-decoration: none; }
+.icono.con-texto svg { width: 18px; height: 18px; flex: none; }
+.lista-ej li.ej-item { display: block; background: var(--tarjeta);
+  border: 1px solid var(--borde); border-radius: var(--radio);
+  padding: 14px; margin: 0 0 12px; }
+.lista-ej li.ej-item:first-child { padding-top: 14px; }
+.lista-ej li.ej-item:last-child { padding-bottom: 14px; }
+.lista-ej li.con-video > .tg-video { margin: 10px 0 0; }
+.ej-cab { display: flex; align-items: center; gap: 12px; }
+.ej-nombre { font-weight: 800; font-size: 1.05rem; line-height: 1.25;
+  overflow-wrap: break-word; text-wrap: balance; }
+.ej-descanso { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rest-edit { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  background: var(--fondo2); border: 1px solid var(--borde);
+  border-radius: 12px; padding: 6px 10px; font-weight: 700; color: var(--texto); }
+.rest-edit input { width: 56px; min-height: 44px; }
+.ej-acciones { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+.ej-acciones:has(> :only-child) { grid-template-columns: 1fr; }
+.ej-acciones:has(> :nth-child(2):last-child) { grid-template-columns: 1.3fr 1fr; }
+.btn-accion { display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 48px; padding: 10px 6px; border: 1.5px solid var(--acento);
+  border-radius: 14px; background: color-mix(in srgb, var(--acento) 8%, var(--tarjeta));
+  color: var(--acento-texto); font: inherit; font-size: .92rem; font-weight: 800;
+  text-align: center; text-decoration: none; cursor: pointer; line-height: 1.2; }
+.btn-accion.prim { background: var(--acento); color: var(--sobre-acento); }
+.btn-accion svg { width: 18px; height: 18px; flex: none; }
+.btn-accion:disabled { opacity: 1; cursor: default; color: var(--tenue);
+  background: color-mix(in srgb, var(--tenue) 12%, var(--tarjeta));
+  border-color: color-mix(in srgb, var(--tenue) 60%, var(--borde)); }
+@media (max-width: 360px) { .btn-accion { font-size: .84rem; padding: 8px 4px; } }

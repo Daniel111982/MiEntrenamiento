@@ -1,9 +1,20 @@
 {
-  "appVersion": "2.102",
-  "swVersion": "dantal-v10.80",
+  "appVersion": "2.103",
+  "swVersion": "dantal-v10.81",
   "releaseDate": "2026-12-31",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.103",
+      "swVersion": "dantal-v10.81",
+      "date": "2026-12-31",
+      "type": "fix",
+      "title": "Botones que parecen botones",
+      "changes": [
+        "Cada ejercicio de la sesión es una tarjeta clara: nombre en negrita, etiqueta suave y botones con símbolo y texto: ▶ Cómo se hace, ⚡ Método y ⇄ Cambiar.",
+        "«Pirámide» ya no parece botón y el descanso sugerido se toca con «Usar sugerido». En toda la app, los botones de solo icono dicen qué hacen y el globo de idea ya no tapa el último control."
+      ]
+    },
     {
       "version": "2.102",
       "swVersion": "dantal-v10.80",

@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.102'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.103'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -2761,10 +2761,10 @@ function vistaCalendario() {
             <span class="estado-${est}">${{ hecha: '✓ Hecha', perdida: '! Perdida', saltada: 'Saltada', pendiente: fecha === hoy() ? 'Hoy' : 'Pendiente' }[est]}</span>${c.movida ? ' <span class="tenue">· movida</span>' : ''}${c.extra ? ' <span class="tenue">· extra</span>' : ''}
           </div>
           <div class="acciones">
-            ${est === 'saltada' ? `<button class="icono" title="Reactivar esta sesión" data-a="reactivarCita" data-cita="${c.id}">↩</button>` : ''}
+            ${est === 'saltada' ? `<button class="icono con-texto" title="Reactivar esta sesión" data-a="reactivarCita" data-cita="${c.id}">↩ Reactivar</button>` : ''}
             ${est !== 'hecha' && est !== 'saltada' ? `
               <button class="icono" title="Empezar" data-a="empezar" data-cita="${c.id}">${ico('play')}</button>
-              <button class="icono" title="Mover o intercambiar de día" data-a="mover" data-cita="${c.id}">⇆</button>
+              <button class="icono con-texto" title="Mover o intercambiar de día" data-a="mover" data-cita="${c.id}">⇆ Mover</button>
               <button class="icono" title="Saltar esta sesión" data-a="saltarCita" data-cita="${c.id}">✕</button>` : ''}
           </div>
         </div>`;
@@ -2785,30 +2785,33 @@ function vistaCalendario() {
 // Control para ajustar el descanso de un ejercicio desde el programa.
 function restControl(e, i, j) {
   const rec = descansoRecomendado(porId[e.id] || e, estado.perfil);
-  return `<span class="rest-edit">descanso
-    <input type="number" inputmode="numeric" min="0" max="600" step="5" value="${e.descanso}" data-a="rest" data-i="${i}" data-j="${j}" aria-label="Descanso en segundos">s
-    ${e.descanso !== rec ? `<button class="chip-mini" data-a="restRec" data-i="${i}" data-j="${j}" data-d="${rec}" title="Descanso recomendado para este ejercicio">sugerido ${rec} s</button>` : ''}
+  return `<span class="rest-edit"><span>Descanso</span>
+    <input type="number" inputmode="numeric" min="0" max="600" step="5" value="${e.descanso}" data-a="rest" data-i="${i}" data-j="${j}" aria-label="Descanso en segundos"><span>s ✎</span>
+    ${e.descanso !== rec ? `<button class="chip-mini" data-a="restRec" data-i="${i}" data-j="${j}" data-d="${rec}" title="Descanso recomendado para este ejercicio">Usar sugerido ${rec} s</button>` : ''}
   </span>`;
 }
 
 function listaEjercicios(ejs, { editable = false, i = null } = {}) {
-  return `<ul class="lista">${ejs.map((e, j) => {
+  return `<ul class="lista lista-ej">${ejs.map((e, j) => {
     const ej = porId[e.id];
     const abierto = videoAbierto(ej);
     return `
-    <li class="${abierto ? 'con-video' : ''}">
-      ${iconoEjercicio(ej)}
-      <div class="li-t">
-        <a class="enlace fuerte" href="#ejercicio/${e.id}">${esc(nombreEj(e.id))}</a>
-        ${e.foco ? '<span class="chip-mini">foco</span>' : ''}
-        ${e.metodo && e.metodo !== 'normal' && METODOS[e.metodo] ? `<span class="chip-mini alt">${METODOS[e.metodo].nombre}</span>` : ''}
-        <br><span class="tenue">${e.metodo === 'tabata' ? '8 × 20 s / 10 s' : `${e.series} × ${objetivoTxt(e)}`}</span>${tecnicaLinea(ej) ? `<br><span class="tenue tecnica-linea">${esc(tecnicaLinea(ej))}</span>` : ''}
-        ${e.metodo === 'tabata' ? '' : editable ? restControl(e, i, j) : `<span class="tenue"> · descanso ${e.descanso} s</span>`}
+    <li class="ej-item ${abierto ? 'con-video' : ''}">
+      <div class="ej-cab">
+        ${iconoEjercicio(ej)}
+        <div class="li-t">
+          <span class="ej-nombre">${esc(nombreEj(e.id))}</span>
+          ${e.foco ? '<span class="chip-mini">foco</span>' : ''}
+          ${e.metodo && e.metodo !== 'normal' && METODOS[e.metodo] ? `<span class="chip-mini alt">${METODOS[e.metodo].nombre}</span>` : ''}
+          <br><span class="tenue">${e.metodo === 'tabata' ? '8 × 20 s / 10 s' : `${e.series} × ${objetivoTxt(e)}`} series</span>${tecnicaLinea(ej) ? `<br><span class="tenue tecnica-linea">${esc(tecnicaLinea(ej))}</span>` : ''}
+        </div>
       </div>
-      ${editable ? `<div class="acciones">
-        <button class="icono" title="Método de intensificación" data-a="metodo" data-i="${i}" data-j="${j}">${ico('rayo')}</button>
-        <button class="icono" title="Cambiar ejercicio" data-a="cambiar" data-i="${i}" data-j="${j}">⇄</button>
-      </div>` : ''}
+      ${e.metodo === 'tabata' ? '' : editable ? `<div class="ej-descanso">${restControl(e, i, j)}</div>` : `<div class="ej-descanso"><span class="rest-edit"><span>Descanso</span> <b>${e.descanso} s</b></span></div>`}
+      <div class="ej-acciones">
+        <a class="btn-accion prim" href="#ejercicio/${e.id}">${ico('play')} Cómo se hace</a>
+        ${editable ? `<button class="btn-accion" title="Método de intensificación" data-a="metodo" data-i="${i}" data-j="${j}">${ico('rayo')} Método</button>
+        <button class="btn-accion" title="Cambiar ejercicio" data-a="cambiar" data-i="${i}" data-j="${j}">⇄ Cambiar</button>` : ''}
+      </div>
       ${abierto ? playerVideo(ej) : ''}
     </li>`;
   }).join('')}</ul>`;
@@ -2893,8 +2896,8 @@ function programaSesion(i) {
           <button class="btn sec" data-a="pdfPlan" data-i="${i}">PDF</button>
         </div>
       </div>
-      <div class="fila"><h2>Ejercicios</h2><span class="tenue">${ico('rayo')} método · ⇄ cambiar</span></div>
-      <div class="tarjeta">${listaEjercicios(ejs, { editable: true, i })}</div>
+      <div class="fila"><h2>Ejercicios</h2></div>
+      ${listaEjercicios(ejs, { editable: true, i })}
       ${tarjetaCiencia(`programa/sesion/${i}`)}
     `,
   });
@@ -2936,8 +2939,8 @@ function programaCita(id, origen = 'hoy') {
             </div>
             ${cita.fecha > hoy() ? `<p class="tenue">Si la haces hoy, se mueve a hoy y el ${DIAS[diaSemana(cita.fecha)]} queda de descanso. Si hoy ya tienes otra sesión, te preguntaré si intercambiarlas.</p>` : ''}`}
       </div>
-      <div class="fila"><h2>Ejercicios</h2><span class="tenue">${ico('rayo')} método · ⇄ cambiar</span></div>
-      <div class="tarjeta">${listaEjercicios(ejs, { editable: true, i })}</div>
+      <div class="fila"><h2>Ejercicios</h2></div>
+      ${listaEjercicios(ejs, { editable: true, i })}
       ${tarjetaCiencia(`programa/sesion/${i}`)}
     `,
   });
@@ -2975,7 +2978,7 @@ function programaMia(i) {
           <button class="btn sec" data-a="pdfMia" data-i="${i}">PDF</button>
         </div>
       </div>
-      <div class="tarjeta">${listaEjercicios(s.ejercicios)}</div>
+      ${listaEjercicios(s.ejercicios)}
       ${tarjetaCiencia(`programa/mia/${i}`)}
       <button class="btn peligro" data-a="borrarMia" data-i="${i}">Borrar esta sesión</button>
     `,
@@ -3653,7 +3656,7 @@ function coach() {
     padre: ui.coachOrigen || 'hoy',
     sinCoach: true,
     sub,
-    extra: `<button class="icono" data-a="ir" data-v="ajustes/coach" title="Configuración de tu coach con IA" aria-label="Configuración de tu coach con IA">${ico('ajustes')}</button>`,
+    extra: `<button class="icono con-texto" data-a="ir" data-v="ajustes/coach" title="Configuración de tu coach con IA" aria-label="Configuración de tu coach con IA">${ico('ajustes')} Ajustes</button>`,
     cuerpo: `
       ${avisoCoachOffline(motor)}
       ${ui.coachChat.length ? '' : periodoCoachHTML(integral) + faltantesCoachHTML(integral)}
@@ -3750,7 +3753,7 @@ function programaCarta() {
       </form>
       ${prev ? `<section id="cartaPrev">
         <div class="fila"><h2>${esc(prev.nombre)}</h2><span class="badge">${ico('reloj')} ~${duracionEstimada(prev.ejercicios)} min</span></div>
-        <div class="tarjeta">${listaEjercicios(prev.ejercicios)}</div>
+        ${listaEjercicios(prev.ejercicios)}
         <div class="botones"><button class="btn" data-a="empezarCarta">${ico('play')} Empezar ahora</button><button class="btn sec" data-a="guardarCarta">${ico('estrella')} Guardar</button></div>
       </section>` : ''}
     `,
@@ -3799,19 +3802,20 @@ function sesion() {
       const hechasEj = e.series.filter(r => r.hecho).length;
       const completo = hechasEj === e.series.length;
       const cabecera = `
-        <div class="fila">
+        <div class="ej-cab">
           ${iconoEjercicio(ej)}
-          <div><button class="enlace fuerte" data-a="detalle" data-id="${e.id}">${esc(nombreEj(e.id))}</button>
+          <div class="li-t"><span class="ej-nombre">${esc(nombreEj(e.id))}</span>
             ${e.metodo && e.metodo !== 'normal' && METODOS[e.metodo] ? `<span class="chip-mini alt">${METODOS[e.metodo].nombre}</span>` : ''}<br>
             <span class="tenue">${completo ? '✓ ' : ''}${hechasEj}/${e.series.length} series</span>
             ${tecnicaLinea(ej) ? `<br><span class="tenue tecnica-linea">${esc(tecnicaLinea(ej))}</span>` : ''}
             ${hechasEj ? '<br><span class="tenue motivo-cambio">⇄ No se puede cambiar: ya hay series hechas</span>' : ''}</div>
-          <div class="acciones">
-            ${pos && pos.i !== i && e.series.some(r => !r.hecho) ? `<button class="icono" title="Hacer este ejercicio ahora" aria-label="Hacer este ejercicio ahora" data-a="irEj" data-i="${i}">${ico('play')}</button>` : ''}
-            ${hechasEj
-              ? `<button class="icono" disabled title="No se puede cambiar: ya hay series hechas" aria-label="Cambiar ejercicio no disponible: ya hay series hechas">⇄</button>`
-              : `<button class="icono" title="Cambiar ejercicio" aria-label="Cambiar ejercicio" data-a="cambiarSes" data-i="${i}">⇄</button>`}
-          </div>
+        </div>
+        <div class="ej-acciones">
+          <button class="btn-accion prim" data-a="detalle" data-id="${e.id}">${ico('play')} Cómo se hace</button>
+          ${pos && pos.i !== i && e.series.some(r => !r.hecho) ? `<button class="btn-accion" title="Hacer este ejercicio ahora" data-a="irEj" data-i="${i}">${ico('play')} Hacer ahora</button>` : ''}
+          ${hechasEj
+            ? `<button class="btn-accion" disabled title="No se puede cambiar: ya hay series hechas" aria-label="Cambiar ejercicio no disponible: ya hay series hechas">⇄ Cambiar</button>`
+            : `<button class="btn-accion" title="Cambiar ejercicio" data-a="cambiarSes" data-i="${i}">⇄ Cambiar</button>`}
         </div>`;
       const kTabata = e.series.findIndex(r => r.tabata && !r.hecho);
       const cuerpoEj = `
@@ -4274,8 +4278,8 @@ function segMedidas() {
         <summary>${ico('carpeta')} Historial de medidas (${lista.length} ${lista.length === 1 ? 'registro' : 'registros'})</summary>
         ${lista.map(m => `<div class="medida-item">
           <div class="fila"><b>${fmtCorta(m.fecha)}${m.hora ? ` · ${esc(m.hora)}` : ''}</b><div class="acciones">
-            <button class="icono peq" data-a="editarMedida" data-f="${m.fecha}" title="Editar esta medición">✎</button>
-            <button class="icono peq" data-a="borrarMedida" data-f="${m.fecha}" title="Borrar esta medición">${ico('papelera')}</button>
+            <button class="icono peq con-texto" data-a="editarMedida" data-f="${m.fecha}" title="Editar esta medición">✎ Editar</button>
+            <button class="icono peq con-texto" data-a="borrarMedida" data-f="${m.fecha}" title="Borrar esta medición">${ico('papelera')} Borrar</button>
           </div></div>
           <div class="series-chips">${Object.entries(MEDIDAS_CAMPOS).filter(([k]) => m[k] != null && m[k] !== '').map(([k, c]) => `<span><small>${c.nombre}</small>${fmtDec(m[k])} ${c.unidad}${m.origen?.[k] === 'estimado' ? '<i class="medida-chip estimado">estimado</i>' : ''}</span>`).join('')}</div>
           ${Array.isArray(m.anomalias) && m.anomalias.length ? `<p class="tenue nota-medida"><span class="medida-chip alerta">${ico('aviso')} Revisar</span> ${esc(m.anomalias.map(k => MEDIDAS_CAMPOS[k]?.nombre || k).join(', '))}. Puedes editar este registro para corregirlo.</p>` : ''}
@@ -4437,8 +4441,8 @@ function segPasos() {
         <div class="fila"><h2>${ico('carpeta')} Días registrados</h2><span class="tenue">${lista.length} en total</span></div>
         ${recientes.map(d => `<div class="medida-item">
           <div class="fila"><b>${fmtCorta(d.fecha)}</b><div class="acciones">
-            <button class="icono peq" data-a="editarPaso" data-f="${d.fecha}" title="Editar este día">✎</button>
-            <button class="icono peq" data-a="borrarPaso" data-f="${d.fecha}" title="Borrar este día">${ico('papelera')}</button>
+            <button class="icono peq con-texto" data-a="editarPaso" data-f="${d.fecha}" title="Editar este día">✎ Editar</button>
+            <button class="icono peq con-texto" data-a="borrarPaso" data-f="${d.fecha}" title="Borrar este día">${ico('papelera')} Borrar</button>
           </div></div>
           <div class="series-chips">${Object.entries(ACTIVIDAD_CAMPOS).filter(([k]) => d[k] != null && d[k] !== '').map(([k, c]) => `<span><small>${c.nombre}</small>${fmtActividad(k, d[k])} ${c.unidad}</span>`).join('')}</div>
         </div>`).join('')}
@@ -6057,9 +6061,9 @@ function itemComida(en, clave, idx) {
     <div class="ai-t"><b>${esc(nombre)}</b> ${etiquetas}<small>${esc(sub)}</small>${aporte.estado === 'conocido' ? miniMacros(macros) : ''}</div>
     <div class="ai-m"><b>${kcal}</b><small>kcal</small></div>
     <div class="acciones">
-      <button class="icono peq" data-a="moverComida" data-comida="${clave}" data-i="${idx}" title="Mover a otra comida">⇄</button>
-      <button class="icono peq" data-a="editCantidad" data-comida="${clave}" data-i="${idx}" title="Cambiar cantidad">✎</button>
-      <button class="icono peq" data-a="quitarComida" data-comida="${clave}" data-i="${idx}" title="Quitar">${ico('papelera')}</button>
+      <button class="icono peq con-texto" data-a="moverComida" data-comida="${clave}" data-i="${idx}" title="Mover a otra comida">⇄ Mover</button>
+      <button class="icono peq con-texto" data-a="editCantidad" data-comida="${clave}" data-i="${idx}" title="Cambiar cantidad">✎ Cambiar</button>
+      <button class="icono peq con-texto" data-a="quitarComida" data-comida="${clave}" data-i="${idx}" title="Quitar">${ico('papelera')} Quitar</button>
     </div>
   </div>`;
 }
@@ -6447,9 +6451,9 @@ function planComidaHTML(clave, dia, fecha) {
           ? `${e.gramos} g` : `${fmtDec(e.racion || 1)} ración(es)`}${e.pasadoAlDiario ? '· ya en el diario' : ''}${e.estado === 'estimado' ? ' · estimado' : ''}</small></div>
  <div class="pe-m">${fmtNum(em.kcal)} kcal<br>${Math.round(em.prot)} g P</div>
  <div class="acciones">
- <button class="icono peq" data-a="planEditar" data-f="${fecha}" data-c="${clave}" data-e="${e.entradaId}" title="Modificar cantidad">${ico('bascula')}</button>
- <button class="icono peq" data-a="planCopiarComida" data-f="${fecha}" data-c="${clave}" title="Copiar comida">⧉</button>
- <button class="icono peq" data-a="planQuitar" data-f="${fecha}" data-c="${clave}" data-e="${e.entradaId}" title="Eliminar">${ico('papelera')}</button>
+ <button class="icono peq con-texto" data-a="planEditar" data-f="${fecha}" data-c="${clave}" data-e="${e.entradaId}" title="Modificar cantidad">${ico('bascula')} Modificar</button>
+ <button class="icono peq con-texto" data-a="planCopiarComida" data-f="${fecha}" data-c="${clave}" title="Copiar comida">⧉ Copiar</button>
+ <button class="icono peq con-texto" data-a="planQuitar" data-f="${fecha}" data-c="${clave}" data-e="${e.entradaId}" title="Eliminar">${ico('papelera')} Eliminar</button>
  </div>
  </div>`;
     }).join('') : '<p class="plan-vacio">Sin alimentos planificados en esta comida.</p>'}
@@ -7748,7 +7752,7 @@ function ejercicioDetalle(id) {
  return pagina({
  titulo: esc(e.nombre), padre: e.propio ? 'ejercicios/mios' : 'ejercicios', sub: `Entrena · Ejercicios · ${PATRONES[e.patron]}`,
  coachSugerencia: `¿Cómo se hace ${e.nombre} y cuánto peso pongo?`,
- extra: e.propio ? `<a class="icono" href="#ejercicio/${id}/editar" title="Editar ejercicio">✎</a>` : '',
+ extra: e.propio ? `<a class="icono con-texto" href="#ejercicio/${id}/editar" title="Editar ejercicio">✎ Editar</a>` : '',
  cuerpo: `
       ${segmentosEntrena('ejercicios')}
       <div class="tarjeta">
@@ -7829,8 +7833,8 @@ function ejerciciosPropios() {
     cuerpo: segmentosEntrena('ejercicios') + (lista.length ? `<div class="celdas">${lista.map(e => `<div class="celda ej-propio">
  ${iconoReal(e)}
  <span class="celda-t"><a class="enlace fuerte" href="#ejercicio/${e.id}">${esc(e.nombre)}</a><small>${(e.musculos || []).map(m => MUSCULOS[m]).join(', ') || 'Sin músculos'} · ${equipoTxt({ equipo: e.equipo || [] })}</small></span>
- <div class="acciones"><a class="icono peq" href="#ejercicio/${e.id}/editar" title="Editar">✎</a>
- <button class="icono peq" data-a="borrarEjPropio" data-id="${e.id}" title="Borrar">${ico('papelera')}</button></div></div>`).join('')}</div>
+ <div class="acciones"><a class="icono peq con-texto" href="#ejercicio/${e.id}/editar" title="Editar">✎ Editar</a>
+ <button class="icono peq con-texto" data-a="borrarEjPropio" data-id="${e.id}" title="Borrar">${ico('papelera')} Borrar</button></div></div>`).join('')}</div>
  <a class="btn" href="#ejercicios/nuevo">＋ Crear ejercicio</a>`
       : vacioMsg('✦', 'Aún no tienes ejercicios propios', 'Crea un ejercicio para tus máquinas o variantes concretas y aparecerá junto al resto.', '<a class="btn" href="#ejercicios/nuevo">＋ Crear ejercicio</a>')),
   });
@@ -8382,8 +8386,8 @@ function adminFila(tipo, fila) {
  <span class="ic ${fila.activo === false ? 'rojo' : 'verde'}">${ico(fila.activo === false ? 'ojo' : tipo === 'ejercicio' ? 'pesas' : tipo === 'alimento' ? 'ensalada' : 'lista')}</span>
  <span class="celda-t"><b>${esc(d.nombre || fila.id)}</b><small><code>${esc(fila.id)}</code> · ${detalle}</small></span>
  <div class="acciones">
- <button class="icono peq" data-a="adminEditar" data-tipo="${tipo}" data-id="${esc(fila.id)}" title="Editar">✎</button>
- <button class="icono peq" data-a="adminQuitar" data-tipo="${tipo}" data-id="${esc(fila.id)}" title="Borrar">${ico('papelera')}</button>
+ <button class="icono peq con-texto" data-a="adminEditar" data-tipo="${tipo}" data-id="${esc(fila.id)}" title="Editar">✎ Editar</button>
+ <button class="icono peq con-texto" data-a="adminQuitar" data-tipo="${tipo}" data-id="${esc(fila.id)}" title="Borrar">${ico('papelera')} Borrar</button>
  </div>
  </div>`;
 }
@@ -8470,7 +8474,7 @@ function filaRutinaEj(e = {}) {
  <input type="hidden" name="reps" value="${esc(repsMin)}${repsMax !== repsMin ? '-' + esc(repsMax) : ''}">
  <input type="hidden" name="descanso" value="${esc(e.descanso || 90)}">
  <span><b>${esc(nombre)}</b><br><small class="tenue">${esc(e.series || 3)} series · ${esc(repsMin)}${repsMax !== repsMin ? '-' + esc(repsMax) : ''} · ${esc(e.descanso || 90)} s</small></span>
- <button class="icono peq" type="button" data-a="adminRutinaQuitar" title="Quitar">${ico('papelera')}</button>
+ <button class="icono peq con-texto" type="button" data-a="adminRutinaQuitar" title="Quitar">${ico('papelera')} Quitar</button>
  </div>`;
 }
 
@@ -8522,8 +8526,8 @@ function filaAdminUsuario(p) {
  <span class="ic ${p.admin ? 'rojo' : activa ? 'verde' : 'azul'}">${icoDe(p.admin ? 'corona' : activa ? 'entrada' : '🙂')}</span>
  <span class="celda-t"><b>${esc(p.nombre || 'Sin nombre')}${p.admin ? ' · dueño' : ''}</b><small>${esc(p.correo || '')} · ${esc(estadoBetaNube(p))}</small></span>
  <div class="acciones">
- <button class="icono peq" data-a="adminUsuarioEditar" data-id="${esc(p.id)}" title="Editar cuenta">✎</button>
- <button class="icono peq" data-a="adminUsuarioBorrar" data-id="${esc(p.id)}" title="Borrar cuenta" ${p.admin ? 'disabled' : ''}>${ico('papelera')}</button>
+ <button class="icono peq con-texto" data-a="adminUsuarioEditar" data-id="${esc(p.id)}" title="Editar cuenta">✎ Editar</button>
+ <button class="icono peq con-texto" data-a="adminUsuarioBorrar" data-id="${esc(p.id)}" title="Borrar cuenta" ${p.admin ? 'disabled' : ''}>${ico('papelera')} Borrar</button>
  </div>
  </div>`;
 }
@@ -8596,8 +8600,8 @@ function ajBeta() {
  <div class="celda beta-codigo">
  <span class="ic violeta">${ico('entrada')}</span>
  <span class="celda-t"><b class="mono">${esc(c.codigo)}</b><small>${esc(etiquetaDuracion(c.dias))} · creado el ${fmtCorta(c.creado)}</small></span>
- <button class="icono peq" data-a="betaCopiar" data-codigo="${esc(c.codigo)}" title="Copiar" aria-label="Copiar código">${ico('lista')}</button>
- <button class="icono peq" data-a="betaBorrar" data-codigo="${esc(c.codigo)}" title="Borrar" aria-label="Borrar código">${ico('papelera')}</button>
+ <button class="icono peq con-texto" data-a="betaCopiar" data-codigo="${esc(c.codigo)}" title="Copiar" aria-label="Copiar código">${ico('lista')} Copiar</button>
+ <button class="icono peq con-texto" data-a="betaBorrar" data-codigo="${esc(c.codigo)}" title="Borrar" aria-label="Borrar código">${ico('papelera')} Borrar</button>
  </div>`).join('')) : ''}
  ${grupo(modoNube() ? 'Cuentas de prueba' : 'Cuentas de prueba en este dispositivo', betas.length ? betas.map(u => `
  <a class="celda" href="#usuario/${u.id}">
@@ -11003,7 +11007,7 @@ function gestorUsuarios() {
  ${avatarHTML(u, 'grande')}
  <div class="celda-t"><b>${esc(u.nombre)} ${activo ? '<span class="chip-mini">activo</span>' : ''}${r.enCurso ? '<span class="chip-mini alt">entrenando</span>' : ''}${chipBeta(u)}</b>
  <small>${esBeta(u) ? `${esc(textoBeta(u))} · ` : ''}${r.objetivo ? `${icoDe(r.objetivo.icono)} ${r.objetivo.nombre} · ${r.porSemana} días/sem` : 'Sin programa todavía'}</small></div>
- <a class="icono" href="#usuario/${u.id}" title="Editar usuario">✎</a>
+ <a class="icono con-texto" href="#usuario/${u.id}" title="Editar usuario">✎ Editar</a>
  </div>
  <div class="mini-stats">
  <div><b>${r.sesiones}</b><small>sesiones</small></div>
@@ -12307,7 +12311,7 @@ function carrera() {
     titulo: 'Entrena',
     coachSugerencia: '¿Cómo va mi plan de running y qué toca esta semana?',
     sub: `Running · ${objetivo.nombre || ''} · ${nivel.nombre || ''} · ${plan.dias.length} días/semana · ${plan.semanas} semanas`,
-    extra: '<a class="icono" href="#carrera/nueva" title="Cambiar el plan" aria-label="Cambiar el plan de running">✎</a>',
+    extra: '<a class="icono con-texto" href="#carrera/nueva" title="Cambiar el plan" aria-label="Cambiar el plan de running">✎ Cambiar</a>',
     cuerpo: `
  ${segmentosEntrena('semana')}
  ${c ? `<div class="hero"><p class="eyebrow">Entrenamiento en curso</p><h2>${icoDe(c.icono)} ${esc(c.nombre)}</h2>
@@ -12441,7 +12445,7 @@ function carreraHistorial() {
  <div class="dia-fecha"><small>${fmtDia(h.fecha)}</small><b class="car-dia-km">${h.km ? fmtDec(h.km) : '—'}</b></div>
  <div class="dia-cont"><b>${esc(h.nombre || 'Carrera')}</b><br>
  <span class="tenue">${h.seg ? fmtTiempo(h.seg) : (h.min ? `${h.min} min` : '')}${h.ritmo ? ` · ${fmtRitmo(h.ritmo)}` : ''}${h.sensacion ? ` · ${sensTxt(h.sensacion)}` : ''}</span></div>
- <div class="acciones"><button class="icono" data-a="carBorrar" data-i="${i}" title="Borrar">${ico('papelera')}</button></div>
+ <div class="acciones"><button class="icono con-texto" data-a="carBorrar" data-i="${i}" title="Borrar">${ico('papelera')} Borrar</button></div>
  </div>`;
       }).join('')}</div>
  ` : vacioMsg('✦', 'Aún no has registrado carreras', 'Cuando termines un entrenamiento o corras por tu cuenta, anótalo aquí.', '<button class="btn" data-a="carAdd">Registrar una carrera</button>')),
@@ -12727,7 +12731,7 @@ function segFotos() {
  <div class="tarjeta foto-progreso">
  <img class="foto-mini" src="${f.datos}" alt="Foto de progreso del ${fmtCorta(f.fecha)}" loading="lazy" decoding="async">
  <div class="fila"><b>${fmtCorta(f.fecha)} · ${esc(f.angulo || 'Frente')}</b>
- <button class="icono peq" data-a="fotoProgresoQuitar" data-id="${f.id}" title="Borrar foto" aria-label="Borrar foto">${ico('papelera')}</button></div>
+ <button class="icono peq con-texto" data-a="fotoProgresoQuitar" data-id="${f.id}" title="Borrar foto" aria-label="Borrar foto">${ico('papelera')} Borrar</button></div>
  ${f.nota ? `<p class="tenue">${esc(f.nota)}</p>` : ''}
  </div>`).join('')}</div>`
         + htmlVerMas({ ...v, paso: PASO_VER_MAS.fotos, accion: 'fotosVerMas', sustantivo: ' fotos' });
@@ -12832,9 +12836,9 @@ function nutricionMenu() {
             return `<div class="fila info-comida"><span>${icoDe(c.receta?.icono || info.icono)} <b>${esc(c.receta?.nombre || info.nombre)}</b>${c.personalizada ? ' <small title="Personalizada">' + ico('lapiz') + '</small>' : ''}
  <small class="tenue"> · ${fmtNum(c.macros?.kcal || 0)} kcal</small></span>
  <span class="acciones">
- <button class="icono peq" data-a="menuCambiar" data-dia="${i}" data-comida="${clave}" title="Cambiar receta">${ico('sincronizar')}</button>
- <button class="icono peq" data-a="menuEditar" data-dia="${i}" data-comida="${clave}" title="Editar cantidades">${ico('bascula')}</button>
- <button class="icono peq" data-a="menuQuitar" data-dia="${i}" data-comida="${clave}" title="Quitar esta comida">${ico('prohibido')}</button>
+ <button class="icono peq con-texto" data-a="menuCambiar" data-dia="${i}" data-comida="${clave}" title="Cambiar receta">${ico('sincronizar')} Cambiar</button>
+ <button class="icono peq con-texto" data-a="menuEditar" data-dia="${i}" data-comida="${clave}" title="Editar cantidades">${ico('bascula')} Editar</button>
+ <button class="icono peq con-texto" data-a="menuQuitar" data-dia="${i}" data-comida="${clave}" title="Quitar esta comida">${ico('prohibido')} Quitar</button>
  <button class="enlace" data-a="menuAnadir" data-dia="${i}" data-comida="${clave}" title="Añadir a mi diario">＋</button>
  </span></div>`;
           }).join('')}

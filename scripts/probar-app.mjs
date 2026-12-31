@@ -898,6 +898,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'selector Automático | Manual a todo el ancho con estado visible y objetivo fijo solo editable en manual; navegador real bloquea letras fuera de botón, solape con campos y control sin estado',
     estado: 'parcial',
     hueco: 'el detector del repo es estructural; los píxeles los mide la herramienta visual en la pantalla Calorías y proteína y el móvil real lo confirma Daniel',
+  },
+  {
+    clase: 'Tocable que no parece botón, etiqueta que parece botón y texto pisado en la tarjeta de ejercicio',
+    origen: 'Captura de Daniel, 2026-12-31 15:12: el nombre del ejercicio llevaba a cómo se hace pero parecía texto; «Pirámide» parecía botón y no se tocaba, «sugerido 80 s» al revés; rayo y ⇄ sin decir qué hacen; nombre largo pisado y globo tapando. «Esto pasara en más revisa todo y pásalo a la herramienta»',
+    comprobacion: 'tarjeta opción A con ▶ Cómo se hace, ⚡ Método y ⇄ Cambiar con texto, etiqueta suave y «Usar sugerido»; navegador real bloquea tocable sin caja, etiqueta rellena, botón sin verbo, icono sin texto, texto pisado y globo tapando, con la sesión sembrada con los nombres más largos',
+    estado: 'parcial',
+    hueco: 'el detector del repo es estructural; los píxeles los mide la herramienta visual en todas las pantallas fotografiadas y el móvil real lo confirma Daniel',
   }
 ];
 
@@ -1608,6 +1615,38 @@ export function detectarSelectorModoKcal(css, app = '') {
   const elegida = css.match(/\.modo-kcal-sel label:has\(input:checked\) \{([^}]*)\}/)?.[1] || '';
   if (!/background:\s*var\(--acento\)/.test(elegida)) h.push('la mitad elegida no se marca en teal');
   return h;
+}
+
+// Tocables que no parecen botón (captura de Daniel, 2026-12-31
+// 15:12, opción A con símbolo en «Cómo se hace»): el nombre del
+// ejercicio parecía texto y llevaba a cómo se hace; «Pirámide»
+// parecía botón y no se tocaba, «sugerido 80 s» al revés; rayo y
+// ⇄ sin texto; nombre largo pisado; globo tapando controles.
+// Los píxeles los bloquea la herramienta visual (tocables).
+export function detectarTocables(css, app = '') {
+  const h = [];
+  if (!/ico\('play'\)\} Cómo se hace/.test(app)) h.push('sin botón «▶ Cómo se hace» con símbolo en la tarjeta de ejercicio');
+  if (!/ico\('rayo'\)\} Método/.test(app)) h.push('el botón de método no dice «Método» en visible');
+  if (!/⇄ Cambiar/.test(app)) h.push('el botón de cambiar no dice «Cambiar» en visible');
+  if (/método · ⇄ cambiar/.test(app)) h.push('sigue la leyenda «método · cambiar» que se recortaba');
+  if (!/Usar sugerido/.test(app)) h.push('el descanso sugerido no se toca con verbo («Usar sugerido»)');
+  const enlace = [...css.matchAll(/\.enlace\.fuerte \{([^}]*)\}/g)].map(m => m[1]).join(';');
+  if (!/border:/.test(enlace) || !/background:/.test(enlace)) h.push('el enlace fuerte no tiene caja de botón (borde y fondo)');
+  const etiqueta = css.match(/span\.chip-mini \{([^}]*)\}/)?.[1] || '';
+  if (!/color-mix/.test(etiqueta)) h.push('la etiqueta chip-mini sigue con pastilla rellena que parece botón');
+  const botonChip = css.match(/button\.chip-mini \{([^}]*)\}/)?.[1] || '';
+  if (!/background: var\(--acento\)/.test(botonChip)) h.push('el botón chip-mini no se distingue de la etiqueta');
+  const main = [...css.matchAll(/(?:^|\n)main \{([^}]*)\}/g)].map(m => m[1]).join(';');
+  if (!/padding-bottom: calc\(1[6-9]\dpx/.test(main)) h.push('el hueco inferior no supera lo que ocupa el globo idea: puede tapar controles');
+  // Botón solo icono con acción no universal y sin texto visible:
+  // el title no se ve en el móvil.
+  for (const m of app.matchAll(/<(?:button|a)\s[^>]*class="icono(?: peq)?"[^>]*>([^<]*(?:\$\{ico\([^)]*\)\})?[^<]*)<\/(?:button|a)>/g)) {
+    const titulo = m[0].match(/title="([^"]+)"/)?.[1] || '';
+    if (!/^(Método|Cambiar|Mover|Reactivar|Editar|Borrar|Quitar|Eliminar|Copiar|Modificar|Configuración)/.test(titulo)) continue;
+    const visible = m[1].replace(/\$\{ico\([^)]*\)\}/g, '').replace(/[^\p{L}]/gu, '');
+    if (visible.length < 2) h.push(`botón solo icono sin texto visible: «${titulo}»`);
+  }
+  return [...new Set(h)];
 }
 
 // SQL del servidor sin referencias ambiguas (captura de Daniel,
@@ -2963,7 +3002,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 37, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 37`);
+    afirmar(REGISTRO_REGRESIONES.length === 38, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 38`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -3131,6 +3170,25 @@ async function principal() {
     afirmar(detectarSelectorModoKcal(css.replace('.modo-kcal-sel {', '.modo-viejo {'), antes).length >= 4,
       'el detector no caza el botón óvalo de la captura de Daniel');
     return 'Automático | Manual a todo el ancho, estado en claro y objetivo fijo solo en manual; el código de la captura caza hallazgos';
+  });
+
+  await prueba('tocables claros: ▶ Cómo se hace, etiqueta suave y botones con texto', () => {
+    const css = leer('css/estilos.css');
+    const app = leer('js/app.js');
+    afirmarSin(detectarTocables(css, app), 'tocable que no parece botón o etiqueta que parece botón');
+    const antesApp = app
+      .replaceAll('Cómo se hace', 'Ver')
+      .replaceAll(' Método</button>', '</button>')
+      .replaceAll('⇄ Cambiar', '⇄')
+      .replaceAll('Usar sugerido', 'sugerido')
+      + '\n<div class="fila"><h2>Ejercicios</h2><span>método · ⇄ cambiar</span></div>'
+      + '\n<a class="enlace fuerte" href="#ejercicio/x">Press</a>'
+      + '\n<button class="icono" title="Método de intensificación">⚡</button>';
+    const antesCss = css.replace(/span\.chip-mini \{[^}]*\}/, 'span.chip-mini { background: var(--acento); }')
+      .replace('padding-bottom: calc(170px', 'padding-bottom: calc(110px');
+    afirmar(detectarTocables(antesCss, antesApp).length >= 6,
+      'el detector no caza la tarjeta de la captura de Daniel');
+    return 'opción A con símbolo en «Cómo se hace», etiqueta suave, «Usar sugerido» y texto en iconos; el código de la captura caza hallazgos';
   });
 
   await prueba('SQL sin referencias ambiguas en todo supabase/*.sql', () => {
