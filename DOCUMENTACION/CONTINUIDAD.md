@@ -442,6 +442,8 @@ P0-1 queda TERMINADO.
   entrar en local (bloqueante).
 - Pruebas: --rapido 68 pasan, 0 fallan, 1 omitida; visual 90
   capturas salida 0 y puerta de sesión 0 problemas. Publicada como
-  2.104 (dantal-v10.82) con autorización expresa de Daniel el
-  2026-12-31 16:08; verificación en vivo en ambos sitios y su
-  prueba en la instalada, pendientes al escribir esto.
+  2.104 (dantal-v10.82, commit
+  e05662c7fe5e2124ee9b9fcce11a977c582206c7) con autorización
+  expresa de Daniel el 2026-12-31 16:08 y verificada en vivo en
+  GitHub Pages y dantal-app.pages.dev; pendiente su prueba en la
+  instalada.
