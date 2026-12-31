@@ -11,7 +11,7 @@ import { CUERPO_REAL, ZONA_A_GRUPOS, NOMBRES_GRUPOS } from './cuerpo-real.js';
 import { aplicarAyudas, esconder as esconderAyuda } from './ayudas.js';
 import { volumenSesion, mejorSerie, recordAntes, recordsDeSesion, racha, volumenMuscular, recuperacion, volumenSemanas, recuperacionDiaria, historialCSV, TIPOS_SERIE, tipoSerie, esEfectiva, seriesEfectivas, frescuraMuscular } from './stats.js';
 import { MARCA, logoDantal, isotipoCuadrado, cabeceraMarca } from './marca.js';
-import { COMIDAS, CATEGORIAS_ALIMENTO, ALIMENTOS, alimentoPorId, macrosDe, sumarMacros, buscarAlimentos, RECETAS, categoriasEnEspanol, resumenReceta, resumenRecetaPorRacion, estadoDatosReceta, sincronizarAlimentosGlobales, cargarCatalogoSupermercados, hayMicros, macrosEntrada, microsEntrada, detalleComercial, alergenosDe, ALERGENOS_UE, habitualesComida, entradasParaCopiar, cargarCatalogosAlimentos, catalogosAlimentosListos, estadoCatalogosAlimentos, mensajeCatalogosSinDescargar, idsAlimentosDeSerie, cuentaSupermercado, desgloseAlimentosDeSerie } from './alimentos.js';
+import { COMIDAS, CATEGORIAS_ALIMENTO, ALIMENTOS, alimentoPorId, macrosDe, sumarMacros, buscarAlimentos, RECETAS, categoriasEnEspanol, resumenReceta, resumenRecetaPorRacion, estadoDatosReceta, sincronizarAlimentosGlobales, cargarCatalogoSupermercados, hayMicros, macrosEntrada, microsEntrada, detalleComercial, alergenosDe, ALERGENOS_UE, habitualesComida, entradasParaCopiar, cargarCatalogosAlimentos, catalogosAlimentosListos, estadoCatalogosAlimentos, mensajeCatalogosSinDescargar, idsAlimentosDeSerie, cuentaSupermercado, desgloseAlimentosDeSerie, unidadesCantidad, ultimaCantidadDe } from './alimentos.js';
 import { FILTROS_DIETA, clasificarReceta, recetaCumpleDieta, etiquetaDieta } from './dieta.js';
 import { generarInsightsDantal } from './ia.js';
 import {
@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.104'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.105'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1061,7 +1061,7 @@ function restaurarChatCoach() {
 const UI_INICIAL = {
   semanaVista: null, mesVista: null, ejSel: null, fuerzaSel: null, filtro: '', q: '', listaSesion: false, cartaPrev: null,
   medidaEdit: null, pasoEdit: null, metricaMedida: 'peso', periodoMedida: 'todo', diaNutri: null,
-  comidaSel: null, nutriCat: '', nutriQ: '', nutriVistaMacros: 'restante', soloPropios: false, soloTG: false, videoAbierto: null,
+  comidaSel: null, nutriCat: '', nutriQ: '', nutriFiltro: '', nutriVistaMacros: 'restante', soloPropios: false, soloTG: false, videoAbierto: null,
   verMaestro: false, recMetodo: null, incFiltro: 'nuevas', coachChat: [], coachPensando: false, coachBorrador: '',
   planFecha: null, planSemana: null, planBusca: '', planPregunta: '',
   recetaBusca: '', recetaCategoria: '', recetaFiltro: '', recetaSoloFavoritas: false, recetaSoloPropias: false,
@@ -6069,7 +6069,8 @@ function itemComida(en, clave, idx) {
 }
 
 function listaAlimentosHTML() {
-  const lista = buscarAlimentos(ui.nutriQ, ui.nutriCat);
+  const hab = ui.comidaSel ? habitualesDe(ui.comidaSel).map(h => h.id) : [];
+  const lista = buscarAlimentos(ui.nutriQ, ui.nutriCat, { habituales: hab, filtro: ui.nutriFiltro });
   if (!lista.length) return '<p class="tenue centro">Sin resultados. Prueba con otra palabra o escribe una marca (Lidl, Dia, Carrefour…).</p>';
   // Ventana «ver más» de 40 (2.58): al abrir ya no se pintan los 662.
   // Con búsqueda, buscarAlimentos corta a 80: se anuncia, no se oculta.
@@ -6097,10 +6098,13 @@ function refrescarListaAlimentos() {
 function elegirAlimento(comida) {
   ui.comidaSel = comida;
   ui.nutriQ = '';
-  ui.nutriCat = '';
+  ui.nutriCat = ''; ui.nutriFiltro = '';
   ui.alimentosVisibles = PASO_VER_MAS.alimentos;
   modal(`<h2>${icoDe(COMIDAS[comida].icono)} Añadir a ${COMIDAS[comida].nombre}</h2>
     <div class="buscador"><span>${ico('buscar')}</span><input type="search" placeholder="Buscar alimento o marca (Lidl, Dia…)" data-a="nutriBuscar" class="buscar" aria-label="Buscar alimento"></div>
+    <div class="chips scroll">
+      ${[['','Todo'],['habituales','Habituales'],['generico','Genérico'],['supermercado','Supermercado']].map(([k,v]) => `<button class="chip ${ui.nutriFiltro === k ? 'on' : ''}" data-a="nutriFiltro" data-m="${k}">${v}</button>`).join('')}
+    </div>
     <div class="chips scroll">
       <button class="chip ${!ui.nutriCat ? 'on' : ''}" data-a="nutriCat" data-m="">Todos</button>
       ${Object.entries(CATEGORIAS_ALIMENTO).map(([k, v]) => `<button class="chip ${ui.nutriCat === k ? 'on' : ''}" data-a="nutriCat" data-m="${k}">${v}</button>`).join('')}
@@ -6235,20 +6239,23 @@ function fichaComercialHTML(a, det) {
 function cantidadAlimento(id) {
  const a = alimentoPorId(id);
  if (!a) return;
- const porcion = Number(a.porcion) || 100;
+ const uc = unidadesCantidad(a);
+ const ultima = ultimaCantidadDe(estado.comidas, a.id);
+ const porcion = ultima || uc.inicial;
  const macros = macrosDe(a, porcion);
  const comercial = !!a.supermercado;
- const etiquetaCantidad = comercial ? 'Cantidad inicial' : 'Ración habitual';
+ const etiquetaCantidad = ultima ? 'Tu última cantidad' : (comercial ? 'Cantidad inicial' : 'Ración habitual');
  modal(`<h2>${ico(comercial ? 'carrito' : 'comida')} ${esc(a.nombre)}</h2>
-    <p class="tenue">${a.marca ? `${esc(a.marca)} · ` : ''}${etiquetaCantidad}: ${porcion} g. ${comercial ? 'Cámbiala si vas a tomar otra cantidad.' : 'Cambia la cantidad si vas a tomar otra.'}</p>
+    <p class="tenue">${a.marca ? `${esc(a.marca)} · ` : ''}${etiquetaCantidad}: ${porcion} ${uc.unidad}. ${comercial ? 'Cámbiala si vas a tomar otra cantidad.' : 'Cambia la cantidad si vas a tomar otra.'}</p>
     <form id="formAlimento" data-id="${esc(a.id)}">
       <label class="campo">Comida
         <select name="comida" aria-label="Comida del alimento">
           ${Object.entries(COMIDAS).map(([k, c]) => `<option value="${k}" ${k === ui.comidaSel ? 'selected' : ''}>${c.nombre}</option>`).join('')}
         </select>
       </label>
-      <label class="campo">Gramos<input type="number" name="gramos" data-a="cantidadAlimento" inputmode="numeric" step="1" min="1" value="${porcion}" required></label>
-      <div id="vistaCantidadAlimento" class="alimento-item"><div class="ai-t"><b>${fmtNum(macros.kcal)} kcal</b><small>para ${porcion} g</small>${miniMacros(macros)}</div></div>
+      <div class="chips">${uc.chips.map(c => `<button type="button" class="chip" data-a="chipCantidad" data-g="${c.gramos}">${esc(c.texto)}</button>`).join('')}</div>
+      <label class="campo">${uc.etiqueta}<input type="number" name="gramos" data-a="cantidadAlimento" data-unidad="${uc.unidad}" inputmode="numeric" step="1" min="1" value="${porcion}" required></label>
+      <div id="vistaCantidadAlimento" class="alimento-item"><div class="ai-t"><b>${fmtNum(macros.kcal)} kcal</b><small>para ${porcion} ${uc.unidad}</small>${miniMacros(macros)}</div></div>
       <div class="botones">
         <button class="btn sec" type="button" data-a="cerrar">Cancelar</button>
         <button class="btn" type="submit">＋ Añadir al diario</button>
@@ -6260,6 +6267,12 @@ function cantidadAlimento(id) {
  detalleComercial(a).then(det => {
  const cont = $('#fichaComercial');
  if (cont) cont.innerHTML = fichaComercialHTML(a, det);
+ const uc2 = unidadesCantidad(a, det);
+ const inp = $('#formAlimento input[name="gramos"]');
+ if (uc2.racionDeclarada && inp && !ultima && !inp.dataset.tocado) {
+   inp.value = uc2.racionDeclarada;
+   inp.dispatchEvent(new Event('input', { bubbles: true }));
+ }
  });
  }
 }
@@ -14030,6 +14043,7 @@ document.addEventListener('click', async ev => {
     }
     case 'fotoComidaAbrir': abrirFotoComida({ comida: d.comida || '', fecha: diaNutri() }); break;
     case 'ponerAlimento': cantidadAlimento(d.id); break;
+    case 'chipCantidad': { const inp = $('#formAlimento input[name="gramos"]'); if (inp) { inp.value = d.g; inp.dispatchEvent(new Event('input', { bubbles: true })); } break; }
     case 'ponerReceta': {
       const r = recetaPorId(d.id);
       if (!r) break;
@@ -14095,6 +14109,7 @@ document.addEventListener('click', async ev => {
       setTimeout(() => $('#formCantidad input')?.focus(), 50);
       break;
     }
+    case 'nutriFiltro': ui.nutriFiltro = d.m; ui.alimentosVisibles = PASO_VER_MAS.alimentos; refrescarListaAlimentos(); document.querySelectorAll('#modal .chip[data-a="nutriFiltro"]').forEach(c => c.classList.toggle('on', (c.dataset.m || '') === (ui.nutriFiltro || ''))); break;
     case 'nutriCat': ui.nutriCat = d.m; ui.alimentosVisibles = PASO_VER_MAS.alimentos; refrescarListaAlimentos(); break;
     case 'alimentosVerMas': ui.alimentosVisibles += PASO_VER_MAS.alimentos; refrescarListaAlimentos(); break;
     case 'vaso': estado.agua[diaNutri()] = Number(d.n); guardar(); render(); break;
@@ -14536,7 +14551,7 @@ document.addEventListener('input', ev => {
     if (a && vista) {
       const gramos = Math.max(0, Number(t.value) || 0);
       const m = macrosDe(a, gramos);
-      vista.innerHTML = `<div class="ai-t"><b>${fmtNum(m.kcal)} kcal</b><small>para ${gramos} g</small>${miniMacros(m)}</div>`;
+      t.dataset.tocado = '1'; vista.innerHTML = `<div class="ai-t"><b>${fmtNum(m.kcal)} kcal</b><small>para ${gramos} ${t.dataset.unidad || 'g'}</small>${miniMacros(m)}</div>`;
     }
   } else if (d.a === 'cantidadEscaneo') {
     actualizarVistaTomaEscaneo();

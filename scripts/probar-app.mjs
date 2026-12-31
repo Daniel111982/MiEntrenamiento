@@ -3,7 +3,9 @@
 // los que te estoy diciendo ya que no saltaron en la auditoría»).
 //
 // Uso:  node scripts/probar-app.mjs           (todo, ~1-2 min máximo)
-//       node scripts/probar-app.mjs --rapido  (sin pintar pantallas)
+//       node scripts/probar-app.mjs --rapido  (sin pintar pantallas;
+//       incluye siempre la puerta de publicación de catálogo tandas 1-3:
+//       si falta o falla alguna, sale con 1 y no se publica)
 // Sale con 1 si algo falla. Sin dependencias: Node pelado, como el resto
 // de la app (sin npm ni compilación). Reutiliza las regresiones que ya
 // existían (scripts/lint-catalogo.mjs y scripts/auditar-acciones.mjs).
@@ -893,6 +895,13 @@ export const REGISTRO_REGRESIONES = [
     hueco: 'el lint caza la clase de guía y las contradicciones de texto; que el vídeo se vea en la ficha lo confirma la herramienta visual y el móvil de Daniel',
   },
   {
+    clase: 'Coherencia de catálogo comprobada solo a veces: una publicación sale sin pasar las tandas 1-3',
+    origen: 'Daniel, 2026-12-31 16:28: «La herramienta debe comprobar estas cosas con cada publicación»',
+    comprobacion: 'puerta de publicación: coherencia de catálogo tandas 1-3 completa',
+    estado: 'parcial',
+    hueco: 'la puerta exige las cinco comprobaciones presentes y en verde también en --rapido; que se ejecute antes de cada publicación sigue siendo el paso previo acordado',
+  },
+  {
     clase: 'Botón de ajuste con letras fuera y modo automático/manual no legible',
     origen: 'Captura de Daniel, 2026-12-31 13:35: «Ajustar según mi evolución» en un óvalo enorme con las letras fuera tapando «Objetivo fijo», sin saber si está en automático o manual',
     comprobacion: 'selector Automático | Manual a todo el ancho con estado visible y objetivo fijo solo editable en manual; navegador real bloquea letras fuera de botón, solape con campos y control sin estado',
@@ -912,6 +921,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'arranque con sesión guardada y servidor inalcanzable entra en local, no cae a login; sesión rechazada (401/403) sí pide acceso; error sin culpar a su internet (2.104)',
     estado: 'parcial',
     hueco: 'el detector del repo es estructural y la herramienta visual siembra sesión con servidor bloqueado; la PWA instalada real de Daniel lo confirma él en su móvil',
+  },
+  {
+    clase: 'Registrar comida en gramos de laboratorio: sin ml/taza/cazo, sin chips ni memoria de cantidad',
+    origen: 'Captura de Daniel, 2026-12-31: café con leche solo de supermercado y en gramos, no en mililitros o taza',
+    comprobacion: 'nutre fase 3: unidades como se toma, chips y memoria de cantidad',
+    estado: 'parcial',
+    hueco: 'la lógica de unidades se comprueba en Node; los píxeles del modal en el móvil real los confirma Daniel',
   }
 ];
 
@@ -3025,7 +3041,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 39, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 39`);
+    afirmar(REGISTRO_REGRESIONES.length === 41, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 41`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -3618,6 +3634,28 @@ async function principal() {
     return 'con preset casa se oculta la máquina, no el vídeo';
   });
 
+  // Puerta de publicación de catálogo (Daniel, 2026-12-31: «La
+  // herramienta debe comprobar estas cosas con cada publicación»).
+  // Las cinco comprobaciones de las tandas 1-3 corren también en
+  // --rapido y son obligatorias: si alguna falta (borrada o renombrada)
+  // o no pasa, esta puerta falla y la versión no se publica.
+  await prueba('puerta de publicación: coherencia de catálogo tandas 1-3 completa', () => {
+    const obligatorias = [
+      '228 ejercicios con la misma estructura (lint existente)',
+      'guía de cada ejercicio es de su patrón y nombre/técnica no se contradicen (tanda 1)',
+      'pasos que describían otro ejercicio tienen texto propio (tanda 2 mínima)',
+      'títulos de vídeo con el ejercicio y generador de gifs al día (tanda 3)',
+      'vídeo de técnica visible también con preset casa o corporal (tanda 1)',
+    ];
+    const problemas = obligatorias.flatMap(nombre => {
+      const r = resultados.find(x => x.nombre === nombre);
+      if (!r) return [`falta la comprobación obligatoria «${nombre}»`];
+      return r.estado === 'pasa' ? [] : [`«${nombre}» no pasa (${r.estado})`];
+    });
+    afirmarSin(problemas, 'puerta de publicación de catálogo incompleta: no publicar');
+    return `${obligatorias.length}/${obligatorias.length} comprobaciones de catálogo presentes y en verde, también en --rapido`;
+  });
+
   // ---------- Autoprueba: los detectores cazan los errores históricos ----------
   grupo('Autoprueba · errores históricos cazados');
   await prueba('caza el sombreado que dejó Evoluciona muerto (2.64)', () => {
@@ -3956,6 +3994,38 @@ async function principal() {
     const sinTexto = Al.buscarAlimentos('');
     afirmar(sinTexto.length >= 726, `buscar sin texto devuelve ${sinTexto.length}, menos que la serie`);
     return `dictado «yogur ${producto.marca}» resuelto desde supermercado · sin texto se navega la serie entera (${sinTexto.length})`;
+  });
+  await prueba('nutre fase 1: whey y café devuelven genérico primero', async () => {
+    const Al = await import(new URL('../js/alimentos.js', import.meta.url));
+    await Al.cargarCatalogosAlimentos();
+    const whey = Al.buscarAlimentos('whey');
+    afirmar(whey[0]?.id === 'whey', `whey primero: ${whey[0]?.nombre || 'sin resultados'}`);
+    const cafe = Al.buscarAlimentos('café');
+    afirmar(cafe.length && !cafe[0].supermercado && !cafe[0].marca, `café primero no genérico: ${cafe[0]?.nombre}`);
+    const gen = Al.buscarAlimentos('leche', '', { filtro: 'generico' });
+    afirmar(gen.length && gen.every(a => !a.supermercado && !a.marca), 'filtro genérico con marcas');
+    return `whey→${whey[0].nombre} · café→${cafe[0].nombre} · genéricos leche ${gen.length}`;
+  });
+  await prueba('nutre fase 3: unidades como se toma, chips y memoria de cantidad', async () => {
+    const Al = await import(new URL('../js/alimentos.js', import.meta.url));
+    const leche = Al.unidadesCantidad({ nombre: 'Leche entera', cat: 'lacteos', porcion: 250 });
+    afirmar(leche.unidad === 'ml' && leche.chips.some(c => c.gramos === 120) && leche.chips.some(c => c.gramos === 240) && leche.chips.some(c => c.gramos === 330),
+      `leche sin taza/vaso en ml: ${JSON.stringify(leche)}`);
+    const whey = Al.unidadesCantidad({ nombre: 'Proteína de suero (polvo)', cat: 'proteinas', porcion: 30 });
+    afirmar(whey.chips.some(c => c.gramos === 15) && whey.chips.some(c => c.gramos === 30), 'whey sin medio cazo/cazo');
+    const huevo = Al.unidadesCantidad({ nombre: 'Huevo entero', cat: 'proteinas', porcion: 60 });
+    afirmar(huevo.chips[0].gramos === 60 && /huevo/.test(huevo.chips[0].texto), 'huevo sin unidad');
+    const pan = Al.unidadesCantidad({ nombre: 'Pan integral', cat: 'carbohidratos', porcion: 60 });
+    afirmar(pan.chips.some(c => /rebanada/.test(c.texto)), 'pan sin rebanada');
+    const super1 = Al.unidadesCantidad({ nombre: 'Yogur', cat: 'lacteos', porcion: 100, supermercado: true },
+      { nutricionRacion: { base: '125 g' } });
+    afirmar(super1.inicial === 125 && super1.racionDeclarada === 125, 'ración declarada no alimenta la cantidad inicial');
+    const ultima = Al.ultimaCantidadDe({ '2026-12-30': { snack: [{ id: 'leche-entera', gramos: 180 }] } }, 'leche-entera');
+    afirmar(ultima === 180, `memoria de última cantidad: ${ultima}`);
+    const app = leer('js/app.js');
+    afirmar(app.includes('chipCantidad') && app.includes('unidadesCantidad') && app.includes('ultimaCantidadDe'),
+      'el modal de cantidad no usa chips/unidades/memoria');
+    return 'leche ml taza120/240 vaso330 · whey cazo · huevo/pan unidad · ración envase · memoria';
   });
   await prueba('suplementos: contador real, variantes alcanzables y buscables', async () => {
     const { HSN_META } = await import(new URL('../js/hsn-catalogo.js', import.meta.url));

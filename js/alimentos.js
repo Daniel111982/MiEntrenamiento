@@ -357,6 +357,52 @@ export function sincronizarAlimentosGlobales(lista = []) {
   }
 }
 
+// Fase 3 Nutre: cantidad como se toma. Internamente sigue en gramos
+// (ml≈g en bebidas); la pantalla habla en taza/ml/cazo/unidad.
+export function unidadesCantidad(a, detalle = null) {
+  const nombre = String(a?.nombre || '').toLowerCase();
+  const formato = String(a?.cantidad || '').toLowerCase();
+  const porcion = Number(a?.porcion) || 100;
+  const baseRacion = String(detalle?.nutricionRacion?.base || '');
+  const mRac = baseRacion.replace(',', '.').match(/([0-9]+(?:\.[0-9]+)?)\s*(ml|g)\b/i);
+  const racionDeclarada = mRac ? Math.round(Number(mRac[1])) : null;
+  const esProteinaPolvo = /prote[ií]na.*(polvo|suero)|whey|case[ií]na/.test(nombre);
+  const esBebida = !esProteinaPolvo && (a?.cat === 'bebidas' && Number(a?.kcal) < 200
+    || /leche|caf[eé]|zumo|refresco|cerveza|vino|bebida|infusi[oó]n|t[eé]\b|agua|batido|k[eé]fir/.test(nombre)
+    || /\b(ml|l)\b/.test(formato)) && !/polvo|c[aá]psula|grano|molido/.test(nombre);
+  let unidad = 'g', etiqueta = 'Gramos', chips;
+  if (esProteinaPolvo) {
+    chips = [{ texto: 'Medio cazo · 15 g', gramos: 15 }, { texto: '1 cazo · 30 g', gramos: 30 }, { texto: '2 cazos · 60 g', gramos: 60 }];
+  } else if (esBebida) {
+    unidad = 'ml'; etiqueta = 'Mililitros';
+    chips = [{ texto: 'Taza pequeña · 120 ml', gramos: 120 }, { texto: 'Taza grande · 240 ml', gramos: 240 }, { texto: 'Vaso · 330 ml', gramos: 330 }];
+  } else if (/huevo entero/.test(nombre)) {
+    chips = [{ texto: '1 huevo · 60 g', gramos: 60 }, { texto: '2 huevos · 120 g', gramos: 120 }, { texto: '3 huevos · 180 g', gramos: 180 }];
+  } else if (/^pan |pan integral|pan blanco/.test(nombre)) {
+    chips = [{ texto: '1 rebanada · 30 g', gramos: 30 }, { texto: '2 rebanadas · 60 g', gramos: 60 }, { texto: '100 g', gramos: 100 }];
+  } else {
+    const vals = [...new Set([50, 100, porcion, 200])].sort((x, y) => x - y);
+    chips = vals.map(g => ({ texto: `${g} g`, gramos: g }));
+  }
+  if (racionDeclarada > 0 && !chips.some(c => c.gramos === racionDeclarada)) {
+    chips = [{ texto: `Ración del envase · ${racionDeclarada} ${unidad}`, gramos: racionDeclarada }, ...chips];
+  }
+  return { unidad, etiqueta, chips, racionDeclarada,
+    inicial: racionDeclarada > 0 ? racionDeclarada : (esBebida ? 240 : porcion) };
+}
+// Última cantidad registrada de ese alimento, para proponerla de nuevo.
+export function ultimaCantidadDe(comidas, id) {
+  const dias = Object.keys(comidas || {}).sort().reverse();
+  for (const dia of dias) {
+    for (const lista of Object.values(comidas[dia] || {})) {
+      const entradas = [...(lista || [])].reverse();
+      const e = entradas.find(x => x?.id === id && Number(x.gramos) > 0);
+      if (e) return Math.round(Number(e.gramos));
+    }
+  }
+  return null;
+}
+
 export const alimentoPorId = id =>
   ALIMENTOS.find(a => a.id === id) || productosSupermercado.find(a => a.id === id) || null;
 
@@ -453,6 +499,7 @@ const ALIAS_ALIMENTOS = {
   'usda-n-albaricoque-crudo': ['albaricoques', 'albaricoque'],
   'usda-n-mandarinas': ['mandarina'],
   'usda-n-pomelo-crudo': ['pomelo'],
+  whey: ['whey','proteína whey','proteina whey','proteína genérica','proteina generica','batido de proteínas'],
   huevo: ['huevos', 'huevo'],
   'clara-huevo': ['claras', 'claras de huevo'],
   avena: ['avena'],
@@ -575,23 +622,36 @@ export function alimentosBuscables() {
 // lista se pinta por tandas con «ver más»): antes solo entraba con texto
 // buscado y un usuario que navegaba veía 726 de 27.582 (2.72).
 const sinAcentos = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-export function buscarAlimentos(texto = '', categoria = '') {
+export function buscarAlimentos(texto = '', categoria = '', opciones = {}) {
   const q = sinAcentos(texto.trim());
   const palabras = q.split(/\s+/).filter(Boolean);
-  const vistos = new Set();
-  const resultados = [];
+  const habituales = new Set(opciones.habituales || []);
+  const filtro = opciones.filtro || '';
+  const vistos = new Set(); const puntuados = [];
   for (const a of [...ALIMENTOS, ...productosSupermercado]) {
     if (categoria && a.cat !== categoria) continue;
     if (vistos.has(a.id)) continue;
+    const generico = !a.supermercado && !a.marca;
+    if (filtro === 'generico' && !generico) continue;
+    if (filtro === 'supermercado' && generico) continue;
+    if (filtro === 'habituales' && !habituales.has(a.id)) continue;
+    let puntos = 0;
     if (palabras.length) {
+      const nombre = sinAcentos(a.nombre);
       const textoAlimento = sinAcentos(`${a.nombre} ${(a.alias || []).join(' ')} ${a.marca || ''} ${a.ean || ''}`);
       if (!palabras.every(p => textoAlimento.includes(p))) continue;
+      if (nombre === q) puntos += 100;
+      else if (nombre.startsWith(q)) puntos += 60;
+      else if (nombre.includes(q)) puntos += 40;
+      if ((a.alias || []).some(al => sinAcentos(al) === q)) puntos += 90;
     }
-    vistos.add(a.id);
-    resultados.push(a);
-    if (palabras.length && resultados.length >= 80) break;
+    if (habituales.has(a.id)) puntos += 200;
+    if (generico) puntos += 50;
+    vistos.add(a.id); puntuados.push({ a, puntos });
   }
-  return resultados;
+  puntuados.sort((x, y) => y.puntos - x.puntos || x.a.nombre.localeCompare(y.a.nombre, 'es'));
+  const lista = puntuados.map(x => x.a);
+  return palabras.length ? lista.slice(0, 80) : lista;
 }
 
 // Catálogo de recetas: se puebla al descargar los catálogos diferidos

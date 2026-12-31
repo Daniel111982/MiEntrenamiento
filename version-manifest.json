@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.104",
-  "swVersion": "dantal-v10.82",
+  "appVersion": "2.105",
+  "swVersion": "dantal-v10.83",
   "releaseDate": "2026-12-31",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.105",
+      "swVersion": "dantal-v10.83",
+      "date": "2026-12-31",
+      "type": "feature",
+      "title": "Nutre: genérico primero y cantidad como se toma",
+      "changes": [
+        "El buscador pone primero tus habituales y los alimentos genéricos, con filtros Todo, Habituales, Genérico y Supermercado.",
+        "Buscar «whey» encuentra la proteína genérica.",
+        "Bebidas en mililitros con taza pequeña, taza grande y vaso; proteína por cazo; chips de cantidad y memoria de tu última cantidad."
+      ]
+    },
     {
       "version": "2.104",
       "swVersion": "dantal-v10.82",

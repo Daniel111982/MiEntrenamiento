@@ -5,6 +5,22 @@ Si contradice a documentos viejos o a tu memoria de otra ventana, manda este doc
 después DOCUMENTACION/TAREAS.md y la cabecera reciente de ESTADO_ACTUAL.md.
 Los bloques fechados 2026-12-29 y 2026-12-30 son los vigentes.
 
+## Puerta de publicación de catálogo (preparada en local, sin publicar)
+- Daniel, 2026-12-31: «La herramienta debe comprobar estas cosas con cada
+  publicación». `scripts/probar-app.mjs --rapido` incluye siempre las cinco
+  comprobaciones de catálogo de las tandas 1-3 y la puerta
+  «puerta de publicación: coherencia de catálogo tandas 1-3 completa»:
+  si alguna falta o no pasa, sale con 1 y no se publica. Registro de
+  regresiones a 40 clases. Espera autorización expresa para publicar.
+
+## Nutre fases 1 y 3 (preparadas en local, sin publicar)
+- Fase 1 buscador y fase 3 unidades como se toma (bebidas ml taza
+  120/240 vaso 330, proteína cazo 30/medio, huevo/pan por unidad,
+  chips de cantidad, memoria de última cantidad, ración declarada
+  del envase alimenta la cantidad inicial). Detectores en
+  `scripts/probar-app.mjs`, registro a 41 clases. Espera autorización
+  expresa de Daniel para publicar junto a la puerta de publicación.
+
 ## Estado real hoy
 - Publicado: 2.89 (dantal-v10.67), bloque 1 + Tabata sobre la 2.88 (dantal-v10.66) en main el 2026-12-30, con autorización expresa
   de Daniel («Autorizo publicar la 2.88»): resolver el conflicto entre
