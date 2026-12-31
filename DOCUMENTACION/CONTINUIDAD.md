@@ -352,3 +352,27 @@ P0-1 queda TERMINADO.
   Publicada el 2026-12-31 con autorización expresa de Daniel
   («Publica», tras aparcarla por el problema del ordenador);
   pendiente su prueba en el móvil.
+
+## 2.100 publicada: selector Automático | Manual (2026-12-31)
+- Captura de Daniel 13:35 sobre la 2.99, «Calorías y proteína»:
+  el botón «Ajustar según mi evolución» era un óvalo enorme con
+  las letras fuera tapando «Objetivo fijo» y no se sabía si estaba
+  en automático o manual. Tres opciones visuales; Daniel eligió
+  la A el 2026-12-31 y autorizó procesar la copia local.
+- Selector Automático | Manual a todo el ancho, mitad elegida en
+  teal, estado «Estás en automático/manual» junto al control y
+  «Objetivo fijo (kcal, solo en manual)» debajo, deshabilitado
+  fuera de manual. Los tres modos reales se ordenan en dos sin
+  cambiar cálculo ni datos: manual = kcalManual con número;
+  automático = sin fijo, conservando adaptativo (ajuste según
+  evolución) o cálculo base según lo guardado, y la frase lo dice.
+- Detector permanente detectarSelectorModoKcal en el repo y
+  bloqueante visual de letras fuera/solape/modo sin estado;
+  registro de regresiones 37 clases.
+- Pruebas: --rapido 64 pasan, 0 fallan, 1 omitida; visual 90
+  capturas salida 0 con botones/modo 0; toque real automático →
+  manual (2400) → automático verificado con datos de Daniel,
+  guardado adaptativo=true y kcalManual=null al volver.
+- Publicada el 2026-12-31 con autorización expresa de Daniel
+  («Autorizo publicar la 2.100»); pendiente su prueba en el
+  móvil. Tanda 2 y 3 de catálogo después.

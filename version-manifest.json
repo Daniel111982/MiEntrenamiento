@@ -1,9 +1,20 @@
 {
-  "appVersion": "2.99",
-  "swVersion": "dantal-v10.77",
+  "appVersion": "2.100",
+  "swVersion": "dantal-v10.78",
   "releaseDate": "2026-12-31",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.100",
+      "swVersion": "dantal-v10.78",
+      "date": "2026-12-31",
+      "type": "fix",
+      "title": "Automático o manual, en claro",
+      "changes": [
+        "En Calorías y proteína, un selector Automático | Manual a todo el ancho sustituye al botón que se salía de su círculo: la mitad elegida va en teal y debajo se lee «Estás en automático» o «Estás en manual».",
+        "«Objetivo fijo» solo se puede editar en manual. Tu cálculo y tus datos guardados no cambian."
+      ]
+    },
     {
       "version": "2.99",
       "swVersion": "dantal-v10.77",

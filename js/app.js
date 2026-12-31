@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.99'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.100'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -4626,8 +4626,12 @@ function nutricionDeForm(f) {
     // El alta no pregunta por el ajuste adaptativo: no se desactiva en
     // silencio por la ausencia del checkbox (solo manda si el formulario
     // de nutrición lo incluye, marcado con adaptativoPresente).
+    // Selector Automático | Manual (2.100): automático conserva el
+    // ajuste guardado (adaptativo o cálculo base) y limpia el objetivo
+    // fijo; manual conserva el número escrito. Sin cambiar el cálculo.
     adaptativo: f.has('adaptativoPresente') ? f.has('adaptativo') : true,
-    kcalManual: String(f.get('kcalManual') || '').trim() === '' ? null : Number(f.get('kcalManual')),
+    kcalManual: f.get('modoKcal') === 'automatico' || String(f.get('kcalManual') || '').trim() === ''
+      ? null : Number(f.get('kcalManual')),
   };
 }
 
@@ -4726,6 +4730,7 @@ function formNutricionHTML() {
   const n = { ...NUTRICION_DEF, ...(estado.nutricion || {}) };
   const ult = ultimoPeso();
   const peso = n.peso ?? ult?.v ?? '';
+  const manual = Number(n.kcalManual) > 0;
   return `<form id="formNutricion" class="tarjeta" novalidate>
     <div class="nutri-grid">
       <label class="campo">Sexo<select name="sexo" data-a="nutricion">
@@ -4746,10 +4751,17 @@ function formNutricionHTML() {
         ${Object.entries(OBJETIVOS_NUTRI).map(([k, o]) => `<option value="${k}" ${n.objetivo === k ? 'selected' : ''}>${o.nombre}</option>`).join('')}
       </select></label>
     </div>
-    <div class="nutri-grid">
-      <label class="chip"><input type="hidden" name="adaptativoPresente" value="1"><input type="checkbox" name="adaptativo" data-a="nutricion" ${n.adaptativo !== false ? 'checked' : ''}> ${ico('repetir')} Ajustar según mi evolución</label>
-      <label class="campo">Objetivo fijo (kcal, opcional)<input type="number" name="kcalManual" inputmode="numeric" min="1200" max="5000" step="50" value="${n.kcalManual || ''}" placeholder="—" data-a="nutricion"></label>
-    </div>
+    <fieldset class="modo-kcal">
+      <legend>¿Cómo se calculan tus calorías?</legend>
+      <input type="hidden" name="adaptativoPresente" value="1">
+      <input type="checkbox" name="adaptativo" hidden aria-hidden="true" tabindex="-1" ${n.adaptativo !== false ? 'checked' : ''}>
+      <div class="modo-kcal-sel">
+        <label><input type="radio" name="modoKcal" value="automatico" data-a="nutricion" ${manual ? '' : 'checked'}><span>Automático</span></label>
+        <label><input type="radio" name="modoKcal" value="manual" data-a="nutricion" ${manual ? 'checked' : ''}><span>Manual</span></label>
+      </div>
+      <p class="modo-kcal-estado" id="modoKcalEstado" role="status"></p>
+      <label class="campo">Objetivo fijo (kcal, solo en manual)<input type="number" name="kcalManual" inputmode="numeric" min="1200" max="5000" step="50" value="${n.kcalManual || ''}" placeholder="—" data-a="nutricion" ${manual ? '' : 'disabled'}></label>
+    </fieldset>
     <p class="tenue" id="nutriPesoNota">${notaPesoHTML(n, ult)}</p>
     <p class="tenue">Los resultados se actualizan al escribir. Mifflin-St Jeor usa el <b>sexo fisiológico</b> solo como constante de la fórmula (+5 hombre, −161 mujer); no es una etiqueta de identidad. Un campo vacío es «desconocido», nunca cero.</p>
   </form>`;
@@ -4774,6 +4786,23 @@ function actualizarNutricion() {
   const ult = ultimoPeso();
   const nota = $('#nutriPesoNota');
   if (nota) nota.innerHTML = notaPesoHTML(n, ult);
+  // Estado del selector Automático | Manual, siempre visible junto al
+  // control: manual si hay objetivo fijo, automático si no (con ajuste
+  // según evolución o cálculo base, según lo guardado).
+  const estadoModo = $('#modoKcalEstado');
+  const campoFijo = document.querySelector('#formNutricion [name="kcalManual"]');
+  const radioManual = document.querySelector('#formNutricion [name="modoKcal"][value="manual"]');
+  if (estadoModo && campoFijo && radioManual) {
+    const esManual = radioManual.checked;
+    campoFijo.disabled = !esManual;
+    estadoModo.innerHTML = esManual
+      ? (Number(n?.kcalManual) > 0
+        ? `<b>Estás en manual:</b> tu objetivo fijo es ${fmtNum(n.kcalManual)} kcal y no se mueve solo.`
+        : '<b>Estás en manual:</b> escribe tu objetivo fijo en kcal.')
+      : n?.adaptativo !== false
+        ? '<b>Estás en automático:</b> DanTal ajusta según tu evolución, hasta 200 kcal.'
+        : '<b>Estás en automático</b> sin ajuste según tu evolución: se usa el cálculo base.';
+  }
   const m = metasNutricion(n);
   if (!m) {
     cont.innerHTML = `<div class="tarjeta"><p class="tenue centro">Sin dato: falta declarar <b>${esc(datosNutricionFaltantes(n).join(', ') || 'datos del perfil')}</b> para ver el cálculo. No se inventa ninguna cifra.</p></div>`;
@@ -4804,9 +4833,9 @@ function actualizarNutricion() {
     <div class="tarjeta" id="nutriAdapt">
       <h2>${ico('repetir')} Calorías adaptativas</h2>
       ${m.modo === 'manual'
-        ? `<p class="tenue">Estás usando un objetivo fijo de <b>${fmtNum(kcal)} kcal</b>. Para volver al ajuste automático, deja vacío el campo «Objetivo fijo».</p>`
+        ? `<p class="tenue">Estás usando un objetivo fijo de <b>${fmtNum(kcal)} kcal</b>. Para volver al ajuste automático, elige «Automático» arriba.</p>`
         : m.modo === 'base'
-          ? `<p class="tenue">El ajuste automático está desactivado. Se usa el cálculo inicial de <b>${fmtNum(m.kcalBase)} kcal</b>.</p>`
+          ? `<p class="tenue">Estás en automático sin ajuste según tu evolución. Se usa el cálculo inicial de <b>${fmtNum(m.kcalBase)} kcal</b>.</p>`
           : `<div class="nutri-linea"><span>Cálculo inicial</span><b>${fmtNum(m.kcalBase)} kcal</b></div>
              <div class="nutri-linea destacada"><span>Objetivo adaptado</span><b>${fmtNum(kcal)} kcal</b></div>
              <p class="tenue">${esc(m.adapt.motivo)}</p>
@@ -14543,7 +14572,10 @@ document.addEventListener('change', async ev => {
   if (t.dataset.a === 'informeNutriHasta' && /^\d{4}-\d{2}-\d{2}$/.test(t.value)) {
     ui.informeNutriHasta = t.value; render(); return;
   }
-  if (t.dataset.a === 'nutricion') { guardarNutricion(); actualizarNutricion(); actualizarCalculadora(); }
+  if (t.dataset.a === 'nutricion') {
+    guardarNutricion(); actualizarNutricion(); actualizarCalculadora();
+    if (t.name === 'modoKcal' && t.value === 'manual') document.querySelector('#formNutricion [name="kcalManual"]')?.focus();
+  }
   if (t.dataset.a === 'objetivo') actualizarObjetivos();
   if (['calcE', 'calcN', 'calcF', 'calcFVol'].includes(t.dataset.a)) actualizarCalculadora();
   if ((t.dataset.a === 'importar' || t.dataset.a === 'importarTodos') && t.files[0]) { importar(t.files[0]); t.value = ''; }

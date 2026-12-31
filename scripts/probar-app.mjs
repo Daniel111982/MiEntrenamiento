@@ -891,6 +891,13 @@ export const REGISTRO_REGRESIONES = [
     estado: 'parcial',
     extra: 'vídeo de técnica visible también con preset casa o corporal (tanda 1)',
     hueco: 'el lint caza la clase de guía y las contradicciones de texto; que el vídeo se vea en la ficha lo confirma la herramienta visual y el móvil de Daniel',
+  },
+  {
+    clase: 'Botón de ajuste con letras fuera y modo automático/manual no legible',
+    origen: 'Captura de Daniel, 2026-12-31 13:35: «Ajustar según mi evolución» en un óvalo enorme con las letras fuera tapando «Objetivo fijo», sin saber si está en automático o manual',
+    comprobacion: 'selector Automático | Manual a todo el ancho con estado visible y objetivo fijo solo editable en manual; navegador real bloquea letras fuera de botón, solape con campos y control sin estado',
+    estado: 'parcial',
+    hueco: 'el detector del repo es estructural; los píxeles los mide la herramienta visual en la pantalla Calorías y proteína y el móvil real lo confirma Daniel',
   }
 ];
 
@@ -1572,6 +1579,34 @@ export function detectarCabecera(css, app = '') {
   if (/flex:\s*1 1 \d+px/.test(tit)) h.push('la caja del título sigue en flex con base fija: «En línea» la desplaza del centro');
   const sub = css.match(/\.barra\.con-nav \.barra-tit \.tenue \{([^}]*)\}/)?.[1] || '';
   if (!/text-wrap:\s*balance/.test(sub)) h.push('el subtítulo partido no va equilibrado con el título');
+  return h;
+}
+
+// Selector Automático | Manual (captura de Daniel, 2026-12-31
+// 13:35: botón óvalo con letras fuera y modo no intuitivo). El
+// control viejo era un chip nowrap en media columna junto a
+// «Objetivo fijo». Ahora: selector a todo el ancho, estado
+// «Estás en automático/manual» junto al control y objetivo fijo
+// solo editable en manual, conservando adaptativo/kcalManual.
+// Los píxeles los bloquea la herramienta visual.
+export function detectarSelectorModoKcal(css, app = '') {
+  const h = [];
+  if (/Ajustar según mi evolución/.test(app)) h.push('sigue el botón «Ajustar según mi evolución» de la captura');
+  if (!/name="modoKcal" value="automatico"/.test(app) || !/name="modoKcal" value="manual"/.test(app)) {
+    h.push('sin selector Automático | Manual en Calorías y proteína');
+  }
+  if (!/Estás en automático/.test(app) || !/Estás en manual/.test(app)) {
+    h.push('el selector no dice en visible si estás en automático o manual');
+  }
+  if (!/Objetivo fijo \(kcal, solo en manual\)/.test(app)) h.push('«Objetivo fijo» no dice que es solo en manual');
+  if (!/campoFijo\.disabled = !esManual/.test(app)) h.push('el objetivo fijo no se deshabilita fuera de manual');
+  if (!/f\.get\('modoKcal'\) === 'automatico'/.test(app)) h.push('automático no limpia el objetivo fijo al guardar');
+  const sel = css.match(/\.modo-kcal-sel \{([^}]*)\}/)?.[1] || '';
+  if (!/display:\s*grid/.test(sel) || !/grid-template-columns:\s*1fr 1fr/.test(sel)) {
+    h.push('el selector no va a todo el ancho en dos mitades iguales');
+  }
+  const elegida = css.match(/\.modo-kcal-sel label:has\(input:checked\) \{([^}]*)\}/)?.[1] || '';
+  if (!/background:\s*var\(--acento\)/.test(elegida)) h.push('la mitad elegida no se marca en teal');
   return h;
 }
 
@@ -2928,7 +2963,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 36, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 36`);
+    afirmar(REGISTRO_REGRESIONES.length === 37, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 37`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -3083,6 +3118,19 @@ async function principal() {
     afirmar(detectarCabecera(antes, app.replace('barra-util', 'barra-lado')).length >= 4,
       'el detector no caza las capturas de Daniel (recorte, flecha en otra fila y letras pisadas)');
     return 'utilidad en los extremos, título entre flechas 44px 1fr 44px en la misma fila y altura; el CSS de las capturas caza hallazgos';
+  });
+
+  await prueba('selector Automático | Manual con estado visible, sin botón óvalo', () => {
+    const css = leer('css/estilos.css');
+    const app = leer('js/app.js');
+    afirmarSin(detectarSelectorModoKcal(css, app), 'selector de modo de calorías ilegible');
+    const antes = app.replace('¿Cómo se calculan tus calorías?', 'Ajustar según mi evolución')
+      .replaceAll('name="modoKcal"', 'name="modoViejo"')
+      .replaceAll('Estás en automático', 'Ajuste')
+      .replaceAll('Estás en manual', 'Ajuste');
+    afirmar(detectarSelectorModoKcal(css.replace('.modo-kcal-sel {', '.modo-viejo {'), antes).length >= 4,
+      'el detector no caza el botón óvalo de la captura de Daniel');
+    return 'Automático | Manual a todo el ancho, estado en claro y objetivo fijo solo en manual; el código de la captura caza hallazgos';
   });
 
   await prueba('SQL sin referencias ambiguas en todo supabase/*.sql', () => {

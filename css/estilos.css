@@ -416,6 +416,23 @@ button.tarjeta { cursor: pointer; }
 .medida-item .fila b { font-size: 1rem; text-transform: capitalize; }
 .medida-item .series-chips { margin: 8px 0 0; }
 .nota-medida { margin: 6px 0 0; font-style: italic; }
+/* Selector Automático | Manual de Calorías y proteína (2.100,
+   captura de Daniel 2026-12-31 13:35): a todo el ancho, mitad
+   elegida en teal y estado en claro; el texto nunca sale de su
+   caja ni tapa «Objetivo fijo». */
+.modo-kcal { margin: 0 0 6px; }
+.modo-kcal legend { font-size: 1rem; margin-bottom: 8px; }
+.modo-kcal-sel { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px;
+  background: color-mix(in srgb, var(--acento) 10%, transparent); border-radius: 16px; }
+.modo-kcal-sel label { position: relative; display: grid; place-items: center; min-height: 48px;
+  padding: 10px 8px; border-radius: 12px; color: var(--tenue); font-weight: 800; cursor: pointer; }
+.modo-kcal-sel input { position: absolute; opacity: 0; pointer-events: none; }
+.modo-kcal-sel label:has(input:checked) { background: var(--acento); color: var(--sobre-acento); }
+.modo-kcal-sel label:has(input:focus-visible) { outline: 3px solid color-mix(in srgb, var(--acento) 45%, transparent); outline-offset: 2px; }
+.modo-kcal-estado { margin: 10px 0; padding: 12px 14px; border-radius: 14px;
+  background: color-mix(in srgb, var(--acento) 10%, transparent); }
+.modo-kcal .campo { margin-bottom: 8px; }
+.modo-kcal .campo input:disabled { opacity: .55; }
 .nutri-linea { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--borde); font-size: .94rem; }
 .nutri-linea:first-of-type { border-top: 0; }
 .nutri-linea span { color: var(--tenue); }
