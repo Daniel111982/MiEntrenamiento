@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.103'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.104'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -9544,7 +9544,7 @@ function traducirErrorNube(msg) {
   if (m.includes('password') && m.includes('at least')) return 'La contraseña es demasiado corta (mínimo 6 caracteres).';
   if (m.includes('unable to validate email')) return 'Ese correo no parece válido.';
   if (m.includes('rate limit') || m.includes('too many')) return 'Demasiados intentos seguidos. Espera un momento y vuelve a probar.';
-  if (m.includes('failed to fetch') || m.includes('networkerror') || m.includes('load failed')) return 'No hay conexión con el servidor. Revisa tu internet.';
+  if (m.includes('failed to fetch') || m.includes('networkerror') || m.includes('load failed')) return 'No se ha podido conectar con el servidor de DanTal. Tus datos locales siguen en este dispositivo; inténtalo de nuevo en un momento.';
   if (m.includes('user already registered')) return 'Ya hay una cuenta con ese correo. Prueba a entrar.';
   return msg ? `No he podido completar la operación: ${msg}` : 'No he podido completar la operación. Inténtalo de nuevo.';
 }
@@ -10388,15 +10388,28 @@ async function entrarConNube(sesion) {
   ir(estado.plan ? 'hoy' : 'bienvenida');
 }
 
+// Fallo de red o del servidor al validar la sesión: la petición no
+// obtuvo respuesta útil (sin status, 5xx o timeout). No es lo mismo
+// que una sesión rechazada (401/403): eso sí debe pedir acceso.
+function esFalloRedNube(e) {
+  const m = String(e?.message || e || '').toLowerCase();
+  return !e?.status || e.status >= 500
+    || m.includes('failed to fetch') || m.includes('networkerror')
+    || m.includes('load failed') || m.includes('tardado demasiado');
+}
+
 // Al abrir la app: si hay una sesión de la nube guardada, se recupera sola
 // (y se refresca el token si hacía falta), para no pedir el acceso cada vez.
 async function restaurarSesionNube() {
   const uid = usuarioNube()?.id;
   let perfil = null;
+  let falloRed = false;
   if (uid) {
     try { perfil = await miPerfilNube(); }
-    catch {
-      try { await refrescarNube(); perfil = await miPerfilNube(); } catch { perfil = null; }
+    catch (e) {
+      falloRed = esFalloRedNube(e);
+      try { await refrescarNube(); perfil = await miPerfilNube(); falloRed = false; }
+      catch (e2) { perfil = null; falloRed = falloRed || esFalloRedNube(e2); }
     }
     if (perfil) {
       if (!await adoptarPerfilNube(uid, perfil, usuarioNube())) {
@@ -10408,10 +10421,13 @@ async function restaurarSesionNube() {
         await sincronizarDatosNube();
       }
       restaurarChatCoach();
-    } else if (navigator.onLine === false && uid) {
-      // Sin red no se puede validar la sesión, pero los datos de este
-      // dispositivo son los del último acceso: se abre la app en local y se
-      // vuelve a comprobar la nube al recuperar conexión (visibilitychange).
+    } else if (uid && (navigator.onLine === false || falloRed)) {
+      // No se puede validar la sesión: sin red, o con red pero el
+      // servidor inalcanzable desde esta app (captura de Daniel
+      // 2026-12-31: 4G funcionando, en Chrome entraba y la instalada
+      // caía a login). Los datos de este dispositivo son los del
+      // último acceso: se abre la app en local y se reintenta la nube
+      // después (temporizador, vuelta a primer plano y evento online).
       // Se conservan tal cual el perfil local, sus permisos y su beta.
       if (usuarios.lista.some(u => u.id === uid)) {
         usuarios.activo = uid;
@@ -10431,6 +10447,11 @@ async function restaurarSesionNube() {
         return;
       }
       desbloqueado = true;
+      restaurarChatCoach();
+      toast('No se ha podido comprobar tu sesión con el servidor. Entras con tus datos de este dispositivo y lo reintento en un momento.', { ms: 7000 });
+      // Reintento de la nube sin cerrar la puerta local: si el
+      // servidor vuelve, sincroniza; si no, se sigue en local.
+      setTimeout(() => { if (desbloqueado) sincronizarDatosNube().then(() => render()).catch(() => {}); }, 30000);
     }
   }
   arrancandoNube = false;

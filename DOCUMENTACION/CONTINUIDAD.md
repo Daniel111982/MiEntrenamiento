@@ -425,3 +425,23 @@ P0-1 queda TERMINADO.
   (dantal-v10.81, commit ed5a2cc0772f3ec198ea68c305f9bf96d5a4b169)
   con autorización expresa de Daniel el 2026-12-31 y verificada
   en vivo en GitHub Pages y dantal-app.pages.dev.
+
+## Puerta de sesión publicada como 2.104 (2026-12-31)
+- Captura de Daniel 16:07: antes entraba directamente; la instalada
+  pedía acceso y respondía «No hay conexión con el servidor. Revisa
+  tu internet» con 4G funcionando, y en Chrome con el enlace entraba.
+  Causa: con sesión guardada, si validar el perfil fallaba por red y
+  navigator.onLine era true, la puerta local no abría y caía a login.
+- Corrección: fallo de red o 5xx al validar la sesión abre la app en
+  local con los datos del dispositivo y reintenta la nube (30 s,
+  primer plano, online); sesión rechazada (401/403) sigue pidiendo
+  acceso. El error ya no culpa a su internet.
+- Herramienta: detector detectarPuertaSesion con autoprueba que caza
+  el código de la captura, registro de regresiones 39, y escenario
+  en la visual con sesión sembrada y servidor inalcanzable que debe
+  entrar en local (bloqueante).
+- Pruebas: --rapido 68 pasan, 0 fallan, 1 omitida; visual 90
+  capturas salida 0 y puerta de sesión 0 problemas. Publicada como
+  2.104 (dantal-v10.82) con autorización expresa de Daniel el
+  2026-12-31 16:08; verificación en vivo en ambos sitios y su
+  prueba en la instalada, pendientes al escribir esto.

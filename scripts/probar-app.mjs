@@ -905,6 +905,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'tarjeta opción A con ▶ Cómo se hace, ⚡ Método y ⇄ Cambiar con texto, etiqueta suave y «Usar sugerido»; navegador real bloquea tocable sin caja, etiqueta rellena, botón sin verbo, icono sin texto, texto pisado y globo tapando, con la sesión sembrada con los nombres más largos',
     estado: 'parcial',
     hueco: 'el detector del repo es estructural; los píxeles los mide la herramienta visual en todas las pantallas fotografiadas y el móvil real lo confirma Daniel',
+  },
+  {
+    clase: 'Puerta de sesión: fallo de red con sesión guardada expulsa a login aunque haya red',
+    origen: 'Captura de Daniel, 2026-12-31 16:07: antes entraba directamente; la instalada pedía acceso y respondía «No hay conexión con el servidor. Revisa tu internet» con 4G funcionando, y en Chrome con el enlace entraba',
+    comprobacion: 'arranque con sesión guardada y servidor inalcanzable entra en local, no cae a login; sesión rechazada (401/403) sí pide acceso; error sin culpar a su internet (2.104)',
+    estado: 'parcial',
+    hueco: 'el detector del repo es estructural y la herramienta visual siembra sesión con servidor bloqueado; la PWA instalada real de Daniel lo confirma él en su móvil',
   }
 ];
 
@@ -1647,6 +1654,22 @@ export function detectarTocables(css, app = '') {
     if (visible.length < 2) h.push(`botón solo icono sin texto visible: «${titulo}»`);
   }
   return [...new Set(h)];
+}
+
+// Puerta de sesión (captura de Daniel, 2026-12-31 16:07): con
+// sesión guardada, un fallo de red al validar el perfil dejaba la
+// app en login si navigator.onLine era true, y el error culpaba a
+// su internet aunque en Chrome entraba. Debe abrir en local y
+// reintentar la nube; solo una sesión rechazada pide acceso.
+export function detectarPuertaSesion(app = '') {
+  const h = [];
+  if (!/function esFalloRedNube/.test(app)) h.push('sin distinguir fallo de red de sesión rechazada (esFalloRedNube)');
+  if (!/navigator\.onLine === false \|\| falloRed/.test(app)) h.push('la puerta local solo abre sin red: con servidor inalcanzable y red cae a login');
+  if (/Revisa tu internet/.test(app)) h.push('el error de acceso sigue culpando a su internet («Revisa tu internet»)');
+  if (!/No se ha podido conectar con el servidor de DanTal/.test(app)) h.push('el error de conexión no dice que sus datos locales siguen en el dispositivo');
+  if (!/setTimeout\(\(\) => \{ if \(desbloqueado\) sincronizarDatosNube/.test(app)) h.push('sin reintento de la nube tras entrar en local');
+  if (!/e\.status >= 500/.test(app)) h.push('un 5xx del servidor no cuenta como fallo de red para la puerta local');
+  return h;
 }
 
 // SQL del servidor sin referencias ambiguas (captura de Daniel,
@@ -3002,7 +3025,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 38, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 38`);
+    afirmar(REGISTRO_REGRESIONES.length === 39, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 39`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -3189,6 +3212,19 @@ async function principal() {
     afirmar(detectarTocables(antesCss, antesApp).length >= 6,
       'el detector no caza la tarjeta de la captura de Daniel');
     return 'opción A con símbolo en «Cómo se hace», etiqueta suave, «Usar sugerido» y texto en iconos; el código de la captura caza hallazgos';
+  });
+
+  await prueba('puerta de sesión: servidor inalcanzable con sesión guardada entra en local', () => {
+    const app = leer('js/app.js');
+    afirmarSin(detectarPuertaSesion(app), 'puerta de sesión que expulsa a login por fallo de red');
+    const antes = app
+      .replace('navigator.onLine === false || falloRed', 'navigator.onLine === false')
+      .replace('No se ha podido conectar con el servidor de DanTal. Tus datos locales siguen en este dispositivo; inténtalo de nuevo en un momento.', 'No hay conexión con el servidor. Revisa tu internet.')
+      .replace('function esFalloRedNube', 'function esFalloViejo')
+      .replace('e.status >= 500', 'e.status >= 999');
+    afirmar(detectarPuertaSesion(antes).length >= 4,
+      'el detector no caza la puerta de la captura de Daniel');
+    return 'sesión guardada + servidor inalcanzable abre en local y reintenta la nube; el código de la captura caza hallazgos';
   });
 
   await prueba('SQL sin referencias ambiguas en todo supabase/*.sql', () => {

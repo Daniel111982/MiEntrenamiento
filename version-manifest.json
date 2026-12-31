@@ -1,9 +1,20 @@
 {
-  "appVersion": "2.103",
-  "swVersion": "dantal-v10.81",
+  "appVersion": "2.104",
+  "swVersion": "dantal-v10.82",
   "releaseDate": "2026-12-31",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.104",
+      "swVersion": "dantal-v10.82",
+      "date": "2026-12-31",
+      "type": "fix",
+      "title": "Ya no te expulsa a la pantalla de acceso si el servidor no responde",
+      "changes": [
+        "Si tenías la sesión guardada y el servidor no se puede comprobar, DanTal abre con tus datos de este dispositivo y reintenta la nube después, en vez de pedirte entrar otra vez.",
+        "El aviso de conexión ya no culpa a tu internet: dice que tus datos locales siguen en tu dispositivo."
+      ]
+    },
     {
       "version": "2.103",
       "swVersion": "dantal-v10.81",
