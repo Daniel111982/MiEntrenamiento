@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.100",
-  "swVersion": "dantal-v10.78",
+  "appVersion": "2.101",
+  "swVersion": "dantal-v10.79",
   "releaseDate": "2026-12-31",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.101",
+      "swVersion": "dantal-v10.79",
+      "date": "2026-12-31",
+      "type": "fix",
+      "title": "Pasos propios en 17 ejercicios",
+      "changes": [
+        "17 ejercicios que describían otro ejercicio o no decían nada del suyo tienen ahora pasos propios paso 1 y paso 2."
+      ]
+    },
     {
       "version": "2.100",
       "swVersion": "dantal-v10.78",

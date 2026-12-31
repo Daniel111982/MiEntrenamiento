@@ -376,3 +376,19 @@ P0-1 queda TERMINADO.
 - Publicada el 2026-12-31 con autorización expresa de Daniel
   («Autorizo publicar la 2.100»); pendiente su prueba en el
   móvil. Tanda 2 y 3 de catálogo después.
+
+## Tanda 2 mínima preparada en local, sin publicar (2026-12-31)
+- Sobre la 2.100 (fa7bc52), con confirmación expresa de Daniel de seguir
+  pese al aviso. Alcance mínimo acordado: de los 62 ejercicios con pasos
+  genéricos, solo los que describían otro ejercicio o no decían nada del
+  suyo. 17 con pasos propios nuevos en js/tecnica.js (jalón con banda de
+  rodillas, lateral en polea a un brazo, press de pecho/inclinado en
+  máquina sentado, hip thrust con banco y barra, hack squat apoyado,
+  remo a una mano con apoyo, remo en polea sin apoyo, flexiones cerradas
+  manos juntas, zancada atrás, superman en Y, press de hombros con
+  banda/máquina, curl con banda alternando y sentadillas goblet/peso
+  corporal). El resto de genéricos correctos quedan intactos.
+- Detector nuevo en scripts/probar-app.mjs: falla con el código anterior
+  (64 pasan, 1 falla) y pasa con la corrección. --rapido: 65 pasan,
+  0 fallan, 1 omitida. Sin publicar: publicada con autorización expresa de Daniel el 2026-12-31 expresa de
+  Daniel para salir como siguiente versión (2.101).

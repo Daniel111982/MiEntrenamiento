@@ -3481,6 +3481,23 @@ async function principal() {
     afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
     return '228 guías de su patrón · sin contradicciones nombre/técnica';
   });
+  await prueba('pasos que describían otro ejercicio tienen texto propio (tanda 2 mínima)', () => {
+    const tecnica = leer('js/tecnica.js');
+    const bloque = tecnica.slice(tecnica.indexOf('const PASOS_EJERCICIO'),
+      tecnica.indexOf('export const pasosDibujo'));
+    const propios = new Set([...bloque.matchAll(/'([a-z0-9-]+)': \[/g)].map(m => m[1]));
+    const corregidos = ['jalon-bandas', 'laterales-polea', 'press-maquina',
+      'press-inclinado-maquina', 'hip-thrust', 'hack-squat', 'remo-mancuerna',
+      'remo-polea', 'flexiones-diamante', 'zancada-atras', 'superman',
+      'press-hombro-bandas', 'press-hombro-maquina', 'curl-bandas',
+      'sentadilla-goblet', 'sentadilla-goblet-kb', 'sentadilla-peso'];
+    const faltan = corregidos.filter(id => !propios.has(id));
+    afirmar(faltan.length === 0,
+      `sin pasos propios (caen al genérico de otro ejercicio): ${faltan.join(', ')}`);
+    afirmar(!bloque.includes("'jalon-bandas': ['Sentado"),
+      'el jalón con banda sigue descrito como sentado con barra');
+    return `${corregidos.length} ejercicios con pasos propios · alcance mínimo, resto de genéricos intactos`;
+  });
   await prueba('vídeo de técnica visible también con preset casa o corporal (tanda 1)', () => {
     const app = leer('js/app.js');
     afirmar(app.includes('tarjetaTechnogymVisible'),

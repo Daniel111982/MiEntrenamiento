@@ -530,6 +530,25 @@ const PASOS_EJERCICIO = {
   'bicicleta-estatica': ['Sentado en la bicicleta con las manos en el manillar y un pie empujando el pedal hacia abajo.', 'Sigue pedaleando con la pierna contraria a ritmo constante, subiendo la resistencia en los tramos fuertes.'],
   'salto-comba': ['De pie con la comba tras el cuerpo, gira las muñecas para pasarla sobre la cabeza.', 'Salta bajo con ambos pies cuando la comba pasa bajo ellos y sigue a ritmo constante.'],
   'ergometro-esqui': ['De pie frente a la máquina con los brazos extendidos arriba agarrando las asas.', 'Tira de las asas hacia abajo y atrás flexionando la cadera y las rodillas, y vuelve arriba.'],
+  // Tanda 2 mínima (2026-12-31): pasos propios solo donde el genérico
+  // describía otro ejercicio o no decía nada del suyo.
+  'jalon-bandas': ['De rodillas, banda anclada en alto y brazos estirados arriba', 'Tira de la banda al pecho llevando los codos a los costados'],
+  'laterales-polea': ['De lado a la polea baja, brazo abajo cruzando por delante', 'Eleva el brazo hacia el lado hasta la altura del hombro'],
+  'press-maquina': ['Sentado, asas a la altura del pecho y espalda apoyada', 'Empuja al frente hasta extender sin despegar la espalda'],
+  'press-inclinado-maquina': ['Sentado bajo, asas a la altura del pecho alto', 'Empuja en diagonal hacia arriba hasta extender'],
+  'hip-thrust': ['Espalda alta en el banco, barra sobre la cadera y cadera baja', 'Extiende la cadera apretando glúteos, barbilla recogida'],
+  'hack-squat': ['Espalda y hombros apoyados en la máquina inclinada, pies en la plataforma', 'Abajo hasta muslos paralelos y empuja con todo el pie'],
+  'remo-mancuerna': ['Rodilla y mano en el banco, brazo estirado con la mancuerna', 'Mancuerna a la cadera con el codo pegado'],
+  'remo-polea': ['Sentado sin apoyo, espalda recta y brazos estirados hacia la polea', 'Agarre al abdomen llevando los codos atrás'],
+  'flexiones-diamante': ['Manos juntas bajo el pecho, cuerpo recto y brazos extendidos', 'Baja con los codos pegados al cuerpo'],
+  'zancada-atras': ['De pie, pies a la anchura de la cadera', 'Paso atrás: rodilla trasera cerca del suelo, tronco vertical'],
+  'superman': ['Boca abajo, brazos en Y sobre el suelo', 'Eleva pecho y brazos y lleva los codos hacia las costillas'],
+  'press-hombro-bandas': ['De pie pisando la banda, extremos junto a los hombros', 'Empuja hasta extender los brazos sobre la cabeza'],
+  'press-hombro-maquina': ['Sentado, asas a la altura de los hombros', 'Empuja hacia arriba hasta extender y baja controlando'],
+  'curl-bandas': ['De pie pisando la banda, brazos estirados y codos pegados', 'Flexiona alternando brazos sin mover los codos'],
+  'sentadilla-goblet': ['Mancuerna vertical pegada al pecho, de pie', 'Abajo entre las piernas, torso erguido y codos por dentro de las rodillas'],
+  'sentadilla-goblet-kb': ['Pesa rusa por las asas a la altura del pecho, de pie', 'Abajo profundo con el pecho alto y sube empujando el suelo'],
+  'sentadilla-peso': ['De pie, brazos al frente para equilibrar', 'Abajo lo más profundo que puedas, espalda recta y talones en el suelo'],
 };
 export const pasosDibujo = ej => PASOS_EJERCICIO[ej?.id] || DIBUJOS[tipoDibujo(ej)].pasos;
 
