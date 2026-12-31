@@ -392,3 +392,12 @@ P0-1 queda TERMINADO.
   (64 pasan, 1 falla) y pasa con la corrección. --rapido: 65 pasan,
   0 fallan, 1 omitida. Sin publicar: publicada con autorización expresa de Daniel el 2026-12-31 expresa de
   Daniel para salir como siguiente versión (2.101).
+
+## Tanda 3 publicada como 2.102 (2026-12-31)
+- Sobre la 2.101 publicada: títulos de vídeo con el nombre del
+  ejercicio (miniatura, botón de vídeos y tarjeta Vídeo) y
+  scripts/generar-gifs.mjs puesto al día con los 192 GIF en uso
+  (antes 75, con el jalón viejo); regenerar ya no borraría GIF
+  válidos. Sin vídeo nuevo. Detector nuevo en probar-app.mjs;
+  --rapido 66 pasan, 0 fallan, 1 omitida. Publicada como 2.102
+  (dantal-v10.80) con autorización expresa de Daniel el 2026-12-31.

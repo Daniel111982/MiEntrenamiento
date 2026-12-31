@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.101",
-  "swVersion": "dantal-v10.79",
+  "appVersion": "2.102",
+  "swVersion": "dantal-v10.80",
   "releaseDate": "2026-12-31",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.102",
+      "swVersion": "dantal-v10.80",
+      "date": "2026-12-31",
+      "type": "fix",
+      "title": "Títulos de vídeo con el nombre del ejercicio",
+      "changes": [
+        "Los títulos de vídeo llevan el nombre del ejercicio y el generador de gifs reproduce los 192 en uso."
+      ]
+    },
     {
       "version": "2.101",
       "swVersion": "dantal-v10.79",

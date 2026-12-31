@@ -3498,6 +3498,21 @@ async function principal() {
       'el jalón con banda sigue descrito como sentado con barra');
     return `${corregidos.length} ejercicios con pasos propios · alcance mínimo, resto de genéricos intactos`;
   });
+  await prueba('títulos de vídeo con el ejercicio y generador de gifs al día (tanda 3)', () => {
+    const app = leer('js/app.js');
+    afirmar(!app.includes('aria-label="Vídeo de técnica"') && app.includes('Vídeo de técnica de ${esc(e.nombre)}'),
+      'queda un título de vídeo genérico sin el nombre del ejercicio');
+    afirmar(app.includes('Ver vídeos de técnica de ${esc(e.nombre)}'),
+      'el botón de vídeos no nombra el ejercicio');
+    const mapaDe = t => Object.fromEntries([...t.matchAll(/'([\w-]+)': '([^']+\.gif)'/g)].map(m => [m[1], m[2]]));
+    const enUso = mapaDe(leer('js/gifs.js'));
+    const generador = mapaDe(leer('scripts/generar-gifs.mjs'));
+    const difieren = [...new Set([...Object.keys(enUso), ...Object.keys(generador)])]
+      .filter(id => enUso[id] !== generador[id]);
+    afirmar(difieren.length === 0,
+      `generar-gifs.mjs no reproduce js/gifs.js; difieren: ${difieren.join(', ')}`);
+    return `${Object.keys(enUso).length} GIF en uso reproducibles por el generador · títulos con nombre`;
+  });
   await prueba('vídeo de técnica visible también con preset casa o corporal (tanda 1)', () => {
     const app = leer('js/app.js');
     afirmar(app.includes('tarjetaTechnogymVisible'),

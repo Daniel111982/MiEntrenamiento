@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.101'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.102'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -7732,7 +7732,7 @@ function iconoEjercicio(e) {
  if (!vid) return iconoReal(e);
  const abierto = ui.videoAbierto === e.id;
  return `<button class="ic-ej ic-video ${abierto ? 'on' : ''}" data-a="videoMaquina" data-id="${e.id}"
-    title="${abierto ? 'Ocultar' : 'Ver'} el vídeo de técnica" aria-label="Vídeo de técnica" aria-expanded="${abierto}">
+    title="${abierto ? 'Ocultar' : 'Ver'} el vídeo de técnica de ${esc(e.nombre)}" aria-label="Vídeo de técnica de ${esc(e.nombre)}" aria-expanded="${abierto}">
     <img src="https://i.ytimg.com/vi/${vid}/mqdefault.jpg" alt="" loading="lazy"><span class="play">${ico('play')}</span></button>`;
 }
 
@@ -11738,7 +11738,7 @@ function detalle(id) {
  ${ult ? `<p>Última vez: <b>${ult.series.map(s => s.kg ? `${s.kg}×${s.reps}` : s.reps).join(' · ')}</b>${rec ? ` · récord ${rec}` : ''}</p>` : ''}
  ${technogymHTML(e)}
  ${tecnicaHTML(e, { compacta: true })}
- ${idVideo(e) ? '' : ((estado.videos || {})[e.id] ? videoHTML(e) : `<a class="btn sec" href="${urlBusqueda(e, 'videos')}" target="_blank" rel="noopener">${ico('play')} Ver vídeos de técnica</a>`)}
+ ${idVideo(e) ? '' : ((estado.videos || {})[e.id] ? videoHTML(e) : `<a class="btn sec" href="${urlBusqueda(e, 'videos')}" target="_blank" rel="noopener">${ico('play')} Ver vídeos de técnica de ${esc(e.nombre)}</a>`)}
  `);
 }
 
@@ -11881,7 +11881,7 @@ function idYouTube(url) {
 function videoHTML(e) {
   const vid = (estado.videos || {})[e.id];
   return `<div class="tarjeta">
- <h2>${ico('play')} Vídeo</h2>
+ <h2>${ico('play')} Vídeo de ${esc(e.nombre)}</h2>
  ${vid ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${vid}?rel=0" title="Vídeo de ${esc(e.nombre)}" loading="lazy"
  allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
  <div class="botones"><button class="btn sec" data-a="videoAdd" data-id="${e.id}">Cambiar vídeo</button><button class="btn sec" data-a="videoQuitar" data-id="${e.id}">Quitar</button></div>`
