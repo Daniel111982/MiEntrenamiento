@@ -5,6 +5,29 @@ Si contradice a documentos viejos o a tu memoria de otra ventana, manda este doc
 después DOCUMENTACION/TAREAS.md y la cabecera reciente de ESTADO_ACTUAL.md.
 Los bloques fechados 2026-12-29 y 2026-12-30 son los vigentes.
 
+## Crear receta con buscador publicada como 2.107 (2026-12-31)
+- Capturas de Daniel 16:42: crear receta solo pintaba 3 huecos
+  (Alimento 1/2/3) con un select interminable sin buscador y el
+  guardado cortaba a 12 ingredientes (editar una duplicada con más
+  los perdía). Autorización expresa de Daniel 16:49: procesar la
+  copia local pese al riesgo, preparar la corrección y publicar la
+  siguiente versión tras la 2.105; la fila de comida salió como
+  2.106 en paralelo, así que esta es la 2.107 (dantal-v10.85).
+- Buscador de registrar comida reutilizado con destino diario|receta
+  (sin Habituales en receta), botón «＋ Añadir ingrediente», filas
+  sin límite con nombre que envuelve, gramos editables con
+  decimales y «Quitar» con texto; borrador volcado antes de abrir
+  el buscador y antes de repintar al añadir/quitar (nada de lo
+  escrito se pierde); guardado dinámico de todas las filas, exige
+  al menos un ingrediente y al guardar navega a la ficha.
+  Ingrediente de supermercado sin catálogo descargado se conserva
+  con su nombre y aviso «sin datos todavía», intentando cargar los
+  catálogos una vez por receta y sesión.
+- Detector `detectarCrearReceta` en scripts/probar-app.mjs con
+  autoprueba que caza el código de la captura (≥10 hallazgos);
+  registro de regresiones a 43 clases. --rapido: 73 pasan, 0
+  fallan, 1 omitida. Pendiente: prueba en el móvil de Daniel.
+
 ## Puerta de publicación de catálogo (preparada en local, sin publicar)
 - Daniel, 2026-12-31: «La herramienta debe comprobar estas cosas con cada
   publicación». `scripts/probar-app.mjs --rapido` incluye siempre las cinco

@@ -935,6 +935,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'fila de comida y de plan en dos filas (nombre y kcal arriba, acciones debajo en rejilla de 3) y .acciones con salto en menú semanal, medidas, pasos, ejercicios propios, admin, códigos beta y carrera (2.106)',
     estado: 'parcial',
     hueco: 'el detector del repo es estructural; los píxeles los mide la herramienta visual con la receta de la captura y el alimento más largo sembrados en Nutre, y el móvil real lo confirma Daniel',
+  },
+  {
+    clase: 'Crear receta con 3 huecos y select interminable sin buscador; guardado con tope de 12 que pierde ingredientes',
+    origen: 'Capturas de Daniel, 2026-12-31 16:42: Alimento 1/2/3 y la lista interminable al tocar el desplegable; la herramienta pintaba la ruta pero nunca la usaba ni la fotografiaba',
+    comprobacion: 'crear receta con buscador e ingredientes sin límite, borrador a salvo y guardado dinámico',
+    estado: 'parcial',
+    hueco: 'el detector del repo es estructural; el viaje tocando de verdad (añadir 5 buscando por texto, gramos, quitar, guardar y duplicar/editar sin perder ninguno) lo bloquea la herramienta visual y el móvil real lo confirma Daniel',
   }
 ];
 
@@ -1726,6 +1733,55 @@ export function detectarFilaComida(css) {
   if (!/flex-wrap:\s*wrap/.test(regla('.celda'))) h.push('.celda sin salto: ejercicios propios, admin y códigos beta aplastan su texto');
   if (!/flex:\s*1 1 150px/.test(regla('.celda-t'))) h.push('.celda-t sin base mínima junto a botones con texto');
   if (!/flex-wrap:\s*wrap/.test(regla('.dia-fila'))) h.push('.dia-fila sin salto: carrera y semana aplastan su texto junto a botones con texto');
+  return h;
+}
+
+// Crear receta (capturas de Daniel, 2026-12-31 16:42): el formulario
+// solo pintaba 3 huecos con un select de ALIMENTOS entero sin
+// buscador, el guardado cortaba a 12 (editar una duplicada con más
+// ingredientes los perdía) y ui.recetaBorrador nunca se rellenaba.
+// La herramienta pintaba la ruta pero nunca la usaba. El viaje
+// tocando de verdad lo bloquea la herramienta visual.
+export function detectarCrearReceta(app = '') {
+  const h = [];
+  if (/ALIMENTOS\.map\(a =>/.test(app) && /name="ing\$\{idx\}"/.test(app)) {
+    h.push('el formulario sigue con el select de ALIMENTOS entero sin buscador');
+  }
+  if (/while \(ings\.length < 3\)/.test(app)) h.push('el formulario rellena a 3 huecos: para quien crea, el límite real es 3');
+  if (/ingredientes \|\| \[\]\)\.slice\(0, 12\)/.test(app)) h.push('el formulario corta los ingredientes a 12 al pintar');
+  if (/for \(let i = 0; i < 12; i\+\+\)/.test(app) && /ing\$\{i\}/.test(app)) {
+    h.push('el guardado lee ing0..ing11 con tope duro de 12');
+  }
+  if (!/data-a="recetaAnadirIngrediente"[^>]*>＋ Añadir ingrediente/.test(app)) {
+    h.push('sin botón «＋ Añadir ingrediente» con texto');
+  }
+  if (!/data-a="recetaQuitarIngrediente"[\s\S]{0,200}Quitar/.test(app)) {
+    h.push('las filas de ingrediente no tienen «Quitar» con texto');
+  }
+  if (!/function elegirAlimento\(comida, destino = 'diario'\)/.test(app)
+    || !/ponerIngredienteReceta/.test(app) || !/alimentoDestino === 'receta'/.test(app)) {
+    h.push('el buscador de registrar comida no está reutilizado con destino diario|receta');
+  }
+  if (!/function volcarBorradorReceta\(\)/.test(app)
+    || !/case 'recetaAnadirIngrediente': volcarBorradorReceta\(\); elegirAlimento\(null, 'receta'\)/.test(app)) {
+    h.push('el borrador no se vuelca antes de abrir el buscador: lo escrito se pierde');
+  }
+  if (!/f\.getAll\('ingId'\)/.test(app) || !/f\.getAll\('ingGramos'\)/.test(app)) {
+    h.push('el guardado no lee todas las filas presentes (dinámico, sin tope)');
+  }
+  if (!/Añade al menos un ingrediente con sus gramos/.test(app)) {
+    h.push('el guardado no exige al menos un ingrediente en claro');
+  }
+  if (!/ingredientesSinResolver/.test(app) || !/sin datos todavía/.test(app)
+    || !/cargarCatalogosRecetaSiFaltan/.test(app)) {
+    h.push('un ingrediente no resuelto (supermercado sin catálogo) desaparece o enseña 0 kcal sin decirlo');
+  }
+  if (!/const gramosReceta = v => Math\.round\(\(Number\(v\) \|\| 0\) \* 100\) \/ 100/.test(app)) {
+    h.push('los gramos se redondean a entero: 0,1 g de azafrán desaparece al guardar');
+  }
+  if (!/ir\(`nutricion\/receta\/\$\{encodeURIComponent\(receta\.id\)\}`\)/.test(app)) {
+    h.push('al guardar no se navega a la ficha de la receta guardada');
+  }
   return h;
 }
 
@@ -3082,7 +3138,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 42, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 42`);
+    afirmar(REGISTRO_REGRESIONES.length === 43, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 43`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -3305,6 +3361,35 @@ async function principal() {
     afirmar(detectarFilaComida(antes).length >= 8,
       'el detector no caza la fila de la captura de Daniel');
     return 'nombre y kcal arriba, acciones debajo en rejilla de 3 y salto en toda fila con acciones; el CSS de la captura caza hallazgos';
+  });
+
+  await prueba('crear receta con buscador e ingredientes sin límite, borrador a salvo y guardado dinámico', () => {
+    const app = leer('js/app.js');
+    afirmarSin(detectarCrearReceta(app), 'crear receta como en la captura de Daniel');
+    // El código de la captura: 3 huecos con select interminable,
+    // tope de 12 al pintar y al guardar, sin buscador ni borrador.
+    const antes = app
+      .replace('data-a="recetaAnadirIngrediente">＋ Añadir ingrediente', 'data-a="x">Añadir')
+      .replaceAll('recetaQuitarIngrediente', 'xQuitar')
+      .replace("function elegirAlimento(comida, destino = 'diario')", 'function elegirAlimento(comida)')
+      .replaceAll('ponerIngredienteReceta', 'xIngrediente')
+      .replaceAll("alimentoDestino === 'receta'", 'false')
+      .replace('function volcarBorradorReceta()', 'function xBorrador()')
+      .replaceAll("f.getAll('ingId')", "f.getAll('xId')")
+      .replaceAll("f.getAll('ingGramos')", "f.getAll('xGramos')")
+      .replace('Añade al menos un ingrediente con sus gramos.', 'Faltan datos.')
+      .replaceAll('ingredientesSinResolver', 'xSinResolver')
+      .replaceAll('sin datos todavía', 'sin datos')
+      .replaceAll('cargarCatalogosRecetaSiFaltan', 'xCatalogos')
+      .replace('const gramosReceta = v => Math.round((Number(v) || 0) * 100) / 100',
+        'const gramosReceta = v => Math.round(Number(v) || 0)')
+      .replace('ir(`nutricion/receta/${encodeURIComponent(receta.id)}`)', 'render()')
+      + '\nconst ings = (r.ingredientes || []).slice(0, 12); while (ings.length < 3) ings.push({ id: "", gramos: 100 });'
+      + '\n<select name="ing${idx}">${ALIMENTOS.map(a => `<option>${a.nombre}</option>`).join("")}</select>'
+      + '\nfor (let i = 0; i < 12; i++) { const id = f.get(`ing${i}`); }';
+    afirmar(detectarCrearReceta(antes).length >= 10,
+      `el detector no caza el código de la captura (solo ${detectarCrearReceta(antes).length} hallazgos)`);
+    return 'buscador reutilizado diario|receta, filas sin límite con Quitar, borrador antes de buscar/repintar, guardado dinámico con decimales y no resuelto conservado; el código de la captura caza hallazgos';
   });
 
   await prueba('SQL sin referencias ambiguas en todo supabase/*.sql', () => {

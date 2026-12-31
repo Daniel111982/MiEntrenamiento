@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.106'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.107'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1075,6 +1075,8 @@ const UI_INICIAL = {
   recetaModalVisibles: PASO_VER_MAS.recetas, prefVisibles: PASO_VER_MAS.recetas,
   menuCambiarVisibles: PASO_VER_MAS.recetas,
   recetaBorrador: null,
+  alimentoDestino: 'diario', // diario | receta: a dónde va lo elegido en el buscador
+  recetaCatalogoIntentado: {}, // recetas propias ya intentadas resolver con catálogos
   coachIgnorados: [], coachIAOk: null, coachHoja: null, coachOrigen: null,
   informeOffset: 0, informeNutriOffset: 0, informeNutriPeriodo: 'semanal',
   informeNutriDesde: '', informeNutriHasta: '',
@@ -6069,7 +6071,8 @@ function itemComida(en, clave, idx) {
 }
 
 function listaAlimentosHTML() {
-  const hab = ui.comidaSel ? habitualesDe(ui.comidaSel).map(h => h.id) : [];
+  const destinoReceta = ui.alimentoDestino === 'receta';
+  const hab = !destinoReceta && ui.comidaSel ? habitualesDe(ui.comidaSel).map(h => h.id) : [];
   const lista = buscarAlimentos(ui.nutriQ, ui.nutriCat, { habituales: hab, filtro: ui.nutriFiltro });
   if (!lista.length) return '<p class="tenue centro">Sin resultados. Prueba con otra palabra o escribe una marca (Lidl, Dia, Carrefour…).</p>';
   // Ventana «ver más» de 40 (2.58): al abrir ya no se pintan los 662.
@@ -6077,7 +6080,7 @@ function listaAlimentosHTML() {
   const v = ventanaVerMas(lista, ui.alimentosVisibles, PASO_VER_MAS.alimentos);
   const corte = ui.nutriQ && lista.length >= 80
     ? '<p class="tenue centro">La búsqueda se corta en los 80 primeros resultados: afina la palabra o la marca para ver otros.</p>' : '';
-  return v.mostradas.map(a => `<button class="celda" data-a="ponerAlimento" data-id="${a.id}">
+  return v.mostradas.map(a => `<button class="celda" data-a="${destinoReceta ? 'ponerIngredienteReceta' : 'ponerAlimento'}" data-id="${a.id}">
     <span class="ic ${a.supermercado ? 'azul' : 'verde'}">${ico(a.supermercado ? 'carrito' : 'comida')}</span>
     <span class="celda-t"><b>${esc(a.nombre)}</b>${a.marca ? ` <small class="tenue">(${esc(a.marca)})</small>` : ''}
       <small>${a.cantidad ? `${esc(a.cantidad)} · ` : ''}${a.porcion} g · ${fmtNum(a.kcal * a.porcion / 100)} kcal · ${fmtNum(a.prot * a.porcion / 100)} g proteína</small></span>
@@ -6095,15 +6098,25 @@ function refrescarListaAlimentos() {
     c.classList.toggle('on', (c.dataset.m || '') === (ui.nutriCat || '')));
 }
 
-function elegirAlimento(comida) {
-  ui.comidaSel = comida;
+// Buscador de alimentos reutilizado: destino 'diario' registra en la
+// comida elegida; destino 'receta' añade el ingrediente a la receta
+// que se está creando o editando (capturas de Daniel, 2026-12-31:
+// crear receta solo tenía 3 huecos con un select interminable).
+function elegirAlimento(comida, destino = 'diario') {
+  ui.alimentoDestino = destino === 'receta' ? 'receta' : 'diario';
+  if (ui.alimentoDestino === 'diario') ui.comidaSel = comida;
   ui.nutriQ = '';
   ui.nutriCat = ''; ui.nutriFiltro = '';
   ui.alimentosVisibles = PASO_VER_MAS.alimentos;
-  modal(`<h2>${icoDe(COMIDAS[comida].icono)} Añadir a ${COMIDAS[comida].nombre}</h2>
+  modal(`<h2>${ui.alimentoDestino === 'receta'
+    ? `${ico('recibo')} Añadir ingrediente a la receta`
+    : `${icoDe(COMIDAS[comida].icono)} Añadir a ${COMIDAS[comida].nombre}`}</h2>
     <div class="buscador"><span>${ico('buscar')}</span><input type="search" placeholder="Buscar alimento o marca (Lidl, Dia…)" data-a="nutriBuscar" class="buscar" aria-label="Buscar alimento"></div>
     <div class="chips scroll">
-      ${[['','Todo'],['habituales','Habituales'],['generico','Genérico'],['supermercado','Supermercado']].map(([k,v]) => `<button class="chip ${ui.nutriFiltro === k ? 'on' : ''}" data-a="nutriFiltro" data-m="${k}">${v}</button>`).join('')}
+      ${(ui.alimentoDestino === 'receta'
+        ? [['','Todo'],['generico','Genérico'],['supermercado','Supermercado']]
+        : [['','Todo'],['habituales','Habituales'],['generico','Genérico'],['supermercado','Supermercado']]
+      ).map(([k,v]) => `<button class="chip ${ui.nutriFiltro === k ? 'on' : ''}" data-a="nutriFiltro" data-m="${k}">${v}</button>`).join('')}
     </div>
     <div class="chips scroll">
       <button class="chip ${!ui.nutriCat ? 'on' : ''}" data-a="nutriCat" data-m="">Todos</button>
@@ -6909,6 +6922,7 @@ function nutricionReceta(id) {
  const elegidas = racionesElegidas(r);
  const res = resumenRecetaPorRacion(r, elegidas);
  const propia = recetaEsPropia(r.id);
+ cargarCatalogosRecetaSiFaltan(r);
  const minutos = (Number(r.tiempoPrep) || 0) + (Number(r.tiempoCoccion) || 0);
  return pagina({
  titulo: 'Receta', padre: 'nutricion/recetas',
@@ -6939,6 +6953,7 @@ function nutricionReceta(id) {
             <button class="icono peq" type="button" data-a="recetaRacion" data-id="${esc(r.id)}" data-d="1" aria-label="Añadir una ración">＋</button>
           </span>
         </div>
+        ${avisoSinResolverHTML(r)}
         <div class="receta-macros"><span>${fmtNum(res.total.kcal)} kcal</span><span>${Math.round(res.total.prot)} g proteína</span><span>${Math.round(res.total.carbs)} g hidratos</span><span>${Math.round(res.total.grasa)} g grasas</span><span>${Math.round(res.total.fibra)} g fibra</span></div>
         <p class="tenue" id="recetaRacionesTotal">Cantidades para ${fmtDec(elegidas)} ración(es). ${minutos ? ` ${minutos} min (${Number(r.tiempoPrep) || 0} de preparación + ${Number(r.tiempoCoccion) || 0} de cocción).` : ''}.</p>
         <p class="tenue">${(r.alergenos || []).length ? `Alérgenos declarados: ${esc(r.alergenos.join(', '))}` : 'Alérgenos: no declarados por la fuente.'}</p>
@@ -6951,7 +6966,7 @@ function nutricionReceta(id) {
           const textoOrig = unidad && Number.isFinite(cantOrig) && cantOrig > 0
             ? `${fmtDec(cantOrig * factor)} ${esc(unidad)} ≈ ` : '';
           const conv = orig.conversion === 'estimada' ? ' · conversión estimada' : '';
-          return `<span>${esc(i.alimento?.nombre || orig.nombre || 'Ingrediente')}</span><small>${textoOrig}${fmtDec(i.gramos)} g · ${fmtNum(i.macros?.kcal || 0)} kcal${conv}</small>`;
+          return `<span>${esc(orig.nombre || i.alimento?.nombre || 'Ingrediente')}</span><small>${textoOrig}${fmtDec(i.gramos)} g · ${i.alimento ? `${fmtNum(i.macros?.kcal || 0)} kcal` : 'sin datos todavía'}${conv}</small>`;
         }).join('') || '<span class="tenue">Sin ingredientes declarados.</span>'}</div>
         <h2>${ico('cocina')} Preparación</h2>
         <ol class="pasos">${(r.pasos || []).map(p => `<li>${esc(p)}</li>`).join('') || '<li>Sin pasos declarados por la fuente.</li>'}</ol>
@@ -6974,16 +6989,116 @@ function nutricionReceta(id) {
  });
 }
 
+// ---------------------------------------------------------------------
+// Crear/editar receta: ingredientes con buscador, sin límite práctico
+// (capturas de Daniel, 2026-12-31). Antes solo se pintaban 3 huecos
+// con un select interminable sin buscador y el guardado cortaba a 12:
+// una receta duplicada con más ingredientes los perdía al editarla.
+// Ahora cada ingrediente es una fila (nombre, gramos editables y
+// «Quitar» con texto), se añade desde el mismo buscador de registrar
+// comida y el borrador se vuelca antes de abrir el buscador o de
+// repintar, para no perder nada de lo escrito.
+// ---------------------------------------------------------------------
+const nombreIngredienteReceta = ing =>
+  ing?.nombre || alimentoPorId(ing?.id)?.nombre || ing?.id || 'Ingrediente';
+// Gramos con decimales: el azafrán de una paella son 0,1 g y
+// redondear a entero lo hacía desaparecer al guardar.
+const gramosReceta = v => Math.round((Number(v) || 0) * 100) / 100;
+
+// Un ingrediente de supermercado solo resuelve cuando su catálogo está
+// descargado. Se conserva con su nombre (nunca desaparece en silencio)
+// y se intenta cargar el catálogo una vez por receta y sesión.
+function ingredientesSinResolver(r) {
+  return (r?.ingredientes || []).filter(i => i?.id && !alimentoPorId(i.id));
+}
+function cargarCatalogosRecetaSiFaltan(r) {
+  if (!r?.id || !ingredientesSinResolver(r).length) return;
+  ui.recetaCatalogoIntentado = ui.recetaCatalogoIntentado || {};
+  if (ui.recetaCatalogoIntentado[r.id]) return;
+  ui.recetaCatalogoIntentado[r.id] = true;
+  const rutaAlPedir = ruta();
+  Promise.allSettled([cargarCatalogosAlimentos(), cargarCatalogoSupermercados()])
+    .then(() => { if (ruta() === rutaAlPedir) { volcarBorradorReceta(); render(); } });
+}
+const avisoSinResolverHTML = r => {
+  const faltan = ingredientesSinResolver(r);
+  if (!faltan.length) return '';
+  return `<p class="aviso" role="status">Sin datos todavía de: ${faltan.map(i => esc(nombreIngredienteReceta(i))).join(', ')}. `
+    + 'Se conserva en la receta con su nombre; sus calorías no se cuentan hasta que el catálogo de supermercado se descargue.</p>';
+};
+
+function filaIngredienteRecetaHTML(ing, idx) {
+  const a = alimentoPorId(ing.id);
+  const sinDatos = !a;
+  return `<div class="form-ing">
+    <div class="form-ing-nombre"><b>${esc(nombreIngredienteReceta(ing))}</b>${a?.marca ? ` <small class="tenue">(${esc(a.marca)})</small>` : ''}${sinDatos ? ' <small class="tenue">· sin datos todavía</small>' : ''}
+      <input type="hidden" name="ingId" value="${esc(ing.id)}">
+      <input type="hidden" name="ingNombre" value="${esc(ing.nombre || a?.nombre || ing.id)}">
+    </div>
+    <label class="campo">Gramos<input name="ingGramos" type="number" min="0" max="5000" step="any" inputmode="decimal" value="${Number(ing.gramos) || 0}" aria-label="Gramos de ${esc(nombreIngredienteReceta(ing))}"></label>
+    <button class="btn sec peq" type="button" data-a="recetaQuitarIngrediente" data-i="${idx}" aria-label="Quitar ${esc(nombreIngredienteReceta(ing))}">${ico('papelera')} Quitar</button>
+  </div>`;
+}
+
+// Vuelca el formulario a ui.recetaBorrador tal como está en pantalla
+// (nombre, descripción, comidas, raciones, tiempos, pasos e
+// ingredientes con sus gramos). Sin esto, abrir el buscador o
+// repintar al añadir/quitar perdería lo escrito.
+function volcarBorradorReceta() {
+  const form = document.getElementById('formReceta');
+  if (!form) return ui.recetaBorrador;
+  const f = new FormData(form);
+  const ids = f.getAll('ingId');
+  const nombres = f.getAll('ingNombre');
+  const gramos = f.getAll('ingGramos');
+  ui.recetaBorrador = {
+    id: form.dataset.id || '',
+    nombre: String(f.get('nombre') || ''),
+    descripcion: String(f.get('descripcion') || ''),
+    comidas: f.getAll('comida').filter(c => COMIDAS[c]),
+    raciones: Math.max(1, Number(f.get('raciones')) || 1),
+    tiempoPrep: Math.max(0, Number(f.get('tiempoPrep')) || 0),
+    tiempoCoccion: Math.max(0, Number(f.get('tiempoCoccion')) || 0),
+    pasos: String(f.get('pasos') || '').split(/\r?\n/),
+    ingredientes: ids.map((id, i) => ({
+      id: String(id || '').trim(),
+      nombre: String(nombres[i] || '').trim() || String(id || '').trim(),
+      gramos: gramosReceta(gramos[i]),
+    })).filter(i => i.id),
+  };
+  return ui.recetaBorrador;
+}
+
+// Lo elegido en el buscador entra como fila nueva con la ración
+// habitual del alimento, editable en la propia fila.
+function ponerIngredienteReceta(id) {
+  const a = alimentoPorId(id);
+  if (!a) return;
+  const borrador = volcarBorradorReceta() || { ingredientes: [] };
+  borrador.ingredientes = [...(borrador.ingredientes || []),
+    { id: a.id, nombre: a.nombre, gramos: gramosReceta(a.porcion) || 100 }];
+  ui.recetaBorrador = borrador;
+  cerrarModal();
+  render();
+  const filas = document.querySelectorAll('#formReceta .form-ing');
+  filas[filas.length - 1]?.scrollIntoView({ block: 'center' });
+}
+
 function nutricionRecetaForm(id = null) {
  const original = id ? recetaPorId(id) : null;
  if (id && !original) return null;
  const base = original && recetaEsPropia(original.id) ? original : null;
- const r = ui.recetaBorrador || base || {
+ // El borrador solo vale para la receta que se estaba creando o
+ // editando: uno de otra receta no debe pisar este formulario.
+ const borrador = ui.recetaBorrador
+   && String(ui.recetaBorrador.id || '') === String(base?.id || '')
+   ? ui.recetaBorrador : null;
+ const r = borrador || base || {
  nombre: '', descripcion: '', comidas: ['comida'], ingredientes: [], pasos: [],
  raciones: 1, tiempoPrep: 10, tiempoCoccion: 20,
  };
- const ings = (r.ingredientes || []).slice(0, 12);
- while (ings.length < 3) ings.push({ id: '', gramos: 100 });
+ const ings = Array.isArray(r.ingredientes) ? r.ingredientes : [];
+ cargarCatalogosRecetaSiFaltan({ id: base?.id || 'nueva', ingredientes: ings });
  return pagina({
  titulo: base ? 'Editar receta' : 'Nueva receta', padre: 'nutricion/recetas',
  sub: base ? 'Tus cambios no afectan a las recetas de otros usuarios' : 'Se guarda solo en tu cuenta',
@@ -6999,15 +7114,14 @@ function nutricionRecetaForm(id = null) {
           <label class="campo">Preparación (min)<input name="tiempoPrep" type="number" min="0" value="${Number(r.tiempoPrep) || 0}"></label>
           <label class="campo">Cocción (min)<input name="tiempoCoccion" type="number" min="0" value="${Number(r.tiempoCoccion) || 0}"></label>
         </div>
-        <h2>${ico('recibo')} Ingredientes (gramos)</h2>
-        ${ings.map((ing, idx) => `<div class="form-ing">
- <label class="campo">Alimento ${idx + 1}<select name="ing${idx}"><option value="">— ninguno —</option>${ALIMENTOS.map(a =>
-            `<option value="${a.id}" ${ing.id === a.id ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('')}</select></label>
- <label class="campo">Gramos<input name="g${idx}" type="number" min="0" max="5000" step="1" value="${Number(ing.gramos) || 0}"></label>
- </div>`).join('')}
+        <h2>${ico('recibo')} Ingredientes${ings.length ? ` (${ings.length})` : ''}</h2>
+        ${avisoSinResolverHTML({ ingredientes: ings })}
+        ${ings.length ? ings.map((ing, idx) => filaIngredienteRecetaHTML(ing, idx)).join('')
+          : '<p class="tenue">Todavía sin ingredientes. Añade el primero buscándolo por su nombre o su marca, como al registrar una comida.</p>'}
+        <div class="botones"><button class="btn sec" type="button" data-a="recetaAnadirIngrediente">＋ Añadir ingrediente</button></div>
         <h2>${ico('cocina')} Preparación</h2>
         <label class="campo">Un paso por línea<textarea name="pasos" rows="6">${esc((r.pasos || []).join('\n'))}</textarea></label>
-        <div class="botones"><a class="btn sec" href="#nutricion/recetas">Cancelar</a>
+        <div class="botones"><a class="btn sec" href="#nutricion/recetas" data-a="recetaCancelar">Cancelar</a>
           <button class="btn" type="submit">Guardar receta</button></div>
       </form></div>
     `,
@@ -14043,6 +14157,19 @@ document.addEventListener('click', async ev => {
     }
     case 'fotoComidaAbrir': abrirFotoComida({ comida: d.comida || '', fecha: diaNutri() }); break;
     case 'ponerAlimento': cantidadAlimento(d.id); break;
+    case 'recetaAnadirIngrediente': volcarBorradorReceta(); elegirAlimento(null, 'receta'); break;
+    case 'ponerIngredienteReceta': ponerIngredienteReceta(d.id); break;
+    case 'recetaQuitarIngrediente': {
+      const borrador = volcarBorradorReceta();
+      if (borrador) {
+        borrador.ingredientes = (borrador.ingredientes || [])
+          .filter((_, idx) => idx !== Number(d.i));
+        ui.recetaBorrador = borrador;
+      }
+      render();
+      break;
+    }
+    case 'recetaCancelar': ui.recetaBorrador = null; break;
     case 'chipCantidad': { const inp = $('#formAlimento input[name="gramos"]'); if (inp) { inp.value = d.g; inp.dispatchEvent(new Event('input', { bubbles: true })); } break; }
     case 'ponerReceta': {
       const r = recetaPorId(d.id);
@@ -14793,13 +14920,21 @@ document.addEventListener('submit', async ev => {
   if (ev.target.id === 'formReceta') {
     const nombre = String(f.get('nombre') || '').trim();
     if (!nombre) { toast('Escribe el nombre de la receta.'); return; }
-    const ings = [];
-    for (let i = 0; i < 12; i++) {
-      const id = String(f.get(`ing${i}`) || '').trim();
-      const g = Math.round(Number(f.get(`g${i}`)) || 0);
-      if (id && g > 0) ings.push({ id, nombre: alimentoPorId(id)?.nombre || id, gramos: g });
-    }
-    if (!ings.length) { toast('Añade al menos un alimento con sus gramos.'); return; }
+    // Todas las filas presentes, sin tope: el de 12 perdía el resto
+    // al editar una receta duplicada con más ingredientes. El nombre
+    // guardado conserva el ingrediente aunque su catálogo (super-
+    // mercado) aún no esté descargado y no resuelva en alimentoPorId.
+    const idsIng = f.getAll('ingId');
+    const nombresIng = f.getAll('ingNombre');
+    const gramosIng = f.getAll('ingGramos');
+    const ings = idsIng.map((idCrudo, i) => {
+      const id = String(idCrudo || '').trim();
+      const g = gramosReceta(gramosIng[i]);
+      const nombreIng = String(nombresIng[i] || '').trim()
+        || alimentoPorId(id)?.nombre || id;
+      return id && g > 0 ? { id, nombre: nombreIng, gramos: g } : null;
+    }).filter(Boolean);
+    if (!ings.length) { toast('Añade al menos un ingrediente con sus gramos.'); return; }
     const comidas = f.getAll('comida').filter(c => COMIDAS[c]);
     const pasos = String(f.get('pasos') || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
     // El id de la receta que se edita viaja en data-id del formulario (no como
@@ -14823,7 +14958,8 @@ document.addEventListener('submit', async ev => {
     estado.recetasPropias = (estado.recetasPropias || []).filter(r => r.id !== receta.id);
     estado.recetasPropias.push(receta);
     ui.recetaBorrador = null;
-    guardar(); render(); toast('Receta guardada');
+    guardar(); toast('Receta guardada');
+    ir(`nutricion/receta/${encodeURIComponent(receta.id)}`);
     return;
   }
 

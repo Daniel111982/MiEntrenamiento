@@ -1502,9 +1502,12 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .receta-estado.incompleto { background: color-mix(in srgb, var(--naranja) 18%, transparent); color: var(--naranja-texto); }
 .receta-ing { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: .86rem; }
 .receta-ing small { color: var(--tenue); font-variant-numeric: tabular-nums; }
-.form-ing { display: grid; grid-template-columns: 1fr 96px; gap: 8px; align-items: end; padding: 8px 0; border-bottom: 1px solid var(--borde); }
+/* Fila de ingrediente de receta (2026-12-31): nombre entero que
+   envuelve sin aplastarse, gramos editables y «Quitar» con texto. */
+.form-ing { display: grid; grid-template-columns: minmax(0, 1fr) 92px auto; gap: 8px; align-items: end; padding: 8px 0; border-bottom: 1px solid var(--borde); }
 .form-ing .campo { margin: 0; }
-.form-ing button { align-self: end; margin-bottom: 2px; }
+.form-ing button { align-self: end; margin-bottom: 2px; white-space: nowrap; }
+.form-ing-nombre { min-width: 0; overflow-wrap: anywhere; padding-bottom: 10px; }
 
 /* Puerta de entrada: seis categorías visibles sin filtros ni menús. */
 .aviso-recetas { margin-top: 14px; }
@@ -1565,7 +1568,7 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
   .receta-filtros.dieta .chip { flex: 1 1 120px; justify-content: center; min-width: 120px; }
   .receta-filtros-activos { flex-direction: column; align-items: flex-start; gap: 2px; }
   .receta-raciones { align-items: flex-start; }
-  .form-ing { grid-template-columns: 1fr 76px; }
+  .form-ing { grid-template-columns: minmax(0, 1fr) 76px auto; }
   .receta-cats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .receta-cat-card { min-height: 118px; padding: 12px 8px; }
   .receta-cat-icono { width: 44px; height: 44px; font-size: 1.4rem; }

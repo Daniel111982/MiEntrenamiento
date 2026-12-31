@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.106",
-  "swVersion": "dantal-v10.84",
+  "appVersion": "2.107",
+  "swVersion": "dantal-v10.85",
   "releaseDate": "2026-12-31",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.107",
+      "swVersion": "dantal-v10.85",
+      "date": "2026-12-31",
+      "type": "fix",
+      "title": "Crear receta: ingredientes con buscador, sin límite",
+      "changes": [
+        "Al crear o editar una receta, «＋ Añadir ingrediente» abre el mismo buscador de registrar comida: busca por nombre o marca y añade los que quieras, sin el límite de 3 huecos ni la lista interminable.",
+        "Cada ingrediente es una fila con sus gramos editables y botón Quitar; lo que lleves escrito no se pierde al buscar, añadir o quitar, y al guardar vas a la ficha de la receta.",
+        "Editar una receta con más de 12 ingredientes ya no pierde ninguno, y los gramos con decimales (0,1 g de azafrán) se conservan."
+      ]
+    },
     {
       "version": "2.106",
       "swVersion": "dantal-v10.84",
