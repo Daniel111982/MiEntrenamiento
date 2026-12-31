@@ -1,9 +1,20 @@
 {
-  "appVersion": "2.105",
-  "swVersion": "dantal-v10.83",
+  "appVersion": "2.106",
+  "swVersion": "dantal-v10.84",
   "releaseDate": "2026-12-31",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.106",
+      "swVersion": "dantal-v10.84",
+      "date": "2026-12-31",
+      "type": "fix",
+      "title": "El nombre de la comida ya no se aplasta",
+      "changes": [
+        "En Nutre, cada comida se lee en dos filas: nombre y calorías arriba a todo el ancho y los botones Mover, Cambiar y Quitar debajo, en vez de apretarlo todo en una línea.",
+        "Lo mismo en el plan de comidas y el menú semanal, y en el resto de filas con botones: medidas, pasos, ejercicios propios, administración, códigos y carrera ya no aplastan su texto."
+      ]
+    },
     {
       "version": "2.105",
       "swVersion": "dantal-v10.83",

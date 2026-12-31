@@ -101,7 +101,10 @@ a { color: inherit; }
 .eyebrow { text-transform: uppercase; letter-spacing: .1em; font-size: .7rem; color: var(--acento-texto); margin: 0 0 4px; font-weight: 800; }
 .sec-tit { margin: 22px 4px 10px; }
 .fila { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.acciones { display: flex; gap: 6px; }
+/* Acciones con texto (2.103) en filas con texto flexible: envuelven
+   siempre; sin salto aplastaban el nombre letra a letra (captura de
+   Daniel, 2026-12-31 16:34, fila de comida de Nutre). */
+.acciones { display: flex; gap: 6px; flex-wrap: wrap; }
 .botones { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 .botones .btn { flex: 1; min-width: 140px; margin: 0; }
 
@@ -254,11 +257,13 @@ button.tarjeta { cursor: pointer; }
 /* ---------- Listas tipo ajustes (celdas) ---------- */
 .grupo { margin: 18px 0; }
 .celdas { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: var(--radio); overflow: hidden; margin-bottom: 12px; }
-.celda { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; text-decoration: none; color: var(--texto); background: none; border: 0;
+.celda { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; width: 100%; padding: 12px 14px; text-decoration: none; color: var(--texto); background: none; border: 0;
   border-top: 1px solid var(--borde); font: inherit; text-align: left; cursor: pointer; transition: background .12s; }
 .celda:first-child { border-top: 0; }
 .celda:hover { background: var(--tarjeta2); }
-.celda-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.celda-t { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; }
+.celda .acciones { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; }
+.celda .acciones > * { justify-content: center; }
 .celda-t b { font-weight: 650; }
 .celda-t small { color: var(--tenue); font-size: .82rem; }
 .celda-v { color: var(--tenue); font-weight: 700; font-size: .9rem; white-space: nowrap; }
@@ -356,14 +361,14 @@ button.tarjeta { cursor: pointer; }
 .nav-semana { margin: 16px 0 10px; flex-wrap: nowrap; }
 .mes-tit { text-transform: capitalize; }
 .semana-lista { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: var(--radio); overflow: hidden; }
-.dia-fila { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--borde); }
+.dia-fila { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 14px; border-top: 1px solid var(--borde); }
 .dia-fila:first-child { border-top: 0; }
 .dia-fila.libre { opacity: .6; }
 .dia-fila.hoy { background: color-mix(in srgb, var(--acento2) 9%, transparent); }
 .dia-fecha { display: flex; flex-direction: column; align-items: center; min-width: 38px; }
 .dia-fecha small { color: var(--tenue); font-size: .7rem; text-transform: uppercase; font-weight: 700; }
 .dia-fecha b { font-size: 1.3rem; line-height: 1.1; }
-.dia-cont { flex: 1; min-width: 0; }
+.dia-cont { flex: 1 1 150px; min-width: 0; }
 .estado-hecha { color: var(--acento-texto); font-size: .82rem; font-weight: 700; }
 .estado-perdida { color: var(--peligro-texto); font-size: .82rem; font-weight: 700; }
 .estado-pendiente { color: var(--acento2); font-size: .82rem; font-weight: 700; }
@@ -1102,9 +1107,18 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .comida-bloque { border: 1px solid var(--borde); border-radius: var(--radio-s); padding: 12px; margin: 0 0 10px; background: var(--tarjeta2); }
 .comida-bloque > .fila h3 { margin: 0; }
 .comida-bloque .kcal-comida { font-weight: 800; font-variant-numeric: tabular-nums; }
-.alimento-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--borde); font-size: .88rem; }
+/* Fila de comida en dos filas (captura de Daniel, 2026-12-31 16:34):
+   nombre y kcal arriba a todo el ancho, acciones debajo en rejilla
+   de 3 botones con símbolo y texto, como la tarjeta de ejercicio.
+   En una sola línea los botones con texto de la 2.103 aplastaban
+   «Avena nocturna…» letra a letra. */
+.alimento-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 0; border-top: 1px solid var(--borde); font-size: .88rem; }
 .alimento-item:first-of-type { border-top: 0; }
-.alimento-item .ai-t { flex: 1; min-width: 0; }
+.alimento-item .ai-t { flex: 1 1 180px; min-width: 0; }
+.alimento-item .ai-t b { overflow-wrap: break-word; }
+.alimento-item .acciones { flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+.alimento-item .acciones > * { justify-content: center; }
+.alimento-item .acciones .icono.con-texto, .plan-entrada .acciones .icono.con-texto { padding: 0 6px; gap: 4px; }
 .alimento-item .ai-t small { color: var(--tenue); display: block; font-size: .74rem; }
 .alimento-item .ai-m { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .alimento-item .ai-m small { color: var(--tenue); display: block; font-size: .72rem; }
@@ -1356,7 +1370,10 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .foto-progreso { padding: 10px; }
 .foto-progreso img { width: 100%; border-radius: var(--radio-s); }
 .menu-hoy { border-color: var(--acento); box-shadow: inset 0 0 0 1px var(--acento); }
-.info-comida { padding: 5px 0; border-bottom: 1px solid var(--borde); gap: 8px; }
+.info-comida { padding: 8px 0; border-bottom: 1px solid var(--borde); gap: 8px; }
+.info-comida > span:first-child { flex: 1 1 180px; min-width: 0; }
+.info-comida .acciones { flex: 1 1 100%; }
+.info-comida .acciones .icono.con-texto { flex: 1; justify-content: center; }
 .info-comida:last-child { border-bottom: 0; }
 .lista-compra { margin: 8px 0 0; padding-left: 20px; columns: 2; column-gap: 24px; }
 .lista-compra li { break-inside: avoid; margin-bottom: 5px; font-size: .92rem; }
@@ -1434,13 +1451,15 @@ input[type=url] { width: 100%; padding: 12px; border-radius: 12px; border: 1px s
 .plan-comida > .fila { gap: 8px; flex-wrap: wrap; }
 .plan-comida h3 { margin: 0; font-size: .94rem; }
 .plan-comida .plan-kcal { color: var(--tenue); font-size: .78rem; font-variant-numeric: tabular-nums; }
-.plan-entrada { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-top: 1px solid var(--borde); }
+/* Entrada del plan en dos filas, como la fila de comida (2.106). */
+.plan-entrada { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 0; border-top: 1px solid var(--borde); }
 .plan-entrada:first-of-type { border-top: 0; }
-.plan-entrada .pe-t { min-width: 0; flex: 1; }
-.plan-entrada .pe-t b { display: block; font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan-entrada .pe-t { min-width: 0; flex: 1 1 180px; }
+.plan-entrada .pe-t b { display: block; font-size: .88rem; overflow-wrap: break-word; }
 .plan-entrada .pe-t small { color: var(--tenue); font-size: .7rem; font-variant-numeric: tabular-nums; }
 .plan-entrada .pe-m { text-align: right; font-size: .74rem; color: var(--tenue); font-variant-numeric: tabular-nums; flex: none; }
-.plan-entrada .acciones { display: flex; gap: 3px; flex: none; }
+.plan-entrada .acciones { flex: 1 1 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.plan-entrada .acciones > * { justify-content: center; }
 .plan-vacio { color: var(--tenue); font-size: .8rem; padding: 8px 0; }
 .plan-aviso { border-left: 3px solid var(--amarillo); padding-left: 10px; margin: 10px 0; color: var(--tenue); font-size: .8rem; }
 .plan-select { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }

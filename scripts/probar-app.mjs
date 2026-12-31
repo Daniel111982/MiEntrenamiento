@@ -928,6 +928,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'nutre fase 3: unidades como se toma, chips y memoria de cantidad',
     estado: 'parcial',
     hueco: 'la lógica de unidades se comprueba en Node; los píxeles del modal en el móvil real los confirma Daniel',
+  },
+  {
+    clase: 'Fila de comida aplastada letra a letra por los botones con texto',
+    origen: 'Captura de Daniel, 2026-12-31 16:34: Nutre, Desayuno, «Avena nocturna con frutos rojos y chía» en columna estrechísima junto a 644 kcal y Mover/Cambiar/Quitar (regresión de la 2.103); la herramienta sembraba las comidas vacías y nunca vio esa fila',
+    comprobacion: 'fila de comida y de plan en dos filas (nombre y kcal arriba, acciones debajo en rejilla de 3) y .acciones con salto en menú semanal, medidas, pasos, ejercicios propios, admin, códigos beta y carrera (2.106)',
+    estado: 'parcial',
+    hueco: 'el detector del repo es estructural; los píxeles los mide la herramienta visual con la receta de la captura y el alimento más largo sembrados en Nutre, y el móvil real lo confirma Daniel',
   }
 ];
 
@@ -1685,6 +1692,40 @@ export function detectarPuertaSesion(app = '') {
   if (!/No se ha podido conectar con el servidor de DanTal/.test(app)) h.push('el error de conexión no dice que sus datos locales siguen en el dispositivo');
   if (!/setTimeout\(\(\) => \{ if \(desbloqueado\) sincronizarDatosNube/.test(app)) h.push('sin reintento de la nube tras entrar en local');
   if (!/e\.status >= 500/.test(app)) h.push('un 5xx del servidor no cuenta como fallo de red para la puerta local');
+  return h;
+}
+
+// Fila de comida aplastada (captura de Daniel, 2026-12-31 16:34):
+// nombre + kcal + tres botones con texto en una sola línea flex sin
+// salto; los botones no se encogen y el nombre, flex:1 min-width:0,
+// cae a columna de un carácter. Misma clase en plan de comidas,
+// menú semanal y toda fila con .acciones junto a texto flexible
+// (medidas, pasos, ejercicios propios, admin, códigos beta,
+// carrera). Los píxeles los bloquea la herramienta visual, que
+// siembra en Nutre la receta de la captura y el alimento más largo.
+export function detectarFilaComida(css) {
+  const h = [];
+  const regla = sel => {
+    const m = css.match(new RegExp('(?:^|\\n)' + sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{([^}]*)\\}'));
+    return m ? m[1] : '';
+  };
+  if (!/flex-wrap:\s*wrap/.test(regla('.acciones'))) h.push('.acciones sin salto: los botones con texto aplastan el texto flexible de la fila');
+  const comida = regla('.alimento-item');
+  if (!/flex-wrap:\s*wrap/.test(comida)) h.push('fila de comida sin salto: nombre, kcal y botones en una línea (captura 16:34)');
+  if (!/flex:\s*1 1 180px/.test(regla('.alimento-item .ai-t'))) h.push('el nombre de la comida no tiene base mínima: puede caer a columna estrechísima');
+  const accComida = regla('.alimento-item .acciones');
+  if (!/flex:\s*1 1 100%/.test(accComida) || !/grid-template-columns:\s*repeat\(3, 1fr\)/.test(accComida)) {
+    h.push('las acciones de la comida no van debajo en rejilla de 3 botones');
+  }
+  const plan = regla('.plan-entrada');
+  if (!/flex-wrap:\s*wrap/.test(plan)) h.push('entrada del plan sin salto: mismo aplastado que la fila de comida');
+  if (/text-overflow:\s*ellipsis/.test(regla('.plan-entrada .pe-t b'))) h.push('el nombre del plan se recorta con puntos suspensivos en vez de leerse entero');
+  const accPlan = regla('.plan-entrada .acciones');
+  if (!/flex:\s*1 1 100%/.test(accPlan) || !/repeat\(3, 1fr\)/.test(accPlan)) h.push('las acciones del plan no van debajo en rejilla de 3 botones');
+  if (!/flex:\s*1 1 100%/.test(regla('.info-comida .acciones'))) h.push('las acciones del menú semanal no bajan de fila: aplastan el nombre de la receta');
+  if (!/flex-wrap:\s*wrap/.test(regla('.celda'))) h.push('.celda sin salto: ejercicios propios, admin y códigos beta aplastan su texto');
+  if (!/flex:\s*1 1 150px/.test(regla('.celda-t'))) h.push('.celda-t sin base mínima junto a botones con texto');
+  if (!/flex-wrap:\s*wrap/.test(regla('.dia-fila'))) h.push('.dia-fila sin salto: carrera y semana aplastan su texto junto a botones con texto');
   return h;
 }
 
@@ -3041,7 +3082,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 41, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 41`);
+    afirmar(REGISTRO_REGRESIONES.length === 42, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 42`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -3241,6 +3282,29 @@ async function principal() {
     afirmar(detectarPuertaSesion(antes).length >= 4,
       'el detector no caza la puerta de la captura de Daniel');
     return 'sesión guardada + servidor inalcanzable abre en local y reintenta la nube; el código de la captura caza hallazgos';
+  });
+
+  await prueba('fila de comida en dos filas, sin nombre aplastado (2.106)', () => {
+    const css = leer('css/estilos.css');
+    afirmarSin(detectarFilaComida(css), 'fila con botones de texto aplastando el nombre');
+    // Autoprueba con el CSS de la captura (2.104): una sola línea sin
+    // salto en comida y plan, .acciones sin envolver y nombre del
+    // plan con elipsis deben cazarse.
+    const antes = css
+      .replace(/\.acciones \{[^}]*\}/, '.acciones { display: flex; gap: 6px; }')
+      .replace(/\.alimento-item \{[^}]*\}/, '.alimento-item { display: flex; align-items: center; gap: 10px; }')
+      .replace(/\.alimento-item \.ai-t \{[^}]*\}/, '.alimento-item .ai-t { flex: 1; min-width: 0; }')
+      .replace(/\.alimento-item \.acciones \{[^}]*\}/, '')
+      .replace(/\.plan-entrada \{[^}]*\}/, '.plan-entrada { display: flex; align-items: center; gap: 8px; }')
+      .replace(/\.plan-entrada \.pe-t b \{[^}]*\}/, '.plan-entrada .pe-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }')
+      .replace(/\.plan-entrada \.acciones \{[^}]*\}/, '.plan-entrada .acciones { display: flex; gap: 3px; flex: none; }')
+      .replace(/\.info-comida \.acciones \{[^}]*\}/, '')
+      .replace(/\.celda \{[^}]*\}/, '.celda { display: flex; align-items: center; gap: 12px; }')
+      .replace(/\.celda-t \{[^}]*\}/, '.celda-t { flex: 1; min-width: 0; }')
+      .replace(/\.dia-fila \{[^}]*\}/, '.dia-fila { display: flex; align-items: center; gap: 12px; }');
+    afirmar(detectarFilaComida(antes).length >= 8,
+      'el detector no caza la fila de la captura de Daniel');
+    return 'nombre y kcal arriba, acciones debajo en rejilla de 3 y salto en toda fila con acciones; el CSS de la captura caza hallazgos';
   });
 
   await prueba('SQL sin referencias ambiguas en todo supabase/*.sql', () => {
