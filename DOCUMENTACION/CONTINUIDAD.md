@@ -402,7 +402,7 @@ P0-1 queda TERMINADO.
   --rapido 66 pasan, 0 fallan, 1 omitida. Publicada como 2.102
   (dantal-v10.80) con autorización expresa de Daniel el 2026-12-31.
 
-## Tarjeta de ejercicio opción A preparada en local como 2.103 (2026-12-31)
+## Tarjeta de ejercicio opción A publicada como 2.103 (2026-12-31)
 - Captura de Daniel 15:12 (Torso B): el nombre parecía texto y
   llevaba a cómo se hace; «Pirámide» parecía botón y no se tocaba,
   «sugerido 80 s» al revés; rayo y ⇄ sin texto; nombre largo pisado.
@@ -421,5 +421,7 @@ P0-1 queda TERMINADO.
   y la demo de la captura caza 5 con la sesión actual en 0.
   Detector estático en probar-app y registro de regresiones 38.
 - Pruebas: --rapido 67 pasan, 0 fallan, 1 omitida; visual 90
-  capturas salida 0 con tocables 0. Sin publicar: publicar la
-  2.103 requiere autorización expresa de Daniel.
+  capturas salida 0 con tocables 0. Publicada como 2.103
+  (dantal-v10.81, commit ed5a2cc0772f3ec198ea68c305f9bf96d5a4b169)
+  con autorización expresa de Daniel el 2026-12-31 y verificada
+  en vivo en GitHub Pages y dantal-app.pages.dev.
