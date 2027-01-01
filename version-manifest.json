@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.114",
-  "swVersion": "dantal-v10.92",
+  "appVersion": "2.115",
+  "swVersion": "dantal-v10.93",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.115",
+      "swVersion": "dantal-v10.93",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Cupo de IA separado",
+      "changes": [
+        "El coach y las fotos de comida tienen cupos diarios separados: 25 preguntas y 10 fotos."
+      ]
+    },
     {
       "version": "2.114",
       "swVersion": "dantal-v10.92",

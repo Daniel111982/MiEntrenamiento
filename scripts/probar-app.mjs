@@ -2073,6 +2073,16 @@ export function detectarAuditoriaV2({ app = '', nube = '', coachIa = '', googleH
     if (iAcceso < 0 || iUso < 0 || iAcceso > iUso) {
       h.push('coach-ia registra uso antes de comprobar beta/admin (chat o foto consumen cuota sin acceso)');
     }
+    if ((coachIa.match(/rpc\/registrar_ia_uso_tipo/g) || []).length !== 2
+      || !/p_tipo: 'foto'/.test(coachIa) || !/p_tipo: 'chat'/.test(coachIa)
+      || /rpc\/registrar_ia_uso`/.test(coachIa)) {
+      h.push('coach-ia no usa el cupo separado registrar_ia_uso_tipo (chat/foto)');
+    }
+    const iFotoUso = coachIa.indexOf("p_tipo: 'foto'");
+    const iTamano = coachIa.indexOf('base64.length > 1000000');
+    if (iTamano < 0 || iFotoUso < iTamano) {
+      h.push('la foto consume cupo antes de validar formato, tipo y tamaño');
+    }
     if (!/typeof p\.beta_expira !== 'string'/.test(coachIa)
       || !/if \(!res\.ok\) return false/.test(coachIa)) {
       h.push('coach-ia no cierra el paso ante beta_expira de otro tipo o perfil caído');
@@ -4076,6 +4086,7 @@ async function principal() {
       redActual = async (url, opciones = {}) => {
         const u = String(url);
         peticiones.push(u);
+        if (opciones.body) peticiones.push(`cuerpo:${opciones.body}`);
         if (u.includes('/auth/v1/user')) return respuestaJson({ id: 'usuario-1' });
         if (u.includes('/rest/v1/perfiles')) {
           return perfil === 'error'
@@ -4131,7 +4142,24 @@ async function principal() {
       afirmar(iPerfil >= 0 && iUso > iPerfil,
         `${que}: registrar_ia_uso va antes de comprobar beta/admin`);
     }
-    return 'chat y foto: sin beta/admin, caducada, tipo raro o perfil caído → 403 sin registrar uso ni llamar a Gemini · admin/beta en vigor pasan';
+    // Cupo separado: cada modo pide su tipo y la foto inválida no consume.
+    const okChat = await ejecutar({ admin: false, beta: true, beta_expira: null }, chat);
+    afirmar(okChat.peticiones.some(u => u.includes('registrar_ia_uso_tipo'))
+      && okChat.peticiones.some(u => u.includes('\"p_tipo\":\"chat\"')),
+      'el chat no consume el cupo de chat (p_tipo chat)');
+    const okFoto = await ejecutar({ admin: false, beta: true, beta_expira: null }, foto);
+    afirmar(okFoto.peticiones.some(u => u.includes('\"p_tipo\":\"foto\"')),
+      'la foto no consume el cupo de fotos (p_tipo foto)');
+    for (const [cuerpo, que] of [
+      [{ imagen: 'data:text/plain;base64,aG9sYQ==' }, 'foto de tipo no admitido'],
+      [{ imagen: `data:image/png;base64,${'A'.repeat(1000001)}` }, 'foto demasiado grande'],
+    ]) {
+      const { res, peticiones } = await ejecutar({ admin: false, beta: true, beta_expira: null }, cuerpo);
+      afirmar(res.status === 400, `${que}: estado ${res.status}, se esperaba 400`);
+      afirmar(!peticiones.some(u => u.includes('registrar_ia_uso')),
+        `${que}: consumió cupo antes de validar`);
+    }
+    return 'chat y foto: sin beta/admin, caducada, tipo raro o perfil caído → 403 sin registrar uso ni llamar a Gemini · admin/beta en vigor pasan · cupo separado p_tipo chat/foto y foto inválida no consume';
   });
 
   await prueba('auditoría v2 política y coach: RPC aceptar_mi_politica respetando el trigger y await al terminar', () => {

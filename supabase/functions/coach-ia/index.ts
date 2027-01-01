@@ -263,15 +263,6 @@ async function manejar(req: Request): Promise<Response> {
 
     // MODO VISIÓN: análisis de imagen de comida
     if (cuerpo.imagen && typeof cuerpo.imagen === 'string' && cuerpo.imagen.startsWith('data:')) {
-      // Límite diario por cuenta para visión (más restrictivo): 10 análisis/día
-      const uso = await fetch(`${url}/rest/v1/rpc/registrar_ia_uso`, {
-        method: 'POST',
-        headers: { apikey: anon, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ p_limite: 10 }),
-       signal: AbortSignal.timeout(10000),
-      });
-      if (!uso.ok) return json({ error: await textoError(uso) }, 429);
-
       const mimeMatch = cuerpo.imagen.match(/^data:([^;]+);base64,/);
       if (!mimeMatch) return json({ error: 'Formato de imagen inválido. Use data URL base64.' }, 400);
       const mimeType = mimeMatch[1];
@@ -282,6 +273,16 @@ async function manejar(req: Request): Promise<Response> {
       if (!base64 || base64.length > 1000000) { // ~1.3MB base64 ≈ 1MB binario
         return json({ error: 'Imagen demasiado grande. Máximo ~1 MB en base64.' }, 400);
       }
+
+      // Cupo de fotos separado (10/día), consumido solo tras validar
+      // formato, tipo y tamaño: una foto inválida no gasta cupo.
+      const uso = await fetch(`${url}/rest/v1/rpc/registrar_ia_uso_tipo`, {
+        method: 'POST',
+        headers: { apikey: anon, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_tipo: 'foto' }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!uso.ok) return json({ error: await textoError(uso) }, 429);
 
       const contents = prepararMensajesVision(base64, mimeType);
       const sistema = SISTEMA_VISION;
@@ -358,15 +359,15 @@ async function manejar(req: Request): Promise<Response> {
     if (!mensajes.length) return json({ error: 'No hay nada que preguntar.' }, 400);
     const contexto = String(cuerpo?.contexto || '').slice(0, 6000);
 
-    // Límite diario por cuenta: lo controla la base de datos, no el cliente.
-    const uso = await fetch(`${url}/rest/v1/rpc/registrar_ia_uso`, {
+    // Cupo de chat separado (25/día): lo controla la base de datos, no el cliente.
+    const uso = await fetch(`${url}/rest/v1/rpc/registrar_ia_uso_tipo`, {
       method: 'POST',
       headers: {
         apikey: anon,
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ p_limite: 25 }),
+      body: JSON.stringify({ p_tipo: 'chat' }),
      signal: AbortSignal.timeout(10000),
     });
     if (!uso.ok) return json({ error: await textoError(uso) }, 429);
