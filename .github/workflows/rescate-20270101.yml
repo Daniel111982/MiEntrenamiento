@@ -1,0 +1,88 @@
+name: Rescate progreso 20270101
+on:
+  push:
+    branches: [recuperacion-20270101]
+    paths: ['.github/workflows/rescate-20270101.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  rescate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar artefacto backup 27 y descifrar dentro de Actions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          gh api repos/${{ github.repository }}/actions/artifacts/17967554880/zip > /tmp/artefacto.zip
+          mkdir -p /tmp/bk && cd /tmp/bk && unzip -o /tmp/artefacto.zip >/dev/null && ls -l
+          sha256sum -c supabase-backup.tar.gpg.sha256
+          printf '%s' "$BACKUP_ENCRYPTION_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 -d supabase-backup.tar.gpg > supabase-backup.tar
+          tar -xf supabase-backup.tar
+          sha256sum -c checksums.sha256
+          cat > /tmp/extraer.py <<'PYEOF2'
+          import json, re, sys
+          def unesc(s):
+              if s == r'\N': return None
+              out=[]; i=0
+              m={'b':'\b','f':'\f','n':'\n','r':'\r','t':'\t','v':'\v','\\':'\\'}
+              while i < len(s):
+                  c=s[i]
+                  if c=='\\' and i+1 < len(s):
+                      n=s[i+1]
+                      if n in m: out.append(m[n]); i+=2; continue
+                      if n=='x':
+                          j=i+2; h=''
+                          while j<len(s) and len(h)<2 and s[j] in '0123456789abcdefABCDEF': h+=s[j]; j+=1
+                          out.append(chr(int(h,16))); i=j; continue
+                      if n.isdigit():
+                          j=i+1; o=''
+                          while j<len(s) and len(o)<3 and s[j] in '01234567': o+=s[j]; j+=1
+                          out.append(chr(int(o,8))); i=j; continue
+                      out.append(n); i+=2; continue
+                  out.append(c); i+=1
+              return ''.join(out)
+          def parse_copy(path, tabla):
+              rows=[]; cols=None
+              with open(path, encoding='utf-8', errors='replace') as f:
+                  for line in f:
+                      line=line.rstrip('\n')
+                      if cols is None:
+                          mm=re.match(r'COPY (?:public\.|"public"\.)"?'+tabla+r'"? \((.+)\) FROM stdin;', line)
+                          if mm: cols=[c.strip().strip('"') for c in mm.group(1).split(',')]
+                          continue
+                      if line==r'\.': break
+                      vals=line.split('\t')
+                      rows.append({c:unesc(v) for c,v in zip(cols,vals)})
+              return rows
+          data=sys.argv[1]
+          perfiles=parse_copy(data,'perfiles')
+          datos=parse_copy(data,'datos')
+          admin=[p for p in perfiles if str(p.get('admin')).lower() in ('t','true','1')]
+          print(f"perfiles={len(perfiles)} admin={len(admin)} datos={len(datos)}")
+          assert len(admin)==1, "admin no unico"
+          uid=admin[0]['id']
+          mias=[d for d in datos if d.get('usuario')==uid]
+          assert len(mias)==1, f"filas datos admin={len(mias)}"
+          contenido=json.loads(mias[0]['contenido'])
+          print("plan:", bool(contenido.get('plan')), "historial:", len(contenido.get('historial') or []))
+          out={'usuario':uid,'revision_backup':mias[0].get('revision'),'actualizado_backup':mias[0].get('actualizado'),'contenido':contenido}
+          with open(sys.argv[2],'w',encoding='utf-8') as f: json.dump(out,f,ensure_ascii=False)
+          print("extraido ok")
+          PYEOF2
+          python3 /tmp/extraer.py /tmp/bk/data.sql /tmp/rescate.json
+          echo 'LS0tLS1CRUdJTiBQR1AgUFVCTElDIEtFWSBCTE9DSy0tLS0tCgptUUdOQkdzMjh1Z0JEQURzWHFzcWMvZ05qbHhOZzdrSXNmTktGZDZFYVhvZHJxUFlkaHk1UWN6QUpYU1RVYzlLCjg0Z24rSk9PdlNZb1FiKzJ1bS9TbXVKUXZFQVp0SHpYd0tmOG5iTjk4dDJ2VFVpMGk1WEVCK3Z3Nkd4elJDMGEKYWpGM25GemE2bjlrU082Ly9uNndsckZPc080Y2c4bUdlbDgreW9jMmtrY0ZKNzVvY0tqLzVPK1hyMWxwTzhHMAovY1V2OGJZTVhoSWVlelI2djJSUlBuVkRuN2IvQ0Q3YnY4S3BxR3Zta1JzRXYveGMxbTVQWnl0K1dwMmNpd0RSCmVtWmRDY0k1QUtJU0k1cjkvYVlMWWQzODZiZktMS2JlWS9mazkrdkJpM0dHYjFuL1lRUnF2TmtQUmkzQ2l2aDEKS2E2eTdCbWN4Z1VJMDlqVndlb3JrZFM3VXlHQk9qZnBpSXg0Q0dQTnY3TFRZalprSkt4VEl5d1F3TktwaXZrcwoxYWpFd1JyRE9ieFVCYkVOVDZHSlpKcHZRSlcrTklTV2cvUUw3YVdFWksxcFZWb3orRUVLY2h2NDRDdFdnQXAyClcraEp2dzFKVzBEYXNHQ1YvZ1cyZEJCbEtkR0xIUXR5OEg5NllvWTJmWVFZL01jOE1uZFZzNXRSaXRESHNnUUoKY2ZUL0d2RkcvOENGRVNNQUVRRUFBYlFYVW1WelkyRjBaU0JFWVc1VVlXd2dNakF5TnpBeE1ER0pBZEVFRXdFSwpBRHNXSVFSL3lmZnFaVkszNzVlcU1sUGhmUlZGLzhTem9nVUNhemJ5NkFJYkRRVUxDUWdIQWdJaUFnWVZDZ2tJCkN3SUVGZ0lEQVFJZUJ3SVhnQUFLQ1JEaGZSVkYvOFN6b3N6ckRBQ2g3WXBzdWoyZHcxSDBqTzlkYmMyYlJSVVkKYm1DSWc0VU0zSjNuMmlGY3RYWEUwUGljNWxvQSttemtackZqYjVHWWg2NHRCTWNZemZwNjFTZHZOeUJxblcxbgpIYi9XMVN6OTYwcUw0a0dVd0xJMGEzdG55bi9lWU9oMCsrQkphcGVOdExXYXYxMW81Qm82TXZCT1JWeTBJNlQxCjhnblprYzBSeERUejJzNWRQenFnTlJVU2ZhNTJuTDh0YjBSbi95VS9aczdCTFMxdlVoNDROUkR4Yld0TkltTHQKTEJ2cDlkRmM4d0JuRnFrM3FpVldET2JlUUthODl4UVV5QTRPOVlleDBJcmhHMERiMVBkYVlQQzdYcWdxRXkwZQpsa2dkM1NMTWFpbFVmcGM4N01IVUZhRVRVTU8xVGlOSko5YjlxZk1JKytQNjg0RmpMK0k2aGtjdGNsbGRrN2dPCnZGcGI0RllOajgzSHB1Nmg3eDNmcmE1YmFzVlJWV2I4R2h2clpqTzIzVDNJK0lhYUptWWdqZ3NnWjc1cHZYUDkKREJZQ1VJMm9zVDQ4cTNRZnJseFRZQlFqLzV4N3BPbVI0ZkJsQ1kzMkFPcEdEVWpSdE96SDVGWjV4VDg2SVNySwpFc2hERmkxaGJqZ1lHeFhvODhFVzBTbStTem92UHZxTkQ3eDY5dEk9Cj1kNmhWCi0tLS0tRU5EIFBHUCBQVUJMSUMgS0VZIEJMT0NLLS0tLS0K' | base64 -d > /tmp/pub.asc
+          export GNUPGHOME=/tmp/gnupg-rescate && mkdir -p $GNUPGHOME && chmod 700 $GNUPGHOME
+          gpg --batch --import /tmp/pub.asc
+          gpg --batch --yes --trust-model always -e -r 'Rescate DanTal 20270101' -o "$GITHUB_WORKSPACE/rescate-progreso.json.gpg" /tmp/rescate.json
+          rm -rf /tmp/bk /tmp/rescate.json /tmp/artefacto.zip
+          cd "$GITHUB_WORKSPACE"
+          git config user.name 'rescate-dantal'
+          git config user.email 'rescate@localhost'
+          git add rescate-progreso.json.gpg
+          git commit -m 'rescate: fila datos backup 27 cifrada para restauracion'
+          git push origin HEAD:recuperacion-20270101
