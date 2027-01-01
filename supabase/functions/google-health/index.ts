@@ -7,6 +7,10 @@
 // Acciones (POST con JWT de Supabase, salvo el callback de Google):
 //   { accion: 'estado' }      → ¿conectado?, última sincronización
 //   { accion: 'conectar', retorno } → URL de autorización de Google
+//     + vinculación aleatoria (la app la guarda en sessionStorage)
+//   { accion: 'confirmar', vinculacion, confirmacion } → activa la
+//     conexión pendiente si la sesión es la misma cuenta y coinciden
+//     los hashes de ambas pruebas (caduca en 10 min)
 //   { accion: 'sincronizar', desde, hasta } → datos normalizados por día
 //   { accion: 'desconectar' } → revoca en Google y borra la conexión
 // Callback (GET .../google-health/callback?code&state): lo llama Google
@@ -19,6 +23,16 @@
 //   si ese secreto rota, habrá que reconectar: documentado).
 // - Estado OAuth aleatorio, guardado por su hash, caduca en 10 min y
 //   se consume una sola vez. PKCE S256 en el intercambio del código.
+// - Vinculación segura: el callback NO activa la conexión, la deja
+//   pendiente. Solo se activa cuando la app, ya autenticada como la
+//   misma cuenta, confirma con la vinculación que guardó en
+//   sessionStorage al empezar y con la confirmación de un solo uso
+//   que el callback devuelve en la redirección. En la base de datos
+//   solo viven los hashes (SHA-256) de ambas. Así, quien inicie el
+//   flujo en su navegador no puede completar la vinculación con la
+//   cuenta de Google de otra persona: le falta la confirmación que
+//   llega al navegador que volvió de Google, y a esa persona le
+//   faltan la vinculación y la sesión de la cuenta iniciadora.
 // - Retorno a la app solo a orígenes permitidos (sin redirección abierta).
 // - Tablas privadas sin acceso desde el cliente
 //   (supabase/esquema-google-health.sql, ejecutar antes de desplegar).
@@ -335,6 +349,7 @@ function retornoValido(retorno) {
 async function accionConectar(cfg, usuario, cuerpo, fetchFn) {
   const retorno = retornoValido(cuerpo.retorno);
   const estado = aleatorio(32);
+  const vinculacion = aleatorio(32);
   const verificador = aleatorio(48);
   const desafio = aBase64Url(new Uint8Array(
     await crypto.subtle.digest('SHA-256', codificador.encode(verificador))));
@@ -346,6 +361,7 @@ async function accionConectar(cfg, usuario, cuerpo, fetchFn) {
     metodo: 'POST',
     cuerpo: {
       estado_hash: await sha256Hex(estado),
+      vinculacion_hash: await sha256Hex(vinculacion),
       usuario_id: usuario.id,
       verificador_cifrado: await cifrar(cfg, verificador),
       retorno,
@@ -363,7 +379,7 @@ async function accionConectar(cfg, usuario, cuerpo, fetchFn) {
     code_challenge: desafio,
     code_challenge_method: 'S256',
   });
-  return json({ ok: true, url: `${URL_AUTORIZACION}?${params}` });
+  return json({ ok: true, url: `${URL_AUTORIZACION}?${params}`, vinculacion });
 }
 
 async function callback(cfg, url, fetchFn) {
@@ -398,6 +414,9 @@ async function callback(cfg, url, fetchFn) {
     return volver(retornoValido(fila?.retorno), 'error');
   }
   const retorno = retornoValido(fila.retorno);
+  // Sin hash de vinculación (estado creado antes de esta versión) no
+  // se activa nada: hay que volver a conectar con la app actualizada.
+  if (!fila.vinculacion_hash) { registrar('sin-vinculacion'); return volver(retorno, 'error'); }
   const errorGoogle = url.searchParams.get('error');
   if (!codigo || errorGoogle) {
     registrar('google-error', errorGoogle || 'sin-codigo');
@@ -423,22 +442,58 @@ async function callback(cfg, url, fetchFn) {
       `claves: ${Object.keys(intercambio.datos || {}).join(',') || 'ninguna'}`);
     return volver(retorno, 'error');
   }
+  // Pendiente, no activa: la conexión solo se activa cuando la app
+  // confirma autenticada como la misma cuenta (accionConfirmar).
+  const confirmacion = aleatorio(32);
   try {
-    await bd(cfg, 'google_health_conexiones?on_conflict=usuario_id', {
+    await bd(cfg, 'google_health_vinculaciones_pendientes?on_conflict=usuario_id', {
       metodo: 'POST',
       prefer: 'resolution=merge-duplicates',
       cuerpo: {
         usuario_id: fila.usuario_id,
         refresh_token_cifrado: await cifrar(cfg, refresh),
         permisos: String(intercambio.datos.scope || ''),
-        estado: 'conectada',
-        conectado_en: new Date().toISOString(),
-        ultimo_error: null,
-        actualizado_en: new Date().toISOString(),
+        vinculacion_hash: fila.vinculacion_hash,
+        confirmacion_hash: await sha256Hex(confirmacion),
+        caduca_en: new Date(Date.now() + 10 * 60000).toISOString(),
+        creado_en: new Date().toISOString(),
       },
     }, fetchFn);
-  } catch (e) { registrar('guardar-conexion', e?.message || 'error'); return volver(retorno, 'error'); }
-  return volver(retorno, 'conectado');
+  } catch (e) { registrar('guardar-pendiente', e?.message || 'error'); return volver(retorno, 'error'); }
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: `${retorno}?google-health=confirmar&gh-confirmacion=${encodeURIComponent(confirmacion)}#ajustes/conexiones`,
+    },
+  });
+}
+
+async function accionConfirmar(cfg, usuario, cuerpo, fetchFn) {
+  const vinculacion = String(cuerpo.vinculacion || '');
+  const confirmacion = String(cuerpo.confirmacion || '');
+  if (vinculacion.length < 20 || vinculacion.length > 200
+    || confirmacion.length < 20 || confirmacion.length > 200) {
+    return json({ error: 'La confirmación de Google Health no es válida. Vuelve a conectar.' }, 400);
+  }
+  // La RPC comprueba en una sola operación atómica: misma cuenta
+  // (usuario autenticado), hashes de vinculación y confirmación y
+  // caducidad de 10 minutos; consume la pendiente y activa la
+  // conexión. En la base de datos solo se comparan hashes.
+  const ok = await bd(cfg, 'rpc/confirmar_google_health', {
+    metodo: 'POST',
+    cuerpo: {
+      p_usuario: usuario.id,
+      p_vinculacion_hash: await sha256Hex(vinculacion),
+      p_confirmacion_hash: await sha256Hex(confirmacion),
+    },
+  }, fetchFn);
+  if (ok !== true) {
+    return json({
+      error: 'No se ha podido confirmar la conexión de Google Health: puede haber caducado (10 minutos) o haberse empezado en otro navegador. Vuelve a conectar desde esta app.',
+      codigo: 'confirmar',
+    }, 409);
+  }
+  return json({ ok: true, conectado: true });
 }
 
 async function accionSincronizar(cfg, usuario, cuerpo, fetchFn) {
@@ -629,6 +684,9 @@ async function accionSincronizar(cfg, usuario, cuerpo, fetchFn) {
 }
 
 async function accionDesconectar(cfg, usuario, fetchFn) {
+  await bd(cfg,
+    `google_health_vinculaciones_pendientes?usuario_id=eq.${encodeURIComponent(usuario.id)}`,
+    { metodo: 'DELETE' }, fetchFn).catch(() => null);
   const conexion = await leerConexion(cfg, usuario.id, fetchFn);
   let aviso = '';
   if (conexion) {
@@ -681,6 +739,7 @@ export async function manejar(req, fetchFn = fetch) {
         });
       }
       case 'conectar': return await accionConectar(cfg, usuario, cuerpo, fetchFn);
+      case 'confirmar': return await accionConfirmar(cfg, usuario, cuerpo, fetchFn);
       case 'sincronizar': return await accionSincronizar(cfg, usuario, cuerpo, fetchFn);
       case 'desconectar': return await accionDesconectar(cfg, usuario, fetchFn);
       default: return json({ error: 'Acción no reconocida.' }, 400);

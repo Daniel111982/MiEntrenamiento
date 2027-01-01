@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.109",
-  "swVersion": "dantal-v10.87",
+  "appVersion": "2.110",
+  "swVersion": "dantal-v10.88",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.110",
+      "swVersion": "dantal-v10.88",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Correcciones de auditoría: datos seguros y límites reales",
+      "changes": [
+        "Dos pestañas abiertas ya no se pisan lo anotado, y un dato local dañado se conserva en vez de sustituirse por vacío.",
+        "El objetivo de calorías nunca baja del suelo seguro y las series imposibles ya no se guardan.",
+        "La IA comprueba la beta, el consentimiento se registra en el servidor y Google Health solo se vincula a tu cuenta."
+      ]
+    },
     {
       "version": "2.109",
       "swVersion": "dantal-v10.87",

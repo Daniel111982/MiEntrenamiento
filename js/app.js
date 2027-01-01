@@ -54,7 +54,7 @@ import {
   resolverConflictoNubeServidor, borrarConflictoNubeServidor,
   listarContenidosNube, guardarContenidoNube, borrarContenidoNube,
   listarCatalogoNube, guardarCatalogoNube, borrarCatalogoNube, borrarUsuarioAdminNube, googleHealthNube, cuentaCatalogoGlobal, cuentaVisiblesOcultos,
-  enviarIncidenciaNube, listarMisIncidenciasNube, listarIncidenciasAdminNube, actualizarIncidenciaAdminNube, confirmarIncidenciaNube, borrarMiIncidenciaNube, listarCienciaNube,
+  enviarIncidenciaNube, listarMisIncidenciasNube, listarIncidenciasAdminNube, actualizarIncidenciaAdminNube, confirmarIncidenciaNube, borrarMiIncidenciaNube, listarCienciaNube, aceptarMiPoliticaNube,
 } from './nube.js';
 import { LOGROS, RETOS, retoDelMes, calcularLogros, progresoReto } from './logros.js';
 import { informeSemanal, textoInforme } from './informe.js';
@@ -93,10 +93,27 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.109'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.110'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
+// Copia de rescate de un JSON dañado: si los datos guardados no se
+// pueden leer, el texto crudo se conserva en «<clave>:danado» antes de
+// que cualquier guardado posterior lo sobrescriba con un estado vacío.
+// Solo se escribe la primera vez (un daño posterior no destruye el
+// rescate anterior) y se borra al eliminar la cuenta o sus datos.
+const claveDanadaDe = clave => `${clave}:danado`;
+function preservarDanado(clave, crudo) {
+  if (typeof crudo !== 'string' || !crudo) return;
+  try {
+    if (localStorage.getItem(claveDanadaDe(clave)) == null) {
+      localStorage.setItem(claveDanadaDe(clave), crudo);
+    }
+  } catch { /* sin espacio: se sigue con el estado vacío de siempre */ }
+}
+const borrarDanadoDe = id => {
+  try { localStorage.removeItem(claveDanadaDe(claveDe(id))); } catch { /* da igual */ }
+};
 // Tema Claro / Oscuro / Sistema: preferencia del dispositivo en
 // localStorage (como ya anuncia la política de privacidad), nunca en los
 // datos del usuario ni en Supabase. Por defecto Sistema, que reproduce el
@@ -517,10 +534,12 @@ const datosUsuario = id => (id === usuarios.activo ? estado : cargar(id));
 const sincronizarPropios = () => sincronizarEjerciciosUsuario(estado.ejerciciosPropios || []);
 
 function cargarUsuarios() {
+  const crudoUsuarios = (() => { try { return localStorage.getItem(CLAVE_USUARIOS); } catch { return null; } })();
   try {
-    const u = JSON.parse(localStorage.getItem(CLAVE_USUARIOS));
+    const u = JSON.parse(crudoUsuarios);
     if (u?.lista?.length) return u;
-  } catch { /* lista corrupta: se reconstruye */ }
+    if (crudoUsuarios) preservarDanado(CLAVE_USUARIOS, crudoUsuarios);
+  } catch { preservarDanado(CLAVE_USUARIOS, crudoUsuarios); /* lista corrupta: se reconstruye */ }
   // Primera vez con usuarios: los datos que hubiera pasan a un primer usuario.
   const id = nuevoId();
   const v2 = localStorage.getItem(CLAVE);
@@ -662,9 +681,10 @@ function normalizarDatosRaros(datos) {
 }
 
 function cargar(id = usuarios.activo) {
+  const crudo = (() => { try { return localStorage.getItem(claveDe(id)); } catch { return null; } })();
   try {
-    const d = JSON.parse(localStorage.getItem(claveDe(id)));
-    if (d) {
+    const d = JSON.parse(crudo);
+    if (d && typeof d === 'object' && !Array.isArray(d)) {
       const datos = {
         ...vacio(), ...d,
         medidas: Array.isArray(d.medidas) ? d.medidas : [],
@@ -717,7 +737,8 @@ function cargar(id = usuarios.activo) {
       }
       return limpios;
     }
-  } catch { /* datos corruptos */ }
+    if (crudo) preservarDanado(claveDe(id), crudo);
+  } catch { preservarDanado(claveDe(id), crudo); /* datos corruptos: rescate en :danado */ }
   return vacio();
 }
 
@@ -946,7 +967,7 @@ function guardar(datos = estado, uid = usuarios.activo) {
 const usuarioActual = () => usuarios.lista.find(u => u.id === usuarios.activo) || usuarios.lista[0];
 const esImagenAvatar = a => /^(data:image\/|https?:\/\/|blob:)/i.test(String(a || ''));
 const esIconoAvatar = a => /^ico:/.test(String(a || ''));
-const esColorHex = c => /^#[0-9a-fA-F]{3,8}$/.test(String(c || ''));
+const esColorHex = c => /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(String(c || ''));
 // perfiles.color es un entero (índice de la paleta). El color personalizado
 // (#rrggbb) viaja en ese mismo entero con un desplazamiento por encima de
 // cualquier índice, sin cambiar el esquema: 0x1000000 + 0xrrggbb. Un cliente
@@ -962,11 +983,61 @@ const colorParaNube = c => {
 const colorDesdeNube = c => (Number(c) >= COLOR_NUBE_BASE
   ? '#' + (Number(c) - COLOR_NUBE_BASE).toString(16).padStart(6, '0')
   : c);
-// u.color puede ser un índice de la paleta (datos antiguos) o un color CSS directo.
-const colorAvatar = c => {
-  const s = String(c ?? '');
-  return /^\d+$/.test(s) ? (COLORES[Number(s) % COLORES.length] || COLORES[0]) : (s || COLORES[0]);
+// u.color solo puede ser un índice de la paleta o un color hexadecimal
+// (#rgb / #rrggbb). Cualquier otra cosa (p. ej. un CSS importado como
+// «red; background:url(…)») se descarta: nunca llega al style.
+const colorValido = c => {
+  if (esColorHex(c)) return String(c).toLowerCase();
+  const n = typeof c === 'number' ? c : (/^\d+$/.test(String(c ?? '')) ? Number(c) : NaN);
+  return Number.isInteger(n) && n >= 0 && n < 10000 ? n : 0;
 };
+const colorAvatar = c => {
+  const v = colorValido(c);
+  return typeof v === 'string' ? v : (COLORES[v % COLORES.length] || COLORES[0]);
+};
+// Validación de la identidad importada (copia de otro dispositivo):
+// id seguro y único, nombre de texto acotado sin controles, avatar de
+// las formas que la app sabe pintar y color índice/hex. Lo que no
+// encaja se sustituye por un valor seguro, nunca se guarda tal cual.
+const idImportadoValido = id => typeof id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(id);
+const nombreImportado = nombre => {
+  const limpio = typeof nombre === 'string'
+    ? nombre.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)
+    : '';
+  return limpio || 'Usuario';
+};
+const avatarImportado = avatar => {
+  const a = typeof avatar === 'string' ? avatar.trim() : '';
+  if (/^ico:[a-z0-9-]+$/i.test(a) && ICONOS_AVATAR[a.slice(4)]) return a;
+  if (/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(a) && a.length <= 2000000) return a;
+  if (/^https:\/\/[^\s"'<>]+$/i.test(a) && a.length <= 2048) return a;
+  // Formas con esquema o prefijo que no encajan arriba no se cuelan
+  // como «emoji» corto (ico: desconocido, javascript:, data: raro…).
+  if (/^(?:ico:|data:|https?:|javascript:)/i.test(a)) return '🙂';
+  if (a && a.length <= 16 && !/[<>&"'`\\]/.test(a)) return a;
+  return '🙂';
+};
+function sanearUsuariosImportados(entrada) {
+  const listaEntrada = Array.isArray(entrada?.lista) ? entrada.lista : [];
+  const usados = new Set();
+  const mapa = new Map(); // id original (primera vez) -> id saneado
+  const lista = [];
+  for (const u of listaEntrada) {
+    if (!u || typeof u !== 'object' || Array.isArray(u)) continue;
+    let id = idImportadoValido(u.id) ? u.id : nuevoId();
+    while (usados.has(id)) id = nuevoId();
+    usados.add(id);
+    if (typeof u.id === 'string' && !mapa.has(u.id)) mapa.set(u.id, id);
+    lista.push({
+      ...u, id,
+      nombre: nombreImportado(u.nombre),
+      avatar: avatarImportado(u.avatar),
+      color: colorValido(u.color),
+    });
+  }
+  const activo = mapa.get(entrada?.activo) || lista[0]?.id || null;
+  return { usuarios: { activo, lista }, mapa };
+}
 // Contenido SVG de un icono de avatar ('ico:dumbbell') o cadena vacía.
 const svgIconoAvatar = a => esIconoAvatar(a) ? (ICONOS_AVATAR[String(a).slice(4)] || '') : '';
 const svgAvatar = inner => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
@@ -1509,10 +1580,7 @@ function asegurarCatalogos(r) {
     c.cargar().then(ok => {
       // Solo re-renderizar si seguimos en una pantalla que lo usa y sin
       // pisar lo que la persona esté escribiendo en un campo.
-      const activo = document.activeElement;
-      const escribiendo = activo && /^(INPUT|TEXTAREA|SELECT)$/.test(activo.tagName) && activo.value;
-      if (ok && !escribiendo && catalogosDeRuta(ruta()).length) render();
-      else if (!ok && catalogosDeRuta(ruta()).length) render();
+      if (catalogosDeRuta(ruta()).length) renderSeguro();
     });
   }
 }
@@ -1524,6 +1592,68 @@ function avisoCatalogosDiferidos(r) {
       : '<p class="tenue centro" role="status">Descargando el catálogo completo…</p>')
     .join('');
 }
+
+// --- Render seguro y cambios de otra pestaña -------------------------
+// Si otra pestaña guarda datos (evento «storage»), esta recarga el
+// estado en memoria al momento, pero NO repinta mientras haya un
+// diálogo abierto o el foco en un campo: repintar ahí perdería el
+// formulario a medias, el diálogo y el foco. El repintado queda
+// pendiente y se hace al cerrar el diálogo o salir del campo. La
+// sesión en curso de ESTA pestaña se conserva (es donde se está
+// entrenando) y el acceso desbloqueado no se toca.
+let repintadoPendiente = false;
+function interaccionEnCurso() {
+  if (document.querySelector('dialog[open]')) return true;
+  const activo = document.activeElement;
+  return Boolean(activo && (/^(INPUT|TEXTAREA|SELECT)$/.test(activo.tagName)
+    || activo.isContentEditable));
+}
+function renderSeguro() {
+  if (interaccionEnCurso()) { repintadoPendiente = true; return false; }
+  repintadoPendiente = false;
+  render();
+  return true;
+}
+const repintarSiPendiente = () => { if (repintadoPendiente) renderSeguro(); };
+document.addEventListener('focusout', () => setTimeout(repintarSiPendiente, 0));
+for (const idDialogo of ['modal', 'confirmar', 'descanso']) {
+  document.getElementById(idDialogo)
+    ?.addEventListener('close', () => setTimeout(repintarSiPendiente, 0));
+}
+window.addEventListener('storage', ev => {
+  if (!ev.key) return; // clear() de otra pestaña: no se improvisa un estado
+  if (ev.key === CLAVE_TEMA) { aplicarTema(); return; }
+  if (ev.key === CLAVE_USUARIOS) {
+    let nuevos = null;
+    try { nuevos = JSON.parse(ev.newValue); } catch { nuevos = null; }
+    if (!nuevos?.lista?.length) return;
+    const activoAqui = usuarios.activo;
+    usuarios = nuevos;
+    // Esta pestaña sigue con su usuario si continúa existiendo: que
+    // otra pestaña cambie de usuario no echa a nadie de su sesión.
+    if (usuarios.lista.some(u => u.id === activoAqui)) usuarios.activo = activoAqui;
+    else {
+      estado = cargar();
+      sincronizarPropios();
+      if (!todoMaterializado(estado)) cerrarPuertaIdentidades(usuarios.activo, estado);
+      restaurarChatCoach();
+    }
+    renderSeguro();
+    return;
+  }
+  if (ev.key !== claveDe(usuarios.activo)) return;
+  const enCursoAqui = estado.enCurso;
+  const carreraAqui = estado.carreraEnCurso;
+  estado = cargar(usuarios.activo);
+  if (enCursoAqui) estado.enCurso = enCursoAqui;
+  if (carreraAqui) estado.carreraEnCurso = carreraAqui;
+  sincronizarPropios();
+  // Sin re-preparar identidades si ya vienen materializadas: escribir
+  // aquí rebotaría el evento entre pestañas sin fin.
+  if (!todoMaterializado(estado)) cerrarPuertaIdentidades(usuarios.activo, estado);
+  if (!ui.coachPensando) restaurarChatCoach();
+  renderSeguro();
+});
 
 function render() {
   if (arrancandoNube) {
@@ -2028,9 +2158,12 @@ function metasAutoNutricion(n = estado.nutricion) {
   const manual = Number(n?.kcalManual);
   const usaManual = Number.isFinite(manual) && manual > 0;
   const adaptativo = n?.adaptativo !== false;
-  const kcal = usaManual
-    ? Math.max(Math.max(1200, Math.round(bmr)), Math.min(Math.round(tdee * 1.4), Math.round(manual)))
-    : adaptativo ? adapt.kcal : base;
+  // Suelo único de seguridad: nunca por debajo de 1200 kcal ni de la
+  // tasa metabólica basal, venga el número de manual, adaptativo o base.
+  const sueloKcal = Math.max(1200, Math.round(bmr));
+  const kcal = Math.max(sueloKcal, usaManual
+    ? Math.min(Math.round(tdee * 1.4), Math.round(manual))
+    : adaptativo ? adapt.kcal : base);
   const modo = usaManual ? 'manual' : adaptativo ? 'adaptativo' : 'base';
   const protMin = Math.round(peso * obj.prot[0]);
   const protMax = Math.round(peso * obj.prot[1]);
@@ -2040,22 +2173,29 @@ function metasAutoNutricion(n = estado.nutricion) {
   const fibraG = Math.round(kcal * 14 / 1000);
   const aguaMl = Math.round((peso * 0.035 + 0.5) * 1000);
   const imc = peso / Math.pow(cm / 100, 2);
-  return { peso, cm, edad, bmr, tdee, kcal, kcalBase: base, ajuste: kcal - base, modo, adaptativo, adapt, protMin, protMax, protG, grasaG, carbsG, fibraG, aguaMl, imc, act, obj };
+  return { peso, cm, edad, bmr, tdee, kcal, kcalBase: base, sueloKcal, ajuste: kcal - base, modo, adaptativo, adapt, protMin, protMax, protG, grasaG, carbsG, fibraG, aguaMl, imc, act, obj };
 }
 
 // Pasa los objetivos guardados dentro de estado.nutricion al motor puro.
 // El kcalManual histórico sigue siendo válido para perfiles anteriores.
-function objetivosGuardados(n = estado.nutricion) {
+function objetivosGuardados(n = estado.nutricion, sueloKcal = 1200) {
+  const suelo = Math.max(1200, Math.round(Number(sueloKcal) || 0));
   const salida = {};
   const o = n?.objetivos;
   CAMPOS_META.forEach(campo => {
     const origen = o?.origen?.[campo];
     if ((origen === 'manual' || origen === 'aceptado') && o?.valores?.[campo] != null) {
-      salida[campo] = { valor: o.valores[campo], origen };
+      // Un objetivo guardado antiguo por debajo del suelo se eleva al
+      // suelo al aplicarlo (el dato guardado no se reescribe aquí).
+      const valor = campo === 'kcal' && Number.isFinite(Number(o.valores[campo]))
+        ? Math.max(suelo, Number(o.valores[campo])) : o.valores[campo];
+      salida[campo] = { valor, origen };
     }
   });
-  const manual = numero(n?.kcalManual, { min: 800, max: 6000 });
-  if (manual.ok && !salida.kcal) salida.kcal = { valor: manual.valor, origen: 'manual' };
+  const manual = numero(n?.kcalManual, { min: 1, max: 6000 });
+  if (manual.ok && !salida.kcal) {
+    salida.kcal = { valor: Math.max(suelo, manual.valor), origen: 'manual' };
+  }
   return salida;
 }
 
@@ -2095,13 +2235,16 @@ function metasNutricion(n = estado.nutricion, fecha = hoy()) {
       kcal: auto.kcal, protG: auto.protG, grasaG: auto.grasaG,
       carbsG: auto.carbsG, fibraG: auto.fibraG, aguaMl: auto.aguaMl,
     },
-    overrides: objetivosGuardados(n),
+    overrides: objetivosGuardados(n, auto.sueloKcal),
     grasaPct: n?.objetivos?.grasaPct ?? 25,
   });
   if (!aplicadas.ok) return null;
   const dia = ajusteDia(n, fecha);
-  const kcalDia = Math.max(800, aplicadas.valores.kcal + dia.ajuste);
-  const carbsDia = dia.ajuste
+  // El suelo manda también tras el ajuste por tipo de día: un día de
+  // descanso no puede bajar el objetivo de max(1200, TMB).
+  const kcalSinSuelo = aplicadas.valores.kcal + dia.ajuste;
+  const kcalDia = Math.max(auto.sueloKcal, kcalSinSuelo);
+  const carbsDia = (dia.ajuste || kcalDia !== aplicadas.valores.kcal)
     ? Math.max(0, Math.round((kcalDia - aplicadas.valores.protG * 4 - aplicadas.valores.grasaG * 9) / 4))
     : aplicadas.valores.carbsG;
   return {
@@ -3554,7 +3697,7 @@ async function coachEnviar(texto) {
   // (la canela respondió Press de banca y ni llegó petición al servidor).
   if (respuestaLocal?.app && respuestaLocal.enlaces?.length) {
     guardarBorradorCoach('');
-    terminar([respuestaLocal]);
+    await terminar([respuestaLocal]);
     return;
   }
   if (motorCoach().tipo === 'local' || !finalidadAutorizada(estado, 'analitica_ia')) {
@@ -3562,14 +3705,14 @@ async function coachEnviar(texto) {
       respuestaLocal = { ...respuestaLocal, texto: `${respuestaLocal.texto} (Sin IA: no la has autorizado; actívala en Perfil · Privacidad.)` };
     }
     if (!respuestaLocal) guardarBorradorCoach(q);
-    terminar([respuestaLocal || errorLocal]);
+    await terminar([respuestaLocal || errorLocal]);
     return;
   }
   // Sin red no se finge una respuesta del servicio: se dice claro y se
   // entrega solo la respuesta dla respuesta sin conexión, que sí funciona offline.
   if (navigator.onLine === false) {
     guardarBorradorCoach(q);
-    terminar([
+    await terminar([
       { rol: 'coach', error: true, texto: 'Sin conexión: te respondo con lo que sé sin IA.' },
       respuestaLocal || errorLocal,
     ]);
@@ -3586,14 +3729,14 @@ async function coachEnviar(texto) {
   }
   if (res.ok) {
     guardarBorradorCoach('');
-    terminar([{ rol: 'coach', texto: res.texto, fuente: res.fuente }]);
+    await terminar([{ rol: 'coach', texto: res.texto, fuente: res.fuente }]);
     return;
   }
   // Fallo del servicio (429 de límite, clave inválida, 502, espera
   // agotada…): se muestra el error tal cual, la pregunta vuelve al campo
   // para reintentarla y se etiqueta la respuesta local como local.
   guardarBorradorCoach(q);
-  terminar([
+  await terminar([
     { rol: 'coach', error: true, texto: res.error },
     respuestaLocal || errorLocal,
   ]);
@@ -3905,8 +4048,8 @@ function tablaSeries(e, i) {
       <tr class="${r.hecho ? 'hecho' : k === kActual ? 'actual' : ''} tipo-${tipoSerie(r)}"${k === kActual ? ' aria-current="true"' : ''}>
         <td>${r.tabata ? `<span class="chip-mini alt">${etiquetaSerie(r)}</span>` : `<button class="tipo-serie" data-a="tipoSerie" data-i="${i}" data-k="${k}" aria-label="Tipo de serie: ${TIPOS_SERIE[tipoSerie(r)]}. Tocar para cambiar">${etiquetaSerie(r)}</button>`}</td>
         <td class="anterior">${anterior(r, k)}</td>
-        ${tiempo ? '' : `<td><input type="number" inputmode="decimal" step="0.5" min="0" value="${r.kg ?? ''}" placeholder="${r.kgSug || '—'}" data-a="dato" data-i="${i}" data-k="${k}" data-c="kg" aria-label="Kilos, serie ${k + 1}"></td>`}
-        <td><input type="number" inputmode="numeric" min="0" value="${r.reps ?? ''}" placeholder="${r.objetivo === 'fallo' ? '—' : r.objetivo}" data-a="dato" data-i="${i}" data-k="${k}" data-c="reps" aria-label="${tiempo ? 'Segundos' : 'Repeticiones'}, serie ${k + 1}"></td>
+        ${tiempo ? '' : `<td><input type="number" inputmode="decimal" step="0.5" min="0" max="500" value="${r.kg ?? ''}" placeholder="${r.kgSug || '—'}" data-a="dato" data-i="${i}" data-k="${k}" data-c="kg" aria-label="Kilos, serie ${k + 1}"></td>`}
+        <td><input type="number" inputmode="numeric" min="0" max="${tiempo ? 3600 : 200}" value="${r.reps ?? ''}" placeholder="${r.objetivo === 'fallo' ? '—' : r.objetivo}" data-a="dato" data-i="${i}" data-k="${k}" data-c="reps" aria-label="${tiempo ? 'Segundos' : 'Repeticiones'}, serie ${k + 1}"></td>
         <td><button class="check" data-a="hecho" data-i="${i}" data-k="${k}" aria-pressed="${r.hecho ? 'true' : 'false'}" aria-label="Serie ${k + 1} ${r.hecho ? 'hecha' : 'sin hacer'}">${r.hecho ? '✓' : ''}</button></td>
       </tr>`).join('')}</tbody>
   </table>
@@ -4737,6 +4880,7 @@ function formNutricionHTML() {
   const ult = ultimoPeso();
   const peso = n.peso ?? ult?.v ?? '';
   const manual = Number(n.kcalManual) > 0;
+  const sueloKcal = metasAutoNutricion(n)?.sueloKcal || 1200;
   return `<form id="formNutricion" class="tarjeta" novalidate>
     <div class="nutri-grid">
       <label class="campo">Sexo<select name="sexo" data-a="nutricion">
@@ -4766,7 +4910,7 @@ function formNutricionHTML() {
         <label><input type="radio" name="modoKcal" value="manual" data-a="nutricion" ${manual ? 'checked' : ''}><span>Manual</span></label>
       </div>
       <p class="modo-kcal-estado" id="modoKcalEstado" role="status"></p>
-      <label class="campo">Objetivo fijo (kcal, solo en manual)<input type="number" name="kcalManual" inputmode="numeric" min="1200" max="5000" step="50" value="${n.kcalManual || ''}" placeholder="—" data-a="nutricion" ${manual ? '' : 'disabled'}></label>
+      <label class="campo">Objetivo fijo (kcal, solo en manual)<input type="number" name="kcalManual" inputmode="numeric" min="${sueloKcal}" max="5000" step="50" value="${n.kcalManual || ''}" placeholder="—" data-a="nutricion" ${manual ? '' : 'disabled'}></label>
     </fieldset>
     <p class="tenue" id="nutriPesoNota">${notaPesoHTML(n, ult)}</p>
     <p class="tenue">Los resultados se actualizan al escribir. Mifflin-St Jeor usa el <b>sexo fisiológico</b> solo como constante de la fórmula (+5 hombre, −161 mujer); no es una etiqueta de identidad. Un campo vacío es «desconocido», nunca cero.</p>
@@ -4801,10 +4945,12 @@ function actualizarNutricion() {
   if (estadoModo && campoFijo && radioManual) {
     const esManual = radioManual.checked;
     campoFijo.disabled = !esManual;
+    const sueloKcal = metasAutoNutricion(n)?.sueloKcal || 1200;
+    campoFijo.min = String(sueloKcal);
     estadoModo.innerHTML = esManual
       ? (Number(n?.kcalManual) > 0
-        ? `<b>Estás en manual:</b> tu objetivo fijo es ${fmtNum(n.kcalManual)} kcal y no se mueve solo.`
-        : '<b>Estás en manual:</b> escribe tu objetivo fijo en kcal.')
+        ? `<b>Estás en manual:</b> tu objetivo fijo es ${fmtNum(Math.max(sueloKcal, Number(n.kcalManual)))} kcal y no se mueve solo.${Number(n.kcalManual) < sueloKcal ? ` El mínimo seguro para ti es ${fmtNum(sueloKcal)} kcal.` : ''}`
+        : `<b>Estás en manual:</b> escribe tu objetivo fijo en kcal (mínimo seguro: ${fmtNum(sueloKcal)}).`)
       : n?.adaptativo !== false
         ? '<b>Estás en automático:</b> DanTal ajusta según tu evolución, hasta 200 kcal.'
         : '<b>Estás en automático</b> sin ajuste según tu evolución: se usa el cálculo base.';
@@ -4878,7 +5024,7 @@ function actualizarNutricion() {
 const ORIGEN_TXT = { calculado: 'Automático', manual: 'Manual', aceptado: 'Aceptado' };
 const META_ICONOS = { kcal: 'fuego', protG: 'proteina', grasaG: 'aguacate', carbsG: 'arroz', fibraG: 'trigo', aguaMl: 'gota' };
 const META_CONFIG = {
-  kcal: { unidad: 'kcal', min: 800, max: 6000, step: 50 },
+  kcal: { unidad: 'kcal', min: 1200, max: 6000, step: 50 },
   protG: { unidad: 'g', min: 0, max: 500, step: 1 },
   grasaG: { unidad: 'g', min: 0, max: 1000, step: 1 },
   carbsG: { unidad: 'g', min: 0, max: 1000, step: 1 },
@@ -4933,7 +5079,7 @@ function propuestaDesdeEstado(n = estado.nutricion) {
       kcal: r.propuesta.kcal, protG: r.propuesta.protG, grasaG: r.propuesta.grasaG,
       carbsG: r.propuesta.carbsG, fibraG: r.propuesta.fibraG, aguaMl: r.propuesta.aguaMl,
     },
-    overrides: objetivosGuardados(n),
+    overrides: objetivosGuardados(n, auto.sueloKcal),
     grasaPct: n?.objetivos?.grasaPct ?? 25,
   });
   return { ...r, aplicadas };
@@ -4980,15 +5126,17 @@ function formObjetivosHTML() {
   const m = metasNutricion();
   const valores = m?.objetivos?.valores || {};
   const origen = m?.objetivos?.origen || {};
+  const sueloKcal = m?.sueloKcal || 1200;
   return `<form id="formObjetivos" class="tarjeta" novalidate>
     <h2>${ico('objetivo')} Mis objetivos diarios</h2>
     <p class="tenue">Escribe solo lo que quieres fijar a mano. Deja un campo vacío para usar el cálculo automático del perfil. Cada valor muestra si es <b>automático</b>, <b>manual</b> o <b>aceptado</b>.</p>
     <div class="nutri-grid">
       ${CAMPOS_META.map(campo => {
     const c = META_CONFIG[campo];
+    const min = campo === 'kcal' ? sueloKcal : c.min;
     return `<label class="campo">${ETIQUETAS_META[campo]} ${origenChipHTML(origen[campo])}
         <input type="number" data-a="objetivo" data-c="${campo}" inputmode="${campo === 'kcal' ? 'numeric' : 'decimal'}"
-          min="${c.min}" max="${c.max}" step="${c.step}" value="${valores[campo] ?? ''}" placeholder="${m ? 'automático' : 'sin dato'}">
+          min="${min}" max="${c.max}" step="${c.step}" value="${valores[campo] ?? ''}" placeholder="${m ? 'automático' : 'sin dato'}">
         <small class="tenue">${c.unidad}</small></label>`;
   }).join('')}
     </div>
@@ -5004,14 +5152,17 @@ function objetivosDelFormulario() {
   const overrides = {};
   const avisos = [];
   const auto = metasAutoNutricion() || {};
-  const guardados = objetivosGuardados();
+  const guardados = objetivosGuardados(estado.nutricion, auto.sueloKcal);
   document.querySelectorAll('#formObjetivos [data-a="objetivo"]').forEach(inp => {
     const campo = inp.dataset.c;
     const raw = String(inp.value ?? '').trim();
     if (raw === '' || !META_CONFIG[campo]) return;
-    const v = numero(raw, { min: META_CONFIG[campo].min, max: META_CONFIG[campo].max });
+    const min = campo === 'kcal' ? Math.max(1200, auto.sueloKcal || 0) : META_CONFIG[campo].min;
+    const v = numero(raw, { min, max: META_CONFIG[campo].max });
     if (!v.ok) {
-      avisos.push(`${ETIQUETAS_META[campo]}: usa un valor entre ${META_CONFIG[campo].min} y ${META_CONFIG[campo].max} ${META_CONFIG[campo].unidad}.`);
+      avisos.push(campo === 'kcal'
+        ? `Calorías: el mínimo seguro para ti es ${fmtNum(min)} kcal (nunca menos de 1200 ni de tu gasto en reposo).`
+        : `${ETIQUETAS_META[campo]}: usa un valor entre ${min} y ${META_CONFIG[campo].max} ${META_CONFIG[campo].unidad}.`);
       return;
     }
     // El formulario viene precargado: un valor igual al automático NO es un
@@ -8927,6 +9078,15 @@ async function importarSalud(file) {
 // traídos, fusionados con js/salud.js sin pisar lo apuntado a mano.
 // =====================================================================
 let googleHealthEnCurso = false;
+// Prueba de vinculación: la devuelve «conectar» y vive SOLO en
+// sessionStorage de esta pestaña hasta confirmar al volver de Google.
+// Ojo PWA: si al volver se abre otro contexto (navegador externo en
+// vez de la app instalada, o pestaña nueva), sessionStorage estará
+// vacío y la confirmación fallará cerrada: habrá que conectar de
+// nuevo desde la app. No se guarda en localStorage a propósito: la
+// prueba no debe sobrevivir a la pestaña que empezó la conexión.
+const CLAVE_GH_VINCULACION = 'dantal:google-health-vinculacion';
+let ghConfirmando = false;
 
 function guardarEstadoGoogleHealth(datos) {
   estado.saludGoogle = { ...vacio().saludGoogle, ...(estado.saludGoogle || {}), ...datos };
@@ -8957,14 +9117,21 @@ function capturarRetornoGoogleHealth() {
   const resultado = params.get('google-health');
   if (resultado) {
     ui.avisoGoogleHealth = resultado;
+    // Confirmación de un solo uso del callback: se retira de la
+    // dirección al momento y queda solo en memoria hasta confirmar.
+    ui.ghConfirmacion = params.get('gh-confirmacion') || '';
     params.delete('google-health');
+    params.delete('gh-confirmacion');
     const resto = params.toString();
     history.replaceState(null, '', location.pathname + (resto ? `?${resto}` : '') + location.hash);
   }
   if (ui.avisoGoogleHealth && !debeReaceptar() && desbloqueado) {
     const r = ui.avisoGoogleHealth;
     ui.avisoGoogleHealth = '';
-    if (r === 'conectado') {
+    if (r === 'confirmar') {
+      confirmarGoogleHealth(ui.ghConfirmacion || '');
+      ui.ghConfirmacion = '';
+    } else if (r === 'conectado') {
       toast('Google Health conectado. Traigo tus últimos 30 días…', { ms: 6000 });
       refrescarEstadoGoogleHealth().then(() => sincronizarGoogleHealth());
     } else if (r === 'cancelado') {
@@ -8973,6 +9140,26 @@ function capturarRetornoGoogleHealth() {
       toast('No se pudo conectar Google Health. Inténtalo de nuevo.', { ms: 7000 });
     }
   }
+}
+
+async function confirmarGoogleHealth(confirmacion) {
+  if (ghConfirmando) return;
+  let vinculacion = '';
+  try { vinculacion = sessionStorage.getItem(CLAVE_GH_VINCULACION) || ''; } catch { vinculacion = ''; }
+  if (!vinculacion || !confirmacion) {
+    try { sessionStorage.removeItem(CLAVE_GH_VINCULACION); } catch { /* da igual */ }
+    toast('No se ha podido confirmar Google Health: la conexión se empezó en otro navegador o pestaña. Conéctalo de nuevo desde esta app.', { ms: 9000 });
+    return;
+  }
+  ghConfirmando = true;
+  try {
+    await googleHealthNube('confirmar', { vinculacion, confirmacion });
+    try { sessionStorage.removeItem(CLAVE_GH_VINCULACION); } catch { /* da igual */ }
+    toast('Google Health conectado. Traigo tus últimos 30 días…', { ms: 6000 });
+    refrescarEstadoGoogleHealth().then(() => sincronizarGoogleHealth());
+  } catch (e) {
+    toast(e?.message || 'No se pudo confirmar Google Health. Vuelve a conectar.', { ms: 9000 });
+  } finally { ghConfirmando = false; }
 }
 
 async function conectarGoogleHealth() {
@@ -8988,7 +9175,11 @@ async function conectarGoogleHealth() {
   guardar();
   try {
     const r = await googleHealthNube('conectar', { retorno: location.origin + location.pathname });
-    if (!r?.url) throw new Error('sin url');
+    if (!r?.url || !r?.vinculacion) throw new Error('sin url');
+    // Sin poder guardar la prueba en esta pestaña no se sale a
+    // Google: al volver no se podría confirmar y quedaría pendiente.
+    try { sessionStorage.setItem(CLAVE_GH_VINCULACION, r.vinculacion); }
+    catch { throw new Error('Este navegador no deja guardar la prueba de conexión en esta pestaña. Prueba desde la app instalada o sin modo privado.'); }
     location.href = r.url;
   } catch (e) {
     toast(e?.message && e.message !== 'sin url' ? e.message
@@ -10365,6 +10556,7 @@ async function reintentarNubePendiente() {
 // 'otra-cuenta').
 async function sincronizarDatosNube() {
   if (!modoNube() || !haySesionNube() || !usuarioActual()?.nube) return null;
+  registrarAceptacionPoliticaServidor().catch(() => {}); // reintento si quedó pendiente
   const uid = usuarioNube()?.id;
   if (!uid) return null;
   if (!cuentaNubeActiva(uid)) return 'otra-cuenta';
@@ -10795,6 +10987,38 @@ function aplicarAceptacionRegistro() {
     guardar();
   }
   try { localStorage.removeItem(CLAVE_RGPD_PENDIENTE); } catch { /* da igual */ }
+}
+
+// Constancia de la reaceptación junto a la cuenta (RPC
+// aceptar_mi_politica). La aceptación local en estado.rgpd manda para
+// usar la app; si el registro en servidor falla (sin red o SQL aún
+// sin aplicar), queda pendiente y se reintenta al sincronizar, sin
+// bloquear a la persona en la pantalla de aceptación.
+const CLAVE_RGPD_SERVIDOR_PENDIENTE = 'dantal:rgpd-servidor-pendiente';
+async function registrarAceptacionPoliticaServidor(forzar = false) {
+  if (!modoNube() || !haySesionNube()) return true;
+  const uid = usuarioNube()?.id;
+  if (!uid || usuarioActual()?.id !== uid) return true;
+  let pendiente = null;
+  try { pendiente = JSON.parse(localStorage.getItem(CLAVE_RGPD_SERVIDOR_PENDIENTE) || 'null'); } catch { pendiente = null; }
+  // Solo se llama al servidor tras reaceptar (forzar) o si quedó un
+  // registro pendiente: llamarlo en cada sincronización movería la
+  // fecha de aceptación guardada en el perfil.
+  const version = forzar && consentimiento(estado)?.aceptado
+    ? consentimiento(estado).version
+    : (pendiente?.uid === uid && pendiente?.version ? pendiente.version : null);
+  if (!version) return true;
+  try {
+    await aceptarMiPoliticaNube(version);
+    try { localStorage.removeItem(CLAVE_RGPD_SERVIDOR_PENDIENTE); } catch { /* da igual */ }
+    return true;
+  } catch {
+    try {
+      localStorage.setItem(CLAVE_RGPD_SERVIDOR_PENDIENTE,
+        JSON.stringify({ uid, version }));
+    } catch { /* sin espacio: se reintentará desde estado.rgpd */ }
+    return false;
+  }
 }
 
 // Pantalla de acceso con cuentas reales. 2.78: lo primero que ve quien
@@ -11420,6 +11644,7 @@ async function borrarUsuario(id) {
     { titulo: `¿Borrar a ${u.nombre}?`, ok: 'Borrar usuario', peligro: true })) return;
   usuarios.lista = usuarios.lista.filter(x => x.id !== id);
   localStorage.removeItem(claveDe(id));
+  borrarDanadoDe(id);
   if (usuarios.activo === id) {
     usuarios.activo = usuarios.lista[0].id;
     estado = cargar();
@@ -12272,11 +12497,44 @@ function empezarCita(citaId, minutos, modoFuturo = null) {
   iniciarSesion({ nombre: s.nombre, ejercicios: ejs, semana: null, citaId, faseSes: fase(c.semana) });
 }
 
+// Rangos seguros de una serie: kilos 0–500, repeticiones 0–200 y
+// segundos 0–3600 en ejercicios por tiempo. Vacío = sin dato (válido,
+// se rellena con el objetivo al marcar). Fuera de rango no se guarda.
+const LIMITES_SERIE = { kg: [0, 500], reps: [0, 200], tiempo: [0, 3600] };
+function validarDatoSerie(ejercicio, campo, crudo) {
+  if (crudo === '' || crudo == null) return { ok: true, valor: null };
+  const valor = Number(crudo);
+  const clave = campo === 'reps' && ejercicio?.tipo === 'tiempo' ? 'tiempo' : campo;
+  const [min, max] = LIMITES_SERIE[clave] || [0, Infinity];
+  if (!Number.isFinite(valor) || valor < min || valor > max) {
+    const que = clave === 'kg' ? 'Los kilos' : clave === 'tiempo' ? 'Los segundos' : 'Las repeticiones';
+    return { ok: false, valor: null, mensaje: `${que} deben estar entre ${min} y ${max}. No se ha guardado ese valor.` };
+  }
+  return { ok: true, valor };
+}
+function validarSerieCompleta(ejercicio, serie) {
+  for (const campo of ['kg', 'reps']) {
+    if (campo === 'kg' && ejercicio?.tipo === 'tiempo') continue;
+    const v = validarDatoSerie(ejercicio, campo, serie?.[campo]);
+    if (!v.ok) return v;
+  }
+  return { ok: true };
+}
+
 function marcarSerie(i, k) {
   const s = estado.enCurso;
   const e = s.ejercicios[i], r = e.series[k];
   const antes = JSON.stringify(estado.enCurso);
   const scrollAntes = window.scrollY; // el re-render no debe mover a Daniel de donde está
+  if (!r.hecho) {
+    // Validar lo que quedaría guardado (incluidos los rellenos por
+    // defecto) antes de marcar: un valor imposible no se guarda.
+    const candidata = { ...r };
+    if (candidata.reps == null) candidata.reps = typeof r.objetivo === 'number' ? r.objetivo : e.repsMin;
+    if (candidata.kg == null && e.tipo !== 'tiempo') candidata.kg = r.kgSug || 0;
+    const v = validarSerieCompleta(e, candidata);
+    if (!v.ok) { toast(v.mensaje, { ms: 7000 }); return; }
+  }
   r.hecho = !r.hecho;
   if (r.hecho) {
     navigator.vibrate?.(30);
@@ -13389,7 +13647,9 @@ document.addEventListener('click', async ev => {
       if (document.getElementById('reaceptaIA')?.checked) finalidades.push('analitica_ia');
       if (document.getElementById('reaceptaGoogleHealth')?.checked) finalidades.push('google_health');
       estado.rgpd = registrarConsentimiento(true, { finalidades });
-      guardar(); render();
+      guardar();
+      await registrarAceptacionPoliticaServidor(true);
+      render();
       toast('Gracias. Política aceptada.');
       // SEGURO: sincronizar lee primero la nube y el plan baja/fusiona
       // antes de subir nada; si este navegador estaba vacío, guardar()
@@ -14404,6 +14664,7 @@ document.addEventListener('click', async ev => {
             limpiarConflictoNube(uidBorrar);
             try { localStorage.removeItem(CLAVE_NUBE_RESPALDO(uidBorrar)); } catch { /* da igual */ }
           }
+          borrarDanadoDe(usuarios.activo);
           estado = vacio(); guardar(); ir('bienvenida');
         });
       break;
@@ -14687,14 +14948,20 @@ async function importar(file) {
   try {
     const datos = JSON.parse(await file.text());
     if (datos?.usuarios?.lista && datos.datos) {
-      const n = datos.usuarios.lista.length;
-      if (!await confirmar(`La copia tiene ${n} ${n === 1 ? 'usuario' : 'usuarios'} (${datos.usuarios.lista.map(u => u.nombre).join(', ')}). Sustituirá a todos los usuarios actuales de este dispositivo.`, { titulo: '¿Importar todos los usuarios?', ok: 'Importar' })) return;
+      // Identidad saneada antes de enseñarla o guardarla: id seguro y
+      // único, nombre acotado, avatar pintable y color índice/hex.
+      const saneados = sanearUsuariosImportados(datos.usuarios);
+      if (!saneados.usuarios.lista.length) throw new Error('formato');
+      const n = saneados.usuarios.lista.length;
+      if (!await confirmar(`La copia tiene ${n} ${n === 1 ? 'usuario' : 'usuarios'} (${saneados.usuarios.lista.map(u => u.nombre).join(', ')}). Sustituirá a todos los usuarios actuales de este dispositivo.`, { titulo: '¿Importar todos los usuarios?', ok: 'Importar' })) return;
       // Normaliza las identidades de TODOS los usuarios antes de escribir nada:
       // así no queda en disco ningún usuario con ids sin materializar o
       // duplicados (antes solo se normalizaba el activo al entrar).
       const normalizados = {};
-      for (const u of datos.usuarios.lista) {
-        const d = normalizarSesiones({ ...vacio(), ...(datos.datos[u.id] || vacio()) });
+      const originales = datos.usuarios.lista.filter(u => u && typeof u === 'object' && !Array.isArray(u));
+      for (let i = 0; i < saneados.usuarios.lista.length; i++) {
+        const u = saneados.usuarios.lista[i];
+        const d = normalizarSesiones({ ...vacio(), ...(datos.datos[originales[i]?.id] || vacio()) });
         await normalizarIdsEstables(d);
         normalizados[u.id] = d;
       }
@@ -14705,10 +14972,10 @@ async function importar(file) {
       const foto = new Map();
       const clavesFoto = new Set([CLAVE_USUARIOS,
         ...usuariosAntes.lista.map(u => claveDe(u.id)),
-        ...datos.usuarios.lista.map(u => claveDe(u.id))]);
+        ...saneados.usuarios.lista.map(u => claveDe(u.id))]);
       for (const k of clavesFoto) foto.set(k, localStorage.getItem(k));
       try {
-        usuarios = datos.usuarios;
+        usuarios = saneados.usuarios;
         for (const u of usuarios.lista) {
           const texto = JSON.stringify(normalizados[u.id] || vacio());
           localStorage.setItem(claveDe(u.id), texto);
@@ -14719,7 +14986,10 @@ async function importar(file) {
         if (localStorage.getItem(CLAVE_USUARIOS) !== JSON.stringify(usuarios)) throw new Error('sin-espacio');
         // Ya está lo nuevo garantizado: ahora sí se retiran los que sobran.
         for (const u of usuariosAntes.lista) {
-          if (!usuarios.lista.some(x => x.id === u.id)) localStorage.removeItem(claveDe(u.id));
+          if (!usuarios.lista.some(x => x.id === u.id)) {
+            localStorage.removeItem(claveDe(u.id));
+            borrarDanadoDe(u.id);
+          }
         }
       } catch (e) {
         for (const [k, v] of foto) {
@@ -14765,7 +15035,23 @@ document.addEventListener('input', ev => {
   } else if (d.a === 'recetaCampo') {
     actualizarCampoReceta(t);
   } else if (d.a === 'dato') {
-    estado.enCurso.ejercicios[Number(d.i)].series[Number(d.k)][d.c] = t.value === '' ? null : Number(t.value);
+    const ejercicio = estado.enCurso?.ejercicios[Number(d.i)];
+    const serie = ejercicio?.series[Number(d.k)];
+    if (!serie) return;
+    const v = validarDatoSerie(ejercicio, d.c, t.value);
+    if (!v.ok) {
+      // No se guarda ni se pisa el valor anterior; el texto queda en
+      // el campo para corregirlo y se avisa una vez por valor.
+      t.setAttribute('aria-invalid', 'true');
+      if (t.dataset.avisoSerie !== t.value) {
+        t.dataset.avisoSerie = t.value;
+        toast(v.mensaje, { ms: 7000 });
+      }
+      return;
+    }
+    t.removeAttribute('aria-invalid');
+    delete t.dataset.avisoSerie;
+    serie[d.c] = v.valor;
     marcarSesionCambiada();
     guardar();
   } else if (['calcE', 'calcN', 'calcF', 'calcFVol'].includes(d.a)) {
@@ -15275,6 +15561,7 @@ document.addEventListener('submit', async ev => {
       if (modoNube() && haySesionNube()) await borrarCuentaNube();
       const id = usuarios.activo;
       localStorage.removeItem(claveDe(id));
+      borrarDanadoDe(id);
       // Al borrar la cuenta se limpian también sus claves técnicas de sync.
       limpiarBaseNube(id);
       limpiarConflictoNube(id);
@@ -15283,7 +15570,11 @@ document.addEventListener('submit', async ev => {
       usuarios.lista = usuarios.lista.filter(u => u.id !== id);
       usuarios.activo = usuarios.lista[0]?.id || null;
       if (usuarios.activo) { guardarUsuarios(); estado = cargar(usuarios.activo); cerrarPuertaIdentidades(usuarios.activo, estado); ir('login'); }
-      else { localStorage.removeItem(CLAVE_USUARIOS); location.hash = 'login'; location.reload(); }
+      else {
+        localStorage.removeItem(CLAVE_USUARIOS);
+        try { localStorage.removeItem(claveDanadaDe(CLAVE_USUARIOS)); } catch { /* da igual */ }
+        location.hash = 'login'; location.reload();
+      }
       toast('Tu cuenta y tus datos se han borrado.');
     } catch (e) {
       toast(`No he podido borrar la cuenta en la nube: ${e.message}. Inténtalo de nuevo.`, { ms: 8000 });

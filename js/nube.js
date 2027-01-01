@@ -549,3 +549,12 @@ export const confirmarIncidenciaNube = (id, resuelta) => peticion('/rest/v1/rpc/
 // piezas publicadas con fecha llegada (la impone el servidor). Sin
 // SQL ejecutado la RPC no existe y la app sigue con las de serie.
 export const listarCienciaNube = () => peticion('/rest/v1/rpc/listar_ciencia_publicada', { metodo:'POST', auth:false, cuerpo:{}, timeoutMs:10000 });
+
+// Reaceptación de la política: constancia junto a la cuenta. La RPC
+// aceptar_mi_politica (SQL separado, esquema-politica-aceptar-mi.sql)
+// actúa solo sobre el perfil de la persona autenticada y respeta el
+// trigger que protege politica_*; la fecha la pone el servidor.
+export const aceptarMiPoliticaNube = version =>
+  peticion('/rest/v1/rpc/aceptar_mi_politica', {
+    metodo: 'POST', cuerpo: { p_version: String(version || '') }, timeoutMs: 15000,
+  });

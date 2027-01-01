@@ -3,8 +3,10 @@
 // Una sola clave de Gemini, guardada como secreto IA_CLAVE en Supabase.
 // El navegador solo envía su JWT y el contexto del usuario; nunca ve la
 // clave. El gateway verifica el JWT (verify_jwt=true) y esta función
-// comprueba la sesión y el límite diario antes de llamar a Gemini
-// (la cuenta del dueño, administradora, no tiene límite).
+// comprueba la sesión, que la cuenta tenga acceso de prueba en vigor
+// o sea administradora, y el límite diario antes de llamar a Gemini
+// (la cuenta del dueño, administradora, no tiene límite). Sin acceso
+// confirmado no se registra uso ni se llama a Gemini (fallo cerrado).
 // =====================================================================
 
 const CORS = {
@@ -164,6 +166,51 @@ async function llamarGemini(clave: string, modelo: string, systemInstruction: st
   );
 }
 
+// Acceso a la IA del servidor: solo cuentas con acceso de prueba
+// (beta) en vigor o administradoras. Se lee el perfil propio con el
+// JWT de la persona (RLS: cada uno ve el suyo). Cualquier duda —sin
+// perfil, error de red, tipos raros en admin/beta/beta_expira—
+// cierra el paso: nunca se concede por defecto ni se consume cuota.
+// beta_expira es una fecha (date): null = sin límite; un valor que no
+// sea fecha válida AAAA-MM-DD también cierra el paso.
+function fechaHoyMadrid(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date());
+}
+function accesoIaPermitido(perfil: unknown): boolean {
+  if (!perfil || typeof perfil !== 'object' || Array.isArray(perfil)) return false;
+  const p = perfil as { admin?: unknown; beta?: unknown; beta_expira?: unknown };
+  if (typeof p.admin !== 'boolean' || typeof p.beta !== 'boolean') return false;
+  if (p.admin) return true;
+  if (!p.beta) return false;
+  if (p.beta_expira === null || p.beta_expira === undefined) return true;
+  if (typeof p.beta_expira !== 'string') return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(p.beta_expira);
+  if (!m) return false;
+  const fecha = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  if (fecha.getUTCFullYear() !== Number(m[1])
+    || fecha.getUTCMonth() !== Number(m[2]) - 1
+    || fecha.getUTCDate() !== Number(m[3])) return false;
+  return p.beta_expira >= fechaHoyMadrid();
+}
+async function comprobarAccesoIa(url: string, anon: string, token: string, usuarioId: string): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${url}/rest/v1/perfiles?id=eq.${encodeURIComponent(usuarioId)}&select=admin,beta,beta_expira`,
+      {
+        headers: { apikey: anon, Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(10000),
+      },
+    );
+    if (!res.ok) return false;
+    const filas = await res.json().catch(() => null);
+    return Array.isArray(filas) && filas.length === 1 && accesoIaPermitido(filas[0]);
+  } catch {
+    return false;
+  }
+}
+
 async function manejar(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'Método no permitido.' }, 405);
@@ -186,6 +233,10 @@ async function manejar(req: Request): Promise<Response> {
       signal: AbortSignal.timeout(10000),
     });
     if (!quien.ok) return json({ error: 'La sesión ha caducado. Vuelve a entrar.' }, 401);
+    const usuario = await quien.json().catch(() => null);
+    if (!usuario?.id || typeof usuario.id !== 'string') {
+      return json({ error: 'La sesión ha caducado. Vuelve a entrar.' }, 401);
+    }
 
     const cuerpo = await req.json().catch(() => null);
     if (!cuerpo) return json({ error: 'Cuerpo de petición inválido.' }, 400);
@@ -194,6 +245,14 @@ async function manejar(req: Request): Promise<Response> {
     if (!clave) {
       console.error('[coach-ia] falta el secreto IA_CLAVE');
       return json({ error: 'La IA de DanTal no está configurada en el servidor.' }, 422);
+    }
+
+    // Antes de registrar uso (chat o foto) y de llamar a Gemini:
+    // beta en vigor o administradora, con fallo cerrado.
+    if (!await comprobarAccesoIa(url, anon, token, usuario.id)) {
+      return json({
+        error: 'La IA de DanTal está disponible con acceso de prueba en vigor. Si tu acceso ha caducado, pide un código nuevo; tu coach sin conexión sigue funcionando.',
+      }, 403);
     }
 
     const modelos = [

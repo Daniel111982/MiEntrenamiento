@@ -956,6 +956,40 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'descartar sesión perdida visible en Hoy y en Semana, con deshacer y sin borrar historial',
     estado: 'parcial',
     hueco: 'el detector del repo es estructural y ejecuta saltarCitaAgenda real; tocar el botón en el móvil real lo confirma Daniel tras publicar',
+  },
+  {
+    clase: 'Otra pestaña guarda y esta pierde formulario, diálogo o sesión al repintar; importación con color CSS e identidad sin validar; JSON dañado sobrescrito',
+    origen: 'Auditoría técnica v2, 2027-01-01',
+    comprobacion: 'auditoría v2 pestañas: storage recarga sin repintar con diálogo o foco, color/importación seguros y JSON dañado en :danado',
+    estado: 'parcial',
+    hueco: 'la lógica se ejecuta en Node con el código real extraído; dos pestañas/PWA reales las confirma Daniel tras publicar',
+  },
+  {
+    clase: 'Objetivo de calorías por debajo del suelo seguro y series imposibles guardadas',
+    origen: 'Auditoría técnica v2, 2027-01-01: suelo saltable por objetivos guardados/ajuste de día y series sin rango',
+    comprobacion: 'auditoría v2 nutrición y series: suelo max(1200,TMB) con carbs recalculados y series validadas sin guardar inválidos',
+    estado: 'automática',
+  },
+  {
+    clase: 'Vinculación Google Health completable por quien inicia el flujo con la cuenta de Google de otra persona',
+    origen: 'Auditoría técnica v2, 2027-01-01: el callback activaba la conexión sin confirmar en la app autenticada',
+    comprobacion: 'auditoría v2 Google Health: vinculación pendiente y confirmación autenticada con hashes, caduca 10 min',
+    estado: 'parcial',
+    hueco: 'Edge Function real con red simulada; SQL sin aplicar y despliegue + vuelta real desde Google/PWA pendientes de autorización y prueba de Daniel',
+  },
+  {
+    clase: 'Coach IA y foto consumen cuota sin acceso de prueba en vigor ni ser administradora',
+    origen: 'Auditoría técnica v2, 2027-01-01: registrar_ia_uso iba antes de cualquier comprobación beta/admin',
+    comprobacion: 'auditoría v2 coach-ia: beta/admin antes de registrar uso en chat y foto, fallo cerrado',
+    estado: 'parcial',
+    hueco: 'función real con red simulada; desplegarla en Supabase y probarla con cuentas reales queda pendiente de autorización',
+  },
+  {
+    clase: 'Reaceptación de política sin constancia junto a la cuenta y coach que queda «pensando» al no esperar terminar()',
+    origen: 'Auditoría técnica v2, 2027-01-01; el «pensando» ya salía en la base (7 fallos del coach)',
+    comprobacion: 'auditoría v2 política y coach: RPC aceptar_mi_politica respetando el trigger y await al terminar',
+    estado: 'parcial',
+    hueco: 'SQL de la RPC sin aplicar contra Postgres real; la llamada cliente reintenta si quedó pendiente',
   }
 ];
 
@@ -1910,6 +1944,147 @@ export function detectarCuestionarioTanda(app, generador, css) {
   if (!/\.bienvenida \.marca-logo-t small \{[^}]*letter-spacing: \.22em/.test(css)) hallazgos.push('el eslogan de la cabecera no va espaciado ni con importancia');
   if (!/recomp: \{ nombre: 'Recomposición corporal'/.test(generador)) hallazgos.push('el objetivo recomp no se llama «Recomposición corporal»');
   return hallazgos;
+}
+
+
+// Auditoría técnica v2 (2027-01-01): pestañas/importación, suelo de
+// calorías y series, vinculación Google Health, beta/admin en
+// coach-ia y RPC de política + await del coach. Detector estructural
+// por piezas; las pruebas de abajo ejecutan además el código real
+// extraído (app) y las Edge Functions con red simulada.
+export function detectarAuditoriaV2({ app = '', nube = '', coachIa = '', googleHealth = '', sqlGh = '', sqlPolitica = '' } = {}) {
+  const h = [];
+  if (app) {
+    // 1 · Pestañas, color/importación, JSON dañado.
+    if (!/addEventListener\('storage'/.test(app)) {
+      h.push('sin escucha «storage»: otra pestaña guarda y esta sigue con el estado viejo (y puede pisarlo)');
+    }
+    if (!/function renderSeguro\(\)/.test(app)
+      || !/dialog\[open\]/.test(app)
+      || !/INPUT\|TEXTAREA\|SELECT/.test(app)
+      || !/repintadoPendiente = true/.test(app)) {
+      h.push('sin render seguro: repintar con diálogo abierto o foco en un campo pierde formulario, diálogo y foco');
+    }
+    if (!/enCursoAqui/.test(app) || !/estado\.enCurso = enCursoAqui/.test(app)) {
+      h.push('el cambio de otra pestaña puede perder la sesión en curso de esta');
+    }
+    if (!/const colorValido/.test(app) || /color CSS directo/.test(app)) {
+      h.push('el color importado puede ser CSS arbitrario y llegar al style del avatar');
+    }
+    if (!/function sanearUsuariosImportados/.test(app)
+      || !/nombre: nombreImportado\(u\.nombre\)/.test(app)
+      || !/avatar: avatarImportado\(u\.avatar\)/.test(app)
+      || !/color: colorValido\(u\.color\)/.test(app)) {
+      h.push('importar no valida id/nombre/avatar/color de los usuarios');
+    }
+    if (!/preservarDanado\(claveDe\(id\), crudo\)/.test(app)
+      || !/:danado/.test(app)) {
+      h.push('un JSON dañado se sustituye por vacío sin conservar el rescate en :danado');
+    }
+    if ((app.match(/borrarDanadoDe\(/g) || []).length < 4) {
+      h.push('el :danado no se borra al eliminar cuenta, datos o usuario');
+    }
+    // 2 · Suelo de calorías y series.
+    if (!/const sueloKcal = Math\.max\(1200, Math\.round\(bmr\)\)/.test(app)) {
+      h.push('sin suelo único max(1200, TMB) en el cálculo automático');
+    }
+    if (!/function objetivosGuardados\(n = estado\.nutricion, sueloKcal = 1200\)/.test(app)
+      || !/objetivosGuardados\(n, auto\.sueloKcal\)/.test(app)) {
+      h.push('los objetivos guardados pueden quedar por debajo del suelo');
+    }
+    if (!/Math\.max\(auto\.sueloKcal, kcalSinSuelo\)/.test(app)) {
+      h.push('el ajuste por tipo de día puede bajar del suelo (antes: max(800, …))');
+    }
+    if (!/carbsDia = \(dia\.ajuste \|\| kcalDia !== aplicadas\.valores\.kcal\)/.test(app)) {
+      h.push('al elevar las kcal al suelo no se recalculan los hidratos');
+    }
+    if (!/min="\$\{sueloKcal\}"/.test(app) || !/campoFijo\.min = String\(sueloKcal\)/.test(app)
+      || !/const min = campo === 'kcal' \? sueloKcal/.test(app)) {
+      h.push('el min de calorías de los formularios no es dinámico según el suelo');
+    }
+    if (!/LIMITES_SERIE = \{ kg: \[0, 500\], reps: \[0, 200\], tiempo: \[0, 3600\] \}/.test(app)
+      || !/function validarDatoSerie/.test(app)
+      || !/validarSerieCompleta\(e, candidata\)/.test(app)) {
+      h.push('series sin validar kg 0–500 / reps 0–200 / tiempo 0–3600 en dato y al marcar');
+    }
+    const dato = app.slice(app.indexOf("} else if (d.a === 'dato')"),
+      app.indexOf("} else if (['calcE'"));
+    if (!/validarDatoSerie\(ejercicio, d\.c, t\.value\)/.test(dato)
+      || !/toast\(v\.mensaje/.test(dato)
+      || dato.indexOf('validarDatoSerie') > dato.indexOf('serie[d.c] = v.valor')) {
+      h.push('el dato de serie se guarda antes de validar o sin toast al rechazar');
+    }
+    // 3 · Google Health en la app.
+    if (!/CLAVE_GH_VINCULACION/.test(app)
+      || !/sessionStorage\.setItem\(CLAVE_GH_VINCULACION, r\.vinculacion\)/.test(app)
+      || !/googleHealthNube\('confirmar', \{ vinculacion, confirmacion \}\)/.test(app)) {
+      h.push('la app no guarda la vinculación en sessionStorage ni confirma al volver de Google');
+    }
+    if (/localStorage\.setItem\(CLAVE_GH_VINCULACION/.test(app)) {
+      h.push('la prueba de vinculación vive en localStorage: sobrevive a la pestaña que empezó la conexión');
+    }
+    // 5 · Política y await del coach.
+    if (!/await registrarAceptacionPoliticaServidor\(true\)/.test(app)
+      || !/aceptarMiPoliticaNube\(version\)/.test(app)) {
+      h.push('reaceptar la política no registra la aceptación en el servidor');
+    }
+    if (/[^w]terminar\(\[/.test(app.replaceAll('await terminar([', 'await x(['))) {
+      h.push('alguna salida del coach llama terminar() sin await: queda «pensando» y el mensaje sin persistir');
+    }
+  }
+  if (googleHealth) {
+    if (!/vinculacion_hash: await sha256Hex\(vinculacion\)/.test(googleHealth)
+      || !/vinculacion \}/.test(googleHealth)) {
+      h.push('conectar no devuelve la vinculación aleatoria guardando solo su hash');
+    }
+    if (/google_health_conexiones\?on_conflict/.test(googleHealth)) {
+      h.push('el callback activa la conexión directamente sin confirmación');
+    }
+    if (!/google_health_vinculaciones_pendientes/.test(googleHealth)
+      || !/google-health=confirmar/.test(googleHealth)
+      || !/10 \* 60000/.test(googleHealth)) {
+      h.push('el callback no deja la conexión pendiente con caducidad de 10 minutos');
+    }
+    if (!/case 'confirmar': return await accionConfirmar/.test(googleHealth)
+      || !/rpc\/confirmar_google_health/.test(googleHealth)
+      || !/p_usuario: usuario\.id/.test(googleHealth)) {
+      h.push('confirmar no exige la sesión de la misma cuenta con hashes');
+    }
+  }
+  if (sqlGh) {
+    if (!/vinculacion_hash text/.test(sqlGh)
+      || !/create table if not exists public\.google_health_vinculaciones_pendientes/.test(sqlGh)
+      || !/confirmar_google_health/.test(sqlGh)
+      || !/caduca_en > now\(\)/.test(sqlGh)
+      || !/grant execute on function public\.confirmar_google_health\(uuid, text, text\) to service_role/.test(sqlGh)) {
+      h.push('SQL de vinculación Google Health incompleto (columna, pendiente, RPC atómica o permisos)');
+    }
+  }
+  if (coachIa) {
+    const iAcceso = coachIa.indexOf('comprobarAccesoIa(url, anon, token, usuario.id)');
+    const iUso = coachIa.indexOf('registrar_ia_uso');
+    if (iAcceso < 0 || iUso < 0 || iAcceso > iUso) {
+      h.push('coach-ia registra uso antes de comprobar beta/admin (chat o foto consumen cuota sin acceso)');
+    }
+    if (!/typeof p\.beta_expira !== 'string'/.test(coachIa)
+      || !/if \(!res\.ok\) return false/.test(coachIa)) {
+      h.push('coach-ia no cierra el paso ante beta_expira de otro tipo o perfil caído');
+    }
+  }
+  if (nube) {
+    if (!/rpc\/aceptar_mi_politica/.test(nube)) {
+      h.push('el cliente no llama a la RPC aceptar_mi_politica');
+    }
+  }
+  if (sqlPolitica) {
+    if (!/function public\.aceptar_mi_politica\(p_version text\)/.test(sqlPolitica)
+      || !/auth\.uid\(\)/.test(sqlPolitica)
+      || !/set_config\('dantal\.canje', 'si', true\)/.test(sqlPolitica)
+      || !/grant execute on function public\.aceptar_mi_politica\(text\) to authenticated/.test(sqlPolitica)) {
+      h.push('SQL aceptar_mi_politica incompleto (propia cuenta, trigger proteger_campos o permisos)');
+    }
+  }
+  return h;
 }
 
 // =====================================================================
@@ -3223,7 +3398,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 45, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 45`);
+    afirmar(REGISTRO_REGRESIONES.length === 50, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 50`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -3619,6 +3794,308 @@ async function principal() {
     afirmar(detectarSeguroSubidaVacio(appAntes).length >= 5,
       `el detector no caza el código anterior (solo ${detectarSeguroSubidaVacio(appAntes).length} hallazgos)`);
     return 'local solo rgpd baja la nube conservando la aceptación 1.5 fusionada · con base tampoco sube el vacío · nube vacía no recibe el vacío · casi vacío sin base fusiona con el historial remoto · el código anterior subía el vacío y el detector lo caza';
+  });
+
+
+  await prueba('auditoría v2 pestañas: storage recarga sin repintar con diálogo o foco, color/importación seguros y JSON dañado en :danado', () => {
+    const app = leer('js/app.js');
+    afirmarSin(detectarAuditoriaV2({ app }), 'auditoría v2 (pestañas/importación) rota');
+    // Funcional con el código real extraído: color, avatar, id, nombre.
+    const segColor = app.slice(app.indexOf('const esColorHex'), app.indexOf('// Contenido SVG de un icono de avatar'));
+    afirmar(segColor.includes('sanearUsuariosImportados'), 'no se encontró el saneado de importación');
+    let seq = 0;
+    const api = new Function('COLORES', 'ICONOS_AVATAR', 'nuevoId',
+      `${segColor}; return { colorValido, colorAvatar, avatarImportado, sanearUsuariosImportados };`)(
+      ['#111111', '#222222'], { dumbbell: '<path/>' }, () => `nuevo${++seq}`);
+    afirmar(api.colorValido('red; background:url(https://malo.example/x)') === 0,
+      'un color CSS importado no se descarta a índice seguro');
+    afirmar(api.colorValido('#A1B2C3') === '#a1b2c3' && api.colorValido(3) === 3,
+      'color hex o índice válido rechazado');
+    afirmar(!/url\(|;/.test(api.colorAvatar('x; background:url(y)')),
+      'colorAvatar deja pasar CSS arbitrario al style');
+    afirmar(api.avatarImportado('javascript:alert(1)') === '🙂'
+      && api.avatarImportado('ico:no-existe') === '🙂'
+      && api.avatarImportado('ico:dumbbell') === 'ico:dumbbell'
+      && api.avatarImportado('https://ejemplo.es/foto.png').startsWith('https://'),
+      'avatar importado no se valida por formas pintables');
+    const saneados = api.sanearUsuariosImportados({
+      activo: 'mal id!',
+      lista: [
+        { id: 'mal id!', nombre: '  Ana\u0007  María  ', avatar: '<script>', color: 'red;position:fixed' },
+        { id: 'mal id!', nombre: '', avatar: '😎', color: '#abc' },
+        { id: 'ok-1', nombre: 'Luis', avatar: 'ico:dumbbell', color: 1 },
+        'basura',
+      ],
+    });
+    afirmar(saneados.usuarios.lista.length === 3, 'la importación saneada no descarta entradas no objeto');
+    afirmar(new Set(saneados.usuarios.lista.map(u => u.id)).size === 3
+      && saneados.usuarios.lista.every(u => /^[A-Za-z0-9_-]{1,64}$/.test(u.id)),
+      'ids importados inválidos o duplicados sin sanear');
+    afirmar(saneados.usuarios.lista[0].nombre === 'Ana María'
+      && saneados.usuarios.lista[0].avatar === '🙂'
+      && saneados.usuarios.lista[0].color === 0
+      && saneados.usuarios.activo === saneados.usuarios.lista[0].id,
+      'nombre/avatar/color importados no quedan seguros o el activo no se remapea');
+    // JSON dañado: se conserva en :danado una vez y se borra al eliminar.
+    const segDanado = app.slice(app.indexOf('const claveDanadaDe'),
+      app.indexOf('// Tema Claro / Oscuro / Sistema'));
+    const almacen = new Map();
+    const localStorageFalso = {
+      getItem: k => almacen.has(k) ? almacen.get(k) : null,
+      setItem: (k, v) => almacen.set(k, String(v)),
+      removeItem: k => almacen.delete(k),
+    };
+    const danado = new Function('localStorage', 'claveDe',
+      `${segDanado}; return { preservarDanado, borrarDanadoDe };`)(
+      localStorageFalso, id => `mientrenamiento:u:${id}`);
+    danado.preservarDanado('mientrenamiento:u:u1', '{roto');
+    danado.preservarDanado('mientrenamiento:u:u1', '{otro-roto');
+    afirmar(almacen.get('mientrenamiento:u:u1:danado') === '{roto',
+      'el JSON dañado no se conserva en :danado o un daño posterior pisa el rescate');
+    danado.borrarDanadoDe('u1');
+    afirmar(!almacen.has('mientrenamiento:u:u1:danado'),
+      'el :danado no se borra al eliminar la cuenta/datos');
+    // El código de antes (sin storage, color CSS directo, sin :danado) se caza.
+    const antes = app
+      .replace("window.addEventListener('storage'", "window.addEventListener('x-storage'")
+      .replaceAll('preservarDanado(claveDe(id), crudo)', 'void crudo')
+      .replace('const colorValido', 'const xColorValido')
+      .replace('function sanearUsuariosImportados', 'function xSanearUsuariosImportados');
+    afirmar(detectarAuditoriaV2({ app: antes }).length >= 3,
+      'el detector no caza el código de antes de pestañas/importación');
+    return 'storage recarga estado y difiere el repintado con diálogo/foco conservando sesión en curso · color solo índice/hex · id/nombre/avatar saneados · :danado conservado y borrado al eliminar';
+  });
+
+  await prueba('auditoría v2 nutrición y series: suelo max(1200,TMB) con carbs recalculados y series validadas sin guardar inválidos', () => {
+    const app = leer('js/app.js');
+    afirmarSin(detectarAuditoriaV2({ app }), 'auditoría v2 (nutrición/series) rota');
+    // objetivosGuardados real extraído: un manual antiguo de 800 sube al suelo.
+    const segObj = app.slice(app.indexOf('function objetivosGuardados'),
+      app.indexOf('// ---- Objetivos por tipo de día'));
+    const numeroFalso = (v, { min = -Infinity, max = Infinity } = {}) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n >= min && n <= max
+        ? { ok: true, valor: n } : { ok: false, valor: null };
+    };
+    const objetivosGuardados = new Function('CAMPOS_META', 'numero', 'estado',
+      `${segObj}; return objetivosGuardados;`)(
+      ['kcal', 'protG', 'grasaG', 'carbsG', 'fibraG', 'aguaMl'], numeroFalso, { nutricion: {} });
+    const conSuelo = objetivosGuardados(
+      { objetivos: { valores: { kcal: 800 }, origen: { kcal: 'manual' } }, kcalManual: null }, 1750);
+    afirmar(conSuelo.kcal.valor === 1750,
+      `objetivo guardado de 800 no sube al suelo TMB (quedó ${conSuelo.kcal.valor})`);
+    const manualViejo = objetivosGuardados({ objetivos: null, kcalManual: 900 }, 1200);
+    afirmar(manualViejo.kcal.valor === 1200, 'kcalManual antiguo por debajo de 1200 no sube al suelo');
+    // Series reales extraídas: rangos kg/reps/tiempo y vacío válido.
+    const segSerie = app.slice(app.indexOf('const LIMITES_SERIE'),
+      app.indexOf('function marcarSerie'));
+    const serie = new Function(`${segSerie}; return { validarDatoSerie, validarSerieCompleta };`)();
+    afirmar(serie.validarDatoSerie({ tipo: 'reps' }, 'kg', '500').ok
+      && !serie.validarDatoSerie({ tipo: 'reps' }, 'kg', '500.5').ok
+      && !serie.validarDatoSerie({ tipo: 'reps' }, 'kg', '-1').ok,
+      'kilos fuera de 0–500 no se rechazan');
+    afirmar(serie.validarDatoSerie({ tipo: 'reps' }, 'reps', '200').ok
+      && !serie.validarDatoSerie({ tipo: 'reps' }, 'reps', '201').ok
+      && serie.validarDatoSerie({ tipo: 'tiempo' }, 'reps', '3600').ok
+      && !serie.validarDatoSerie({ tipo: 'tiempo' }, 'reps', '3601').ok,
+      'repeticiones/segundos fuera de rango no se rechazan');
+    afirmar(serie.validarDatoSerie({ tipo: 'reps' }, 'kg', '').valor === null
+      && !serie.validarSerieCompleta({ tipo: 'reps' }, { kg: 9999, reps: 10 }).ok,
+      'vacío debe ser sin dato y una serie imposible no debe marcarse');
+    const antes = app
+      .replace('Math.max(auto.sueloKcal, kcalSinSuelo)', 'Math.max(800, kcalSinSuelo)')
+      .replace('function validarDatoSerie', 'function xValidarDatoSerie');
+    afirmar(detectarAuditoriaV2({ app: antes }).length >= 2,
+      'el detector no caza el suelo de 800 ni la falta de validación de series');
+    return 'suelo en objetivos guardados, metas, ajuste de día y min dinámico de formularios · carbs recalculados · kg 0–500, reps 0–200, tiempo 0–3600 con toast sin guardar';
+  });
+
+  await prueba('auditoría v2 Google Health: vinculación pendiente y confirmación autenticada con hashes, caduca 10 min', async () => {
+    const app = leer('js/app.js');
+    const gh = leer('supabase/functions/google-health/index.ts');
+    const sqlGh = leer('supabase/esquema-google-health-vinculacion.sql');
+    afirmarSin(detectarAuditoriaV2({ app, googleHealth: gh, sqlGh }),
+      'auditoría v2 (Google Health) rota');
+    // Función real con red simulada: conectar → callback → confirmar.
+    process.env.SUPABASE_URL = 'https://ejemplo.supabase.co';
+    process.env.SUPABASE_SECRET_KEYS = JSON.stringify({ default: 'sb_secret_prueba' });
+    process.env.SUPABASE_PUBLISHABLE_KEYS = JSON.stringify({ default: 'sb_publishable_prueba' });
+    process.env.GOOGLE_HEALTH_CLIENT_ID = 'cliente-prueba';
+    process.env.GOOGLE_HEALTH_CLIENT_SECRET = 'secreto-prueba';
+    const { manejar } = await import(
+      new URL('../supabase/functions/google-health/index.ts', import.meta.url));
+    const sha = async t => [...new Uint8Array(
+      await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))]
+      .map(b => b.toString(16).padStart(2, '0')).join('');
+    const respuestaJson = (datos, estado = 200) => new Response(
+      JSON.stringify(datos), { status: estado, headers: { 'Content-Type': 'application/json' } });
+    const peticiones = [];
+    let filaEstado = null;
+    const red = async (url, opciones = {}) => {
+      const u = String(url);
+      let cuerpo = null;
+      try { cuerpo = opciones.body ? JSON.parse(opciones.body) : null; } catch { cuerpo = null; }
+      peticiones.push({ url: u, metodo: opciones.method || 'GET', cuerpo });
+      if (u.includes('/auth/v1/user')) return respuestaJson({ id: 'usuario-1' });
+      if (u.includes('google_health_estados_oauth') && (opciones.method || 'GET') === 'POST') {
+        filaEstado = {
+          estado_hash: cuerpo.estado_hash, vinculacion_hash: cuerpo.vinculacion_hash,
+          usuario_id: cuerpo.usuario_id, verificador_cifrado: cuerpo.verificador_cifrado,
+          retorno: cuerpo.retorno, caduca_en: cuerpo.caduca_en,
+        };
+        return respuestaJson(null, 201);
+      }
+      if (u.includes('google_health_estados_oauth') && (opciones.method || 'GET') === 'GET') {
+        return respuestaJson(filaEstado ? [filaEstado] : []);
+      }
+      if (u.includes('google_health_estados_oauth')) return respuestaJson(null, 204);
+      if (u.includes('oauth2.googleapis.com/token')) {
+        return respuestaJson({ refresh_token: 'refresh-prueba', scope: 'permiso-1' });
+      }
+      if (u.includes('google_health_vinculaciones_pendientes')) return respuestaJson(null, 201);
+      if (u.includes('rpc/confirmar_google_health')) return respuestaJson(true);
+      throw new Error(`petición no declarada en la prueba: ${u}`);
+    };
+    const post = cuerpo => new Request('https://ejemplo.supabase.co/functions/v1/google-health', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer jwt-prueba' },
+      body: JSON.stringify(cuerpo),
+    });
+    const conectar = await (await manejar(post(
+      { accion: 'conectar', retorno: 'https://dantal-app.pages.dev/' }), red)).json();
+    afirmar(conectar.url && conectar.vinculacion?.length >= 20,
+      'conectar no devuelve la vinculación aleatoria a la app');
+    const altaEstado = peticiones.find(p => p.url.includes('estados_oauth') && p.metodo === 'POST');
+    afirmar(altaEstado.cuerpo.vinculacion_hash === await sha(conectar.vinculacion)
+      && !JSON.stringify(altaEstado.cuerpo).includes(conectar.vinculacion),
+      'en la BD no va solo el hash de la vinculación');
+    const estadoOAuth = new URL(conectar.url).searchParams.get('state');
+    const callback = await manejar(new Request(
+      `https://ejemplo.supabase.co/functions/v1/google-health/callback?code=codigo&state=${encodeURIComponent(estadoOAuth)}`), red);
+    const destino = callback.headers.get('location') || '';
+    afirmar(callback.status === 302 && destino.includes('google-health=confirmar'),
+      'el callback no deja la conexión pendiente de confirmar');
+    afirmar(!peticiones.some(p => p.url.includes('google_health_conexiones')),
+      'el callback activó la conexión directamente (sin confirmar)');
+    const pendiente = peticiones.find(p => p.url.includes('vinculaciones_pendientes'));
+    const confirmacion = new URL(destino).searchParams.get('gh-confirmacion');
+    afirmar(pendiente && confirmacion
+      && pendiente.cuerpo.confirmacion_hash === await sha(confirmacion)
+      && pendiente.cuerpo.vinculacion_hash === await sha(conectar.vinculacion)
+      && !JSON.stringify(pendiente.cuerpo).includes(confirmacion)
+      && Date.parse(pendiente.cuerpo.caduca_en) - Date.now() <= 10 * 60000 + 5000,
+      'la pendiente no guarda solo hashes o no caduca en 10 minutos');
+    const confirmar = await manejar(post({
+      accion: 'confirmar', vinculacion: conectar.vinculacion, confirmacion,
+    }), red);
+    afirmar(confirmar.status === 200, 'confirmar autenticada no activa la conexión pendiente');
+    const rpc = peticiones.find(p => p.url.includes('rpc/confirmar_google_health'));
+    afirmar(rpc.cuerpo.p_usuario === 'usuario-1'
+      && rpc.cuerpo.p_vinculacion_hash === await sha(conectar.vinculacion)
+      && rpc.cuerpo.p_confirmacion_hash === await sha(confirmacion),
+      'confirmar no exige misma cuenta y hashes de ambas pruebas');
+    return 'conectar devuelve aleatorio (app: sessionStorage) · BD solo hashes · callback pendiente sin activar · confirmar autenticada misma cuenta · caduca 10 min';
+  });
+
+  await prueba('auditoría v2 coach-ia: beta/admin antes de registrar uso en chat y foto, fallo cerrado', async () => {
+    const coachIa = leer('supabase/functions/coach-ia/index.ts');
+    afirmarSin(detectarAuditoriaV2({ coachIa }), 'auditoría v2 (coach-ia) rota');
+    const { stripTypeScriptTypes } = await import('node:module');
+    const FuncionAsync = Object.getPrototypeOf(async () => {}).constructor;
+    let handler = null;
+    const DenoFalso = {
+      env: {
+        get: k => ({
+          SUPABASE_URL: 'https://ejemplo.supabase.co',
+          SUPABASE_PUBLISHABLE_KEYS: JSON.stringify({ default: 'sb_publishable_prueba' }),
+          IA_CLAVE: 'clave-prueba',
+        })[k] ?? null,
+      },
+      serve: fn => { handler = fn; },
+    };
+    let redActual = null;
+    await new FuncionAsync('Deno', 'fetch',
+      stripTypeScriptTypes(coachIa))(DenoFalso, (...a) => redActual(...a));
+    const respuestaJson = (datos, estado = 200) => new Response(
+      JSON.stringify(datos), { status: estado, headers: { 'Content-Type': 'application/json' } });
+    const hoyMadrid = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).format(new Date());
+    const ayer = new Date(Date.parse(`${hoyMadrid}T12:00:00Z`) - 86400000)
+      .toISOString().slice(0, 10);
+    const ejecutar = async (perfil, cuerpo) => {
+      const peticiones = [];
+      redActual = async (url, opciones = {}) => {
+        const u = String(url);
+        peticiones.push(u);
+        if (u.includes('/auth/v1/user')) return respuestaJson({ id: 'usuario-1' });
+        if (u.includes('/rest/v1/perfiles')) {
+          return perfil === 'error'
+            ? respuestaJson({ message: 'caído' }, 500)
+            : respuestaJson(perfil === null ? [] : [perfil]);
+        }
+        if (u.includes('rpc/registrar_ia_uso')) return respuestaJson(1);
+        if (u.includes('generativelanguage.googleapis.com')) {
+          return respuestaJson({ candidates: [{ content: { parts: [{ text: cuerpo.imagen
+            ? '{"alimentos":[],"comida":"desconocida","notasGenerales":""}' : 'Respuesta de prueba' }] } }] });
+        }
+        throw new Error(`petición no declarada en la prueba: ${u}`);
+      };
+      const res = await handler(new Request('https://ejemplo.supabase.co/functions/v1/coach-ia', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json', Authorization: 'Bearer jwt-prueba',
+          Origin: 'https://dantal-app.pages.dev',
+        },
+        body: JSON.stringify(cuerpo),
+      }));
+      return { res, peticiones };
+    };
+    const chat = { mensajes: [{ rol: 'usuario', texto: 'Hola' }], contexto: '' };
+    const foto = { imagen: 'data:image/png;base64,iVBORw0KGgo=' };
+    const denegados = [
+      [{ admin: false, beta: false, beta_expira: null }, chat, 'sin beta ni admin'],
+      [{ admin: false, beta: true, beta_expira: ayer }, chat, 'beta caducada'],
+      [{ admin: false, beta: true, beta_expira: 20270101 }, chat, 'beta_expira numérico'],
+      [{ admin: false, beta: true, beta_expira: '2027-02-30' }, chat, 'beta_expira fecha imposible'],
+      [{ admin: 'si', beta: true, beta_expira: null }, chat, 'admin no booleano'],
+      [null, chat, 'sin perfil'],
+      ['error', chat, 'perfil caído'],
+      [{ admin: false, beta: false, beta_expira: null }, foto, 'foto sin beta ni admin'],
+    ];
+    for (const [perfil, cuerpo, que] of denegados) {
+      const { res, peticiones } = await ejecutar(perfil, cuerpo);
+      afirmar(res.status === 403, `${que}: estado ${res.status}, se esperaba 403`);
+      afirmar(!peticiones.some(u => u.includes('registrar_ia_uso')),
+        `${que}: se registró uso antes de comprobar beta/admin`);
+      afirmar(!peticiones.some(u => u.includes('generativelanguage')),
+        `${que}: se llamó a Gemini sin acceso`);
+    }
+    for (const [perfil, cuerpo, que] of [
+      [{ admin: true, beta: false, beta_expira: null }, chat, 'admin'],
+      [{ admin: false, beta: true, beta_expira: null }, chat, 'beta sin límite'],
+      [{ admin: false, beta: true, beta_expira: hoyMadrid }, foto, 'beta último día en foto'],
+    ]) {
+      const { res, peticiones } = await ejecutar(perfil, cuerpo);
+      afirmar(res.status === 200, `${que}: estado ${res.status}, se esperaba 200`);
+      const iPerfil = peticiones.findIndex(u => u.includes('/rest/v1/perfiles'));
+      const iUso = peticiones.findIndex(u => u.includes('registrar_ia_uso'));
+      afirmar(iPerfil >= 0 && iUso > iPerfil,
+        `${que}: registrar_ia_uso va antes de comprobar beta/admin`);
+    }
+    return 'chat y foto: sin beta/admin, caducada, tipo raro o perfil caído → 403 sin registrar uso ni llamar a Gemini · admin/beta en vigor pasan';
+  });
+
+  await prueba('auditoría v2 política y coach: RPC aceptar_mi_politica respetando el trigger y await al terminar', () => {
+    const app = leer('js/app.js');
+    const nube = leer('js/nube.js');
+    const sqlPolitica = leer('supabase/esquema-politica-aceptar-mi.sql');
+    afirmarSin(detectarAuditoriaV2({ app, nube, sqlPolitica }),
+      'auditoría v2 (política/coach) rota');
+    const antes = app.replaceAll('await terminar([', 'terminar([');
+    afirmar(detectarAuditoriaV2({ app: antes }).length >= 1,
+      'el detector no caza terminar() del coach sin await');
+    return 'RPC propia con auth.uid(), dantal.canje para el trigger y sin bajar versión · llamada cliente con reintento pendiente · las 5 salidas del coach esperan terminar()';
   });
 
   await prueba('SQL sin referencias ambiguas en todo supabase/*.sql', () => {
@@ -4777,6 +5254,10 @@ async function principal() {
       const cargar = () => JSON.parse(localStorage.getItem('k:' + usuarios.activo) || '{}');
       const restaurarChatCoach = () => {};
       const ir = () => {};
+      const COLORES = ['#111111']; const ICONOS_AVATAR = {};
+      const nuevoId = () => 'nuevo-' + Math.random().toString(36).slice(2, 8);
+      const borrarDanadoDe = () => {};
+      ${app.slice(app.indexOf('const esColorHex'), app.indexOf('// Contenido SVG de un icono de avatar'))}
       ${app.slice(ini, fin)}
       ${app.slice(iniImport, app.indexOf('\n}', iniImport) + 2)}
       return { importar, get: () => ({ usuarios, almacen }) };
@@ -4920,6 +5401,10 @@ async function principal() {
         const restaurarChatCoach = () => {}; const ir = () => {};
         const usuarioActual = () => usuarios.lista[0];
         const programarGuardadoNube = () => {};
+        const COLORES = ['#111111']; const ICONOS_AVATAR = {};
+        const nuevoId = () => 'nuevo-' + Math.random().toString(36).slice(2, 8);
+        const borrarDanadoDe = () => {};
+        ${app.slice(app.indexOf('const esColorHex'), app.indexOf('// Contenido SVG de un icono de avatar'))}
         ${bloqueIds}
         ${bloqueGuardar}
         ${app.slice(iniImport, app.indexOf('\n}', iniImport) + 2)}
