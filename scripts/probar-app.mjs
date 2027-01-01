@@ -3010,14 +3010,14 @@ async function hijo(escenario) {
           plan: { sesiones: [{ id: 'r-prueba', fecha, nombre: 'Carrera suave de prueba', desc: 'Suave', min: 30, km: 5, estado: 'pendiente' }] } });
         const bloques = html => (html.match(/class="hero"/g) || []).length
           + (html.match(/class="verbos"/g) || []).length
-          + (html.match(/class="ciencia-hoy"/g) || []).length
+          + (html.match(/class="ciencia-revista"/g) || []).length
           + (html.match(/Running de hoy|Running en curso/g) || []).length;
         const comun = (html, que) => {
           afirmarH(bloques(html) <= 4, `${que}: Hoy gana bloques (${bloques(html)})`);
           afirmarH(!html.includes('class="coach-hoy"'), `${que}: la tarjeta del coach sigue duplicando el botón fijo`);
           afirmarH(html.includes('Preguntar a tu coach'), `${que}: sin botón fijo del coach`);
           afirmarH(html.includes('data-a="registroComidaDirecto"'), `${que}: sin botón directo de registrar comida`);
-          afirmarH(html.includes('ciencia-hoy'), `${que}: Ciencia en claro no queda compacta en Hoy`);
+          afirmarH(html.includes('ciencia-revista'), `${que}: Ciencia en claro no queda compacta en Hoy`);
           afirmarH(!/próxima:/i.test(html), `${que}: la fila Entrena repite la próxima sesión`);
         };
         try {

@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.112'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.113'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -12374,7 +12374,7 @@ function idYouTube(url) {
 function videoHTML(e) {
   const vid = (estado.videos || {})[e.id];
   return `<div class="tarjeta">
- <h2>${ico('play')} Vídeo de ${esc(e.nombre)}</h2>
+ <h2>${ico('play')} Vídeo de la técnica</h2>
  ${vid ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${vid}?rel=0" title="Vídeo de ${esc(e.nombre)}" loading="lazy"
  allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
  <div class="botones"><button class="btn sec" data-a="videoAdd" data-id="${e.id}">Cambiar vídeo</button><button class="btn sec" data-a="videoQuitar" data-id="${e.id}">Quitar</button></div>`
