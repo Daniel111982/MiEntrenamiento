@@ -942,6 +942,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'crear receta con buscador e ingredientes sin límite, borrador a salvo y guardado dinámico',
     estado: 'parcial',
     hueco: 'el detector del repo es estructural; el viaje tocando de verdad (añadir 5 buscando por texto, gramos, quitar, guardar y duplicar/editar sin perder ninguno) lo bloquea la herramienta visual y el móvil real lo confirma Daniel',
+  },
+  {
+    clase: 'Navegador nuevo vacío que solo acepta la política sobrescribe la nube con su estado casi vacío',
+    origen: '2027-01-01: navegador nuevo vacío aceptó la política 1.5, estadoVacio contaba rgpd como dato y el atajo pendiente+marca reciente subió el vacío sobre la nube completa de Daniel',
+    comprobacion: 'seguro anti-subida de estado vacío: local solo rgpd + remoto completo + pendiente reciente baja/fusiona, nunca sube vacío',
+    estado: 'parcial',
+    hueco: 'el plan se ejecuta en Node con el código real extraído de app.js; la prueba contra Supabase real y en el móvil la confirma Daniel tras publicar',
   }
 ];
 
@@ -1781,6 +1788,52 @@ export function detectarCrearReceta(app = '') {
   }
   if (!/ir\(`nutricion\/receta\/\$\{encodeURIComponent\(receta\.id\)\}`\)/.test(app)) {
     h.push('al guardar no se navega a la ficha de la receta guardada');
+  }
+  return h;
+}
+
+
+// Seguro anti-subida de estado vacío (2027-01-01): un navegador nuevo
+// vacío aceptó la política 1.5; estadoVacio contaba rgpd como dato,
+// la marca pendiente de la aceptación era reciente y el atajo sin
+// base común subió el estado casi vacío sobre la nube completa.
+// Ninguna de las tres piezas puede volver: rgpd no es dato, el atajo
+// no vale para vacíos/casi vacíos, hay guarda dura en todo plan, la
+// aceptación no marca pendiente y bajar conserva la aceptación nueva.
+export function detectarSeguroSubidaVacio(app = '') {
+  const h = [];
+  const bloque = (ini, fin) => {
+    const a = app.indexOf(ini), b = app.indexOf(fin, a + 1);
+    return a >= 0 && b > a ? app.slice(a, b) : '';
+  };
+  const vacio = bloque('function estadoVacio(d)', 'function estadoCasiVacio(d)');
+  if (!vacio || /!d\.rgpd/.test(vacio)) {
+    h.push('estadoVacio cuenta rgpd como dato: aceptar la política en un navegador vacío lo convierte en «con datos»');
+  }
+  if (!/function estadoCasiVacio\(d\)/.test(app)) {
+    h.push('sin estadoCasiVacio: un navegador nuevo con solo configuración puede imponerse a la nube');
+  }
+  if (/pendiente \|\| !estadoVacio\(local\)/.test(app)) {
+    h.push('con la nube vacía, una marca pendiente sube el estado vacío local (solo consentimiento)');
+  }
+  if (!/tRemoto <= tMarca\s*&& !estadoVacio\(local\) && !estadoCasiVacio\(local\)/.test(app)) {
+    h.push('el atajo de subida sin base común no excluye estados vacíos/casi vacíos');
+  }
+  if (!/GUARDA DURA/.test(app) || !/estadoVacio\(plan\.contenido\) && !estadoVacio\(lectura\.contenido\)/.test(app)) {
+    h.push('sin guarda dura: algún plan puede subir un estado vacío sobre una nube con datos');
+  }
+  const programar = bloque('function programarGuardadoNube()', '// Envío protegido de UNA copia');
+  if (!programar || programar.indexOf('estadoVacio(estado)') < 0
+    || programar.indexOf('estadoVacio(estado)') > programar.indexOf('marcarNubePendiente')) {
+    h.push('programarGuardadoNube marca pendiente con el estado vacío: aceptar la política dispara la subida del vacío');
+  }
+  if (!/plan\.baseRemota \|\| plan\.contenido/.test(app) || !/plan\.continuar/.test(app)) {
+    h.push('bajar no conserva la aceptación local más nueva fusionándola y subiendo después la fusión completa');
+  }
+  const reaceptar = bloque("case 'reaceptarPolitica':", "case 'verPolitica':");
+  if (!reaceptar || !/sincronizarDatosNube\(\)/.test(reaceptar)
+    || !/baja\/fusiona|descarga\/fusiona/.test(reaceptar)) {
+    h.push('reaceptar la política no descarga/fusiona antes de subir');
   }
   return h;
 }
@@ -3138,7 +3191,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 43, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 43`);
+    afirmar(REGISTRO_REGRESIONES.length === 44, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 44`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -3390,6 +3443,127 @@ async function principal() {
     afirmar(detectarCrearReceta(antes).length >= 10,
       `el detector no caza el código de la captura (solo ${detectarCrearReceta(antes).length} hallazgos)`);
     return 'buscador reutilizado diario|receta, filas sin límite con Quitar, borrador antes de buscar/repintar, guardado dinámico con decimales y no resuelto conservado; el código de la captura caza hallazgos';
+  });
+
+
+  await prueba('seguro anti-subida de estado vacío: local solo rgpd + remoto completo + pendiente reciente baja/fusiona, nunca sube vacío', () => {
+    const app = leer('js/app.js').replace(/\r\n/g, '\n');
+    afirmarSin(detectarSeguroSubidaVacio(app), 'seguro anti-subida de estado vacío roto');
+    // Se ejecuta el código real de app.js (estadoVacio, casi vacío,
+    // fusión y planificador) con solo la marca pendiente simulada.
+    const bloqueSeguro = app.slice(app.indexOf('function estadoVacio(d)'),
+      app.indexOf('// Aplica en el dispositivo'));
+    const bloquePlan = app.slice(app.indexOf('function planificarSincronizacion('),
+      app.indexOf('function programarGuardadoNube()'));
+    afirmar(bloqueSeguro.length > 1000 && bloquePlan.length > 500, 'no están los bloques del seguro');
+    const fabricar = (seguro, plan) => new Function(`
+      let pendienteFlag = false, marcaTs = null;
+      const esObjetoPlano = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+      const clonarJSON = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+      const mismoJSON = (a, b) => {
+        if (a === b) return true;
+        if (typeof a !== typeof b || a === null || b === null || typeof a !== 'object') return false;
+        if (Array.isArray(a) || Array.isArray(b)) {
+          return Array.isArray(a) && Array.isArray(b) && a.length === b.length
+            && a.every((v, i) => mismoJSON(v, b[i]));
+        }
+        const ka = Object.keys(a);
+        return ka.length === Object.keys(b).length
+          && ka.every(k => Object.prototype.hasOwnProperty.call(b, k) && mismoJSON(a[k], b[k]));
+      };
+      const sinActualizado = d => { if (!esObjetoPlano(d)) return d; const c = { ...d }; delete c.actualizado; return c; };
+      const mismoContenido = (a, b) => mismoJSON(sinActualizado(a), sinActualizado(b));
+      const vacioJSON = v => v === undefined || v === null || (Array.isArray(v) && !v.length)
+        || (esObjetoPlano(v) && !Object.keys(v).length);
+      const esPrimitivo = v => v === null || ['string', 'number', 'boolean'].includes(typeof v);
+      const nubePendienteDe = () => pendienteFlag;
+      const nubeMarcaDe = () => (marcaTs ? { ts: marcaTs } : null);
+      ${seguro}
+      ${plan}
+      return { estadoVacio, estadoCasiVacio, planificarSincronizacion,
+        planificarSincronizacionSinSeguro,
+        setMarca: (p, ts) => { pendienteFlag = p; marcaTs = ts; } };
+    `)();
+    const api = fabricar(bloqueSeguro, bloquePlan);
+    const rgpdNuevo = { version: '1.5', fecha: '2027-01-01T00:00:00.000Z', aceptado: true,
+      finalidades: ['esencial', 'sincronizacion'] };
+    // Navegador nuevo vacío: solo la aceptación 1.5 y valores por defecto.
+    const localVacio = { perfil: null, plan: null, historial: [], enCurso: null, misSesiones: [],
+      videos: {}, medidas: [], actividad: [], comidas: {}, agua: {}, ejerciciosPropios: [],
+      avisos: [], carrera: null, beta: { codigos: [] }, metaCorporal: null, menu: null,
+      planComidas: {}, recetasPropias: [], recetasFavoritas: [], logrosVistos: [],
+      rgpd: rgpdNuevo, coachChat: [], compraMarcados: {},
+      menuPreferencias: { favoritas: [], excluidas: [] },
+      actualizado: '2027-01-01T00:00:00.000Z' };
+    const remotoCompleto = { perfil: { nombre: 'Daniel', peso: 90 },
+      historial: [{ id: 'ses-1', fecha: '2026-12-30' }],
+      comidas: { '2026-12-30': [{ nombre: 'Avena', gramos: 80 }] },
+      medidas: [{ fecha: '2026-12-30', peso: 90 }],
+      rgpd: { version: '1.4', fecha: '2026-12-01T00:00:00.000Z', aceptado: true,
+        finalidades: ['esencial', 'sincronizacion'] },
+      actualizado: '2026-12-30T12:00:00.000Z' };
+    const lecturaOk = { estado: 'ok', contenido: remotoCompleto, revision: 7 };
+    afirmar(api.estadoVacio(localVacio), 'solo rgpd sigue contando como dato');
+    afirmar(!api.estadoVacio(remotoCompleto), 'la nube completa cuenta como vacía');
+    // El caso exacto: pendiente reciente (la aceptación), sin base común.
+    api.setMarca(true, '2027-01-01T00:00:00.000Z');
+    const plan = api.planificarSincronizacion('u1', localVacio, lecturaOk, null);
+    afirmar(plan.accion === 'bajar',
+      `local solo rgpd + remoto completo + pendiente reciente => «${plan.accion}», debía bajar/fusionar`);
+    afirmar(plan.contenido.historial.length === 1 && plan.contenido.comidas['2026-12-30'].length === 1,
+      'al bajar se pierden los datos de la nube');
+    afirmar(plan.contenido.rgpd.version === '1.5' && plan.continuar === true
+      && plan.baseRemota === remotoCompleto,
+      'la aceptación 1.5 no se fusiona sobre lo bajado para subir después la fusión completa');
+    // Con base común tampoco: ni la rama base ni la fusión suben el vacío.
+    const planBase = api.planificarSincronizacion('u1', localVacio, lecturaOk,
+      { contenido: remotoCompleto });
+    afirmar(planBase.accion === 'bajar' && planBase.contenido.historial.length === 1,
+      `con base común el vacío se impone: «${planBase.accion}»`);
+    // Nube vacía + local solo rgpd + pendiente: no se sube el vacío.
+    const planNubeVacia = api.planificarSincronizacion('u1', localVacio,
+      { estado: 'vacio', revision: null }, null);
+    afirmar(planNubeVacia.accion === 'igual',
+      `nube vacía y local solo rgpd => «${planNubeVacia.accion}», debía ser igual sin subir el vacío`);
+    // Casi vacío (perfil+plan del cuestionario, sin registros) sin base
+    // y con marca reciente: el atajo no lo impone; fusiona/conflicta
+    // conservando los registros remotos, nunca sube sin ellos.
+    const localCasi = { perfil: { nombre: 'Daniel', peso: 90 }, plan: { dias: [1, 3, 5] },
+      historial: [], comidas: {}, medidas: [], rgpd: rgpdNuevo,
+      actualizado: '2027-01-01T00:00:00.000Z' };
+    afirmar(api.estadoCasiVacio(localCasi) && !api.estadoVacio(localCasi),
+      'perfil+plan sin registros no se reconoce como casi vacío');
+    const planCasi = api.planificarSincronizacion('u1', localCasi, lecturaOk, null);
+    afirmar(!(planCasi.accion === 'subir' && !planCasi.contenido?.historial?.length),
+      `casi vacío sin base sube sin los registros remotos: «${planCasi.accion}»`);
+    afirmar(planCasi.contenido?.historial?.length === 1,
+      'la fusión del casi vacío pierde el historial remoto');
+    // Autoprueba con el código anterior reconstruido: rgpd contaba
+    // como dato, el atajo no excluía vacíos/casi vacíos y no había
+    // guarda dura (se llama al planificador sin el seguro).
+    const seguroAntes = bloqueSeguro.replace(
+      '!(d.logrosVistos?.length)\n', '!(d.logrosVistos?.length) && !d.rgpd\n');
+    const planAntes = bloquePlan.replace(
+      ' && !estadoVacio(local) && !estadoCasiVacio(local)', '');
+    afirmar(seguroAntes !== bloqueSeguro && planAntes !== bloquePlan,
+      'la reconstrucción del código anterior no cambió nada');
+    const apiAntes = fabricar(seguroAntes, planAntes);
+    apiAntes.setMarca(true, '2027-01-01T00:00:00.000Z');
+    const planViejo = apiAntes.planificarSincronizacionSinSeguro('u1', localVacio, lecturaOk, null);
+    afirmar(planViejo.accion === 'subir' && !planViejo.contenido.historial?.length,
+      `el código anterior no reproduce el fallo (plan «${planViejo.accion}»): la autoprueba no caza la clase`);
+    const appAntes = app
+      .replace('!(d.logrosVistos?.length)\n', '!(d.logrosVistos?.length) && !d.rgpd\n')
+      .replace('function estadoCasiVacio(d)', 'function xCasiVacio(d)')
+      .replace(' && !estadoVacio(local) && !estadoCasiVacio(local)', '')
+      .replace('GUARDA DURA', 'guarda')
+      .replace('estadoVacio(plan.contenido) && !estadoVacio(lectura.contenido)', 'false')
+      .replace('if (estadoVacio(estado)) return;', '')
+      .replace('plan.baseRemota || plan.contenido', 'plan.contenido')
+      .replaceAll('plan.continuar', 'false');
+    afirmar(detectarSeguroSubidaVacio(appAntes).length >= 5,
+      `el detector no caza el código anterior (solo ${detectarSeguroSubidaVacio(appAntes).length} hallazgos)`);
+    return 'local solo rgpd baja la nube conservando la aceptación 1.5 fusionada · con base tampoco sube el vacío · nube vacía no recibe el vacío · casi vacío sin base fusiona con el historial remoto · el código anterior subía el vacío y el detector lo caza';
   });
 
   await prueba('SQL sin referencias ambiguas en todo supabase/*.sql', () => {

@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.107",
-  "swVersion": "dantal-v10.85",
-  "releaseDate": "2026-12-31",
+  "appVersion": "2.108",
+  "swVersion": "dantal-v10.86",
+  "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.108",
+      "swVersion": "dantal-v10.86",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Seguro: un dispositivo vacío nunca borra tu progreso",
+      "changes": [
+        "Si entras en un navegador o dispositivo nuevo sin datos, DanTal descarga primero tu copia de la nube: aceptar la política de privacidad ya no puede subir un estado vacío encima de tu progreso.",
+        "Guarda dura de sincronización: ningún plan sube un estado vacío o casi vacío sobre una nube con datos; siempre baja y fusiona conservando lo tuyo.",
+        "Detector permanente en la herramienta de pruebas con el caso exacto que lo destapó."
+      ]
+    },
     {
       "version": "2.107",
       "swVersion": "dantal-v10.85",

@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.107'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.108'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -9777,6 +9777,10 @@ async function cerrarNubeDelDispositivo() {
 // copia remota completa se guarda aparte hasta que el usuario decida.
 const copiaDatos = e => clonarJSON(datosLocales(e));
 
+// SEGURO (2027-01-01): aceptar la política NO es tener datos. Un
+// navegador nuevo que solo aceptó la política 1.5 contaba como «con
+// datos» por d.rgpd y su estado casi vacío sobrescribió la nube.
+// El consentimiento solo nunca convierte un estado vacío en lleno.
 function estadoVacio(d) {
   if (!esObjetoPlano(d)) return true;
   return !d.perfil && !d.plan && !(d.historial?.length) && !d.enCurso
@@ -9786,8 +9790,28 @@ function estadoVacio(d) {
     && !(d.ejerciciosPropios?.length) && !(d.avisos?.length) && !d.carrera && !d.carreraEnCurso
     && !(d.beta?.codigos?.length) && !d.metaCorporal && !d.menu
     && !(d.planComidas && Object.keys(d.planComidas).length) && !(d.recetasPropias?.length)
-    && !(d.recetasFavoritas?.length) && !(d.logrosVistos?.length) && !d.rgpd
+    && !(d.recetasFavoritas?.length) && !(d.logrosVistos?.length)
     && !(d.coachChat?.length) && !(d.compraMarcados && Object.keys(d.compraMarcados).length)
+    && !(d.menuPreferencias?.favoritas?.length || d.menuPreferencias?.excluidas?.length);
+}
+
+// Casi vacío: solo configuración (perfil, plan, nutrición, ajustes,
+// consentimiento, menú generado) y ningún registro de la persona
+// (historial, comidas, medidas, actividad, recetas propias…). Es el
+// estado de un navegador nuevo tras el cuestionario: sin base común
+// nunca puede imponerse a una nube con registros por el atajo de la
+// marca pendiente; toca bajar o fusionar.
+function estadoCasiVacio(d) {
+  if (!esObjetoPlano(d)) return true;
+  return !(d.historial?.length) && !d.enCurso && !(d.misSesiones?.length)
+    && !Object.keys(d.videos || {}).length && !(d.medidas?.length)
+    && !(d.actividad?.length) && !d.saludUrl
+    && !(d.comidas && Object.keys(d.comidas).length) && !(d.agua && Object.keys(d.agua).length)
+    && !(d.ejerciciosPropios?.length) && !d.carrera && !d.carreraEnCurso
+    && !(d.beta?.codigos?.length) && !d.metaCorporal
+    && !(d.planComidas && Object.keys(d.planComidas).length) && !(d.recetasPropias?.length)
+    && !(d.recetasFavoritas?.length) && !(d.coachChat?.length)
+    && !(d.compraMarcados && Object.keys(d.compraMarcados).length)
     && !(d.menuPreferencias?.favoritas?.length || d.menuPreferencias?.excluidas?.length);
 }
 
@@ -9867,6 +9891,31 @@ function fusionarArray(base, local, remoto, clave, ruta, conflictos) {
   return salida;
 }
 
+// ¿La aceptación local manda sobre la remota? Versión mayor, o misma
+// versión con fecha posterior. Sirve para no perder la reaceptación
+// hecha en un navegador vacío al bajar los datos de la nube.
+function rgpdLocalManda(local, remoto) {
+  const l = local?.rgpd, r = remoto?.rgpd;
+  if (!esObjetoPlano(l) || !l.aceptado) return false;
+  if (!esObjetoPlano(r) || !r.aceptado) return true;
+  const partes = v => String(v || '').split('.').map(n => Number(n) || 0);
+  const pl = partes(l.version), pr = partes(r.version);
+  for (let i = 0; i < Math.max(pl.length, pr.length); i++) {
+    if ((pl[i] || 0) !== (pr[i] || 0)) return (pl[i] || 0) > (pr[i] || 0);
+  }
+  return String(l.fecha || '') > String(r.fecha || '');
+}
+
+// Bajar la nube conservando una aceptación local más nueva: el plan
+// aplica la fusión (datos remotos + rgpd local), guarda la copia
+// remota tal cual como base común y continúa el ciclo para subir la
+// fusión completa. Nunca se sube el estado vacío local.
+function bajarRemotoConRgpdLocal(local, remoto) {
+  if (!rgpdLocalManda(local, remoto)) return { accion: 'bajar', contenido: remoto };
+  const contenido = { ...remoto, rgpd: local.rgpd, actualizado: local.actualizado || remoto.actualizado };
+  return { accion: 'bajar', contenido, baseRemota: remoto, continuar: true };
+}
+
 function fusionarObjeto(base, local, remoto, ruta, conflictos) {
   const baseO = esObjetoPlano(base) ? base : {};
   const claves = new Set([...Object.keys(local), ...Object.keys(remoto)]);
@@ -9889,6 +9938,18 @@ function fusionarObjeto(base, local, remoto, ruta, conflictos) {
       && tieneLocal && tieneRemoto
       && typeof local[k] === 'string' && typeof remoto[k] === 'string') {
       salida[k] = local[k] > remoto[k] ? local[k] : remoto[k];
+      continue;
+    }
+    // Sin base común (navegador nuevo) y consentimiento de otra
+    // versión en cada lado: manda la aceptación más nueva entera, sin
+    // declarar conflicto por haber aceptado la política vigente en un
+    // dispositivo vacío. Con base, el conflicto de abajo sigue igual.
+    if (k === 'rgpd' && !ruta && tieneLocal && tieneRemoto
+      && esObjetoPlano(local[k]) && esObjetoPlano(remoto[k])
+      && !esObjetoPlano(baseO[k])
+      && (local[k].version !== remoto[k].version
+        || Boolean(local[k].aceptado) !== Boolean(remoto[k].aceptado))) {
+      salida[k] = rgpdLocalManda({ rgpd: local[k] }, { rgpd: remoto[k] }) ? local[k] : remoto[k];
       continue;
     }
     // Consentimiento de otra versión o aceptación en cada lado,
@@ -10011,15 +10072,37 @@ async function aplicarContenidoNube(uid, contenido, { actualizado } = {}) {
 // Decide qué hacer con una lectura remota. No escribe nada: solo devuelve el
 // plan que `subirDatosNube` aplicará con las mismas protecciones de cuenta.
 function planificarSincronizacion(uid, local, lectura, base) {
+  const plan = planificarSincronizacionSinSeguro(uid, local, lectura, base);
+  // GUARDA DURA: ningún plan sube un estado vacío sobre una nube con
+  // datos, venga de la rama que venga (base común, fusión o atajo).
+  // En su lugar se baja la nube, conservando la aceptación local si
+  // es más nueva. Sin excepciones automáticas.
+  if (plan.accion === 'subir' && lectura.estado === 'ok'
+    && estadoVacio(plan.contenido) && !estadoVacio(lectura.contenido)) {
+    return bajarRemotoConRgpdLocal(local, lectura.contenido);
+  }
+  return plan;
+}
+
+function planificarSincronizacionSinSeguro(uid, local, lectura, base) {
   const pendiente = nubePendienteDe(uid);
 
   if (lectura.estado === 'vacio') {
-    if (pendiente || !estadoVacio(local)) return { accion: 'subir', contenido: local };
+    // Nube vacía y local vacío (p. ej. solo el consentimiento): no se
+    // sube el vacío aunque quede una marca pendiente de la aceptación.
+    if (!estadoVacio(local)) return { accion: 'subir', contenido: local };
     return { accion: 'igual', contenido: null };
   }
 
   const remoto = lectura.contenido;
   if (mismoJSON(local, remoto)) return { accion: 'igual', contenido: remoto };
+
+  // Local vacío (solo consentimiento/configuración por defecto) y
+  // nube con datos: siempre bajar/fusionar, nunca subir, haya o no
+  // base común y aunque la marca pendiente sea reciente.
+  if (estadoVacio(local) && !estadoVacio(remoto)) {
+    return bajarRemotoConRgpdLocal(local, remoto);
+  }
 
   if (base && esObjetoPlano(base.contenido)) {
     if (mismoJSON(remoto, base.contenido)) return { accion: 'subir', contenido: local };
@@ -10041,8 +10124,12 @@ function planificarSincronizacion(uid, local, lectura, base) {
   const tLocal = Date.parse(local.actualizado || '') || 0;
   const tMarca = Date.parse(marca?.ts || '') || 0;
   // Si la marca es posterior a la última escritura remota, la nube no cambió
-  // desde el cambio local: se puede subir sin pisar nada ajeno.
-  if (pendiente && tRemoto && tMarca && tRemoto <= tMarca) return { accion: 'subir', contenido: local };
+  // desde el cambio local: se puede subir sin pisar nada ajeno. SEGURO:
+  // el atajo no vale para un estado vacío o casi vacío (navegador nuevo
+  // con solo consentimiento/configuración): su marca reciente no prueba
+  // que derive de la nube, así que cae a bajar/fusionar de abajo.
+  if (pendiente && tRemoto && tMarca && tRemoto <= tMarca
+    && !estadoVacio(local) && !estadoCasiVacio(local)) return { accion: 'subir', contenido: local };
   // Sin cambios locales pendientes, una nube más reciente se adopta.
   if (!pendiente && tRemoto > tLocal) return { accion: 'bajar', contenido: remoto };
   const fusion = fusionarDatos(null, local, remoto);
@@ -10058,6 +10145,11 @@ function programarGuardadoNube() {
   // Sin aceptación vigente de la sincronización no se sube nada: ni al
   // abrir la app ni por reintentos. Al re-aceptar se sincroniza entonces.
   if (!finalidadAutorizada(estado, 'sincronizacion')) return;
+  // SEGURO: un estado vacío (solo consentimiento) no marca pendiente
+  // ni programa subida: aceptar la política en un navegador nuevo no
+  // puede disparar la subida del vacío sobre la nube con datos. La
+  // sincronización explícita sí lee primero y baja/fusiona.
+  if (estadoVacio(estado)) return;
   const uid = usuarioNube()?.id;
   if (!cuentaNubeActiva(uid)) return;
   const conflicto = conflictoNubeDe(uid);
@@ -10167,7 +10259,13 @@ async function subirDatosNube() {
       let base;
       try { base = await leerBaseNubeNormalizada(uid); }
       catch { marcarNubePendiente(uid, 'error-lectura'); return 'error'; }
-      const plan = planificarSincronizacion(uid, local, lectura, base);
+      let plan = planificarSincronizacion(uid, local, lectura, base);
+      // Guarda dura también al aplicar el plan, por si alguna vía
+      // futura construyera un plan sin pasar por el seguro.
+      if (plan.accion === 'subir' && lectura.estado === 'ok'
+        && estadoVacio(plan.contenido) && !estadoVacio(lectura.contenido)) {
+        plan = bajarRemotoConRgpdLocal(local, lectura.contenido);
+      }
 
       if (plan.accion === 'igual') {
         limpiarNubePendiente(uid);
@@ -10177,7 +10275,12 @@ async function subirDatosNube() {
       }
       if (plan.accion === 'bajar') {
         if (!await aplicarContenidoNube(uid, plan.contenido)) return 'error';
-        guardarBaseNube(uid, plan.contenido);
+        // Si se bajó fusionando una aceptación local más nueva, la
+        // base común es la copia remota tal cual y se continúa el
+        // ciclo: la siguiente vuelta sube la fusión completa (datos
+        // de la nube + aceptación nueva), nunca el vacío local.
+        guardarBaseNube(uid, plan.baseRemota || plan.contenido);
+        if (plan.continuar) { marcarNubePendiente(uid, 'cambio-local'); continue; }
         limpiarNubePendiente(uid);
         return 'bajado';
       }
@@ -13288,6 +13391,9 @@ document.addEventListener('click', async ev => {
       estado.rgpd = registrarConsentimiento(true, { finalidades });
       guardar(); render();
       toast('Gracias. Política aceptada.');
+      // SEGURO: sincronizar lee primero la nube y el plan baja/fusiona
+      // antes de subir nada; si este navegador estaba vacío, guardar()
+      // no marcó pendiente ni programó subida del vacío.
       if (finalidades.includes('sincronizacion')) sincronizarDatosNube().then(() => render());
       break;
     }

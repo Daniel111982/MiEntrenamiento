@@ -5,6 +5,37 @@ Si contradice a documentos viejos o a tu memoria de otra ventana, manda este doc
 después DOCUMENTACION/TAREAS.md y la cabecera reciente de ESTADO_ACTUAL.md.
 Los bloques fechados 2026-12-29 y 2026-12-30 son los vigentes.
 
+## Seguro anti-subida de estado vacío publicado como 2.108 (2027-01-01)
+- Fallo: navegador nuevo vacío aceptó la política 1.5; estadoVacio
+  contaba rgpd como dato y el atajo sin base común
+  (pendiente && tRemoto<=tMarca) subió el estado casi vacío
+  sobrescribiendo la nube completa. Reaceptar guardaba y sincronizaba
+  sin descargar antes en la práctica.
+- Seguro publicado como 2.108 (dantal-v10.86) con autorización expresa de Daniel 2027-01-01 01:06: estadoVacio ya no cuenta rgpd (el
+  consentimiento solo no es dato); estadoCasiVacio nuevo (solo
+  configuración, sin registros) fuera del atajo sin base; local vacío
+  y nube con datos siempre baja/fusiona conservando la aceptación
+  local más nueva (baseRemota+continuar sube después la fusión
+  completa, nunca el vacío); guarda dura en planificarSincronizacion
+  y al aplicar el plan (ningún plan sube vacío sobre nube con datos);
+  nube vacía no recibe el vacío aunque haya pendiente;
+  programarGuardadoNube no marca pendiente ni programa subida con el
+  estado vacío, y reaceptar sincroniza leyendo primero (baja/fusiona
+  antes de subir). Fusión sin base: la aceptación más nueva manda
+  entera sin conflicto. Resolver un conflicto eligiendo este
+  dispositivo sigue siendo decisión explícita del usuario, fuera del
+  seguro automático.
+- Detector detectarSeguroSubidaVacio + prueba funcional con el código
+  real extraído (local solo rgpd + remoto completo + pendiente
+  reciente => bajar con historial remoto y rgpd 1.5; con base tampoco
+  sube; casi vacío fusiona; el código anterior reconstruido subía el
+  vacío y el detector lo caza). Registro de regresiones a 44 clases.
+  --rapido: 74 pasan, 0 fallan, 1 omitida. Contra HEAD 2.107 el caso
+  daba plan «subir» con historial []; con el seguro, «bajar».
+- Publicada con autorización expresa de Daniel 2027-01-01 01:06.
+  Sin SQL ni restauración todavía: recuperar su progreso es el paso
+  siguiente, con la mejor copia disponible.
+
 ## Crear receta con buscador publicada como 2.107 (2026-12-31)
 - Capturas de Daniel 16:42: crear receta solo pintaba 3 huecos
   (Alimento 1/2/3) con un select interminable sin buscador y el

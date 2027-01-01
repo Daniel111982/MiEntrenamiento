@@ -2039,7 +2039,7 @@ details.plegable[open] > summary { margin-bottom: 10px; }
 .habituales-t { margin: 0 0 8px; font-size: .82rem; font-weight: 800; color: var(--acento-texto);
   text-transform: uppercase; letter-spacing: .05em; }
 .habituales-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip.habitual { min-height: 44px; padding: 8px 14px; font-weight: 700; text-align: left; }
+.chip.habitual { min-height: 44px; max-width: 100%; padding: 8px 14px; font-weight: 700; text-align: left; white-space: normal; flex-wrap: wrap; border-radius: 22px; overflow-wrap: anywhere; }
 .chip.habitual small { color: var(--tenue); font-weight: 600; font-variant-numeric: tabular-nums; }
 .anadir-comida { width: 100%; min-height: 48px; margin-top: 8px; }
 .relato-plan { margin: 0 0 12px; font-size: .9rem; }
