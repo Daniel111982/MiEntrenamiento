@@ -103,10 +103,11 @@ jobs:
       - name: Filtrar parámetros no permitidos vía pooler
         run: |
           set -euo pipefail
-          patron='^[[:space:]]*((ALTER[[:space:]]+(ROLE|USER|DATABASE)\b[^;]*\blog_[A-Za-z0-9_]*)|(SET[[:space:]]+(LOCAL[[:space:]]+|SESSION[[:space:]]+)?log_[A-Za-z0-9_]*))'
+          patron='((ALTER[[:space:]]+(ROLE|USER|DATABASE).*log_[A-Za-z0-9_]*)|(SET[[:space:]]+(LOCAL[[:space:]]+|SESSION[[:space:]]+)?"?log_[A-Za-z0-9_]*))'
           for archivo in "$WORKDIR/roles.sql" "$WORKDIR/schema.sql"; do
             antes=$(wc -l < "$archivo")
             retiradas=$(grep -ciE "$patron" "$archivo" || true)
+            grep -inE "$patron" "$archivo" || true
             grep -viE "$patron" "$archivo" > "$archivo.tmp" || [ "$?" -eq 1 ]
             mv "$archivo.tmp" "$archivo"
             despues=$(wc -l < "$archivo")
