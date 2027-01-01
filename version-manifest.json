@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.116",
-  "swVersion": "dantal-v10.94",
+  "appVersion": "2.117",
+  "swVersion": "dantal-v10.95",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.117",
+      "swVersion": "dantal-v10.95",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Botón de información",
+      "changes": [
+        "El botón ⓘ de la sesión y del descanso ya no tapa texto ni botones."
+      ]
+    },
     {
       "version": "2.116",
       "swVersion": "dantal-v10.94",

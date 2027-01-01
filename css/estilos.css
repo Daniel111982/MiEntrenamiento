@@ -2309,3 +2309,7 @@ button.chip-mini { background: var(--acento); color: var(--sobre-acento);
   border-color: color-mix(in srgb, var(--tenue) 60%, var(--borde)); }
 @media (max-width: 360px) { .btn-accion { font-size: .84rem; padding: 8px 4px; } }
 .cargando { padding: 40vh 24px; text-align: center; opacity: .7; }
+
+.progreso-ses.con-info { margin: 14px 48px 18px 0; }
+.progreso-ses.con-info > .info { top: -18px; right: -48px; }
+.descanso.con-info > .info { right: auto; left: 6px; }
