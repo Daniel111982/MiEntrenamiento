@@ -1,0 +1,165 @@
+name: Restaurar progreso 20270101
+# Via segura sin pegar SQL en el panel: todo ocurre dentro de Actions.
+# Descarga el backup del 2026-12-27, lo descifra con su secret, extrae solo
+# la fila datos del administrador, verifica su hash canonico contra el
+# contenido ya preparado (restaurar-progreso.sql, sha256 bc060cbd...) y la
+# restaura por conexion Postgres (secret SUPABASE_DB_URL, el mismo del backup)
+# con guarda de revision 143. El estado nunca viaja en claro ni queda en el
+# repo: solo se imprimen metadatos. Autorizado por Daniel 2027-01-01 01:26 CET.
+on:
+  push:
+    branches: [recuperacion-20270101]
+    paths: ['.github/workflows/restaurar-20270101.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: restaurar-progreso-20270101
+  cancel-in-progress: false
+jobs:
+  restaurar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar backup 27, descifrar y extraer fila del administrador
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          test -n "${BACKUP_ENCRYPTION_PASSPHRASE:-}"
+          gh api repos/${{ github.repository }}/actions/artifacts/17967554880/zip > /tmp/artefacto.zip
+          mkdir -p /tmp/bk && cd /tmp/bk && unzip -o /tmp/artefacto.zip >/dev/null
+          sha256sum -c supabase-backup.tar.gpg.sha256
+          printf '%s' "$BACKUP_ENCRYPTION_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 -d supabase-backup.tar.gpg > supabase-backup.tar
+          tar -xf supabase-backup.tar
+          sha256sum -c checksums.sha256
+          cat > /tmp/extraer.py <<'PYEOF2'
+          import json, re, sys
+          def unesc(s):
+              if s == r'\N': return None
+              out=[]; i=0
+              m={'b':'\b','f':'\f','n':'\n','r':'\r','t':'\t','v':'\v','\\':'\\'}
+              while i < len(s):
+                  c=s[i]
+                  if c=='\\' and i+1 < len(s):
+                      n=s[i+1]
+                      if n in m: out.append(m[n]); i+=2; continue
+                      if n=='x':
+                          j=i+2; h=''
+                          while j<len(s) and len(h)<2 and s[j] in '0123456789abcdefABCDEF': h+=s[j]; j+=1
+                          out.append(chr(int(h,16))); i=j; continue
+                      if n.isdigit():
+                          j=i+1; o=''
+                          while j<len(s) and len(o)<3 and s[j] in '01234567': o+=s[j]; j+=1
+                          out.append(chr(int(o,8))); i=j; continue
+                      out.append(n); i+=2; continue
+                  out.append(c); i+=1
+              return ''.join(out)
+          def parse_copy(path, tabla):
+              rows=[]; cols=None
+              with open(path, encoding='utf-8', errors='replace') as f:
+                  for line in f:
+                      line=line.rstrip('\n')
+                      if cols is None:
+                          mm=re.match(r'COPY (?:public\.|"public"\.)"?'+tabla+r'"? \((.+)\) FROM stdin;', line)
+                          if mm: cols=[c.strip().strip('"') for c in mm.group(1).split(',')]
+                          continue
+                      if line==r'\.': break
+                      vals=line.split('\t')
+                      rows.append({c:unesc(v) for c,v in zip(cols,vals)})
+              return rows
+          data=sys.argv[1]
+          perfiles=parse_copy(data,'perfiles')
+          datos=parse_copy(data,'datos')
+          admin=[p for p in perfiles if str(p.get('admin')).lower() in ('t','true','1')]
+          print(f"perfiles={len(perfiles)} admin={len(admin)} datos={len(datos)}")
+          assert len(admin)==1, "admin no unico"
+          uid=admin[0]['id']
+          mias=[d for d in datos if d.get('usuario')==uid]
+          assert len(mias)==1, f"filas datos admin={len(mias)}"
+          contenido=json.loads(mias[0]['contenido'])
+          assert contenido.get('plan'), 'sin plan en la copia'
+          assert len(contenido.get('historial') or []) > 0, 'sin historial en la copia'
+          rgpd = contenido.get('rgpd') if isinstance(contenido.get('rgpd'), dict) else None
+          if not (rgpd and rgpd.get('version')=='1.5' and rgpd.get('aceptado')):
+              contenido['rgpd'] = {'version':'1.5','fecha':'2026-12-31T20:31:00.000Z','aceptado':True,'finalidades':['esencial','sincronizacion']}
+          print("plan:", bool(contenido.get('plan')), "historial:", len(contenido.get('historial') or []), "rgpd:", contenido['rgpd'].get('version'))
+          out={'usuario':uid,'contenido':contenido}
+          with open(sys.argv[2],'w',encoding='utf-8') as f: json.dump(out,f,ensure_ascii=False)
+          print("extraido ok")
+          PYEOF2
+          python3 /tmp/extraer.py /tmp/bk/data.sql /tmp/rescate.json
+          rm -rf /tmp/bk /tmp/artefacto.zip
+      - name: Verificar integridad y restaurar con guarda de revision 143
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          test -n "${SUPABASE_DB_URL:-}"
+          pip install --quiet 'psycopg2-binary==2.9.10'
+          cat > /tmp/restaurar.py <<'PYEOF3'
+          import hashlib, json, os, sys
+          import psycopg2
+          ESPERADO = '7a72fa4ab5bda38af2a50d3ae46846e4987058063d99faa39596ca3350d5d728'
+          data = json.load(open('/tmp/rescate.json', encoding='utf-8'))
+          usuario, contenido = data['usuario'], data['contenido']
+          canon = json.dumps(contenido, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()
+          h = hashlib.sha256(canon).hexdigest()
+          print('hash_contenido', h)
+          assert h == ESPERADO, 'hash no coincide con el contenido preparado: no se restaura nada'
+          url = os.environ['SUPABASE_DB_URL']
+          if 'sslmode' not in url:
+              url += ('&' if '?' in url else '?') + 'sslmode=require'
+          conn = psycopg2.connect(url, connect_timeout=20)
+          try:
+              with conn:
+                  with conn.cursor() as cur:
+                      cur.execute("set local statement_timeout = '30s'")
+                      cur.execute('select revision, contenido from public.datos where usuario = %s for update', (usuario,))
+                      fila = cur.fetchone()
+                      assert fila, 'sin fila datos del administrador'
+                      revision, actual = fila
+                      print('revision_actual', revision)
+                      assert revision == 143, f'revision esperada 143, hay {revision}: no se restaura nada'
+                      hist = actual.get('historial') if isinstance(actual, dict) else None
+                      assert not (actual or {}).get('plan') and not hist, 'la fila actual ya tiene plan/historial: no se pisa'
+                      with open('/tmp/rollback.json', 'w', encoding='utf-8') as f:
+                          json.dump({'usuario': usuario, 'revision': revision, 'contenido': actual}, f, ensure_ascii=False)
+                      cur.execute(
+                          'update public.datos set contenido = %s::jsonb, actualizado = now(), revision = revision + 1 '
+                          'where usuario = %s and revision = 143',
+                          (json.dumps(contenido, ensure_ascii=False), usuario))
+                      assert cur.rowcount == 1, f'filas afectadas {cur.rowcount}: rollback'
+                      cur.execute(
+                          "select revision, pg_column_size(contenido), contenido->'plan' is not null and contenido->'plan' <> 'null'::jsonb, "
+                          "jsonb_array_length(contenido->'historial'), contenido->'rgpd'->>'version' "
+                          'from public.datos where usuario = %s', (usuario,))
+                      rev, bytes_, plan, sesiones, rgpd = cur.fetchone()
+                      print(f'verificacion revision={rev} bytes={bytes_} plan={plan} sesiones={sesiones} rgpd={rgpd}')
+                      assert rev == 144 and plan and sesiones == 15 and rgpd == '1.5', 'verificacion fallida: rollback'
+              print('RESTAURADO OK revision 144')
+          finally:
+              conn.close()
+          PYEOF3
+          python3 /tmp/restaurar.py
+      - name: Cifrar copia previa (rollback) y limpiar claro
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -f /tmp/rollback.json ]; then
+            echo 'LS0tLS1CRUdJTiBQR1AgUFVCTElDIEtFWSBCTE9DSy0tLS0tCgptUUdOQkdzMjh1Z0JEQURzWHFzcWMvZ05qbHhOZzdrSXNmTktGZDZFYVhvZHJxUFlkaHk1UWN6QUpYU1RVYzlLCjg0Z24rSk9PdlNZb1FiKzJ1bS9TbXVKUXZFQVp0SHpYd0tmOG5iTjk4dDJ2VFVpMGk1WEVCK3Z3Nkd4elJDMGEKYWpGM25GemE2bjlrU082Ly9uNndsckZPc080Y2c4bUdlbDgreW9jMmtrY0ZKNzVvY0tqLzVPK1hyMWxwTzhHMAovY1V2OGJZTVhoSWVlelI2djJSUlBuVkRuN2IvQ0Q3YnY4S3BxR3Zta1JzRXYveGMxbTVQWnl0K1dwMmNpd0RSCmVtWmRDY0k1QUtJU0k1cjkvYVlMWWQzODZiZktMS2JlWS9mazkrdkJpM0dHYjFuL1lRUnF2TmtQUmkzQ2l2aDEKS2E2eTdCbWN4Z1VJMDlqVndlb3JrZFM3VXlHQk9qZnBpSXg0Q0dQTnY3TFRZalprSkt4VEl5d1F3TktwaXZrcwoxYWpFd1JyRE9ieFVCYkVOVDZHSlpKcHZRSlcrTklTV2cvUUw3YVdFWksxcFZWb3orRUVLY2h2NDRDdFdnQXAyClcraEp2dzFKVzBEYXNHQ1YvZ1cyZEJCbEtkR0xIUXR5OEg5NllvWTJmWVFZL01jOE1uZFZzNXRSaXRESHNnUUoKY2ZUL0d2RkcvOENGRVNNQUVRRUFBYlFYVW1WelkyRjBaU0JFWVc1VVlXd2dNakF5TnpBeE1ER0pBZEVFRXdFSwpBRHNXSVFSL3lmZnFaVkszNzVlcU1sUGhmUlZGLzhTem9nVUNhemJ5NkFJYkRRVUxDUWdIQWdJaUFnWVZDZ2tJCkN3SUVGZ0lEQVFJZUJ3SVhnQUFLQ1JEaGZSVkYvOFN6b3N6ckRBQ2g3WXBzdWoyZHcxSDBqTzlkYmMyYlJSVVkKYm1DSWc0VU0zSjNuMmlGY3RYWEUwUGljNWxvQSttemtackZqYjVHWWg2NHRCTWNZemZwNjFTZHZOeUJxblcxbgpIYi9XMVN6OTYwcUw0a0dVd0xJMGEzdG55bi9lWU9oMCsrQkphcGVOdExXYXYxMW81Qm82TXZCT1JWeTBJNlQxCjhnblprYzBSeERUejJzNWRQenFnTlJVU2ZhNTJuTDh0YjBSbi95VS9aczdCTFMxdlVoNDROUkR4Yld0TkltTHQKTEJ2cDlkRmM4d0JuRnFrM3FpVldET2JlUUthODl4UVV5QTRPOVlleDBJcmhHMERiMVBkYVlQQzdYcWdxRXkwZQpsa2dkM1NMTWFpbFVmcGM4N01IVUZhRVRVTU8xVGlOSko5YjlxZk1JKytQNjg0RmpMK0k2aGtjdGNsbGRrN2dPCnZGcGI0RllOajgzSHB1Nmg3eDNmcmE1YmFzVlJWV2I4R2h2clpqTzIzVDNJK0lhYUptWWdqZ3NnWjc1cHZYUDkKREJZQ1VJMm9zVDQ4cTNRZnJseFRZQlFqLzV4N3BPbVI0ZkJsQ1kzMkFPcEdEVWpSdE96SDVGWjV4VDg2SVNySwpFc2hERmkxaGJqZ1lHeFhvODhFVzBTbStTem92UHZxTkQ3eDY5dEk9Cj1kNmhWCi0tLS0tRU5EIFBHUCBQVUJMSUMgS0VZIEJMT0NLLS0tLS0K' | base64 -d > /tmp/pub.asc
+            export GNUPGHOME=/tmp/gnupg-rescate && mkdir -p $GNUPGHOME && chmod 700 $GNUPGHOME
+            gpg --batch --import /tmp/pub.asc
+            gpg --batch --yes --trust-model always -e -r 'Rescate DanTal 20270101' -o rollback-143.json.gpg /tmp/rollback.json
+          fi
+          rm -rf /tmp/bk /tmp/rescate.json /tmp/rollback.json /tmp/artefacto.zip
+      - name: Subir rollback cifrado
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rollback-143-cifrado
+          path: rollback-143.json.gpg
+          if-no-files-found: ignore
+          retention-days: 30
