@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.113",
-  "swVersion": "dantal-v10.91",
+  "appVersion": "2.114",
+  "swVersion": "dantal-v10.92",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.114",
+      "swVersion": "dantal-v10.92",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Seguridad reforzada",
+      "changes": [
+        "Política de seguridad de contenido (CSP) en la página principal."
+      ]
+    },
     {
       "version": "2.113",
       "swVersion": "dantal-v10.91",

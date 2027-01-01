@@ -72,6 +72,7 @@ import { readFileSync, readdirSync, existsSync, statSync, writeFileSync, unlinkS
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const leer = r => readFileSync(join(RAIZ, r), 'utf8');
@@ -3289,6 +3290,21 @@ async function principal() {
     afirmar(manifiesto.changelog?.[0]?.version === manifiesto.appVersion,
       'la primera entrada del changelog no es la versión actual');
     return `versión ${app} · ${sw}`;
+  });
+  await prueba('CSP presente y sha256 del script del tema al día (LF)', () => {
+    const html = leer('index.html').replace(/\r\n/g, '\n');
+    const csp = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/)?.[1] || '';
+    afirmar(csp, 'falta la meta Content-Security-Policy en index.html');
+    afirmar(html.indexOf('Content-Security-Policy') < html.indexOf('<meta name="viewport"'),
+      'la CSP debe ir justo tras el charset, antes del resto del head');
+    const scriptTema = html.match(/<script>([\s\S]*?)<\/script>/)?.[1] || '';
+    afirmar(scriptTema.includes('mientrenamiento:tema'), 'no se encontró el script del tema');
+    const hash = createHash('sha256').update(scriptTema, 'utf8').digest('base64');
+    afirmar(csp.includes(`'sha256-${hash}'`),
+      `el sha256 de la CSP no coincide con el script del tema (recalculado: sha256-${hash}); actualízalo en index.html`);
+    const scriptSrc = csp.match(/script-src ([^;]+)/)?.[1] || '';
+    afirmar(!scriptSrc.includes("'unsafe-inline'"), "script-src no debe llevar 'unsafe-inline'");
+    return `sha256-${hash}`;
   });
   await prueba('precarga del service worker dentro de presupuesto y sin catálogos pesados', () => {
     const sw = leer('sw.js');
