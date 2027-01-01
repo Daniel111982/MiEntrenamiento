@@ -4,7 +4,7 @@
 //
 // Uso:  node scripts/probar-app.mjs           (todo, ~1-2 min máximo)
 //       node scripts/probar-app.mjs --rapido  (sin pintar pantallas;
-//       incluye siempre la puerta de publicación de catálogo tandas 1-3:
+//       incluye siempre la puerta de publicación de catálogo tandas 1-5:
 //       si falta o falla alguna, sale con 1 y no se publica)
 // Sale con 1 si algo falla. Sin dependencias: Node pelado, como el resto
 // de la app (sin npm ni compilación). Reutiliza las regresiones que ya
@@ -198,6 +198,47 @@ export function detectarTextoContraMedio(fichas = {}) {
     const f = fichas[id];
     if (!f) { hallazgos.push(`${id}: sin ficha que revisar contra su medio`); continue; }
     if (!cumple(f)) hallazgos.push(`${id}: texto/pasos/músculo contra el medio revisado (${rasgo})`);
+  }
+  return hallazgos;
+}
+
+// Dudoso sin resolver o resuelto contra el medio (tanda 5 de la
+// auditoría de los 228; orden confirmado por Daniel, 2027-01-01
+// 22:34). fichas: id -> { nombre, desc, nota, pasos, musculos, equipo,
+// tecnica, medioPropio } y gifRepo: ids servidos con GIF del
+// repositorio. Cada regla es el rasgo que el medio ampliado revisado
+// contra la 2.131 muestra de verdad; la autoprueba lo enfrenta al
+// estado anterior (remo alto con pecho apoyado y respaldo detrás,
+// extensión con barra en V y medio de barra recta, remo en máquina
+// «pecho apoyado o espalda recta», bicicleta sin medio propio servida
+// con el GIF cuya velocidad no se gobierna, sissy sin banco…).
+export function detectarDudosoContraMedio(fichas = {}, gifRepo = []) {
+  const hallazgos = [];
+  const texto = f => `${f?.nombre || ''} ${f?.desc || ''} ${f?.nota || ''} ${(f?.pasos || []).join(' ')}`;
+  const reglas = [
+    ['peso-muerto-rumano', f => f.tecnica?.implemento === 'barra' && /cadera atrás/i.test(f.desc), 'bisagra con barra pegada a las piernas'],
+    ['remo-maquina', f => f.tecnica?.apoyo === 'pecho-apoyado' && /pecho apoyado/i.test(f.pasos?.[0] || '') && !/o espalda recta/i.test(texto(f)), 'pecho apoyado en el respaldo, sin alternativa genérica'],
+    ['jalon', f => f.tecnica?.agarre === 'ancho-prono' && f.tecnica?.maneral === 'barra-ancha', 'barra ancha al pecho con agarre abierto'],
+    ['curl-toalla', f => /codos a 90/i.test(texto(f)) && f.medioPropio, 'toalla pisada en el centro, dos extremos tensos y codos a 90°'],
+    ['extension-triceps-polea', f => f.tecnica?.maneral === 'barra-recta' && /barra recta/i.test(f.desc), 'barra recta como el medio, no barra en V'],
+    ['elevacion-piernas', f => f.tecnica?.posicion === 'colgado' && /piernas rectas/i.test(f.desc), 'colgado con las piernas rectas hasta la horizontal'],
+    ['crunch-polea', f => f.tecnica?.posicion === 'de-rodillas' && f.tecnica?.maneral === 'cuerda', 'de rodillas con la cuerda junto a la cabeza'],
+    ['remo-invertido-supino', f => f.tecnica?.agarre === 'medio-supino' && /palmas hacia ti/i.test(f.desc), 'barra baja con agarre supino'],
+    ['dominadas-supinas', f => f.tecnica?.agarre === 'medio-supino' && f.tecnica?.posicion === 'colgado', 'palmas hacia ti hasta pasar la barbilla'],
+    ['curl-predicador-barra-z', f => f.tecnica?.implemento === 'barra-z' && /pupitre predicador/i.test(f.desc), 'barra Z con los codos en el pupitre'],
+    ['press-hombros-polea', f => f.tecnica?.alturaPolea === 'baja' && f.tecnica?.posicion === 'de-pie', 'de pie entre dos poleas bajas'],
+    ['remo-alto-pecho-maquina', f => f.tecnica?.apoyo === 'espalda-apoyada' && /espalda apoyada en el respaldo/i.test(f.desc) && !/pecho apoyado/i.test(texto(f)), 'espalda en el respaldo, no pecho apoyado'],
+    ['pullover-barra-inclinado', f => /banco inclinado/i.test(f.nombre) && /detrás de la cabeza/i.test(f.desc), 'barra en arco en banco inclinado'],
+    ['sentadilla-sissy-mancuerna', f => f.tecnica?.unidades === 1 && f.tecnica?.apoyo === 'banco' && f.equipo?.includes('banco') && /mano libre apoyada en un banco/i.test(f.desc), 'una mancuerna, mano en el banco y de puntillas inclinada atrás'],
+    ['bicicleta-estatica', f => f.medioPropio && f.tecnica?.posicion === 'sentado', 'medio propio inicio/fin con fundido gobernado'],
+  ];
+  for (const [id, cumple, rasgo] of reglas) {
+    const f = fichas[id];
+    if (!f) { hallazgos.push(`${id}: dudoso sin ficha que revisar contra su medio ampliado`); continue; }
+    if (!cumple(f)) hallazgos.push(`${id}: dudoso resuelto contra el medio revisado (${rasgo})`);
+  }
+  for (const id of gifRepo) {
+    hallazgos.push(`${id}: servido con GIF del repositorio cuya velocidad no se puede gobernar`);
   }
   return hallazgos;
 }
@@ -1003,9 +1044,9 @@ export const REGISTRO_REGRESIONES = [
   {
     clase: 'Coherencia de catálogo comprobada solo a veces: una publicación sale sin pasar las tandas 1-3',
     origen: 'Daniel, 2026-12-31 16:28: «La herramienta debe comprobar estas cosas con cada publicación»',
-    comprobacion: 'puerta de publicación: coherencia de catálogo tandas 1-4 completa',
+    comprobacion: 'puerta de publicación: coherencia de catálogo tandas 1-5 completa',
     estado: 'parcial',
-    hueco: 'la puerta exige las cinco comprobaciones presentes y en verde también en --rapido; que se ejecute antes de cada publicación sigue siendo el paso previo acordado',
+    hueco: 'la puerta exige las comprobaciones presentes y en verde también en --rapido; que se ejecute antes de cada publicación sigue siendo el paso previo acordado',
   },
   {
     clase: 'Botón de ajuste con letras fuera y modo automático/manual no legible',
@@ -1113,7 +1154,7 @@ export const REGISTRO_REGRESIONES = [
   {
     clase: 'Animación muy rápida y máquina que se descompone en piezas al fundir inicio/fin',
     origen: 'Daniel, 2027-01-01 22:27: «el movimiento se ve mal muy rápido y la máquina se descompone en varias piezas» y «eso pasa en más ejercicios»; auditoría de los 228, tanda 2 en el orden confirmado 22:34. En la 2.128 el -mov.webp propio era un fundido incrustado de 12 fotogramas a 110 ms (ciclo de 1,32 s) y el fundido CSS de reserva iba a 2,4 s con ~1,5 s de doble imagen fantasma; en 7 ejercicios inicio/fin no comparten escena/encuadre',
-    comprobacion: 'tanda 2 animación: fundido CSS 3,8 s con pausa en los extremos, corte seco en los 7 sin escena compartida, detector con autoprueba contra el código anterior y lint que fija la lista y el único GIF del repositorio servido',
+    comprobacion: 'tanda 2 animación: fundido CSS 3,8 s con pausa en los extremos, corte seco en los 7 sin escena compartida, detector con autoprueba contra el código anterior y lint que fija la lista y que ya no se sirve ningún GIF del repositorio (tanda 5)',
     estado: 'parcial',
     hueco: 'el detector es estructural (CSS/app/registro); que el ritmo se vea bien y no se descomponga en su móvil lo confirma Daniel tras publicar. La ampliación de 884 puede esconder más escenas distintas: es la tanda 7',
   },
@@ -1128,6 +1169,13 @@ export const REGISTRO_REGRESIONES = [
     clase: 'Texto, pasos o músculo marcado contra la imagen (maneral, posición o variante distinta en la ficha)',
     origen: 'Auditoría de los 228 sobre la 2.113, 2027-01-01: 31 de texto/pasos contra imagen y 3 de músculo marcado mal; orden de tandas confirmado por Daniel 22:34. Revisados visualmente contra la 2.130, 19 ya estaban bien con el medio propio de la 2.126/2.127 y 15 seguían mal (face-pull de rodillas en el texto y de pie en la imagen, ytw en banco inclinado en el texto y en el suelo en la imagen, curl femoral con toalla en el texto y balón en la imagen, flexiones cerradas con las manos separadas en la imagen, gemelos con talones por debajo en el texto y pie plano en la imagen)',
     comprobacion: 'tanda 4 resto MAL: 38 medios fijados por huella en el lint con la variante revisada, detector de texto contra medio con autoprueba contra el texto anterior',
+    estado: 'parcial',
+    hueco: 'el detector caza el texto y la huella caza sustituciones sin revisar; que un medio nuevo muestre la variante exacta lo confirma la revisión visual y el móvil de Daniel',
+  },
+  {
+    clase: 'Dudoso de la auditoría sin resolver: la miniatura no lo resolvía y nadie lo amplió',
+    origen: 'Auditoría de los 228 sobre la 2.113, 2027-01-01: 15 DUDOSOS; orden de tandas confirmado por Daniel 22:34. Ampliados contra la 2.131, 9 ya estaban bien y 6 seguían mal (curl con toalla con un extremo suelto y desconectado, sissy sin banco ni mano de apoyo y cadera flexionada, remo alto con pecho apoyado en el texto y respaldo detrás en la imagen, extensión con barra en V en el texto y recta en la imagen, remo en máquina con pasos genéricos «o espalda recta» y bicicleta servida con el único GIF del repositorio, de velocidad no gobernable)',
+    comprobacion: 'tanda 5 dudosos: 15 medios fijados por huella en el lint con la variante revisada, detector de dudoso contra medio con autoprueba contra el estado anterior y ningún GIF del repositorio servido',
     estado: 'parcial',
     hueco: 'el detector caza el texto y la huella caza sustituciones sin revisar; que un medio nuevo muestre la variante exacta lo confirma la revisión visual y el móvil de Daniel',
   },
@@ -3618,7 +3666,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 55, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 55`);
+    afirmar(REGISTRO_REGRESIONES.length === 56, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 56`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -4784,7 +4832,7 @@ async function principal() {
     // Velocidad GIF: un <img> animado no admite gobernarla; solo queda
     // servido el del repositorio sin medio propio, documentado.
     const gifRepo = Ej.EJERCICIOS.filter(e => esGifDelRepositorio(e.id)).map(e => e.id);
-    afirmar(JSON.stringify(gifRepo) === JSON.stringify(['bicicleta-estatica']),
+    afirmar(JSON.stringify(gifRepo) === JSON.stringify([]),
       `GIF del repositorio servidos sin decidir: ${gifRepo.join(', ')}`);
     afirmar(leer('js/gifs.js').includes('NO se puede gobernar desde la app'),
       'sin documentar por qué la velocidad del GIF no se gobierna en la app');
@@ -4792,7 +4840,7 @@ async function principal() {
       'el generador vuelve a crear el -mov.webp a 110 ms por fotograma');
     const r = ejecutarScript('scripts/lint-catalogo.mjs');
     afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
-    return 'fundido 3,8 s con pausa del 35 % · corte seco en 7 · autoprueba caza el código anterior · 1 GIF del repositorio documentado';
+    return 'fundido 3,8 s con pausa del 35 % · corte seco en 7 · autoprueba caza el código anterior · ningún GIF del repositorio servido desde la tanda 5';
   });
   await prueba('tanda 3 invertidos: inicio/fin en orden y con recorrido (auditoría 228)', async () => {
     const lint = leer('scripts/lint-catalogo.mjs');
@@ -4881,6 +4929,55 @@ async function principal() {
     afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
     return '34 revisados contra la 2.130 (19 ya bien, 15 corregidos: 14 texto/pasos/técnica y flexiones cerradas con medio regenerado) + 4 gemelos pie plano · autoprueba caza el texto anterior';
   });
+  await prueba('tanda 5 dudosos: ampliados y resueltos con su variante (auditoría 228)', async () => {
+    const lint = leer('scripts/lint-catalogo.mjs');
+    afirmar(lint.includes('TANDA5_DUDOSOS') && lint.includes('VARIANTE_TANDA5'),
+      'el lint no fija la tanda 5');
+    const bloque = lint.slice(lint.indexOf('TANDA5_DUDOSOS'), lint.indexOf('const VARIANTE_TANDA5'));
+    const ids = [...bloque.matchAll(/'([\w-]+)': \['[0-9a-f]{16}'/g)].map(m => m[1]);
+    afirmar(ids.length === 15, `tanda 5 con ${ids.length} ejercicios fijados, se esperaban 15`);
+    const Ej = await import(new URL('../js/ejercicios.js', import.meta.url));
+    const Tec = await import(new URL('../js/tecnica.js', import.meta.url));
+    const { MEDIOS_PROPIOS_IDS } = await import(new URL('../js/medios-propios-ids.js', import.meta.url));
+    const { esGifDelRepositorio } = await import(new URL('../js/gifs.js', import.meta.url));
+    const fichas = {};
+    for (const id of ids) {
+      const e = Ej.EJERCICIOS.find(x => x.id === id);
+      afirmar(e, `${id} fuera del catálogo`);
+      fichas[id] = { nombre: e.nombre, desc: e.desc, nota: e.tecnica?.nota || '',
+        pasos: Tec.pasosDibujo(e), musculos: e.musculos, equipo: e.equipo, tecnica: e.tecnica,
+        medioPropio: MEDIOS_PROPIOS_IDS.has(id) };
+    }
+    const gifRepo = Ej.EJERCICIOS.filter(e => esGifDelRepositorio(e.id)).map(e => e.id);
+    afirmarSin(detectarDudosoContraMedio(fichas, gifRepo), 'dudoso sin resolver o contra el medio en la tanda 5');
+    // Autoprueba contra el estado anterior a la tanda 5 (2.131): cada
+    // defecto corregido tiene que saltar en el detector.
+    const antes = JSON.parse(JSON.stringify(fichas));
+    antes['remo-alto-pecho-maquina'].tecnica.apoyo = 'pecho-apoyado';
+    antes['remo-alto-pecho-maquina'].desc = 'Sentado con el pecho apoyado, tira de las asas altas.';
+    antes['remo-alto-pecho-maquina'].pasos = ['Sentado con el pecho apoyado y los brazos extendidos hacia las asas altas.', 'Tira de las asas hasta el pecho'];
+    antes['extension-triceps-polea'].tecnica.maneral = 'barra-v';
+    antes['extension-triceps-polea'].desc = 'Codos pegados. Extiende los brazos hacia abajo por completo.';
+    antes['remo-maquina'].pasos = ['Sentado, pecho apoyado o espalda recta, brazos estirados', 'Codos atrás, escápulas juntas'];
+    antes['bicicleta-estatica'].medioPropio = false;
+    antes['sentadilla-sissy-mancuerna'].tecnica.apoyo = 'sin-apoyo';
+    antes['sentadilla-sissy-mancuerna'].equipo = ['mancuernas'];
+    antes['sentadilla-sissy-mancuerna'].desc = 'Una mancuerna al pecho. Inclina el cuerpo atrás.';
+    antes['curl-toalla'].medioPropio = false;
+    const caza = detectarDudosoContraMedio(antes, ['bicicleta-estatica']);
+    for (const id of ['remo-alto-pecho-maquina', 'extension-triceps-polea', 'remo-maquina',
+      'bicicleta-estatica', 'sentadilla-sissy-mancuerna', 'curl-toalla']) {
+      afirmar(caza.some(h => h.startsWith(`${id}:`)), `autoprueba: el detector no caza el defecto anterior de ${id}`);
+    }
+    // Los 2 GIF retirados no vuelven al mapa.
+    const gifs = leer('js/gifs.js');
+    for (const id of ['extension-triceps-polea', 'bicicleta-estatica']) {
+      afirmar(!new RegExp(`^  '${id}':`, 'm').test(gifs), `${id}: GIF retirado de vuelta en js/gifs.js`);
+    }
+    const r = ejecutarScript('scripts/lint-catalogo.mjs');
+    afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
+    return '15 ampliados contra la 2.131 (9 ya bien, 6 corregidos: 2 medios regenerados, 3 texto/pasos/maneral y bicicleta con medio propio) · autoprueba caza el estado anterior · ningún GIF del repositorio servido';
+  });
   await prueba('vídeo de técnica visible también con preset casa o corporal (tanda 1)', () => {
     const app = leer('js/app.js');
     afirmar(app.includes('tarjetaTechnogymVisible'),
@@ -4902,7 +4999,7 @@ async function principal() {
     afirmar(Ej.EJERCICIOS_BASE.length === 228, `base ${Ej.EJERCICIOS_BASE.length}`);
     const bib = Ej.EJERCICIOS.filter(e => e.soloBiblioteca);
     afirmar(bib.length === 656 && bib.every(e => MEDIOS_PROPIOS_IDS.has(e.id)), 'biblioteca sin medio propio');
-    afirmar(MEDIOS_PROPIOS_IDS.size === 883, `medios propios ${MEDIOS_PROPIOS_IDS.size}`);
+    afirmar(MEDIOS_PROPIOS_IDS.size === 884, `medios propios ${MEDIOS_PROPIOS_IDS.size}`);
     afirmar(bib.every(e => urlGif(e.id)?.includes('assets/medios-dantal/') && medioLocal(e.id, 'ini') && medioLocal(e.id, 'fin')), 'medio propio no resuelve por ruta perezosa');
     const perfil = { nivel: 'avanzado', equipamiento: 'comercial' };
     const enGenerador = Object.keys(Ej.PATRONES).flatMap(patron => Gen.candidatos(patron, perfil));
@@ -4932,17 +5029,17 @@ async function principal() {
       afirmar(existsSync(ruta) && statSync(ruta).size > 0, `pack de medios incompleto: falta ${id}-${sufijo}.webp.b64`);
       archivosPack++; bytesPack += statSync(ruta).size;
     }
-    afirmar(archivosPack === 2649 && bytesPack < 200 * 1024 * 1024,
+    afirmar(archivosPack === 2652 && bytesPack < 200 * 1024 * 1024,
       `pack de medios fuera de presupuesto: ${archivosPack} archivos, ${(bytesPack / 1048576).toFixed(1)} MiB`);
     return `884 en biblioteca/buscador, 228 en generador, pack ${archivosPack} archivos ${(bytesPack / 1048576).toFixed(1)} MiB, lista 40/120`;
   });
 
   // Puerta de publicación de catálogo (Daniel, 2026-12-31: «La
   // herramienta debe comprobar estas cosas con cada publicación»).
-  // Las comprobaciones de las tandas 1-4 corren también en
+  // Las comprobaciones de las tandas 1-5 corren también en
   // --rapido y son obligatorias: si alguna falta (borrada o renombrada)
   // o no pasa, esta puerta falla y la versión no se publica.
-  await prueba('puerta de publicación: coherencia de catálogo tandas 1-4 completa', () => {
+  await prueba('puerta de publicación: coherencia de catálogo tandas 1-5 completa', () => {
     const obligatorias = [
       '228 ejercicios con la misma estructura (lint existente)',
       'guía de cada ejercicio es de su patrón y nombre/técnica no se contradicen (tanda 1)',
@@ -4953,6 +5050,7 @@ async function principal() {
       'tanda 2 animación: fundido lento con pausa y corte seco en los 7 (auditoría 228)',
       'tanda 3 invertidos: inicio/fin en orden y con recorrido (auditoría 228)',
       'tanda 4 resto MAL: texto, pasos y músculo con el medio (auditoría 228)',
+      'tanda 5 dudosos: ampliados y resueltos con su variante (auditoría 228)',
     ];
     const problemas = obligatorias.flatMap(nombre => {
       const r = resultados.find(x => x.nombre === nombre);

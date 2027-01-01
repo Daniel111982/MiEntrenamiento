@@ -242,11 +242,12 @@ for (const [id, huellas] of Object.entries(GRAVES_17)) {
 // ficha se gobierna en CSS: fundido inicio/fin a 3,8 s con pausa en los
 // extremos; prohibido fundir donde inicio/fin no comparten escena (los
 // 7 de SIN_FUNDIDO_ESCENA_DISTINTA van con corte seco). El -mov.webp
-// propio (fundido incrustado de 1,32 s por ciclo) ya no se sirve y el
-// único GIF del repositorio servido es bicicleta-estatica, sin medio
-// propio, con la velocidad que fija su archivo (un <img> animado no
-// admite gobernarla desde la app; ver js/gifs.js). Si esto cambia, hay
-// que decidirlo y actualizar aquí, no que vuelva en silencio.
+// propio (fundido incrustado de 1,32 s por ciclo) ya no se sirve. En la
+// tanda 2 el único GIF del repositorio servido era bicicleta-estatica,
+// sin medio propio; desde la tanda 5 dudosos tiene medio propio y ya no
+// se sirve ninguno (un <img> animado no admite gobernar su velocidad
+// desde la app; ver js/gifs.js). Si esto cambia, hay que decidirlo y
+// actualizar aquí, no que vuelva en silencio.
 const SIN_FUNDIDO_ESPERADOS = ['bulgara', 'sentadilla-pared', 'laterales-bandas', 'ytw',
   'hip-thrust-maquina', 'press-suelo-mancuernas', 'thruster-mancuernas'];
 if (JSON.stringify(Object.keys(SIN_FUNDIDO_ESCENA_DISTINTA).sort()) !== JSON.stringify([...SIN_FUNDIDO_ESPERADOS].sort())) {
@@ -258,8 +259,8 @@ for (const id of SIN_FUNDIDO_ESPERADOS) {
   if (!SIN_FUNDIDO_ESCENA_DISTINTA[id]) errores.push(`${id}: sin motivo registrado para prohibir el fundido`);
 }
 const gifRepoServidos = EJERCICIOS.filter(e => esGifDelRepositorio(e.id)).map(e => e.id);
-if (JSON.stringify(gifRepoServidos) !== JSON.stringify(['bicicleta-estatica'])) {
-  errores.push(`GIF del repositorio servidos sin decidir su velocidad: ${gifRepoServidos.join(', ') || 'ninguno'} (esperado solo bicicleta-estatica)`);
+if (JSON.stringify(gifRepoServidos) !== JSON.stringify([])) {
+  errores.push(`GIF del repositorio servidos sin decidir su velocidad: ${gifRepoServidos.join(', ') || 'ninguno'} (esperado ninguno desde la tanda 5)`);
 }
 const cssAnim = readFileSync(new URL('../css/estilos.css', import.meta.url), 'utf8');
 if (!/\.visor-fundido \.fundido-b \{ animation: fundido-medios 3\.8s ease-in-out infinite alternate; \}/.test(cssAnim)) {
@@ -428,6 +429,80 @@ for (const [id, huellas] of Object.entries(TANDA4_RESTO_MAL)) {
   if (!MEDIOS_PROPIOS_IDS.has(id)) errores.push(`${id}: tanda 4 sin medio propio inicio/fin`);
   if (VARIANTE_TANDA4[id] && !VARIANTE_TANDA4[id](e)) {
     errores.push(`${id}: nombre/texto/pasos ya no describen el medio revisado de la tanda 4`);
+  }
+  ['inicio', 'fin', 'mov'].forEach((sufijo, i) => {
+    let datos;
+    try { datos = readFileSync(new URL(`../assets/medios-dantal/${id}-${sufijo}.webp`, import.meta.url)); }
+    catch { errores.push(`${id}: falta medio propio ${sufijo}`); return; }
+    const huella = createHash('sha256').update(datos).digest('hex').slice(0, 16);
+    if (huella !== huellas[i]) errores.push(`${id}: medio ${sufijo} sustituido sin revisión visual (huella ${huella}, revisada ${huellas[i]})`);
+    const b64 = readFileSync(new URL(`../assets/medios-dantal/${id}-${sufijo}.webp.b64`, import.meta.url), 'utf8');
+    if (Buffer.from(b64, 'base64').compare(datos) !== 0) errores.push(`${id}: ${sufijo}.webp.b64 no coincide con el medio revisado`);
+  });
+}
+
+// Tanda 5 dudosos de la auditoría de los 228 (orden confirmado por
+// Daniel, 2027-01-01 22:34: «Empieza por graves. Seguimos el orden que
+// dices»): los 15 que la miniatura no resolvía, ampliados y revisados
+// visualmente inicio/fin/movimiento contra la 2.131 (láminas en
+// medios-corregidos/lamina-tanda5-dudosos-*.jpg y zoom). 9 ya estaban
+// bien con el medio propio de la 2.126/2.127 (peso muerto rumano,
+// jalón abierto al pecho, piernas rectas colgado, crunch de rodillas,
+// remo invertido supino, dominadas supinas, predicador con barra Z,
+// press de hombros en poleas bajas y pullover inclinado) y 6 se
+// corrigieron: curl-toalla y sentadilla-sissy-mancuerna con medio
+// regenerado a la variante exacta (toalla pisada en el centro con los
+// dos extremos tensos en V y codos a 90°, sin extremo suelto; sissy de
+// puntillas con una mancuerna, mano en el banco e inclinada atrás),
+// remo-alto-pecho-maquina con texto/técnica a lo que muestra (espalda
+// en el respaldo, no pecho apoyado), remo-maquina con pasos propios de
+// pecho apoyado (fuera el «o espalda recta» genérico),
+// extension-triceps-polea con maneral barra recta como su medio y GIF
+// en V retirado, y bicicleta-estatica con medio propio inicio/fin
+// (fuera el último GIF del repositorio, cuya velocidad no se podía
+// gobernar). Quedan fijados por huella y variante: sustituir un medio
+// o volver al texto anterior rompe el lint.
+const TANDA5_DUDOSOS = {
+  'peso-muerto-rumano': ['8c9408a18ed5fb86', 'e8fdddf83c93b474', 'b0e7b941871bbc4d'],
+  'remo-maquina': ['3f748d6b42ffce56', '728b3eadd69c7231', '641853295b5a9012'],
+  'jalon': ['6e270e87e2c9be9b', 'c3e73ad9a5eae68e', '19377ea811017e4f'],
+  'curl-toalla': ['ed1e49abeb2ff5b0', 'd8fa413b529dde8d', 'ebd2863c2e72da4c'],
+  'extension-triceps-polea': ['254d3a752bfdf09b', '98212ff7bc0acf97', 'e6cccc6f33e24d29'],
+  'elevacion-piernas': ['bc360c88c8d98c63', 'f1054dd8dd7e0e6d', 'a6f13649fca65052'],
+  'crunch-polea': ['7acb3ac7c1bb2fad', 'c4254eac7f5e2a14', '822ebdd2ff0d1bfb'],
+  'remo-invertido-supino': ['9d132dd5daba4a55', '98aab55d44e7a519', 'c790a5a758a2cb23'],
+  'dominadas-supinas': ['72af3f8ea189d7fd', '9af8e7f762e23ae3', '87663d4b15167c15'],
+  'curl-predicador-barra-z': ['d4a21fbbfae8bfa8', 'c41c35fbc854b2e7', '9e71d399d8e849c8'],
+  'press-hombros-polea': ['366e785c07c079fc', '06961662b0326781', '9cde36ddb264678e'],
+  'remo-alto-pecho-maquina': ['fca738c488b413b5', '4a01eae00ec5fd4b', '8e8dcddd5faa0576'],
+  'pullover-barra-inclinado': ['c07582a4d342dff9', 'ca2a0521b5ce4580', '179a274362e73b75'],
+  'sentadilla-sissy-mancuerna': ['68dce502cba9a38b', '78657e175f718132', 'e90951a2d62afd02'],
+  'bicicleta-estatica': ['68877443568315a8', '6b9feb51b0900ba2', 'd9b6c61bb0093e8d'],
+};
+const VARIANTE_TANDA5 = {
+  'peso-muerto-rumano': e => e.tecnica.implemento === 'barra' && /cadera atrás/i.test(e.desc),
+  'remo-maquina': e => e.tecnica.apoyo === 'pecho-apoyado' && /pecho apoyado/i.test(pasosDibujo(e)[0]) && !/o espalda recta/i.test(pasosDibujo(e).join(' ')),
+  'jalon': e => e.tecnica.agarre === 'ancho-prono' && e.tecnica.maneral === 'barra-ancha',
+  'curl-toalla': e => e.tecnica.posicion === 'de-pie' && /codos a 90/i.test(`${e.tecnica.nota || ''} ${pasosDibujo(e).join(' ')}`),
+  'extension-triceps-polea': e => e.tecnica.maneral === 'barra-recta' && /barra recta/i.test(e.desc),
+  'elevacion-piernas': e => e.tecnica.posicion === 'colgado' && /piernas rectas/i.test(e.desc),
+  'crunch-polea': e => e.tecnica.posicion === 'de-rodillas' && e.tecnica.maneral === 'cuerda',
+  'remo-invertido-supino': e => e.tecnica.agarre === 'medio-supino' && /palmas hacia ti/i.test(e.desc),
+  'dominadas-supinas': e => e.tecnica.agarre === 'medio-supino' && e.tecnica.posicion === 'colgado',
+  'curl-predicador-barra-z': e => e.tecnica.implemento === 'barra-z' && /pupitre predicador/i.test(e.desc),
+  'press-hombros-polea': e => e.tecnica.alturaPolea === 'baja' && e.tecnica.posicion === 'de-pie',
+  'remo-alto-pecho-maquina': e => e.tecnica.apoyo === 'espalda-apoyada' && /espalda apoyada en el respaldo/i.test(e.desc) && !/pecho apoyado/i.test(`${e.desc} ${pasosDibujo(e).join(' ')}`),
+  'pullover-barra-inclinado': e => /banco inclinado/i.test(e.nombre) && /detrás de la cabeza/i.test(e.desc),
+  'sentadilla-sissy-mancuerna': e => e.tecnica.unidades === 1 && e.tecnica.apoyo === 'banco' && e.equipo.includes('banco') && /mano libre apoyada en un banco/i.test(e.desc),
+  'bicicleta-estatica': e => MEDIOS_PROPIOS_IDS.has(e.id) && e.tecnica.posicion === 'sentado',
+};
+for (const [id, huellas] of Object.entries(TANDA5_DUDOSOS)) {
+  const e = base.find(x => x.id === id);
+  if (!e) { errores.push(`${id}: tanda 5 fuera del catálogo base`); continue; }
+  if (!MEDIOS_PROPIOS_IDS.has(id)) errores.push(`${id}: tanda 5 sin medio propio inicio/fin`);
+  if (!VARIANTE_TANDA5[id](e)) errores.push(`${id}: nombre/texto/pasos ya no describen el medio revisado de la tanda 5`);
+  if (gifDe(id) && ['extension-triceps-polea', 'bicicleta-estatica'].includes(id)) {
+    errores.push(`${id}: GIF del repositorio retirado en la tanda 5 de vuelta en js/gifs.js`);
   }
   ['inicio', 'fin', 'mov'].forEach((sufijo, i) => {
     let datos;

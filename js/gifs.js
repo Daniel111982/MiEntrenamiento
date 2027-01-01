@@ -48,7 +48,6 @@ const GIF_POR_EJERCICIO = {
   'curl-mancuernas': 'biceps/dumbbell-biceps-curl.gif',
   'curl-polea': 'biceps/cable-curl.gif',
   'curl-bandas': 'biceps/band-alternating-biceps-curl.gif',
-  'extension-triceps-polea': 'triceps/cable-triceps-pushdown-v-bar.gif',
   'press-frances': 'triceps/dumbbell-seated-triceps-extension.gif',
   'fondos-banco': 'triceps/bench-dip-on-floor.gif',
   'pajaro': 'delts/dumbbell-reverse-fly.gif',
@@ -192,7 +191,6 @@ const GIF_POR_EJERCICIO = {
   'toque-talones-alterno': 'abs/alternate-heel-touchers.gif',
   'jackknife-suelo': 'abs/jackknife-sit-up.gif',
   'elevacion-piernas-banco': 'abs/lying-leg-raise-flat-bench.gif',
-  'bicicleta-estatica': 'cardio/stationary-bike-walk.gif',
   'salto-comba': 'cardio/jump-rope.gif',
   'ergometro-esqui': 'triceps/ski-ergometer.gif',
 };
@@ -217,10 +215,10 @@ export const urlGif = id => (MEDIOS_PROPIOS_IDS.has(id) ? `./assets/medios-danta
 // «muy rápido» y fantasma), así que la ficha ya no lo sirve: anima el
 // fundido inicio/fin en CSS, a 3,8 s con pausa en los extremos y corte
 // seco donde inicio/fin no comparten escena (SIN_FUNDIDO_ESCENA_DISTINTA
-// en js/verificacion-medios.js). El único GIF del repositorio que aún se
-// sirve es bicicleta-estatica (sin medio propio): su velocidad la fija
-// el archivo y queda documentada como excepción; el detector falla si
-// aparece otro ejercicio servido con GIF del repositorio sin decidirlo.
+// en js/verificacion-medios.js). Desde la tanda 5 dudosos (2.132
+// provisional) ya no se sirve ningún GIF del repositorio: el último,
+// bicicleta-estatica, tiene medio propio inicio/fin; el detector falla
+// si aparece cualquier ejercicio servido con GIF del repositorio.
 export const esGifDelRepositorio = id =>
   Boolean(id && !MEDIOS_PROPIOS_IDS.has(id) && !medioOculto(id, 'gif') && GIF_POR_EJERCICIO[id]);
 export const GIF_ATRIBUCION = 'GIFs de Exercise Gym GIFs DB';

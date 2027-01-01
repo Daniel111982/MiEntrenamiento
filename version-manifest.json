@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.131",
-  "swVersion": "dantal-v10.109",
+  "appVersion": "2.132",
+  "swVersion": "dantal-v10.110",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.132",
+      "swVersion": "dantal-v10.110",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Ejercicios dudosos revisados",
+      "changes": [
+        "Revisados ampliados los 15 ejercicios dudosos de la auditoría: el curl con toalla y la sentadilla inclinada atrás enseñan ya su variante, el remo alto dice que la espalda va en el respaldo, la extensión en polea es con barra recta y la bicicleta se mueve al ritmo del resto."
+      ]
+    },
     {
       "version": "2.131",
       "swVersion": "dantal-v10.109",

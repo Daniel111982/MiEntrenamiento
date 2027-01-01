@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.131'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.132'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -12382,8 +12382,9 @@ function tecnicaHTML(e, { compacta = false } = {}) {
   // ciclo y un <img> animado no admite gobernar su velocidad; ya no se
   // sirve. Si inicio/fin no comparten escena/encuadre (los 7 de
   // SIN_FUNDIDO_ESCENA_DISTINTA), corte seco sin mezclar posturas.
-  // Único GIF del repositorio servido: bicicleta-estatica, sin medio
-  // propio, con la velocidad que fija su archivo (ver js/gifs.js).
+  // Desde la tanda 5 dudosos ya no se sirve ningún GIF del repositorio:
+  // bicicleta-estatica, el último sin medio propio, tiene inicio/fin
+  // propios y entra en el mismo fundido gobernado (ver js/gifs.js).
   const sinFundido = Boolean(SIN_FUNDIDO_ESCENA_DISTINTA[e.id]);
   const movimiento = (mediaIni && mediaFin && !esGifDelRepositorio(e.id))
     ? `<div class="visor-capas visor-fundido${sinFundido ? ' visor-corte' : ''}" role="img" aria-label="${sinFundido ? 'Inicio y fin' : 'Animación del movimiento'} de ${esc(e.nombre)}"><img class="visor-img fundido-a" src="${esc(mediaIni)}" alt="" loading="lazy" decoding="async"><img class="visor-img fundido-b" src="${esc(mediaFin)}" alt="" loading="lazy" decoding="async"></div>`

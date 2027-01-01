@@ -56,7 +56,6 @@ const MAPA = {
   'curl-mancuernas': 'biceps/dumbbell-biceps-curl.gif',
   'curl-polea': 'biceps/cable-curl.gif',
   'curl-bandas': 'biceps/band-alternating-biceps-curl.gif',
-  'extension-triceps-polea': 'triceps/cable-triceps-pushdown-v-bar.gif',
   'press-frances': 'triceps/dumbbell-seated-triceps-extension.gif',
   'fondos-banco': 'triceps/bench-dip-on-floor.gif',
   'pajaro': 'delts/dumbbell-reverse-fly.gif',
@@ -198,7 +197,6 @@ const MAPA = {
   'toque-talones-alterno': 'abs/alternate-heel-touchers.gif',
   'jackknife-suelo': 'abs/jackknife-sit-up.gif',
   'elevacion-piernas-banco': 'abs/lying-leg-raise-flat-bench.gif',
-  'bicicleta-estatica': 'cardio/stationary-bike-walk.gif',
   'salto-comba': 'cardio/jump-rope.gif',
   'ergometro-esqui': 'triceps/ski-ergometer.gif',
 };

@@ -35,6 +35,8 @@ export const SIN_GIF_EN_REPO = {
   'sentadilla-pared': 'march-sit-wall marcha en la pared; no es el aguante isométrico',
   'curl-femoral-fitball': 'Solo deslizante a una pierna en plataforma; el ejercicio es bilateral con balón de ejercicio (tanda 4: el medio propio muestra el balón, no una toalla)',
   'curl-toalla': 'No hay curl isométrico con toalla pisada',
+  'extension-triceps-polea': 'El GIF del repositorio es con barra en V (cable-triceps-pushdown-v-bar); el medio propio de la ficha muestra barra recta (tanda 5 dudosos)',
+  'bicicleta-estatica': 'El GIF del repositorio (stationary-bike-walk) era el único servido y su velocidad no se podía gobernar; desde la tanda 5 tiene medio propio inicio/fin y fundido gobernado',
   'hip-thrust-maquina': 'No hay hip thrust en máquina dedicada; lever-hip-extension es la patada de glúteo',
   'remo-alto-maquina': 'lever-high-row es remo alto sentado, no remo al cuello con codos fuera y arriba',
   // Fase C (2.47): sin GIF exacto; desde la 2.48, imagen anatómica propia.
@@ -86,6 +88,9 @@ export const ANATOMICOS_CREADOS = new Set([
   'bulgara', 'gemelos-maquina', 'ytw', 'plancha', 'triceps-bandas', 'laterales-bandas', 'elevacion-rodillas-colgado',
   // Tanda 4: GIF de otra variante retirado, medio propio revisado.
   'face-pull', 'prensa-horizontal', 'gemelos-una-pierna',
+  // Tanda 5 dudosos: GIF en V / GIF sin velocidad gobernable retirados,
+  // medio propio revisado (bicicleta además entra en medios propios).
+  'extension-triceps-polea', 'bicicleta-estatica',
 ]);
 
 // Tanda 2 animación de la auditoría de los 228 (Daniel, 2027-01-01
