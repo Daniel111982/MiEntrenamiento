@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.126",
-  "swVersion": "dantal-v10.104",
+  "appVersion": "2.127",
+  "swVersion": "dantal-v10.105",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.127",
+      "swVersion": "dantal-v10.105",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Correcciones de auditoría de ejercicios",
+      "changes": [
+        "11 máquinas regeneradas parecidas a la real, instrucciones y guías corregidas en los 884 ejercicios y coach que conoce todo el catálogo."
+      ]
+    },
     {
       "version": "2.126",
       "swVersion": "dantal-v10.104",

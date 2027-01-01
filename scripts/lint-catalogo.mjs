@@ -140,13 +140,13 @@ const GUIAS_POR_PATRON = {
   sentadilla: ['sentadilla', 'prensa'], bisagra: ['bisagra', 'puente', 'superman'],
   zancada: ['zancada', 'unilateral_pierna'], empuje_h: ['empuje_h', 'flexion'],
   empuje_v: ['empuje_v', 'flexion', 'landmine', 'pike'], tiron_h: ['tiron_h'],
-  tiron_v: ['tiron_v', 'pullover', 'superman'], cuadriceps_aisl: ['cuadriceps_aisl', 'sentadilla', 'sissy', 'isometrico'],
+  tiron_v: ['tiron_v', 'pullover', 'superman'], cuadriceps_aisl: ['cuadriceps_aisl', 'sentadilla', 'sissy', 'isometrico', 'pared_isometrica'],
   femoral: ['femoral', 'deslizante', 'nordico'], gemelo: ['gemelo', 'tibial'],
   pecho_aisl: ['pecho_aisl', 'flexion'], hombro_lat: ['frontal', 'frontal_elevacion'],
   hombro_post: ['hombro_post', 'superman'], biceps: ['biceps', 'isometrico'],
-  triceps: ['triceps', 'fondos'], antebrazo: ['antebrazo', 'agarre'],
+  triceps: ['triceps', 'fondos'], antebrazo: ['antebrazo', 'agarre', 'curl_inverso'],
   gluteos_aisl: ['abductores', 'aductores', 'patada_gluteo', 'puente'],
-  core: ['plancha', 'deadbug', 'core_crunch', 'core_elevacion', 'core_antirrotacion', 'rueda'],
+  core: ['plancha', 'deadbug', 'core_crunch', 'core_elevacion', 'core_antirrotacion', 'core_rotacion', 'core_lateral', 'rueda'],
   metabolico: ['metabolico', 'plancha', 'salto', 'thruster', 'cardio'],
 };
 for (const e of base) {

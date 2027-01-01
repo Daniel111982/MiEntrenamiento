@@ -359,24 +359,113 @@ export function dibujoSVG(ej, { postura = null, clase = '' } = {}) {
  ${props(d)}${lineas}${cabeza}${pesoEn('W')}${pesoEn('W2')}</svg>`;
 }
 
+// Movimiento deducido del nombre (auditoría 884): la biblioteca no tiene
+// descripción propia y el genérico por patrón describía otro ejercicio
+// (core con crunch en máquina, glúteo con abductores, antebrazo con
+// bíceps, jalón colgado…). Cada regla reutiliza la guía y los textos de
+// inicio/fin de la familia que el nombre sí describe; guía null = sin
+// familia honesta en GUIA, mejor respiración neutra que claves de otro
+// movimiento. Orden: de lo específico a lo general.
+const MOVIMIENTOS_NOMBRE = [
+  [/extension de cadera en polea baja con cuerda/, 'bisagra', 'De espaldas a la polea, cuerda entre las piernas y cadera atrás', 'Empuja la cadera al frente hasta quedar erguido apretando glúteos'],
+  [/pullover|extension de hombro en polea/, 'pullover', 'Brazos casi rectos en el estiramiento', 'Baja en arco apretando la espalda'],
+  [/patada (de gluteo|lateral)|extension (inversa )?de cadera/, 'patada_gluteo', 'Pierna de trabajo atrás, pelvis nivelada', 'Extiende la cadera apretando el glúteo'],
+  [/caminata (lateral|hacia adelante) con banda/, 'abductores', 'Banda tensa, tronco quieto y pelvis nivelada', 'Da pasos sin juntar los pies, contra la banda'],
+  [/abduccion|abductores|almeja/, 'abductores', 'Piernas juntas o cerca, tronco quieto', 'Abre las piernas contra la resistencia y vuelve despacio'],
+  [/^aduccion|aductores en maquina|plancha copenhague/, 'aductores', 'Piernas abiertas o apoyo lateral, tronco quieto', 'Aprieta la cara interna del muslo y vuelve controlando'],
+  [/sujecion isometrica nordica/, 'nordico', 'De rodillas erguido, talones anclados y cuerpo recto', 'Aguanta la inclinación sin doblar la cadera'],
+  [/nordic/, 'nordico', 'De rodillas erguido, talones anclados y cuerpo recto', 'Baja en línea recta frenando con los femorales'],
+  [/deslizante|deslizamiento de talones/, 'deslizante', 'Boca arriba, cadera arriba y talones lejos', 'Desliza los talones hacia ti sin bajar la cadera'],
+  [/curl femoral/, 'femoral', 'Piernas estiradas, cadera quieta', 'Talones hacia los glúteos y vuelta despacio'],
+  [/hip thrust|puente/, 'puente', 'Tumbado, rodillas flexionadas y cadera baja', 'Cadera arriba: rodilla, cadera y hombro en línea'],
+  [/press pallof|sujecion lateral/, 'core_antirrotacion', 'De lado a la carga, abdomen y glúteos apretados', 'Extiende o aguanta sin que el tronco gire'],
+  [/rotacion (con|en polea)|lenador|giro ruso/, 'core_rotacion', 'Tronco girado hacia un lado, con control', 'Gira el tronco hacia el lado contrario'],
+  [/rueda abdominal|deslizamiento de manos/, 'rueda', 'Manos bajo los hombros, cuerpo en línea', 'Aléjate extendiendo el cuerpo sin arquear la lumbar y vuelve'],
+  [/remo en plancha/, 'tiron_h', 'En plancha, brazos estirados y cadera quieta', 'Rema llevando el codo atrás sin girar la cadera'],
+  [/escaladores/, 'plancha', 'En plancha alta, cuerpo recto', 'Lleva una rodilla al pecho y alterna sin subir la cadera'],
+  [/brazo y pierna contrarios en cuadrupedia/, 'cuadrupedia', 'En cuadrupedia, espalda neutra y mirada al suelo', 'Extiende brazo y pierna contrarios sin girar la cadera y alterna'],
+  [/brazo y pierna contrarios/, 'deadbug', 'Espalda neutra, brazo y pierna listos', 'Extiende brazo y pierna contrarios y alterna'],
+  [/plancha inversa/, 'plancha', 'Boca arriba, manos tras el cuerpo', 'Eleva la cadera: cuerpo recto, glúteos apretados'],
+  [/plancha|sujecion hueca/, 'plancha', 'Apoyo firme, cuerpo en línea recta', 'Aguanta con abdomen y glúteos apretados'],
+  [/crunch inverso|rodillas al pecho|encogimiento de rodillas/, 'core_elevacion', 'Piernas flexionadas, pelvis neutra', 'Lleva las rodillas al pecho inclinando la pelvis'],
+  [/elevacion de (piernas|rodillas)|sujecion en l|tijeras|patadas alternas/, 'core_elevacion', 'Piernas abajo o extendidas, sin balancearte', 'Sube las piernas inclinando la pelvis y baja despacio'],
+  [/encogimiento en v|toque de puntas/, 'core_crunch', 'Tumbado, brazos y piernas extendidos', 'Elévate en V llevando las manos hacia los pies'],
+  [/inclinacion lateral|flexion lateral|crunch oblicuo/, 'core_lateral', 'Tronco erguido o de lado, con control', 'Flexiona el tronco hacia un lado y vuelve despacio'],
+  [/toque de talones/, 'core_lateral', 'Tumbado, rodillas flexionadas y hombros despegados', 'Inclina el tronco tocando un talón y luego el otro'],
+  [/crunch|compresion de piernas/, 'core_crunch', 'Tronco extendido, abdomen listo', 'Flexiona el tronco: esternón hacia la pelvis'],
+  [/extension de cuadriceps/, 'cuadriceps_aisl', 'Sentado, rodillas a 90°', 'Piernas extendidas, aprieta arriba'],
+  [/sentadilla (espanola|inclinada atras)/, 'sissy', 'De pie, cuerpo recto de rodillas a hombros', 'Inclínate atrás flexionando las rodillas sin doblar la cadera'],
+  [/sentadilla isometrica/, 'pared_isometrica', 'Espalda contra la pared, pies adelantados', 'Desliza hasta la posición y aguanta sin moverte'],
+  [/extension lumbar/, 'extension_lumbar', 'Tronco inclinado o boca abajo, con control', 'Extiende hasta alinear el tronco y baja despacio'],
+  [/peso muerto|buenos dias|balanceo|tiron parcial/, 'bisagra', 'Erguido, peso cerca del cuerpo', 'Cadera atrás, espalda recta, rodillas casi fijas'],
+  [/press con empuje de piernas/, 'empuje_v', 'Peso a la altura de los hombros, rodillas listas', 'Empuja con piernas y brazos hasta extender sobre la cabeza'],
+  [/salto|sentadilla con salto|pliometrica/, 'salto', 'De pie, cadera atrás y brazos listos', 'Salta y aterriza suave flexionando las rodillas'],
+  [/trineo/, 'cardio', 'Tronco inclinado, manos firmes en el trineo', 'Empuja o arrastra con pasos firmes y ritmo constante'],
+  [/^prensa (de piernas|vertical|horizontal)/, 'prensa', 'Pies en el centro de la plataforma, rodillas a 90°', 'Empuja sin bloquear las rodillas'],
+  [/sentadilla cosaca/, 'cosaca', 'Pies muy anchos, puntas al frente', 'Baja hacia un lado flexionando esa rodilla y deja la otra pierna recta'],
+  [/patinador/, 'salto', 'De pie sobre una pierna, cadera atrás', 'Salta de lado y aterriza suave sobre la otra pierna'],
+  [/zancada lateral|desplazamiento lateral profundo|subida|descenso de cajon|sentadilla a una pierna|prensa de piernas a una pierna/, 'unilateral_pierna', 'De pie, peso sobre la pierna que trabaja', 'Baja o sube empujando solo con esa pierna'],
+  [/zancada|bulgara|sentadilla dividida/, 'zancada', 'De pie, pies a la anchura de la cadera', 'Rodilla trasera cerca del suelo, tronco vertical'],
+  [/caminata de puntillas/, 'gemelo', 'De puntillas, tronco erguido', 'Camina sin bajar los talones'],
+  [/gemelos|soleo|saltos de puntillas|sujecion de puntillas/, 'gemelo', 'Talones abajo, estirando', 'Sube de puntillas lo más alto posible y pausa'],
+  [/caminata sobre los talones/, 'tibial', 'Sobre los talones, puntas arriba', 'Camina sin bajar las puntas'],
+  [/tibial|dorsiflexion|elevacion de puntas en escalon/, 'tibial', 'Talón apoyado, punta alejada', 'Tira de la punta del pie hacia ti y vuelve despacio'],
+  [/sentadilla/, 'sentadilla', 'De pie, peso sobre todo el pie', 'Abajo: muslos paralelos, espalda neutra'],
+  [/dominadas escapulares|retraccion escapular colgado|sujecion isometrica en dominada/, 'escapular_colgado', 'Colgado con los brazos extendidos', 'Junta las escápulas o aguanta la posición sin balancearte'],
+  [/dominadas/, 'tiron_v', 'Colgado con los brazos extendidos', 'Barbilla por encima de la barra'],
+  [/jalon/, 'tiron_v', 'Brazos estirados hacia arriba', 'Agarre al pecho, codos abajo y atrás'],
+  [/remo al cuello/, 'hombro_post', 'Peso junto a los muslos, brazos estirados', 'Tira llevando los codos fuera y arriba'],
+  [/tiron a la cara|pajaros|aperturas posteriores|elevacion en [ytw]\b/, 'hombro_post', 'Brazos al frente o colgando, escápulas sueltas', 'Abre o tira juntando las escápulas, codos altos'],
+  [/remo|tiron horizontal|retraccion escapular/, 'tiron_h', 'Brazos estirados, escápulas sueltas', 'Codos atrás, escápulas juntas'],
+  [/elevacion(es)? frontal/, 'frontal_elevacion', 'Brazos abajo, peso ligero', 'Brazos al frente a la altura de los hombros'],
+  [/elevacion(es)? lateral/, 'frontal', 'Brazos a los lados', 'Brazos en cruz a la altura de los hombros'],
+  [/encogimientos? (de hombros|inclinado)/, 'trapecio', 'Hombros abajo, brazos estirados', 'Sube los hombros hacia las orejas y baja despacio'],
+  [/rotacion externa/, 'rotadores', 'Codo pegado al cuerpo, antebrazo al frente', 'Gira el antebrazo hacia fuera sin mover el codo'],
+  [/rotacion interna/, 'rotadores', 'Codo pegado al cuerpo, antebrazo al frente', 'Gira el antebrazo hacia dentro sin mover el codo'],
+  [/flexiones verticales/, 'pike', 'Manos en el suelo y pies apoyados en la pared, cuerpo recto', 'Baja la cabeza hacia el suelo flexionando los codos y empuja'],
+  [/flexiones en v/, 'pike', 'Cadera arriba en V invertida, brazos estirados', 'Baja la cabeza hacia el suelo flexionando los codos'],
+  [/flexiones/, 'flexion', 'Brazos extendidos, cuerpo en línea recta', 'Pecho casi al suelo, sin hundir la cadera'],
+  [/fondos/, 'fondos', 'Brazos extendidos en el apoyo', 'Baja flexionando los codos hacia atrás'],
+  [/press (frances|jm|tate|cerrado|de suelo con agarre estrecho|de triceps)/, 'triceps', 'Codos cerrados y fijos, antebrazos flexionados', 'Extiende los brazos sin abrir los codos'],
+  [/extension de triceps|patada de triceps/, 'triceps', 'Codos fijos junto al cuerpo', 'Extiende los brazos por completo'],
+  [/press con barra anclada/, 'landmine', 'Extremo de la barra al hombro, abdomen apretado', 'Empuja en diagonal hasta extender el brazo'],
+  [/paseo con (pesa rusa|mancuerna) sobre la cabeza/, 'agarre', 'Carga sobre la cabeza, brazo extendido', 'Camina erguido sin inclinar el tronco'],
+  [/press cubano/, 'empuje_v', 'Mancuernas junto a los hombros, palmas hacia ti', 'Gira las muñecas y empuja sobre la cabeza'],
+  [/press (de hombros|militar|tras nuca|alterno de pie|arnold|con pesa rusa a una mano)/, 'empuje_v', 'Peso a la altura de los hombros', 'Brazos extendidos sobre la cabeza'],
+  [/aperturas|cruce de poleas/, 'pecho_aisl', 'Brazos abiertos, codos algo flexionados', 'Junta los brazos apretando el pecho'],
+  [/press/, 'empuje_h', 'Manos a la altura del pecho, codos flexionados', 'Empuja hasta extender los brazos'],
+  [/curl de muneca|extension de muneca|rodillo de muneca|enrollado de toalla/, 'antebrazo', 'Antebrazo apoyado y quieto', 'Mueve solo la muñeca en todo el recorrido'],
+  [/pronacion|supinacion/, 'antebrazo_giro', 'Antebrazo apoyado, mano con la carga', 'Gira el antebrazo sin mover el codo'],
+  [/paseo|sujecion colgado/, 'agarre', 'Carga en las manos, hombros abajo y pecho alto', 'Camina o aguanta sin balancear las cargas'],
+  [/pinza de dedos|curl de dedos|extension de dedos|apertura de mano/, 'dedos', 'Dedos en la carga, muñeca firme', 'Aprieta o abre los dedos sin mover la muñeca'],
+  [/sujecion isometrica en curl|curl isometrico/, 'isometrico', 'Codos a 90° y pegados al cuerpo', 'Tira o aguanta con fuerza constante sin mover los codos'],
+  [/curl inverso/, 'curl_inverso', 'Brazos estirados, palmas hacia abajo y codos pegados', 'Flexiona sin mover los codos ni doblar las muñecas'],
+  [/curl/, 'biceps', 'Brazos estirados, codos pegados', 'Flexiona sin mover los codos'],
+  [/burpees/, 'metabolico', 'De pie, brazos arriba', 'Agáchate, apoya las manos y salta al volver'],
+];
+function movimientoNombre(ej) {
+  const n = (ej?.nombre || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return MOVIMIENTOS_NOMBRE.find(([re]) => re.test(n)) || null;
+}
+
 // Textos de paso 1/paso 2 propios donde el texto genérico del patrón no
 // describía las imágenes del ejercicio (auditoría visual 2.44).
 const PASOS_EJERCICIO = {
-  'swing-kb': ['Cadera atrás, kettlebell entre las piernas', 'Golpe de cadera: kettlebell a la altura del pecho'],
+  'swing-kb': ['Cadera atrás, pesa rusa entre las piernas', 'Golpe de cadera: pesa rusa a la altura del pecho'],
   'pullover-mancuerna': ['Brazos tras la cabeza, codos algo flexionados', 'Lleva la mancuerna sobre el pecho en arco'],
   'cruce-poleas': ['Brazos abiertos a la altura del pecho', 'Cruza las manos al frente apretando el pecho'],
   'crunch-polea': ['De rodillas, cuerda junto a la cabeza', 'Flexiona el tronco: esternón hacia la pelvis'],
   'escaladores': ['En plancha alta, cuerpo recto', 'Lleva una rodilla al pecho y alterna sin subir la cadera'],
-  'jumping-jacks': ['De pie, brazos a los lados y pies juntos', 'Salta abriendo las piernas y aterriza suave'],
-  'remo-bandas': ['De pie, brazos estirados al frente', 'Codos atrás, escápulas juntas'],
+  'jumping-jacks': ['De pie, brazos a los lados y pies juntos', 'Salta abriendo piernas y brazos y aterriza suave'],
+  'remo-bandas': ['De pie, brazo estirado al frente', 'Codo atrás, escápula junta'],
   'aperturas-bandas': ['Brazos al frente con la banda tensa', 'Abre los brazos en cruz juntando escápulas'],
   'ytw': ['Boca abajo en el banco inclinado, brazos colgando sin material', 'Eleva los brazos en cruz (T) apretando la espalda alta'],
   'plancha': ['Antebrazos en el suelo bajo los hombros, rodillas apoyadas', 'Cuerpo recto de cabeza a talones, abdomen y glúteos apretados'],
   'plancha-lateral': ['De lado, antebrazo bajo el hombro y cadera en el suelo', 'Eleva la cadera: cuerpo recto de cabeza a pies'],
   'sentadilla-pared': ['Espalda contra la pared, pies adelantados', 'Desliza hasta 90° y aguanta sin moverte'],
-  'curl-toalla': ['Pisa la toalla, brazos estirados', 'Flexiona a 90°, tira con fuerza y aguanta'],
+  'curl-toalla': ['Pisa la toalla, codos a 90°', 'Tira con toda tu fuerza y aguanta'],
   'burpees': ['De pie', 'Agáchate y apoya las manos'],
-  'bulgara': ['Sin material, empeine trasero en el banco, pierna delantera extendida', 'Abajo en vertical sobre la pierna delantera'],
+  'bulgara': ['Peso corporal, empeine trasero en el banco, pierna delantera extendida', 'Abajo en vertical sobre la pierna delantera'],
   'gemelos-maquina': ['De pie en la máquina, talones bajos y estirados', 'De puntillas al máximo, pausa arriba'],
   'triceps-bandas': ['Banda anclada en alto, codos pegados y flexionados', 'Extiende ambos brazos hacia abajo'],
   'laterales-bandas': ['Pisa la banda, brazos abajo a los lados', 'Brazos hacia los lados a la altura de los hombros'],
@@ -403,7 +492,7 @@ const PASOS_EJERCICIO = {
   'remo-polea-una-mano': ['Sentado, brazo estirado hacia la polea baja', 'Mano a la cadera, codo pegado'],
   'remo-smith-inclinado': ['Tronco inclinado, brazos estirados a la barra guiada', 'Barra al ombligo, escápulas juntas'],
   'remo-invertido-supino': ['Cuerpo recto bajo la barra, brazos estirados, palmas hacia ti', 'Pecho a la barra'],
-  'remo-kettlebell-una-mano': ['Apoyo en el banco, brazo estirado con la kettlebell', 'Kettlebell a la cadera, codo pegado'],
+  'remo-kettlebell-una-mano': ['Apoyo en el banco, brazo estirado con la pesa rusa', 'Pesa rusa a la cadera, codo pegado'],
   'dominadas-supinas': ['Colgado, brazos extendidos, palmas hacia ti', 'Barbilla sobre la barra'],
   'dominadas-neutras': ['Colgado, palmas enfrentadas, brazos extendidos', 'Pecho hacia las asas, barbilla sobre la barra'],
   'jalon-neutro-estrecho': ['Brazos estirados arriba, agarre triángulo', 'Agarre al pecho, codos pegados al cuerpo'],
@@ -448,7 +537,7 @@ const PASOS_EJERCICIO = {
   'press-frances-barra-z': ['Barra Z sobre la frente, codos cerrados', 'Extiende los brazos sin abrir los codos'],
   'extension-triceps-cuerda': ['Cuerda a la altura del pecho, codos pegados', 'Extiende separando la cuerda abajo'],
   'extension-triceps-cabeza-cuerda': ['Cuerda tras la nuca, codos flexionados', 'Extiende hacia arriba sin mover los codos'],
-  'fondos-paralelas': ['Brazos extendidos en las paralelas', 'Abajo: brazos paralelos al suelo, tronco algo inclinado'],
+  'fondos-paralelas': ['Brazos extendidos en las paralelas', 'Abajo: brazos paralelos al suelo, tronco vertical'],
   'patada-triceps-polea': ['Tronco inclinado, codo fijo y antebrazo flexionado', 'Brazo extendido hacia atrás'],
   'press-jm-smith': ['Barra guiada sobre el pecho, agarre estrecho', 'Baja hacia la barbilla y empuja extendiendo los tríceps'],
   'curl-muneca': ['Antebrazos apoyados, muñecas caídas con la barra en los dedos', 'Cierra las manos flexionando las muñecas'],
@@ -466,10 +555,10 @@ const PASOS_EJERCICIO = {
   'press-declinado-barra': ['Barra a la altura del pecho bajo, brazos flexionados', 'Empuja hasta extender los brazos sobre el pecho'],
   'press-inclinado-smith': ['Barra guiada a la altura del pecho alto, brazos flexionados', 'Empuja hasta extender los brazos sobre el pecho'],
   'flexiones-arquero': ['Manos muy abiertas, brazos extendidos y cuerpo recto', 'Baja hacia un brazo flexionándolo y deja el otro estirado'],
-  'press-suelo-kettlebell-una-mano': ['Tumbado en el suelo, kettlebell junto al pecho con el codo apoyado', 'Empuja hasta extender el brazo sobre el hombro'],
+  'press-suelo-kettlebell-una-mano': ['Tumbado en el suelo, pesa rusa junto al pecho con el codo apoyado', 'Empuja hasta extender el brazo sobre el hombro'],
   'flexiones-manos-elevadas': ['Manos en un cajón o banco, brazos extendidos y cuerpo recto', 'Baja el pecho hacia el apoyo sin hundir la cadera'],
   'press-tras-nuca-barra': ['Barra tras la nuca a la altura de las orejas', 'Empuja hasta extender los brazos sobre la cabeza'],
-  'press-kettlebell-una-mano': ['Kettlebell en rack junto al hombro', 'Empuja hasta extender el brazo sobre la cabeza'],
+  'press-kettlebell-una-mano': ['Pesa rusa junto al hombro, apoyada en el antebrazo', 'Empuja hasta extender el brazo sobre la cabeza'],
   'press-alterno-mancuernas-pie': ['De pie, mancuernas junto a los hombros con palmas enfrentadas', 'Empuja una mancuerna arriba mientras la otra espera en el hombro'],
   'press-hombros-polea': ['Agarres en D a la altura de los hombros, poleas bajas', 'Empuja hasta extender los brazos sobre la cabeza'],
   'press-hombros-bandas-sentado': ['Sentado sobre la banda, manos junto a los hombros', 'Empuja hasta extender los brazos sobre la cabeza'],
@@ -481,7 +570,7 @@ const PASOS_EJERCICIO = {
   'remo-al-cuello-barra': ['Barra junto a los muslos con agarre ancho prono', 'Tira hacia el pecho llevando los codos fuera y arriba'],
   'remo-pendlay-barra': ['Torso casi paralelo al suelo, brazos extendidos y barra apoyada en el suelo.', 'Tira hasta tocar el abdomen con la barra y vuelve a apoyarla en el suelo.'],
   'remo-alto-pecho-maquina': ['Sentado con el pecho apoyado y los brazos extendidos hacia las asas altas.', 'Tira de las asas hasta el pecho, juntando las escápulas.'],
-  'remo-renegado-kettlebell': ['En plancha, con ambas manos en las asas de las kettlebells y el cuerpo en línea.', 'Rema una kettlebell hasta el costado manteniendo la cadera quieta y alterna.'],
+  'remo-renegado-kettlebell': ['En plancha, con ambas manos en las asas de las pesas rusas y el cuerpo en línea.', 'Rema una pesa rusa hasta el costado manteniendo la cadera quieta y alterna.'],
   'remo-banda-sentado': ['Sentado con la espalda apoyada, piernas estiradas, banda en los pies y brazos extendidos.', 'Tira de la banda hasta el abdomen llevando los codos atrás.'],
   'remo-barra-supino': ['Torso inclinado, brazos extendidos y barra agarrada con las palmas hacia arriba.', 'Tira de la barra hasta el abdomen bajo, con los codos pegados al cuerpo.'],
   'dominadas-lastradas': ['Colgado con los brazos extendidos y el disco colgando del cinturón.', 'Sube hasta pasar la barbilla por encima de la barra.'],
@@ -493,7 +582,7 @@ const PASOS_EJERCICIO = {
   'curl-muneca-banda': ['Sentado, antebrazo en el muslo, banda bajo el pie y muñeca extendida hacia abajo.', 'Flexiona la muñeca hacia arriba contra la tensión de la banda.'],
   'rodillo-muneca': ['De pie, brazos al frente agarrando el rodillo con el disco colgando abajo.', 'Gira las muñecas enrollando la cuerda hasta subir el disco.'],
   'sentadilla-banda': ['De pie pisando la banda, extremos a los hombros', 'Abajo: muslos paralelos, torso erguido'],
-  'sentadilla-frontal-kettlebell': ['De pie, dos kettlebells en rack al pecho', 'Abajo profundo, codos altos y torso vertical'],
+  'sentadilla-frontal-kettlebell': ['De pie, dos pesas rusas al pecho apoyadas en los antebrazos', 'Abajo profundo, codos altos y torso vertical'],
   'sentadilla-mancuernas-lados': ['De pie, mancuernas colgando a los lados', 'Abajo: cadera atrás, mancuernas junto a las tibias'],
   'pull-through-polea': ['Cadera atrás, cuerda entre las piernas', 'Erguido: extensión completa de cadera, glúteos apretados'],
   'peso-muerto-banda': ['De pie pisando la banda, extremos en las manos', 'Cadera atrás, tronco inclinado y piernas casi rectas'],
@@ -549,8 +638,18 @@ const PASOS_EJERCICIO = {
   'sentadilla-goblet': ['Mancuerna vertical pegada al pecho, de pie', 'Abajo entre las piernas, torso erguido y codos por dentro de las rodillas'],
   'sentadilla-goblet-kb': ['Pesa rusa por las asas a la altura del pecho, de pie', 'Abajo profundo con el pecho alto y sube empujando el suelo'],
   'sentadilla-peso': ['De pie, brazos al frente para equilibrar', 'Abajo lo más profundo que puedas, espalda recta y talones en el suelo'],
+  'prensa-horizontal': ['Tumbado, pies en el centro de la plataforma, rodillas a 90°', 'Empuja sin bloquear las rodillas'],
 };
-export const pasosDibujo = ej => PASOS_EJERCICIO[ej?.id] || DIBUJOS[tipoDibujo(ej)].pasos;
+export const pasosDibujo = ej => {
+  if (PASOS_EJERCICIO[ej?.id]) return PASOS_EJERCICIO[ej.id];
+  // Biblioteca sin descripción: inicio/fin de su movimiento por nombre;
+  // si ni el nombre lo describe, neutro antes que el texto de otro.
+  if (ej?.soloBiblioteca) {
+    const mov = movimientoNombre(ej);
+    return mov ? [mov[2], mov[3]] : ['Posición inicial', 'Posición final'];
+  }
+  return DIBUJOS[tipoDibujo(ej)].pasos;
+};
 
 // ---------------------------------------------------------------------
 // Guía: respiración, errores comunes y claves por tipo de movimiento.
@@ -789,6 +888,69 @@ const GUIA = {
     errores: ['Perder la técnica por ir rápido', 'Aterrizar con las piernas rígidas'],
     claves: ['Ritmo constante que puedas mantener', 'Aterriza suave flexionando las rodillas'],
   },
+  // Familias que quedaban sin guía (auditoría 884): claves de su propio
+  // movimiento, deducidas del nombre y del inicio/fin ya escritos; sin
+  // agarres ni posiciones que no consten en el nombre.
+  trapecio: {
+    resp: 'Suelta el aire al subir los hombros y coge aire al bajar.',
+    errores: ['Girar los hombros en círculo', 'Flexionar los codos para ayudar'],
+    claves: ['Sube los hombros en línea recta hacia las orejas', 'Brazos estirados y bajada despacio'],
+  },
+  rotadores: {
+    resp: 'Respira con normalidad, sin aguantar el aire.',
+    errores: ['Separar el codo del cuerpo', 'Usar tanto peso que mueves el hombro entero'],
+    claves: ['Codo pegado al cuerpo y quieto: solo gira el antebrazo', 'Peso ligero y recorrido cómodo, sin dolor'],
+  },
+  core_rotacion: {
+    resp: 'Suelta el aire al girar y coge aire al volver.',
+    errores: ['Girar solo los brazos sin mover el tronco', 'Ir tan rápido que pierdes el control'],
+    claves: ['Gira el tronco como un bloque, con la cadera quieta o acompañando según el ejercicio', 'Vuelve despacio sin dejar caer la carga'],
+  },
+  core_lateral: {
+    resp: 'Suelta el aire al inclinarte y coge aire al volver.',
+    errores: ['Inclinarte hacia delante en vez de hacia el lado', 'Usar impulso para subir'],
+    claves: ['Flexiona el tronco hacia el lado, sin girarlo', 'Vuelve despacio hasta quedar erguido'],
+  },
+  escapular_colgado: {
+    resp: 'Suelta el aire al juntar las escápulas y respira corto si aguantas la posición.',
+    errores: ['Flexionar los codos y convertirlo en una dominada', 'Balancearte colgado'],
+    claves: ['Brazos estirados: el movimiento sale de las escápulas', 'Baja despacio hasta colgar del todo'],
+  },
+  extension_lumbar: {
+    resp: 'Suelta el aire al extender el tronco y coge aire al bajar.',
+    errores: ['Pasarte de la línea recta arqueando la zona lumbar', 'Subir con impulso'],
+    claves: ['Extiende hasta alinear el tronco, sin ir más allá', 'Baja despacio y con control'],
+  },
+  pared_isometrica: {
+    resp: 'Respira corto y constante sin soltar la tensión de las piernas.',
+    errores: ['Apoyar las manos en los muslos para descargar', 'Deslizarte más abajo de lo que aguantas con buena postura'],
+    claves: ['Espalda pegada a la pared y rodillas en la dirección de las puntas', 'Empuja el suelo con todo el pie y aguanta la posición'],
+  },
+  antebrazo_giro: {
+    resp: 'Respira con normalidad, sin aguantar el aire.',
+    errores: ['Mover el codo o el hombro para girar', 'Usar tanto peso que pierdes el recorrido'],
+    claves: ['Codo quieto: solo gira el antebrazo', 'Recorrido completo y vuelta despacio'],
+  },
+  dedos: {
+    resp: 'Respira con normalidad, sin aguantar el aire.',
+    errores: ['Mover la muñeca en vez de los dedos', 'Soltar la carga de golpe'],
+    claves: ['Muñeca firme y quieta', 'Aprieta o abre los dedos con control'],
+  },
+  curl_inverso: {
+    resp: 'Suelta el aire al subir y coge aire al bajar.',
+    errores: ['Balancear el cuerpo', 'Doblar las muñecas al subir'],
+    claves: ['Palmas hacia abajo y muñecas rectas todo el recorrido', 'Codos quietos y bajada en 2-3 segundos'],
+  },
+  cuadrupedia: {
+    resp: 'Suelta el aire al extender brazo y pierna y coge aire al volver.',
+    errores: ['Girar la cadera hacia el lado de la pierna', 'Arquear la zona lumbar al extender'],
+    claves: ['Espalda neutra y cadera nivelada', 'Alterna lados despacio, sin balancearte'],
+  },
+  cosaca: {
+    resp: 'Inspira al bajar hacia un lado y suelta el aire al volver al centro.',
+    errores: ['Levantar el talón de la pierna que flexiona', 'Doblar la pierna que debe quedar recta'],
+    claves: ['Baja hacia un lado con la otra pierna recta y la punta arriba', 'Empuja con todo el pie para volver al centro'],
+  },
 };
 
 const GUIA_ALIAS = {
@@ -804,10 +966,9 @@ const GUIA_ALIAS = {
 const GUIA_EJERCICIO = {
   'patada-gluteo-polea': 'patada_gluteo', 'patada-gluteo-banda': 'patada_gluteo',
   'puente-gluteo-una-pierna': 'puente', 'hip-thrust-mancuerna': 'puente', 'puente-gluteo-barra': 'puente',
-  'rueda-abdominal': 'rueda', 'press-pallof': 'core_antirrotacion', 'rotacion-polea': 'core_antirrotacion',
-  'giro-ruso': 'core_antirrotacion', 'elevacion-rodillas-colgado': 'core_elevacion',
+  'rueda-abdominal': 'rueda', 'press-pallof': 'core_antirrotacion', 'elevacion-rodillas-colgado': 'core_elevacion',
   'elevacion-piernas-banco': 'core_elevacion', 'elevacion-piernas': 'core_elevacion',
-  'curl-muneca': 'antebrazo', 'curl-inverso-barra-z': 'antebrazo', 'extension-muneca-barra': 'antebrazo',
+  'curl-muneca': 'antebrazo', 'extension-muneca-barra': 'antebrazo',
   'curl-muneca-banda': 'antebrazo', 'rodillo-muneca': 'antebrazo', 'paseo-granjero': 'agarre',
   'pullover-mancuerna': 'pullover', 'pullover-polea-cuerda': 'pullover', 'pullover-barra-inclinado': 'pullover',
   'fondos-paralelas': 'fondos', 'fondos-maquina-sentado': 'fondos',
@@ -819,12 +980,14 @@ const GUIA_EJERCICIO = {
   'curl-nordico-asistido': 'nordico', 'press-landmine': 'landmine',
   'subida-cajon': 'unilateral_pierna', 'pistol-asistida': 'unilateral_pierna',
   'extension-lumbar-romano': 'superman', 'plancha-toque-hombro': 'plancha', 'zancada-lateral': 'unilateral_pierna',
-  'pike': 'pike', 'sentadilla-pared': 'isometrico', 'press-jm-smith': 'fondos',
-  'extension-triceps-corporal-rodillas': 'fondos',
+  'pike': 'pike',
 };
 // Clave de guía resuelta de un ejercicio (para el lint de coherencia).
 export function guiaClave(ej) {
   if (GUIA_EJERCICIO[ej?.id]) return GUIA_EJERCICIO[ej.id];
+  const mov = movimientoNombre(ej);
+  if (mov) return mov[1];
+  if (ej?.soloBiblioteca) return null;
   const tipo = tipoDibujo(ej);
   if (GUIA[tipo]) return tipo;
   if (GUIA_ALIAS[tipo] && GUIA[GUIA_ALIAS[tipo]]) return GUIA_ALIAS[tipo];
@@ -833,8 +996,12 @@ export function guiaClave(ej) {
 export function guiaEjercicio(ej) {
   const g = GUIA[guiaClave(ej)] ||
     { resp: 'Respira de forma constante, sin aguantar el aire.', errores: [], claves: [] };
-  // Los pasos salen de la descripción, una frase por paso.
-  const pasos = ej.desc.split(/(?<=\.)\s+/).map(s => s.trim()).filter(Boolean);
+  // Los pasos salen de la descripción, una frase por paso. Sin
+  // descripción propia (biblioteca), el paso a paso honesto es el
+  // inicio/fin de su movimiento: el coach lo cubre sin inventar
+  // agarres ni posiciones que no constan.
+  const pasosDesc = (ej.desc || '').split(/(?<=\.)\s+/).map(s => s.trim()).filter(Boolean);
+  const pasos = pasosDesc.length ? pasosDesc : (ej.soloBiblioteca ? pasosDibujo(ej) : []);
   return { pasos, ...g };
 }
 

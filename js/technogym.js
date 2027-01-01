@@ -7,10 +7,18 @@
 // equivalencia de curl femoral se retiró en la 2.46 porque el ejercicio es
 // tumbado y la Leg Curl de Selection es sentada.
 //
-// Los vídeos de técnica de VIDEOS_TECHNOGYM son reales y se verificaron
-// (existencia e incrustación) el 17/11/2026. Si alguno deja de estar
-// disponible, basta cambiar su valor por el identificador de 11 caracteres
-// del vídeo de YouTube (la parte de la URL tras "v=").
+// Los vídeos de técnica de VIDEOS_TECHNOGYM salen de js/videos.js por id
+// exacto (sin heredar el vídeo de una variante hermana) y se verificaron
+// (existencia e incrustación) el 17/11/2026. Auditoría 2027-01-01: 35
+// equivalencias, 21 con vídeo y 14 sin vídeo (gemelos-maquina, remo-maquina,
+// curl-biceps-maquina, curl-femoral-sentado, extension-cuadriceps-una-pierna,
+// gemelos-prensa, aperturas-posteriores-maquina, cruce-poleas-alto,
+// jalon-neutro-estrecho, jalon-supino, remo-polea-barra-ancha,
+// remo-polea-una-mano, extension-triceps-cuerda y remo-ergometro); los tres
+// primeros están en VIDEOS_RETIRADOS y no deben recuperar vídeo genérico.
+// Si algún vídeo deja de estar disponible, basta cambiar su valor en
+// js/videos.js por el identificador de 11 caracteres del vídeo de YouTube
+// (la parte de la URL tras "v=").
 
 import { COLORES_MARCA } from './marca.js';
 import { VIDEOS_TECNICA } from './videos.js';
@@ -22,23 +30,23 @@ const EQUIVALENCIAS_TECHNOGYM = {
   // ---- Pierna ----
   'prensa': { linea: 'Selection 900', maquina: 'Prensa de piernas', musculo: 'Cuádriceps y glúteos', ajuste: 'Respaldo atrás, pies a la anchura de los hombros en el centro de la plataforma. Rodillas a 90° sin despegar la lumbar.' },
   'extension-cuadriceps': { linea: 'Selection 900', maquina: 'Leg Extension', musculo: 'Cuádriceps', ajuste: 'Eje de la rodilla alineado con el pivote de la máquina. Rodillo justo encima del empeine.' },
-  'gemelos-maquina': { linea: 'Selection 900', maquina: 'Calf Raise', musculo: 'Gemelos', ajuste: 'Puntas sobre la plataforma, recorrido completo: estira abajo y pausa arriba.' },
+  'gemelos-maquina': { linea: 'Selection 900', maquina: 'Calf Raise', musculo: 'Gemelos', ajuste: 'Almohadillas sobre los hombros y puntas sobre la plataforma. Recorrido completo: estira abajo y pausa arriba.' },
   'hip-thrust-maquina': { linea: 'Pure Strength', maquina: 'Hip Thrust', musculo: 'Glúteos', ajuste: 'Espalda alta en el respaldo, almohadilla sobre la cadera. Extiende sin arquear la lumbar.' },
 
   // ---- Empuje ----
   'press-maquina': { linea: 'Selection 900', maquina: 'Chest Press', musculo: 'Pecho y tríceps', ajuste: 'Asiento para que las asas queden a la altura del pecho. Escápulas juntas y retraídas.' },
   'press-hombro-maquina': { linea: 'Selection 900', maquina: 'Shoulder Press', musculo: 'Hombros y tríceps', ajuste: 'Asas a la altura de los hombros. Empuja en vertical sin arquear la espalda.' },
-  'cruce-poleas': { linea: 'Kinesis One', maquina: 'Cable Crossover', musculo: 'Pecho', ajuste: 'Poleas altas, un paso al frente. Codos ligeramente flexionados y fijos.' },
+  'cruce-poleas': { linea: 'Kinesis One', maquina: 'Cable Crossover', musculo: 'Pecho', ajuste: 'Poleas altas, un paso al frente. Lleva las manos frente al pecho con los codos ligeramente flexionados y fijos.' },
 
   // ---- Tirón ----
-  'remo-maquina': { linea: 'Selection 900', maquina: 'Low Row', musculo: 'Espalda y bíceps', ajuste: 'Pecho apoyado en el respaldo. Tira juntando las escápulas, sin encoger los hombros.' },
-  'jalon': { linea: 'Selection 900', maquina: 'Lat Machine', musculo: 'Espalda y bíceps', ajuste: 'Rodillas bajo el tope. Tira hacia la parte alta del pecho llevando los codos abajo.' },
-  'remo-polea': { linea: 'Selection 900', maquina: 'Seated Row', musculo: 'Espalda y bíceps', ajuste: 'Espalda recta, ligera inclinación atrás. Tira del agarre hacia el abdomen.' },
-  'face-pull': { linea: 'Kinesis One', maquina: 'Face Pull', musculo: 'Hombro posterior y espalda', ajuste: 'Cuerda a la altura de la cara. Codos altos, separa las manos hacia la frente.' },
+  'remo-maquina': { linea: 'Selection 900', maquina: 'Low Row', musculo: 'Espalda y bíceps', ajuste: 'Pecho apoyado en el respaldo y agarre neutro en las asas. Tira juntando las escápulas, sin encoger los hombros.' },
+  'jalon': { linea: 'Selection 900', maquina: 'Lat Machine', musculo: 'Espalda y bíceps', ajuste: 'Rodillas bajo el tope y barra ancha con agarre abierto. Tira hacia la parte alta del pecho llevando los codos abajo.' },
+  'remo-polea': { linea: 'Selection 900', maquina: 'Seated Row', musculo: 'Espalda y bíceps', ajuste: 'Barra en V con agarre estrecho y palmas enfrentadas. Espalda recta, ligera inclinación atrás; tira hacia el abdomen.' },
+  'face-pull': { linea: 'Kinesis One', maquina: 'Face Pull', musculo: 'Hombro posterior y espalda', ajuste: 'De rodillas, cuerda a la altura de la cara. Codos altos, separa las manos hacia la frente.' },
 
   // ---- Brazos y hombro ----
-  'curl-polea': { linea: 'Selection 900', maquina: 'Cable Curl', musculo: 'Bíceps', ajuste: 'Codos pegados al cuerpo. Flexiona sin balancear y baja controlando.' },
-  'extension-triceps-polea': { linea: 'Selection 900', maquina: 'Triceps Pushdown', musculo: 'Tríceps', ajuste: 'Codos fijos al costado. Extiende por completo y aprieta abajo.' },
+  'curl-polea': { linea: 'Selection 900', maquina: 'Cable Curl', musculo: 'Bíceps', ajuste: 'Polea baja con barra recta. Codos pegados al cuerpo; flexiona sin balancear y baja controlando.' },
+  'extension-triceps-polea': { linea: 'Selection 900', maquina: 'Triceps Pushdown', musculo: 'Tríceps', ajuste: 'Polea alta con barra en V. Codos fijos al costado; extiende por completo y aprieta abajo.' },
   'laterales-polea': { linea: 'Kinesis One', maquina: 'Cable Lateral Raise', musculo: 'Hombro lateral', ajuste: 'Polea baja, de lado al aparato. Eleva el brazo hasta la altura del hombro.' },
 
   // ---- Máquinas guiadas del catálogo ----

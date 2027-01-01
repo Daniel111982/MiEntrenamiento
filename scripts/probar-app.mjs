@@ -3388,6 +3388,7 @@ async function principal() {
     }
     afirmarSin(faltan, 'archivos de precarga que no existen (la actualización fallaría entera)');
     afirmarSin(pesados, 'catálogos pesados en la precarga (cada actualización los re-descargaría)');
+    afirmar(!rutas.includes('./version-manifest.json'), 'version-manifest precargado pese a pedirse siempre a red');
     afirmar(bytes < 3 * 1048576, `precarga de ${(bytes / 1048576).toFixed(2)} MiB, sobre el presupuesto de 3 MiB`);
     return `${rutas.length} archivos · ${(bytes / 1048576).toFixed(2)} MiB`;
   });
@@ -4630,7 +4631,7 @@ async function principal() {
     const Gen = await import(new URL('../js/generador.js', import.meta.url));
     const { MEDIOS_PROPIOS_IDS } = await import(new URL('../js/medios-propios-ids.js', import.meta.url));
     const { urlGif } = await import(new URL('../js/gifs.js', import.meta.url));
-    const { medioLocal } = await import(new URL('../js/verificacion-medios.js', import.meta.url));
+    const { medioLocal, VIDEOS_RETIRADOS } = await import(new URL('../js/verificacion-medios.js', import.meta.url));
     afirmar(Ej.EJERCICIOS.length === 884, `catálogo ${Ej.EJERCICIOS.length}, se esperaban 884`);
     afirmar(Ej.EJERCICIOS_BASE.length === 228, `base ${Ej.EJERCICIOS_BASE.length}`);
     const bib = Ej.EJERCICIOS.filter(e => e.soloBiblioteca);
@@ -4642,6 +4643,18 @@ async function principal() {
     afirmar(enGenerador.length && enGenerador.every(e => !e.soloBiblioteca), 'solo-biblioteca dentro del generador');
     const app = leer('js/app.js');
     afirmar(app.includes('lista.slice(0,120)') && app.includes('deEste.slice(0,40)'), 'lista de ejercicios sin límite de pintado');
+    // Auditoría 884 (2027-01-01): ningún ejercicio sin guía/pasos/claves,
+    // la ficha no suprime el paso a paso de biblioteca y los vídeos no
+    // se duplican ni quedan huérfanos o retirados reaparecidos.
+    const { guiaEjercicio } = await import(new URL('../js/tecnica.js', import.meta.url));
+    afirmar(Ej.EJERCICIOS.every(e => { const g = guiaEjercicio(e); return g.pasos.length && g.claves.length && g.errores.length; }),
+      'ejercicios 884 sin guía, pasos, claves o errores');
+    afirmar(!app.includes('e.soloBiblioteca ? [] : g.pasos'), 'ficha suprime el paso a paso de biblioteca');
+    const { VIDEOS_TECNICA } = await import(new URL('../js/videos.js', import.meta.url));
+    const idsVideo = Object.values(VIDEOS_TECNICA);
+    afirmar(new Set(idsVideo).size === idsVideo.length, 'vídeo duplicado entre ejercicios');
+    afirmar(Object.keys(VIDEOS_TECNICA).every(id => Ej.EJERCICIOS.some(e => e.id === id)), 'vídeo huérfano fuera del catálogo 884');
+    afirmar(Object.keys(VIDEOS_RETIRADOS).every(id => !(id in VIDEOS_TECNICA)), 'vídeo retirado reaparecido');
     afirmar(leer('sw.js').includes('medios-dantal'), 'medios propios sin caché runtime');
     afirmar(leer('sw.js').includes("'.b64'") && leer('sw.js').includes('atob'), 'medios propios sin decodificación en el SW');
     // Puerta del pack: sin los 2.649 archivos en assets/ no se publica.

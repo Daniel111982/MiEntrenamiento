@@ -9,7 +9,7 @@
 // Regla de oro (igual que en el resto de la app): separo siempre el
 // «Dato real» (lo registrado) de la «Estimación» (lo calculado).
 // =====================================================================
-import { porId, MUSCULOS, EJERCICIOS } from './ejercicios.js';
+import { porId, MUSCULOS, EJERCICIOS, tecnicaChips } from './ejercicios.js';
 import { buscarTemaApp, mapaDanTalParaIA, nombreVisibleRuta, normalizar } from './asistente.js';
 import { OBJETIVOS, METODOS, SEMANAS_CICLO, fase, descansoRecomendado, unoRM, lunes, hoyIso, iso, sumarDias, alternativas, EQUIPAMIENTO, EQUIPAMIENTO_EXTRAS } from './generador.js';
 import { racha, volumenSesion, volumenMuscular, recuperacion, mejorSerie } from './stats.js';
@@ -288,6 +288,18 @@ export function resumenParaIA(ctx) {
   const act = ctx.actividad;
   if (act?.dias) {
     l.push(`Actividad diaria registrada: ${act.hoy?.pasos != null ? `hoy ${n0(act.hoy.pasos)} pasos` : 'hoy sin pasos registrados'}${act.media7 != null ? `, media ${n0(act.media7)} pasos/día en ${act.dias7} días registrados de la última semana` : ''}. Un día sin registro no es 0 pasos.`);
+  }
+  // Catálogo completo (auditoría 884): la IA debe saber que la
+  // biblioteca existe y no decir que un ejercicio de ahí no está en
+  // DanTal, ni inventar su agarre o posición si no constan.
+  const nBib = EJERCICIOS.filter(e => e.soloBiblioteca).length;
+  l.push(`Catálogo de ejercicios de DanTal: ${EJERCICIOS.length} en Entrena → Ejercicios, de los que ${nBib} son de biblioteca (se pueden ver y añadir a mano; el generador de programas aún no los usa y su ficha tiene el paso a paso en revisión técnica). Si la persona nombra un ejercicio del catálogo, existe: no digas que no está en DanTal. De los de biblioteca solo constan nombre, músculos, material, implemento y lado; no inventes agarre, posición ni maneral que no vengan en el nombre.`);
+  const ejCtxId = typeof ctx.ejercicioActual === 'object' ? ctx.ejercicioActual?.id : null;
+  const ejCtx = (ejCtxId && porId[ejCtxId]) || EJERCICIOS.find(e => e.nombre === ejActualNombre) || null;
+  if (ejCtx) {
+    const g = guiaEjercicio(ejCtx);
+    const chips = tecnicaChips(ejCtx);
+    l.push(`Ejercicio en contexto (dato de DanTal): «${ejCtx.nombre}», trabaja ${nombresMus(ejCtx.musculos || [])}${chips.length ? `; técnica registrada: ${chips.join(', ')}` : ''}${ejCtx.soloBiblioteca ? '; es de biblioteca, paso a paso en revisión en su ficha' : ''}. Inicio/fin: ${(g.pasos || []).slice(0, 2).join(' / ')}. Claves: ${(g.claves || []).slice(0, 3).join('; ')}.`);
   }
   l.push(mapaDanTalParaIA());
   // FASE 7: el contexto integral entra en ESTE MISMO resumen (no hay segundo
@@ -962,30 +974,43 @@ function itemActualSeguro(ctx) {
 // catálogo, sin acentos y tolerando el plural. Devuelve { ej, familia }
 // donde familia son variantes empatadas, o null si no hay un nombre
 // claro (una sola palabra genérica como «remo» no basta para elegir).
-const PALABRAS_VACIAS = new Set(['con', 'sin', 'de', 'la', 'el', 'en', 'y', 'a', 'al', 'del', 'para', 'por', 'un', 'una', 'los', 'las', 'su', 'se', 'dos', 'tres']);
+// «una/dos» y las letras sueltas (barra Z, remo en T, flexiones en V,
+// elevación en W) distinguen variantes: no son palabras vacías. Sin
+// esto, «a una mano» empataba con «a dos manos» y ganaba la variante
+// equivocada (auditoría 884: 17 de 884 por nombre exacto).
+const PALABRAS_VACIAS = new Set(['con', 'sin', 'de', 'la', 'el', 'en', 'y', 'a', 'al', 'del', 'para', 'por', 'los', 'las', 'su', 'se']);
 const raizPalabra = w => (w.length > 4 && w.endsWith('s') ? w.slice(0, -1) : w);
+// Alias en claro: la palabra antigua y la nueva nombran el mismo ejercicio.
+const aliasEjercicio = txt => txt.replace(/\bface pull\b/g, 'tiron a la cara en polea')
+  .replace(/\bdead bug\b/g, 'brazo y pierna contrarios boca arriba')
+  .replace(/\bhack squat\b/g, 'sentadilla en maquina inclinada')
+  .replace(/\bpull through\b/g, 'extension de cadera en polea baja')
+  .replace(/\bthruster\b/g, 'sentadilla con empuje sobre la cabeza')
+  .replace(/\bswing\b/g, 'balanceo')
+  .replace(/\bgoblet\b/g, 'al pecho')
+  .replace(/\bpike\b/g, 'en v invertida')
+  .replace(/\bpistol\b/g, 'a una pierna')
+  .replace(/\bsissy\b/g, 'inclinada atras')
+  .replace(/\blandmine\b/g, 'con barra anclada en el suelo')
+  .replace(/\brenegado\b/g, 'en plancha')
+  .replace(/\bkettlebells?\b/g, 'pesa rusa')
+  .replace(/\bfartlek\b/g, 'cambios de ritmo')
+  .replace(/\btempo\b/g, 'ritmo fuerte controlado');
 function ejercicioNombrado(p) {
-  // Alias en claro: la palabra antigua y la nueva nombran el mismo ejercicio.
-  p = p.replace(/\bface pull\b/g, 'tiron a la cara en polea')
-    .replace(/\bdead bug\b/g, 'brazo y pierna contrarios boca arriba')
-    .replace(/\bhack squat\b/g, 'sentadilla en maquina inclinada')
-    .replace(/\bpull through\b/g, 'extension de cadera en polea baja')
-    .replace(/\bthruster\b/g, 'sentadilla con empuje sobre la cabeza')
-    .replace(/\bswing\b/g, 'balanceo')
-    .replace(/\bgoblet\b/g, 'al pecho')
-    .replace(/\bpike\b/g, 'en v invertida')
-    .replace(/\bpistol\b/g, 'a una pierna')
-    .replace(/\bsissy\b/g, 'inclinada atras')
-    .replace(/\blandmine\b/g, 'con barra anclada en el suelo')
-    .replace(/\brenegado\b/g, 'en plancha')
-    .replace(/\bkettlebells?\b/g, 'pesa rusa')
-    .replace(/\bfartlek\b/g, 'cambios de ritmo')
-    .replace(/\btempo\b/g, 'ritmo fuerte controlado');
+  p = aliasEjercicio(p);
   const palabras = new Set(p.split(' ').filter(Boolean).map(raizPalabra));
   let mejor = null;
+  let exacto = null;
   const candidatos = [];
   for (const ej of EJERCICIOS) {
-    const tokens = normalizar(ej.nombre).split(' ').filter(w => w.length > 2 && !PALABRAS_VACIAS.has(w)).map(raizPalabra);
+    const nombreNorm = aliasEjercicio(normalizar(ej.nombre));
+    // Nombre exacto dentro de la pregunta: manda el más largo, para
+    // que «press de banca con mancuernas» no caiga en «press de banca»
+    // y «leñador de abajo arriba» no empate con «de arriba abajo».
+    if (nombreNorm && ` ${p} `.includes(` ${nombreNorm} `)
+      && (!exacto || nombreNorm.length > exacto.nombreNorm.length)) exacto = { ej, nombreNorm };
+    const tokens = [...new Set(nombreNorm.split(' ')
+      .filter(w => (w.length > 2 || 'ztvw'.includes(w)) && !PALABRAS_VACIAS.has(w)).map(raizPalabra))];
     if (!tokens.length) continue;
     const tokensHallados = tokens.filter(t => palabras.has(t));
     const hallados = tokensHallados.length;
@@ -998,6 +1023,7 @@ function ejercicioNombrado(p) {
       || (c.hallados === mejor.hallados && c.ratio === mejor.ratio
         && (ej.equipo?.length || 9) < (mejor.ej.equipo?.length || 9))) mejor = c;
   }
+  if (exacto) return { ej: exacto.ej, familia: [] };
   if (!mejor) return null;
   const familia = candidatos.filter(c => c.hallados === mejor.hallados && c.ratio === mejor.ratio && c.ej.id !== mejor.ej.id);
   // Una sola palabra solo nombra si es larga y distintiva: «peso» en
@@ -1006,19 +1032,27 @@ function ejercicioNombrado(p) {
     || (mejor.hallados === 1 && mejor.ratio >= 0.5 && familia.length <= 2 && (mejor.token || '').length >= 7);
   return claro ? { ej: mejor.ej, familia: familia.map(c => c.ej) } : null;
 }
-
 // Respuesta de técnica de un ejercicio concreto, con la guía existente.
+// Biblioteca (soloBiblioteca): su ficha aún no tiene paso a paso propio
+// (en revisión técnica), así que el coach cubre con el inicio/fin y las
+// claves de su movimiento, sin inventar agarre ni posición que no
+// consten y sin prometer pasos ni vídeo en la ficha.
 function respuestaTecnica(ej, familia = []) {
   const guia = guiaEjercicio(ej);
   const pasos = (guia.pasos || []).slice(0, 4);
   const claves = (guia.claves || []).slice(0, 3);
   const errores = (guia.errores || []).slice(0, 3);
+  const chips = tecnicaChips(ej);
+  const intro = ej.soloBiblioteca
+    ? `Trabaja sobre todo <b>${esc(nombresMus(ej.musculos || []))}</b>. Es un ejercicio de la biblioteca: en su ficha el paso a paso está en revisión técnica, así que te lo resumo aquí con su inicio y su fin.`
+    : `Trabaja sobre todo <b>${esc(nombresMus(ej.musculos || []))}</b>. En su ficha tienes la animación, el inicio y el fin y el paso a paso.`;
   return conEnlaces({
     titulo: `Cómo hacer ${ej.nombre}`,
-    html: `<p>Trabaja sobre todo <b>${esc(nombresMus(ej.musculos || []))}</b>. La guía completa (animación anatómica, pasos y vídeo) está en su ficha.</p>
+    html: `<p>${intro}</p>
+      ${chips.length ? `<p><b>Con qué y cómo:</b> ${esc(chips.join(' · '))}.</p>` : ''}
       ${pasos.length ? `<ol class="ciencia-puntos">${pasos.map(c => `<li>${esc(c)}</li>`).join('')}</ol>` : ''}
       ${claves.length ? `<ul class="ciencia-puntos">${claves.map(c => `<li>${esc(c)}</li>`).join('')}</ul>` : ''}
-      ${guia.resp ? `<p><b>Respiración:</b> ${esc(guia.resp)}.</p>` : ''}
+      ${guia.resp ? `<p><b>Respiración:</b> ${esc(guia.resp)}</p>` : ''}
       ${errores.length ? `<p><b>Errores que conviene evitar:</b> ${errores.map(c => esc(c)).join(' · ')}.</p>` : ''}
       ${familia.length ? `<p class="tenue">También tienes en el catálogo: ${familia.slice(0, 3).map(e => esc(e.nombre)).join(', ')}.</p>` : ''}
       <p class="tenue">Si al hacerlo notas dolor articular, para y consúltalo con un profesional. La técnica va antes que la carga.</p>`,
@@ -1027,7 +1061,6 @@ function respuestaTecnica(ej, familia = []) {
     { ruta: 'ejercicios', texto: 'Entrena · Ejercicios' },
   ]);
 }
-
 // «¿Por qué este peso?» / «¿Cuánto pongo en X?»: la carga sugerida sale
 // de tu última sesión de ese ejercicio, el rango objetivo y tu
 // valoración. Sin referencia tuya, se dice y se da la regla general.
@@ -1067,7 +1100,7 @@ function respuestaCarga(ctx, item, { porQue = false } = {}) {
         <li>Si te quedas corto de repeticiones, baja un 5 % o repite e intenta sumar una.</li>
         <li>Tu valoración al terminar (fácil, bien o duro) también ajusta cuánto sube.</li>
       </ul>
-      <p class="tenue">Regla: <b>RIR 2-3</b> en los compuestos, <b>RIR 1-2</b> en los de aislamiento. Es una sugerencia desde tus datos, no una orden: si la técnica se rompe, baja.</p>`,
+      <p class="tenue">Regla: deja <b>2-3 repeticiones en reserva</b> en los compuestos y <b>1-2</b> en los de aislamiento. Es una sugerencia desde tus datos, no una orden: si la técnica se rompe, baja.</p>`,
   }, enlaces);
 }
 
@@ -1378,6 +1411,14 @@ function responderLocal(pregunta, ctx) {
       || { id: nombrado.ej.id, series: [] })
     : null;
 
+  // Técnica o carga de un ejercicio nombrado: manda sobre «peso
+  // corporal» y «qué músculos entreno hoy» («sentadilla con peso
+  // corporal» y «qué músculos trabaja X» son del ejercicio, no de la
+  // báscula ni de la recuperación; auditoría 884).
+  const esTecnica = re(/\b(como se hace|como hago|como se ejecuta|tecnica|postura|forma correcta|bien hecho|para que sirve|que musculos trabaja|que trabaja)\b/);
+  const esCarga = re(/\b(cuanto peso (?!corporal\b)|que peso|cuanto pongo|cuantos kilos|que carga)\b/);
+  const deEjercicioNombrado = Boolean(nombrado && (esTecnica || esCarga));
+
   // --- Por qué este peso / este objetivo ---
   if (re(/\bpor que (este|ese|el|me sugiere|sugiere|tan|tanto)\b/) && tiene('peso', 'carga', 'objetivo', 'kg', 'kilos')
     || re(/\bpor que (este|ese) (peso|objetivo)\b/)) {
@@ -1396,6 +1437,7 @@ function responderLocal(pregunta, ctx) {
   // --- Peso corporal (no confundir con la carga en barra) ---
   const esPesoCorporal = (re(/\b(peso corporal|he perdido|he ganado|he adelgazado|he engordado|perdido peso|ganado peso|subido de peso|bajado de peso|mi peso|cuanto peso ahora|cuanto peso$|cuanto peso hoy)\b/)
     || (re(/\bcuanto peso\b/) && !tiene('pongo', 'poner', 'levanto', 'cargo') && !nombrado && !ctx.enCurso && !ctx.sesionEnCurso))
+    && !deEjercicioNombrado
     && !re(/\b(registr|apunt|anot|donde|import)\w*\b/);
   if (esPesoCorporal) {
     const detalle = ctx.nutricionDetalle?.real || {};
@@ -1424,7 +1466,7 @@ function responderLocal(pregunta, ctx) {
   }
 
   // --- Qué músculos puedo entrenar hoy ---
-  if (re(/\bque musculos\b/) || re(/\bque (puedo )?entreno hoy\b/) || tiene('musculos listos', 'musculos recuperados', 'que entrenar hoy')) {
+  if (!deEjercicioNombrado && (re(/\bque musculos\b/) || re(/\bque (puedo )?entreno hoy\b/) || tiene('musculos listos', 'musculos recuperados', 'que entrenar hoy'))) {
     const rec = ctx.recuperacion || {};
     const entradas = Object.entries(rec);
     const listos = entradas.filter(([, r]) => r.pct >= 90).map(([m]) => MUSCULOS[m] || m);
@@ -1456,13 +1498,13 @@ function responderLocal(pregunta, ctx) {
     const nombres = (opciones || []).slice(0, 3).map(a => esc(a.nombre || porId[a.id]?.nombre || a.id));
     return conEnlaces({
       titulo: 'Cambiar un ejercicio',
-      html: `<p>${item ? `Para <b>${esc(actual.nombre || item.nombre || 'ese ejercicio')}</b>, mantén el mismo patrón y elige una de estas opciones con tu material:` : 'Mantén el mismo patrón (empuje, tirón, sentadilla, bisagra…) para no desequilibrar el programa.'}</p>
+      html: `<p>${item ? `Para <b>${esc(actual.nombre || item.nombre || 'ese ejercicio')}</b>, mantén el mismo patrón y elige una de estas opciones${actual.soloBiblioteca ? ' de la biblioteca (comprueba el material en cada ficha)' : ' con tu material'}:` : 'Mantén el mismo patrón (empuje, tirón, sentadilla, bisagra…) para no desequilibrar el programa.'}</p>
       ${nombres.length ? `<ul class="ciencia-puntos">${nombres.map(n => `<li>${n}</li>`).join('')}</ul>` : ''}
       <ul class="ciencia-puntos">
         <li>Desde la sesión, pulsa <b>⇄</b> en el ejercicio para ver y aplicar las alternativas.</li>
         <li>Si una máquina está ocupada, pulsa <b>${ico('play')}</b> para hacer otro ejercicio antes.</li>
       </ul>
-      <p class="tenue">Las alternativas se filtran por el equipamiento de «Tu gimnasio» y tu material del cuestionario.</p>`,
+      <p class="tenue">${actual.soloBiblioteca ? 'Las alternativas de la biblioteca son del mismo patrón y aún no se filtran por tu material: míralo en cada ficha antes de elegir.' : 'Las alternativas se filtran por el equipamiento de «Tu gimnasio» y tu material del cuestionario.'}</p>`,
     }, [
       ...(ctx.enCurso ? [{ ruta: 'sesion', texto: 'Sesión en curso' }] : []),
       { ruta: 'ejercicios', texto: 'Entrena · Ejercicios' },
@@ -1473,17 +1515,16 @@ function responderLocal(pregunta, ctx) {
   // 2.68: «para que sirve» solo es técnica si nombra un ejercicio.
   // Sin ejercicio nombrado es una pregunta general (un alimento, un
   // suplemento…) y debe ir a la IA, no a la técnica del plan.
-  const esTecnica = re(/\b(como se hace|como hago|como se ejecuta|tecnica|postura|forma correcta|bien hecho|para que sirve|que musculos trabaja|que trabaja)\b/);
   if (nombrado && esTecnica) {
     const tecnica = respuestaTecnica(nombrado.ej, nombrado.familia);
     // La hoja de la ficha pregunta técnica y peso a la vez: se responden las dos.
-    if (re(/\b(cuanto peso|que peso|cuanto pongo|cuantos kilos|que carga)\b/)) {
+    if (esCarga) {
       const carga = respuestaCarga(ctx, itemNombrado);
       return { ...tecnica, html: tecnica.html + carga.html };
     }
     return tecnica;
   }
-  if (nombrado && re(/\b(cuanto peso|que peso|cuanto pongo|cuantos kilos|que carga)\b/)) {
+  if (nombrado && esCarga) {
     return respuestaCarga(ctx, itemNombrado);
   }
 

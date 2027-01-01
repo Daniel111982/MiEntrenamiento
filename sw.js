@@ -9,13 +9,13 @@
 // Si falla algún archivo del núcleo, se descarta y sigue la anterior.
 // La activación no sustituye a la app que está en uso sin que la persona lo
 // acepte: se avisa a las ventanas y ellas piden skipWaiting al pulsar.
-const VERSION = 'dantal-v10.104';
+const VERSION = 'dantal-v10.105';
 const PREFIJO = 'dantal-';
 const RUNTIME = 'dantal-runtime-v1'; // catálogos diferidos ya descargados
 const ESPERA_RED = 1800; // ms: si la red tarda, se sirve la copia local
 const ARCHIVOS = [
   './', './index.html', './css/estilos.css', './manifest.webmanifest',
-  './version-manifest.json',
+  // version-manifest.json no se precarga: el fetch lo pide siempre a red.
   './js/app.js', './js/carga-diferida.js', './js/hsn-catalogo.js', './js/ejercicios.js', './js/generador.js', './js/stats.js', './js/ayudas.js', './js/tecnica.js',
   './js/marca.js', './js/alimentos.js', './js/technogym.js', './js/videos.js', './js/ia.js', './js/incidencias.js', './js/asistente.js', './js/salud.js', './js/ciencia.js',
   './js/gifs.js', './js/verificacion-medios.js', './js/ejercicios-ampliacion.js', './js/medios-propios-ids.js', './js/cuerpo-real.js',

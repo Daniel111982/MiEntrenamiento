@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.126'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.127'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -12343,7 +12343,7 @@ function tecnicaHTML(e, { compacta = false } = {}) {
   // orden y acordes con su texto; nunca el GIF animado ni fondo azul.
   const mediaIni = medioLocal(e.id, 'ini');
   const mediaFin = medioLocal(e.id, 'fin');
-  const pasos = e.soloBiblioteca ? [] : g.pasos;
+  const pasos = g.pasos;
   const principales = datosMusculos ? (e.primary_muscles || []) : [];
   const secundarios = datosMusculos ? (e.secondary_muscles || []) : [];
   const mapa = datosMusculos ? mapaZonasRep(e) : { colores: {}, nombres: {} };
@@ -12394,7 +12394,8 @@ function tecnicaHTML(e, { compacta = false } = {}) {
  </div>
  <div class="tarjeta guia">
  <h2>${ico('nota')} Paso a paso</h2>
- <ol class="pasos">${pasos.map(p => `<li>${esc(p)}</li>`).join('')}</ol>
+ ${pasos.length ? `<ol class="pasos">${pasos.map(p => `<li>${esc(p)}</li>`).join('')}</ol>`
+   : '<p class="tenue">Paso a paso en revisión técnica: de momento guíate por la animación, el inicio/fin y las claves de esta ficha.</p>'}
  ${g.claves.length ? `<h2>${ico('hecho')} Claves</h2>${lista('claves', g.claves)}` : ''}
  ${g.errores.length ? `<h2>${ico('aviso')} Errores comunes</h2>${lista('errores', g.errores)}` : ''}
  ${compacta ? '' : `<h2>${ico('viento')} Respiración</h2><p>${esc(g.resp)}</p>

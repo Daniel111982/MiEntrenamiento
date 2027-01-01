@@ -1,10 +1,29 @@
-// Vídeos de técnica en español para los ejercicios de DanTal cuyo título
-// coincide con la variante exacta de la ficha. Fase D (2.49): retirados
-// los vídeos dudosos listados en VIDEOS_RETIRADOS (js/verificacion-medios.js);
-// esos ejercicios y los de la fase C quedan sin vídeo antes que con uno
-// que no cuadre.
+// Vídeos de técnica en español para los ejercicios de DanTal. Fase D (2.49):
+// retirados los vídeos dudosos listados en VIDEOS_RETIRADOS
+// (js/verificacion-medios.js); esos ejercicios y los de la fase C quedan sin
+// vídeo antes que con uno que no cuadre.
 // Un vídeo por ejercicio, de canales en español, elegidos y verificados
 // (existencia e incrustación) el 17/11/2026 mediante el servicio oEmbed de YouTube.
+//
+// Auditoría 2027-01-01 (solo datos y títulos registrados, sin ver el
+// contenido): 72 vídeos para 884 ejercicios (228 base + 656 de ampliación);
+// 72/228 base y 0/656 de ampliación tienen vídeo. Sin id de YouTube
+// repetido, sin clave huérfana y ningún retirado reaparece. Ningún título
+// registrado contradice explícitamente su ficha, así que no se retira
+// ninguno sin ver el contenido; pero en estos 31 el título registrado es
+// genérico y no garantiza el rasgo que define la ficha (implemento,
+// maneral, posición o lado) frente a una variante hermana separada, y
+// quedan pendientes de verificación visual antes de darlos por exactos:
+// sentadilla-barra, prensa, sentadilla-goblet, peso-muerto-rumano,
+// puente-gluteo, zancada-mancuernas, zancada-atras, press-mancuernas,
+// press-hombro-bandas, remo-mancuerna, remo-polea, remo-alto-maquina,
+// dominadas, jalon, jalon-bandas, extension-cuadriceps, gemelos-pie,
+// aperturas-mancuernas, cruce-poleas, elevaciones-laterales,
+// laterales-polea, curl-mancuernas, curl-polea, curl-bandas,
+// extension-triceps-polea, press-frances, face-pull, ytw, plancha,
+// plancha-lateral y crunch-polea. El más dudoso es remo-alto-maquina:
+// el título dice «Remo al cuello para trapecios» sin mencionar la
+// máquina de la ficha.
 //
 // La clave es el id del ejercicio (ver js/ejercicios.js) y el valor es el
 // identificador de YouTube de 11 caracteres (la parte de la URL tras "v=").
