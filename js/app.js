@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.110'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.111'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -2962,10 +2962,13 @@ function listaEjercicios(ejs, { editable = false, i = null } = {}) {
   }).join('')}</ul>`;
 }
 
+// Estimada frente a pedida (regla de duración 2027-01-01): si los
+// topes de volumen impiden llegar a la banda ±10 %, se dice claro.
+const badgeDuracion = s => `<span class="badge">${ico('reloj')} ~${duracionEstimada(s.ejercicios)} min${s.duracionPedida ? ` de ${s.duracionPedida} pedidos` : ''}</span>`;
 function tarjetaResumenSesion(s, href, extra = '') {
   return `<a class="tarjeta enlace-tarjeta ses-card" href="#${href}">
     <div class="fila"><h2>${esc(s.nombre)}</h2><span class="chev">›</span></div>
-    <div class="badges"><span class="badge">${ico('reloj')} ~${duracionEstimada(s.ejercicios)} min</span><span class="badge">${s.ejercicios.length} ejercicios</span>${extra}</div>
+    <div class="badges">${badgeDuracion(s)}<span class="badge">${s.ejercicios.length} ejercicios</span>${extra}</div>
     <p class="musculos">${musculosDe(s.ejercicios).map(m => MUSCULOS[m]).join(' · ')}</p>
   </a>`;
 }
@@ -3897,7 +3900,7 @@ function programaCarta() {
         <button class="btn" type="submit">${ico('brillo')} Generar sesión</button>
       </form>
       ${prev ? `<section id="cartaPrev">
-        <div class="fila"><h2>${esc(prev.nombre)}</h2><span class="badge">${ico('reloj')} ~${duracionEstimada(prev.ejercicios)} min</span></div>
+        <div class="fila"><h2>${esc(prev.nombre)}</h2>${badgeDuracion(prev)}</div>
         ${listaEjercicios(prev.ejercicios)}
         <div class="botones"><button class="btn" data-a="empezarCarta">${ico('play')} Empezar ahora</button><button class="btn sec" data-a="guardarCarta">${ico('estrella')} Guardar</button></div>
       </section>` : ''}

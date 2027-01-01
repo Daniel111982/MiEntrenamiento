@@ -288,23 +288,58 @@ export function duracionEstimada(ejercicios) {
   return Math.round(seg / 60) + 5; // + calentamiento
 }
 
-// Recorta una lista de ejercicios hasta que quepa en los minutos dados.
-export function ajustarDuracion(ejercicios, minutos) {
+// Regla de duración aprobada por Daniel (2027-01-01): banda ±10 % de
+// lo pedido. Si sobra, recorta como antes. Si falta: primero +1 serie
+// a los accesorios, después un ejercicio más de los mismos huecos,
+// después +1 serie a los compuestos; el finalizador solo va al final
+// (ya lo añade construirSesion si el objetivo lo pide). Topes de
+// volumen por nivel para no llenar minutos a base de series imposibles.
+export const TOPES_VOLUMEN = {
+  principiante: { seriesSesion: 32, seriesAccesorio: 4, seriesCompuesto: 5, ejercicios: 10 },
+  intermedio: { seriesSesion: 40, seriesAccesorio: 4, seriesCompuesto: 5, ejercicios: 10 },
+  avanzado: { seriesSesion: 46, seriesAccesorio: 5, seriesCompuesto: 6, ejercicios: 10 },
+};
+export function ajustarDuracion(ejercicios, minutos, { nivel = 'intermedio', anadirEjercicio = null } = {}) {
+  const pedida = Number(minutos) || 60;
+  const tope = TOPES_VOLUMEN[nivel] || TOPES_VOLUMEN.intermedio;
   let lista = ejercicios.map(e => ({ ...e }));
-  // 1) quita accesorios no prioritarios desde el final
-  while (duracionEstimada(lista) > minutos && lista.length > 3) {
+  const techo = pedida * 1.1, suelo = pedida * 0.9;
+  while (duracionEstimada(lista) > techo && lista.length > 3) {
     let idx = -1;
     for (let i = lista.length - 1; i >= 0; i--) if (!lista[i].foco && !lista[i].final && !porId[lista[i].id]?.compuesto) { idx = i; break; }
     if (idx === -1) for (let i = lista.length - 1; i >= 0; i--) if (!lista[i].foco && !lista[i].final) { idx = i; break; }
     if (idx === -1) idx = lista.length - 1;
     lista.splice(idx, 1);
   }
-  // 2) recorta series
   let guard = 50;
-  while (duracionEstimada(lista) > minutos && guard--) {
+  while (duracionEstimada(lista) > techo && guard--) {
     const e = [...lista].sort((a, b) => b.series - a.series)[0];
-    if (e.series <= 2) break;
+    if (!e || e.series <= 2) break;
     e.series--;
+  }
+  const totalSeries = () => lista.reduce((t, e) => t + (e.metodo === 'tabata' ? 0 : e.series), 0);
+  const subirSerie = compuesto => {
+    const cand = lista.filter(e => !e.final && e.metodo !== 'tabata'
+      && Boolean(porId[e.id]?.compuesto) === compuesto
+      && e.series < (compuesto ? tope.seriesCompuesto : tope.seriesAccesorio))
+      .sort((a, b) => a.series - b.series)[0];
+    if (!cand || totalSeries() >= tope.seriesSesion) return false;
+    cand.series++;
+    return true;
+  };
+  guard = 60;
+  while (duracionEstimada(lista) < suelo && guard--) {
+    if (subirSerie(false)) continue;
+    if (anadirEjercicio && lista.length < tope.ejercicios && totalSeries() < tope.seriesSesion) {
+      const nuevo = anadirEjercicio(new Set(lista.map(e => e.id)));
+      if (nuevo) {
+        const fin = lista.findIndex(e => e.final);
+        if (fin === -1) lista.push(nuevo); else lista.splice(fin, 0, nuevo);
+        continue;
+      }
+    }
+    if (subirSerie(true)) continue;
+    break;
   }
   return lista;
 }
@@ -343,7 +378,17 @@ function construirSesion(nombre, huecos, perfil, usoPatron, equipo, contextoSema
     if (met) { elegidos.push(met); ejercicios.push({ ...prescripcion(met, perfil, enfoque), metodo: 'tabata', final: true }); }
   }
   contextoSemana.push(...elegidos);
-  return { nombre, ejercicios: ajustarDuracion(ejercicios, perfil.duracion || 60) };
+  const pedida = perfil.duracion || 60;
+  const anadirEjercicio = usadosAhora => {
+    for (const h of huecos) {
+      const lista = candidatos(h, perfil, equipo).filter(e => !usadosAhora.has(e.id));
+      const ej = elegirCandidato(lista, [...contextoSemana, ...elegidos], 0, frescura);
+      if (ej) { elegidos.push(ej); contextoSemana.push(ej); return prescripcion(ej, perfil, enfoque); }
+    }
+    return null;
+  };
+  const ajustados = ajustarDuracion(ejercicios, pedida, { nivel: perfil.nivel, anadirEjercicio });
+  return { nombre, duracionPedida: pedida, ejercicios: ajustados };
 }
 
 export function generarPrograma(perfil, { frescura = null } = {}) {

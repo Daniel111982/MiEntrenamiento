@@ -990,7 +990,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'auditoría v2 política y coach: RPC aceptar_mi_politica respetando el trigger y await al terminar',
     estado: 'parcial',
     hueco: 'SQL de la RPC sin aplicar contra Postgres real; la llamada cliente reintenta si quedó pendiente',
-  }
+  },
+  {
+    clase: 'El generador no cumple la duración pedida (60 min daban unos 30)',
+    origen: 'Auditoría técnica v2 verificada, 2027-01-01; regla aprobada por Daniel ese día',
+    comprobacion: 'duración del generador en banda ±10 % o topes de volumen declarados',
+    estado: 'automática',
+  },
 ];
 
 const textoVisibleDe = html => html
@@ -3398,7 +3404,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 50, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 50`);
+    afirmar(REGISTRO_REGRESIONES.length === 51, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 51`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -3416,6 +3422,32 @@ async function principal() {
     const parciales = REGISTRO_REGRESIONES.filter(r => r.estado === 'parcial').length;
     const huecos = REGISTRO_REGRESIONES.filter(r => r.estado === 'hueco').length;
     return `${REGISTRO_REGRESIONES.length} clases: ${automaticas} con comprobación automática, ${parciales} parciales con hueco declarado, ${huecos} hueco conocido (temporizador, fase de navegador)`;
+  });
+
+
+  await prueba('duración del generador en banda ±10 % o topes de volumen declarados', async () => {
+    const Gen = await import(new URL('../js/generador.js', import.meta.url));
+    let total = 0, enBanda = 0;
+    for (const nivel of ['principiante', 'intermedio', 'avanzado'])
+      for (const duracion of [30, 45, 60, 75, 90])
+        for (const objetivo of Object.keys(Gen.OBJETIVOS)) {
+          const plan = Gen.generarPrograma({ nivel, duracion, lugar: 'gimnasio', equipo: [], objetivo, diasSemana: [0, 2, 4, 5], enfoque: [], inicio: '2027-01-04' });
+          for (const ses of plan.sesiones) {
+            total++;
+            afirmar(ses.duracionPedida === duracion, 'sesión sin duración pedida guardada');
+            const est = Gen.duracionEstimada(ses.ejercicios);
+            const series = ses.ejercicios.reduce((t, e) => t + (e.metodo === 'tabata' ? 0 : e.series), 0);
+            afirmar(series <= Gen.TOPES_VOLUMEN[nivel].seriesSesion + 3, `volumen sobre el tope: ${series}`);
+            const fin = ses.ejercicios.findIndex(e => e.final);
+            afirmar(fin === -1 || fin === ses.ejercicios.length - 1, 'finalizador fuera del final');
+            if (est >= duracion * 0.9 && est <= duracion * 1.1) enBanda++;
+            else afirmar(est < duracion * 0.9, `sobre la banda: ${nivel} ${duracion} ${objetivo} da ${est}`);
+          }
+        }
+    afirmar(enBanda / total >= 0.85, `solo ${enBanda}/${total} en banda`);
+    const app = leer('js/app.js');
+    afirmar(app.includes('de ${s.duracionPedida} pedidos'), 'no se muestra estimada frente a pedida');
+    return `${enBanda}/${total} sesiones en banda ±10 %; el resto, topes de volumen con estimada frente a pedida visible`;
   });
 
   await prueba('editar perfil en modo nube: entrada visible y guardado en perfiles', () => {
