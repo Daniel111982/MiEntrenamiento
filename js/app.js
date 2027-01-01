@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.118'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.119'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1762,6 +1762,13 @@ function render() {
   // (antes la excepción cortaba los ganchos siguientes y parecía muerta).
   const gancho = (nombre, fn) => { try { fn(); } catch (e) { console.error('[DanTal gancho]', nombre, e); } };
   gancho('coachFab', () => coachFab(tab));
+  // Cabecera compacta: al bajar solo queda la fila del coach.
+  gancho('cabecera', () => {
+    const cab = $('#vista .barra'), fila = cab?.querySelector('.coach-fila');
+    if (fila && ['hoy', 'programa', 'nutricion', 'seguimiento'].includes(r)) {
+      cab.style.top = `calc(env(safe-area-inset-top) + 8px - ${fila.offsetTop}px)`;
+    }
+  });
   if ($('#grafica')) gancho('grafica', dibujarGrafica);
   if ($('#graficaFuerza')) gancho('graficaFuerza', dibujarGraficaFuerza);
   if ($('#graficaMedidas')) gancho('graficaMedidas', dibujarGraficaMedidas);

@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.118",
-  "swVersion": "dantal-v10.96",
+  "appVersion": "2.119",
+  "swVersion": "dantal-v10.97",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.119",
+      "swVersion": "dantal-v10.97",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Cabecera compacta",
+      "changes": [
+        "Al desplazarte, la cabecera se compacta y solo queda la fila del coach con la bombilla."
+      ]
+    },
     {
       "version": "2.118",
       "swVersion": "dantal-v10.96",
