@@ -173,6 +173,7 @@ export function compatibleEquipamiento(ej, perfil, equipo = equipoDisponible(per
 export function candidatos(patron, perfil, equipo = equipoDisponible(perfil)) {
   const nivel = NIVELES.indexOf(perfil?.nivel || 'principiante');
   return EJERCICIOS.filter(e =>
+    !e.soloBiblioteca &&
     e.patron === patron &&
     compatibleEquipamiento(e, perfil, equipo) &&
     NIVELES.indexOf(e.nivelMin || 'principiante') <= nivel);
@@ -516,7 +517,8 @@ function motivoSustitucion(ej, otro) {
 export function alternativas(id, perfil) {
   const ej = porId[id];
   if (!ej) return [];
-  return candidatos(ej.patron, perfil)
+  const pool = ej.soloBiblioteca ? EJERCICIOS.filter(e => e.soloBiblioteca && e.patron === ej.patron) : candidatos(ej.patron, perfil);
+  return pool
     .filter(e => e.id !== id)
     .map(e => ({ ...e, cercania: cercania(ej, e), motivo: motivoSustitucion(ej, e) }))
     .sort((a, b) => b.cercania - a.cercania || a.nombre.localeCompare(b.nombre, 'es'));

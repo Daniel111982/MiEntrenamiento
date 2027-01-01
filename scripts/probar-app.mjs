@@ -1693,7 +1693,7 @@ export function detectarBarraEjercicios(app = '', css = '') {
 export function detectarMedioPropioPressBanca(gifs = '', verificacion = '') {
   const h = [];
   if (!gifs.includes("'press-banca': 'data:image/webp;base64,")) h.push('press-banca sin animación propia');
-  if (!/urlGif = id => MEDIOS_PROPIOS\[id\]/.test(gifs)) h.push('medio propio sin prioridad sobre GIF externo');
+  if (!/urlGif = id => (MEDIOS_PROPIOS\[id\]|\(MEDIOS_PROPIOS_IDS\.has\(id\)[^)]*\) \|\| MEDIOS_PROPIOS\[id\])/.test(gifs)) h.push('medio propio sin prioridad sobre GIF externo');
   if (!verificacion.includes("'press-banca-ini': 'data:image/webp;base64,")) h.push('press-banca sin inicio propio');
   if (!verificacion.includes("'press-banca-fin': 'data:image/webp;base64,")) h.push('press-banca sin fin propio');
   return h;
@@ -4623,6 +4623,39 @@ async function principal() {
     afirmar(/tarjetaTechnogymVisible\(e\) \? '' : playerVideo\(e\)/.test(app),
       'el reproductor no depende de que la tarjeta se pinte');
     return 'con preset casa se oculta la máquina, no el vídeo';
+  });
+
+  await prueba('catálogo 884: 656 solo-biblioteca con medio propio, fuera del generador, lista limitada', async () => {
+    const Ej = await import(new URL('../js/ejercicios.js', import.meta.url));
+    const Gen = await import(new URL('../js/generador.js', import.meta.url));
+    const { MEDIOS_PROPIOS_IDS } = await import(new URL('../js/medios-propios-ids.js', import.meta.url));
+    const { urlGif } = await import(new URL('../js/gifs.js', import.meta.url));
+    const { medioLocal } = await import(new URL('../js/verificacion-medios.js', import.meta.url));
+    afirmar(Ej.EJERCICIOS.length === 884, `catálogo ${Ej.EJERCICIOS.length}, se esperaban 884`);
+    afirmar(Ej.EJERCICIOS_BASE.length === 228, `base ${Ej.EJERCICIOS_BASE.length}`);
+    const bib = Ej.EJERCICIOS.filter(e => e.soloBiblioteca);
+    afirmar(bib.length === 656 && bib.every(e => MEDIOS_PROPIOS_IDS.has(e.id)), 'biblioteca sin medio propio');
+    afirmar(MEDIOS_PROPIOS_IDS.size === 883, `medios propios ${MEDIOS_PROPIOS_IDS.size}`);
+    afirmar(bib.every(e => urlGif(e.id)?.includes('assets/medios-dantal/') && medioLocal(e.id, 'ini') && medioLocal(e.id, 'fin')), 'medio propio no resuelve por ruta perezosa');
+    const perfil = { nivel: 'avanzado', equipamiento: 'comercial' };
+    const enGenerador = Object.keys(Ej.PATRONES).flatMap(patron => Gen.candidatos(patron, perfil));
+    afirmar(enGenerador.length && enGenerador.every(e => !e.soloBiblioteca), 'solo-biblioteca dentro del generador');
+    const app = leer('js/app.js');
+    afirmar(app.includes('lista.slice(0,120)') && app.includes('deEste.slice(0,40)'), 'lista de ejercicios sin límite de pintado');
+    afirmar(leer('sw.js').includes('medios-dantal'), 'medios propios sin caché runtime');
+    afirmar(leer('sw.js').includes("'.b64'") && leer('sw.js').includes('atob'), 'medios propios sin decodificación en el SW');
+    // Puerta del pack: sin los 2.649 archivos en assets/ no se publica.
+    // En el repo van como texto .webp.b64 (la vía de publicación no
+    // admite binarios sueltos) y el SW los decodifica al servirlos.
+    let archivosPack = 0, bytesPack = 0;
+    for (const id of MEDIOS_PROPIOS_IDS) for (const sufijo of ['inicio', 'fin', 'mov']) {
+      const ruta = join(RAIZ, 'assets/medios-dantal', `${id}-${sufijo}.webp.b64`);
+      afirmar(existsSync(ruta) && statSync(ruta).size > 0, `pack de medios incompleto: falta ${id}-${sufijo}.webp.b64`);
+      archivosPack++; bytesPack += statSync(ruta).size;
+    }
+    afirmar(archivosPack === 2649 && bytesPack < 200 * 1024 * 1024,
+      `pack de medios fuera de presupuesto: ${archivosPack} archivos, ${(bytesPack / 1048576).toFixed(1)} MiB`);
+    return `884 en biblioteca/buscador, 228 en generador, pack ${archivosPack} archivos ${(bytesPack / 1048576).toFixed(1)} MiB, lista 40/120`;
   });
 
   // Puerta de publicación de catálogo (Daniel, 2026-12-31: «La

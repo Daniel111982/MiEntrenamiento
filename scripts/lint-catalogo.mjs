@@ -24,8 +24,17 @@ const EQUIPO_POR_IMPLEMENTO = {
 const PATRONES_CON_AGARRE = ['empuje_h', 'empuje_v', 'tiron_h', 'tiron_v', 'biceps', 'triceps', 'antebrazo'];
 const IMPLEMENTOS_CON_AGARRE = ['barra', 'barra-z', 'mancuernas', 'polea', 'banda', 'barra-dominadas', 'kettlebell'];
 
-const base = EJERCICIOS.filter(e => !e.propio && !e.global);
+const base = EJERCICIOS.filter(e => !e.propio && !e.global && !e.soloBiblioteca);
+const biblioteca = EJERCICIOS.filter(e => e.soloBiblioteca);
 if (base.length !== 228) errores.push(`Se esperaban 228 ejercicios base y hay ${base.length}`);
+if (biblioteca.length !== 656) errores.push(`Se esperaban 656 solo-biblioteca y hay ${biblioteca.length}`);
+for (const e of biblioteca) {
+  if (!e.nombre || !e.musculos?.length) errores.push(`${e.id}: biblioteca sin nombre/músculos`);
+  for (const q of e.equipo || []) if (!EQUIPOS[q]) errores.push(`${e.id}: equipo desconocido: ${q}`);
+  const t = e.tecnica || {};
+  if (t.implemento && !TECNICA_VOCAB.implemento[t.implemento]) errores.push(`${e.id}: implemento fuera de vocabulario: ${t.implemento}`);
+  if (e.desc) errores.push(`${e.id}: desc de biblioteca no vacía sin revisar`);
+}
 if (new Set(base.map(e => e.id)).size !== base.length) errores.push('Ids duplicados en el catálogo base');
 
 for (const e of base) {
@@ -166,4 +175,4 @@ if (errores.length) {
   console.error(`Lint de catálogo: ${errores.length} errores`);
   process.exit(1);
 }
-console.log(`Lint de catálogo OK: ${base.length}/${base.length} con técnica válida, sin avisos`);
+console.log(`Lint de catálogo OK: ${base.length}/${base.length} completos + ${biblioteca.length} solo-biblioteca, sin avisos`);

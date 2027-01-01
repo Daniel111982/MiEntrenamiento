@@ -1,5 +1,6 @@
 // Verificación de medios: un paquete RepDB contradictorio no se copia.
 import { medioOculto } from './verificacion-medios.js';
+import { EJERCICIOS_AMPLIACION } from './ejercicios-ampliacion.js';
 
 // Biblioteca de ejercicios de MiEntrenamiento.
 // patron: hueco del programa que puede ocupar el ejercicio.
@@ -17,7 +18,7 @@ export const EQUIPOS = {
   bandas: 'Bandas elásticas',
   paralelas: 'Barras paralelas',
   rueda: 'Rueda abdominal',
-  comba: 'Comba',
+  comba: 'Comba', anillas: 'Anillas', suspension: 'Correas de suspensión', disco: 'Disco', cajon: 'Cajón', trineo: 'Trineo', balon: 'Balón', chaleco: 'Chaleco lastrado',
 };
 
 export const MUSCULOS = {
@@ -43,7 +44,7 @@ export const TECNICA_VOCAB = {
   implemento: {
     barra: 'Barra', 'barra-z': 'Barra Z', mancuernas: 'Mancuernas', polea: 'Polea',
     maquina: 'Máquina', smith: 'Multipower (Smith)', banda: 'Banda elástica',
-    corporal: 'Peso corporal', kettlebell: 'Pesa rusa (kettlebell)', 'barra-dominadas': 'Barra de dominadas', rueda: 'Rueda abdominal', comba: 'Comba', rodillo: 'Rodillo de muñeca',
+    corporal: 'Peso corporal', kettlebell: 'Pesa rusa (kettlebell)', 'barra-dominadas': 'Barra de dominadas', rueda: 'Rueda abdominal', comba: 'Comba', rodillo: 'Rodillo de muñeca', anillas: 'Anillas', suspension: 'Correas de suspensión', disco: 'Disco', cajon: 'Cajón', trineo: 'Trineo', balon: 'Balón', chaleco: 'Chaleco lastrado', banco: 'Banco', paralelas: 'Barras paralelas',
   },
   posicion: {
     'de-pie': 'De pie', sentado: 'Sentado', 'tumbado-boca-arriba': 'Tumbado boca arriba',
@@ -826,12 +827,14 @@ export const PATRONES = {
   empuje_h: 'Empuje horizontal', empuje_v: 'Empuje vertical', tiron_h: 'Tirón horizontal', tiron_v: 'Tirón vertical',
   cuadriceps_aisl: 'Cuádriceps', femoral: 'Femoral', gemelo: 'Gemelos', pecho_aisl: 'Pecho',
   hombro_lat: 'Hombro lateral', hombro_post: 'Hombro posterior', biceps: 'Bíceps', triceps: 'Tríceps',
-  gluteos_aisl: 'Glúteos (ejercicio concreto)', core: 'Abdomen y tronco', metabolico: 'Final intenso y corto', antebrazo: 'Antebrazo y agarre',
+  gluteos_aisl: 'Glúteos (ejercicio concreto)', core: 'Abdomen y tronco', metabolico: 'Final intenso y corto', antebrazo: 'Antebrazo y agarre', aductores: 'Aductores', tibial: 'Tibial anterior', trapecio: 'Trapecio', rotadores: 'Rotadores del hombro',
 };
 
 // Copia de los ejercicios de serie. Los ejercicios propios del usuario se añaden
 // después y se pueden quitar sin tocar esta base.
 export const EJERCICIOS_BASE = EJERCICIOS.map(e => ({ ...e }));
+// Ampliación biblioteca: entra en catálogo/buscador/ficha, fuera del generador (soloBiblioteca).
+EJERCICIOS.push(...EJERCICIOS_AMPLIACION);
 
 export const porId = Object.fromEntries(EJERCICIOS.map(e => [e.id, e]));
 

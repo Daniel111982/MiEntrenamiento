@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.125",
-  "swVersion": "dantal-v10.103",
+  "appVersion": "2.126",
+  "swVersion": "dantal-v10.104",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.126",
+      "swVersion": "dantal-v10.104",
+      "date": "2027-01-01",
+      "type": "feature",
+      "title": "Catálogo de ejercicios ampliado",
+      "changes": [
+        "884 ejercicios en la biblioteca con animación e inicio/fin propios de DanTal y músculos marcados; el generador sigue con los 228 de siempre hasta revisar la técnica de los nuevos."
+      ]
+    },
     {
       "version": "2.125",
       "swVersion": "dantal-v10.103",

@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.125'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.126'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -7958,14 +7958,14 @@ function ejercicios() {
  // Al buscar o filtrar se ven todos los resultados (lista plana); sin
  // filtro, cada músculo es un grupo plegable y solo el primero va
  // abierto (2.58): ya no se pintan los 228 de golpe en pantalla.
- else if (ui.filtro || q || ui.soloPropios) cuerpo = `<div class="celdas">${lista.map(itemEjercicio).join('')}</div>`;
+ else if (ui.filtro || q || ui.soloPropios) cuerpo = `<div class="celdas">${lista.slice(0,120).map(itemEjercicio).join('')}</div>${lista.length>120?`<p class="tenue centro">Mostrando 120 de ${lista.length}. Busca o filtra para ver el resto.</p>`:''}`;
  else {
  cuerpo = [...Object.entries(MUSCULOS), ['otros', 'Otros']].map(([m, nombre]) => {
  const deEste = m === 'otros'
    ? lista.filter(e => !(e.musculos?.[0] in MUSCULOS))
    : lista.filter(e => e.musculos[0] === m);
  if (!deEste.length) return '';
- return `<section class="grupo-ej"><h2 class="grupo-ej-t">${nombre}</h2><div class="celdas">${deEste.map(itemEjercicio).join('')}</div></section>`;
+ return `<section class="grupo-ej"><h2 class="grupo-ej-t">${nombre} (${deEste.length})</h2><div class="celdas">${deEste.slice(0,40).map(itemEjercicio).join('')}</div>${deEste.length>40?`<p class="tenue centro">Mostrando 40 de ${deEste.length}. Toca ${nombre} arriba o busca para verlos todos.</p>`:''}</section>`;
  }).join('');
  }
  const nPropios = EJERCICIOS.filter(e => e.propio).length;
@@ -12343,7 +12343,7 @@ function tecnicaHTML(e, { compacta = false } = {}) {
   // orden y acordes con su texto; nunca el GIF animado ni fondo azul.
   const mediaIni = medioLocal(e.id, 'ini');
   const mediaFin = medioLocal(e.id, 'fin');
-  const pasos = g.pasos;
+  const pasos = e.soloBiblioteca ? [] : g.pasos;
   const principales = datosMusculos ? (e.primary_muscles || []) : [];
   const secundarios = datosMusculos ? (e.secondary_muscles || []) : [];
   const mapa = datosMusculos ? mapaZonasRep(e) : { colores: {}, nombres: {} };

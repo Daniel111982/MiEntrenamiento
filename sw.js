@@ -9,7 +9,7 @@
 // Si falla algún archivo del núcleo, se descarta y sigue la anterior.
 // La activación no sustituye a la app que está en uso sin que la persona lo
 // acepte: se avisa a las ventanas y ellas piden skipWaiting al pulsar.
-const VERSION = 'dantal-v10.103';
+const VERSION = 'dantal-v10.104';
 const PREFIJO = 'dantal-';
 const RUNTIME = 'dantal-runtime-v1'; // catálogos diferidos ya descargados
 const ESPERA_RED = 1800; // ms: si la red tarda, se sirve la copia local
@@ -18,7 +18,7 @@ const ARCHIVOS = [
   './version-manifest.json',
   './js/app.js', './js/carga-diferida.js', './js/hsn-catalogo.js', './js/ejercicios.js', './js/generador.js', './js/stats.js', './js/ayudas.js', './js/tecnica.js',
   './js/marca.js', './js/alimentos.js', './js/technogym.js', './js/videos.js', './js/ia.js', './js/incidencias.js', './js/asistente.js', './js/salud.js', './js/ciencia.js',
-  './js/gifs.js', './js/verificacion-medios.js', './js/cuerpo-real.js',
+  './js/gifs.js', './js/verificacion-medios.js', './js/ejercicios-ampliacion.js', './js/medios-propios-ids.js', './js/cuerpo-real.js',
   './js/coach.js', './js/contexto-ia.js', './js/llm.js', './js/avatares.js', './js/carrera.js', './js/beta.js', './js/nube.js',
   './js/logros.js', './js/informe.js', './js/informe-nutricion.js', './js/menu.js', './js/escaner.js', './js/planificador.js', './js/rgpd.js', './js/graficos.js',
   './js/plan-comidas.js', './js/catalogo-idb.js', './js/dieta.js', './js/ver-mas.js', './js/iconos.js',
@@ -86,10 +86,33 @@ async function conPlazo(peticion, ms) {
 }
 
 // Catálogos diferidos: viven en la caché runtime, no en la del núcleo.
-const DIFERIDO = /\/(hsn\/parte-\d+|alimentos-naturales|alimentos-importados|recetas-catalogo|recetas-biomusclelab|medios-locales)\.js$/;
+const DIFERIDO = /(\/(hsn\/parte-\d+|alimentos-naturales|alimentos-importados|recetas-catalogo|recetas-biomusclelab|medios-locales)\.js$|\/assets\/medios-dantal\/[^/]+\.webp$)/;
+
+// Medios propios: en el repo van como texto (.webp.b64, la vía de
+// publicación no admite binarios sueltos); aquí se decodifican y se
+// sirven como imagen, quedando la copia decodificada en runtime.
+async function responderMedio(request, url) {
+  const clave = new Request(url.href, { method: 'GET' });
+  const runtime = await caches.open(RUNTIME);
+  const guardado = await runtime.match(clave, { ignoreSearch: true });
+  if (guardado) return guardado;
+  try {
+    const res = await fetch(url.pathname + '.b64', { cache: 'no-store' });
+    if (!res || !res.ok) return new Response('', { status: 404, statusText: 'Medio no encontrado' });
+    const binario = atob((await res.text()).trim());
+    const bytes = new Uint8Array(binario.length);
+    for (let i = 0; i < binario.length; i++) bytes[i] = binario.charCodeAt(i);
+    const imagen = new Response(bytes, { headers: { 'Content-Type': 'image/webp' } });
+    await runtime.put(clave, imagen.clone());
+    return imagen;
+  } catch {
+    return new Response('', { status: 503, statusText: 'DanTal sin conexión' });
+  }
+}
 
 async function responder(request) {
   const url = new URL(request.url);
+  if (/\/assets\/medios-dantal\/[^/]+\.webp$/.test(url.pathname)) return responderMedio(request, url);
   const clave = new Request(url.href, { method: 'GET' }); // sin ?v= para reutilizar la copia
   const diferido = DIFERIDO.test(url.pathname);
   try {
