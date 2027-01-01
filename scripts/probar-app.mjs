@@ -1690,6 +1690,15 @@ export function detectarBarraEjercicios(app = '', css = '') {
   return h;
 }
 
+export function detectarMedioPropioPressBanca(gifs = '', verificacion = '') {
+  const h = [];
+  if (!gifs.includes("'press-banca': 'data:image/webp;base64,")) h.push('press-banca sin animación propia');
+  if (!/urlGif = id => MEDIOS_PROPIOS\[id\]/.test(gifs)) h.push('medio propio sin prioridad sobre GIF externo');
+  if (!verificacion.includes("'press-banca-ini': 'data:image/webp;base64,")) h.push('press-banca sin inicio propio');
+  if (!verificacion.includes("'press-banca-fin': 'data:image/webp;base64,")) h.push('press-banca sin fin propio');
+  return h;
+}
+
 export function detectarCabecera(css, app = '') {
   const h = [];
   const h1 = css.match(/\.barra\.con-nav h1 \{([^}]*)\}/)?.[1] || '';
@@ -3648,6 +3657,8 @@ async function principal() {
     afirmarSin(detectarCabecera(css, app), 'cabecera recortada, descuadrada o asimétrica');
     afirmarSin(detectarBarraEjercicios(app, css), 'barra de Ejercicios redundante o no fija');
     afirmarSin(detectarBuscadorEjercicios(app), 'buscador ejercicios no tolera errores');
+    afirmarSin(detectarMedioPropioPressBanca(leer('js/gifs.js'), leer('js/verificacion-medios.js')), 'press-banca no usa medio propio DanTal');
+    afirmar(detectarMedioPropioPressBanca('', '').length >= 4, 'detector medio propio no caza código anterior');
     afirmar(detectarBuscadorEjercicios('e.nombre.toLowerCase().includes(q)').length>=2, 'detector buscador no caza captura Pres de de pecho');
     afirmar(detectarBarraEjercicios('<details class="grupo grupo-ej"><button data-a="soloTG">Technogym', '').length >= 5, 'detector barra Ejercicios no caza captura anterior');
     const antes = css.replace(/\.barra\.con-nav h1 \{[^}]*\}/,
