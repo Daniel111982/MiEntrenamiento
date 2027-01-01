@@ -2327,3 +2327,10 @@ button.chip-mini { background: var(--acento); color: var(--sobre-acento);
 .series button.tipo-serie,
 .coach-panel > summary.coach-panel-t { font-size: .75rem; }
 .ej-cab button.ic-ej.ic-video { min-width: 44px; min-height: 44px; }
+
+/* Barra única de grupos en Ejercicios: fija bajo la cabecera compacta. */
+.chips-ej { position: sticky; top: calc(env(safe-area-inset-top) + 62px); z-index: 5;
+  padding-top: 8px; padding-bottom: 8px;
+  background: color-mix(in srgb, var(--fondo) 88%, transparent);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.grupo-ej-t { margin: 18px 0 8px; font-size: 1rem; }

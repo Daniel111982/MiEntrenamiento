@@ -1645,6 +1645,18 @@ export function detectarTusMensajes(app, nube, sql) {
 // pero no bloqueaban: por eso lo cazó Daniel en su móvil y no la
 // herramienta. Aquí el patrón único no puede volver a recortar, y
 // en la herramienta visual el h1 cortado o descuadrado bloquea.
+
+export function detectarBarraEjercicios(app = '', css = '') {
+  const h = [];
+  if (!/chips scroll chips-ej/.test(app)) h.push('Ejercicios sin barra única chips-ej');
+  if (!/Todos \(\$\{EJERCICIOS\.length\}\)/.test(app)) h.push('chip Todos sin cantidad');
+  if (!/cuentaMusculo\(k\)/.test(app)) h.push('chips de músculo sin cantidad');
+  if (/data-a="soloTG">Technogym/.test(app)) h.push('Technogym sigue entre grupos musculares');
+  if (/details class="grupo grupo-ej"/.test(app)) h.push('grupos verticales plegables redundantes');
+  if (!/\.chips-ej \{[^}]*position:\s*sticky/.test(css)) h.push('barra de Ejercicios no fija');
+  return h;
+}
+
 export function detectarCabecera(css, app = '') {
   const h = [];
   const h1 = css.match(/\.barra\.con-nav h1 \{([^}]*)\}/)?.[1] || '';
@@ -3601,6 +3613,8 @@ async function principal() {
     const css = leer('css/estilos.css');
     const app = leer('js/app.js');
     afirmarSin(detectarCabecera(css, app), 'cabecera recortada, descuadrada o asimétrica');
+    afirmarSin(detectarBarraEjercicios(app, css), 'barra de Ejercicios redundante o no fija');
+    afirmar(detectarBarraEjercicios('<details class="grupo grupo-ej"><button data-a="soloTG">Technogym', '').length >= 5, 'detector barra Ejercicios no caza captura anterior');
     const antes = css.replace(/\.barra\.con-nav h1 \{[^}]*\}/,
       '.barra.con-nav h1 { font-size: 1.35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }')
       .replace(/\.barra \.barra-fila \{[^}]*\}/,

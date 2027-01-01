@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.120",
-  "swVersion": "dantal-v10.98",
+  "appVersion": "2.121",
+  "swVersion": "dantal-v10.99",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.121",
+      "swVersion": "dantal-v10.99",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Barra única de ejercicios",
+      "changes": [
+        "Grupos musculares en una sola barra fija con cantidades, sin lista vertical redundante."
+      ]
+    },
     {
       "version": "2.120",
       "swVersion": "dantal-v10.98",

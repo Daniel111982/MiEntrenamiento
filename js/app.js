@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.120'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.121'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -7926,41 +7926,34 @@ function ejercicios() {
  const lista = EJERCICIOS.filter(e =>
  (!ui.filtro || e.musculos.includes(ui.filtro)) &&
  (!ui.soloPropios || e.propio) &&
- (!ui.soloTG || infoTechnogym(e)?.video) &&
  (!q || e.nombre.toLowerCase().includes(q)));
  let cuerpo;
  if (!lista.length) cuerpo = vacioMsg('⌕', 'Sin resultados', 'Prueba con otra palabra o quita el filtro.');
  // Al buscar o filtrar se ven todos los resultados (lista plana); sin
  // filtro, cada músculo es un grupo plegable y solo el primero va
  // abierto (2.58): ya no se pintan los 228 de golpe en pantalla.
- else if (ui.filtro || q || ui.soloPropios || ui.soloTG) cuerpo = `<div class="celdas">${lista.map(itemEjercicio).join('')}</div>`;
+ else if (ui.filtro || q || ui.soloPropios) cuerpo = `<div class="celdas">${lista.map(itemEjercicio).join('')}</div>`;
  else {
- let primero = true;
  cuerpo = [...Object.entries(MUSCULOS), ['otros', 'Otros']].map(([m, nombre]) => {
  const deEste = m === 'otros'
    ? lista.filter(e => !(e.musculos?.[0] in MUSCULOS))
    : lista.filter(e => e.musculos[0] === m);
  if (!deEste.length) return '';
- const abierto = primero; primero = false;
- return `<details class="grupo grupo-ej"${abierto ? ' open' : ''}>
-        <summary>${nombre} · ${deEste.length}</summary>
-        <div class="celdas">${deEste.map(itemEjercicio).join('')}</div>
-      </details>`;
+ return `<section class="grupo-ej"><h2 class="grupo-ej-t">${nombre}</h2><div class="celdas">${deEste.map(itemEjercicio).join('')}</div></section>`;
  }).join('');
  }
  const nPropios = EJERCICIOS.filter(e => e.propio).length;
- const nTG = EJERCICIOS.filter(e => infoTechnogym(e)?.video).length;
+ const cuentaMusculo = k => EJERCICIOS.filter(e => e.musculos.includes(k)).length;
  return pagina({
  titulo: 'Entrena', sub: `Ejercicios · ${EJERCICIOS.length} con su técnica`,
  extra: '<a class="icono" href="#ejercicios/nuevo" title="Crear ejercicio propio" aria-label="Crear ejercicio propio">＋</a>',
  cuerpo: `
       ${segmentosEntrena('ejercicios')}
       <div class="buscador"><span aria-hidden="true">⌕</span><input type="search" placeholder="Buscar ejercicio" value="${esc(ui.q)}" data-a="buscar" class="buscar" aria-label="Buscar ejercicio"></div>
-      <div class="chips scroll">
-        <button class="chip ${!ui.filtro && !ui.soloPropios && !ui.soloTG ? 'on' : ''}" data-a="filtro" data-m="">Todos</button>
-        ${nTG ? `<button class="chip ${ui.soloTG ? 'on' : ''}" data-a="soloTG">Technogym (${nTG})</button>` : ''}
-        <button class="chip ${ui.soloPropios ? 'on' : ''}" data-a="soloPropios">Míos${nPropios ? ` (${nPropios})` : ''}</button>
-        ${Object.entries(MUSCULOS).map(([k, v]) => `<button class="chip ${ui.filtro === k && !ui.soloPropios && !ui.soloTG ? 'on' : ''}" data-a="filtro" data-m="${k}">${v}</button>`).join('')}
+      <div class="chips scroll chips-ej">
+        <button class="chip ${!ui.filtro && !ui.soloPropios ? 'on' : ''}" data-a="filtro" data-m="">Todos (${EJERCICIOS.length})</button>
+        <button class="chip ${ui.soloPropios ? 'on' : ''}" data-a="soloPropios">Míos (${nPropios})</button>
+        ${Object.entries(MUSCULOS).map(([k, v]) => `<button class="chip ${ui.filtro === k && !ui.soloPropios ? 'on' : ''}" data-a="filtro" data-m="${k}">${v} (${cuentaMusculo(k)})</button>`).join('')}
       </div>
       <div id="listaEj">${cuerpo}</div>
     `,
