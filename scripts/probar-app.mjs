@@ -1651,6 +1651,32 @@ export function detectarBuscadorEjercicios(app='') {
  if (!app.includes('function coincideBusqueda')) fallos.push('sin busqueda tolerante');
  if (app.includes('e.nombre.toLowerCase().includes(q)')) fallos.push('busqueda por frase exacta');
  if (!app.includes("vacias")) fallos.push('no ignora palabras vacias/repetidas');
+ // Funcional, no solo texto: se ejecuta la función real extraída con
+ // el caso de la captura de Daniel (2027-01-01 «Pres de de pecho»).
+ // El detector anterior daba verde sin buscar nada.
+ const m = app.match(/const sinAcentos =[\s\S]*?\nfunction coincideBusqueda[\s\S]*?\n\}\nfunction ejercicios\(\)/);
+ if (!m) fallos.push('no se puede ejecutar coincideBusqueda real');
+ else {
+  try {
+   const coincide = new Function(`${m[0].replace(/\nfunction ejercicios\(\)$/, '')}; return coincideBusqueda;`)();
+   const casos = [
+    ['Press de pecho en máquina Pecho Tríceps', 'Pres de de pecho', true],
+    ['Press de pecho con banda Pecho', 'pres pecho', true],
+    ['Press banca Pecho', 'Pres de de pecho', true],
+    ['Sentadilla Pierna', 'Pres de de pecho', false],
+    ['Jalón al pecho Espalda', 'jalon pecho', true],
+   ];
+   for (const [nombre, q, esperado] of casos) {
+    if (coincide(nombre, q) !== esperado) fallos.push(`busqueda real falla: «${q}» en «${nombre}»`);
+   }
+  } catch { fallos.push('coincideBusqueda real no ejecutable'); }
+ }
+ // Entrega de la corrección: si el móvil sigue en la versión anterior
+ // el buscador «no funciona» aunque el servidor ya tenga el arreglo.
+ // «Más tarde» no puede silenciar versiones posteriores ni la
+ // comprobación al volver puede tardar 5 minutos en verla.
+ if (!app.includes('_diferidaVersion')) fallos.push('«Más tarde» silencia versiones posteriores');
+ if (!/COMPROBACION_MINIMA = 60 \* 1000/.test(app)) fallos.push('comprobación de actualización con freno mayor de 1 minuto');
  return fallos;
 }
 export function detectarBarraEjercicios(app = '', css = '') {

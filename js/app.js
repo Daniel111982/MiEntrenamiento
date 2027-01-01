@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.122'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.123'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -11892,6 +11892,7 @@ const VERSIONES = {
   changelog: null,            // lista del manifest
   ultimaComprobacion: 0,
   _diferidaHasta: 0,          // timestamp hasta el que no volver a avisar (opcional)
+  _diferidaVersion: null,     // «Más tarde» aplaza solo esa versión, no las siguientes
   _manifiestoCache: null,
   _ultimoIntento: 0,          // último intento, saliera bien o mal (freno)
   _comprobando: null,         // comprobación en curso, para no duplicarla
@@ -11902,7 +11903,7 @@ const COMPROBACION_INTERVALO = 6 * 60 * 60 * 1000; // 6 horas (temporizador)
 // Freno entre comprobaciones automáticas (volver a primer plano): sin
 // él, cambiar de app diez veces seguidas pediría diez manifiestos. El
 // botón manual no tiene freno: busca siempre de verdad (2.82).
-const COMPROBACION_MINIMA = 5 * 60 * 1000; // 5 minutos
+const COMPROBACION_MINIMA = 60 * 1000; // 1 minuto: una versión recién publicada se ve al volver a la app
 
 function versionMayorIgual(a, b) {
   // Compara versiones tipo "2.30" >= "2.29"
@@ -11953,9 +11954,16 @@ function esActualizacionObligatoria() {
   return VERSIONES.obligatoria && hayActualizacionDisponible();
 }
 
+function avisoActualizacionDiferido() {
+  // «Más tarde» aplaza solo la versión que se vio: si después se
+  // publica otra (p. ej. el arreglo que la persona espera), avisa.
+  return Boolean(VERSIONES._diferidaHasta && Date.now() < VERSIONES._diferidaHasta
+    && (!VERSIONES._diferidaVersion || VERSIONES._diferidaVersion === VERSIONES.disponible));
+}
+
 function puedeAvisarActualizacion() {
   if (!hayActualizacionDisponible()) return false;
-  if (VERSIONES._diferidaHasta && Date.now() < VERSIONES._diferidaHasta) return false;
+  if (avisoActualizacionDiferido()) return false;
   return true;
 }
 
@@ -11973,7 +11981,7 @@ function avisoActualizacionEnEspera() {
 function revisarAvisoActualizacion() {
   if (!VERSIONES._avisoPendiente) return;
   if (avisoActualizacionEnEspera()) return;
-  if (VERSIONES._diferidaHasta && Date.now() < VERSIONES._diferidaHasta && !esActualizacionObligatoria()) return;
+  if (avisoActualizacionDiferido() && !esActualizacionObligatoria()) return;
   const version = VERSIONES._avisoPendiente === true ? undefined : VERSIONES._avisoPendiente;
   VERSIONES._avisoPendiente = null;
   avisarActualizacion(version);
@@ -11981,10 +11989,12 @@ function revisarAvisoActualizacion() {
 
 function diferirAvisoActualizacion(horas = 24) {
   VERSIONES._diferidaHasta = Date.now() + horas * 60 * 60 * 1000;
+  VERSIONES._diferidaVersion = VERSIONES.disponible || null;
 }
 
 function limpiarDiferimientoAviso() {
   VERSIONES._diferidaHasta = 0;
+  VERSIONES._diferidaVersion = null;
 }
 
 function formatearFecha(iso) {
@@ -12025,7 +12035,7 @@ function avisarActualizacion(version) {
     if (bEspera) bEspera.hidden = true;
     return;
   }
-  if (VERSIONES._diferidaHasta && Date.now() < VERSIONES._diferidaHasta && !esActualizacionObligatoria()) {
+  if (avisoActualizacionDiferido() && !esActualizacionObligatoria()) {
     VERSIONES._avisoPendiente = version || true;
     return;
   }

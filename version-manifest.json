@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.122",
-  "swVersion": "dantal-v10.100",
+  "appVersion": "2.123",
+  "swVersion": "dantal-v10.101",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.123",
+      "swVersion": "dantal-v10.101",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Aviso de actualización",
+      "changes": [
+        "«Más tarde» aplaza solo esa versión y las nuevas se avisan al volver a la app."
+      ]
+    },
     {
       "version": "2.122",
       "swVersion": "dantal-v10.100",
