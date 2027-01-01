@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.111",
-  "swVersion": "dantal-v10.89",
+  "appVersion": "2.112",
+  "swVersion": "dantal-v10.90",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.112",
+      "swVersion": "dantal-v10.90",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "El agua ya no para la sincronización",
+      "changes": [
+        "Si dos dispositivos cambian el agua del mismo día, los cambios se suman en vez de declarar un conflicto que bloquea la subida."
+      ]
+    },
     {
       "version": "2.111",
       "swVersion": "dantal-v10.89",

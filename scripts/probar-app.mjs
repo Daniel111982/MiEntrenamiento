@@ -5902,6 +5902,21 @@ async function principal() {
     afirmar(f3.conflictos.some(c => c.startsWith('rgpd')),
       'consentimiento de otra versión no declara conflicto');
 
+    // Agua: contador, ambos lados suman sus cambios sobre la base.
+    const diaAgua = '2027-01-01';
+    const fa = fusion.fusionarDatos({ agua: { [diaAgua]: 5 } },
+      { agua: { [diaAgua]: 6 } }, { agua: { [diaAgua]: 8 } });
+    afirmar(!fa.conflictos.length && fa.valor.agua[diaAgua] === 9,
+      `agua 5/6/8 debía dar 9 sin conflicto: ${fa.valor.agua?.[diaAgua]} ${fa.conflictos}`);
+    const fb = fusion.fusionarDatos({ agua: { [diaAgua]: 5 } },
+      { agua: { [diaAgua]: 4 } }, { agua: { [diaAgua]: 7 } });
+    afirmar(!fb.conflictos.length && fb.valor.agua[diaAgua] === 6,
+      `agua 5/4/7 debía dar 6 sin conflicto: ${fb.valor.agua?.[diaAgua]} ${fb.conflictos}`);
+    const fc = fusion.fusionarDatos(null,
+      { agua: { [diaAgua]: 1 } }, { agua: { [diaAgua]: 3 } });
+    afirmar(fc.conflictos.some(c => c === `agua.${diaAgua}`),
+      'agua sin base debía seguir en conflicto');
+
     // Interfaz: detalle en el aviso, render siempre y catch.
     afirmar(app.includes('ultimoErrorConflicto ||') && app.includes("r === 'error-aplicar'")
       && app.includes("r === 'sin-consentimiento'"),

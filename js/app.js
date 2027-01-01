@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.111'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.112'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -10223,6 +10223,16 @@ function fusionarDatos(base, local, remoto) {
     sinActualizado(base), sinActualizado(local), sinActualizado(remoto), '', conflictos,
   );
   const valor = esObjetoPlano(resultado) ? resultado : clonarJSON(sinActualizado(local));
+  // El agua es un contador: si ambos lados lo cambiaron, se suman los cambios.
+  if (esObjetoPlano(base?.agua)) {
+    for (let i = conflictos.length - 1; i >= 0; i--) {
+      const f = /^agua\.(\d{4}-\d{2}-\d{2})$/.exec(conflictos[i])?.[1];
+      const l = local.agua?.[f], r = remoto.agua?.[f];
+      if (!f || typeof l !== 'number' || typeof r !== 'number') continue;
+      valor.agua[f] = Math.max(0, l + r - (Number(base.agua[f]) || 0));
+      conflictos.splice(i, 1);
+    }
+  }
   valor.actualizado = new Date().toISOString();
   return { valor, conflictos };
 }
