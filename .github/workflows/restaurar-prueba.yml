@@ -103,14 +103,13 @@ jobs:
       - name: Filtrar parámetros no permitidos vía pooler
         run: |
           set -euo pipefail
-          # Retira sentencias completas ALTER ROLE/USER/DATABASE o SET con log_* (pueden ocupar varias líneas)
-          echo "roles.sql (cadenas entre comillas simples redactadas):"
-          sed -E "s/'[^']*'/'***'/g" "$WORKDIR/roles.sql"
+          # Retira sentencias completas ALTER ROLE/USER/DATABASE, SET o GRANT/REVOKE SET ON PARAMETER con log_* (pueden ocupar varias líneas)
+          # Conteos previos de lineas con log_*
           echo "lineas con log_ en roles.sql: $(grep -ci 'log_' "$WORKDIR/roles.sql" || true)"
           echo "lineas con log_ en schema.sql: $(grep -ci 'log_' "$WORKDIR/schema.sql" || true)"
           for archivo in "$WORKDIR/roles.sql" "$WORKDIR/schema.sql"; do
             antes=$(wc -l < "$archivo")
-            perl -0777 -i -pe 's/(?:^|(?<=;))[ \t]*(?:ALTER\s+(?:ROLE|USER|DATABASE)\b|SET\s+(?:LOCAL\s+|SESSION\s+)?"?)[^;]*?\blog_[A-Za-z0-9_]*[^;]*;[ \t]*\r?\n?//gim' "$archivo"
+            perl -0777 -i -pe 's/(?:^|(?<=;))[ \t]*(?:ALTER\s+(?:ROLE|USER|DATABASE)\b|SET\s+(?:LOCAL\s+|SESSION\s+)?"?|(?:GRANT|REVOKE)\s+SET\s+ON\s+PARAMETER\b)[^;]*?\blog_[A-Za-z0-9_]*[^;]*;[ \t]*\r?\n?//gim' "$archivo"
             # data.sql nunca se toca
             despues=$(wc -l < "$archivo")
             retiradas=$((antes - despues))
