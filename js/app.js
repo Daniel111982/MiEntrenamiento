@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.108'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.109'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -2530,7 +2530,7 @@ function inicio() {
     ${perdidas.length ? `<div class="alerta">
       <b>Tienes ${perdidas.length === 1 ? 'una sesión perdida' : `${perdidas.length} sesiones perdidas`} esta semana</b>
       ${perdidas.map(c => `<div class="fila"><span>${esc(estado.plan.sesiones[c.sesion].nombre)} · ${DIAS[diaSemana(c.fecha)]}</span>
-        <span><button class="enlace" data-a="hacerHoy" data-cita="${c.id}">Hacer hoy</button> · <button class="enlace" data-a="mover" data-cita="${c.id}">Mover</button></span></div>`).join('')}
+        <span><button class="enlace" data-a="hacerHoy" data-cita="${c.id}">Hacer hoy</button> · <button class="enlace" data-a="mover" data-cita="${c.id}">Mover</button> · <button class="enlace" data-a="descartarPerdida" data-cita="${c.id}">Descartar</button></span></div>`).join('')}
     </div>` : ''}
     ${runningHoyEnHoy()}
     ${filasVerbosHoy()}
@@ -2767,7 +2767,7 @@ function vistaCalendario() {
             ${est !== 'hecha' && est !== 'saltada' ? `
               <button class="icono" title="Empezar" data-a="empezar" data-cita="${c.id}">${ico('play')}</button>
               <button class="icono con-texto" title="Mover o intercambiar de día" data-a="mover" data-cita="${c.id}">⇆ Mover</button>
-              <button class="icono" title="Saltar esta sesión" data-a="saltarCita" data-cita="${c.id}">✕</button>` : ''}
+              <button class="icono con-texto" title="Descartar esta sesión" data-a="descartarPerdida" data-cita="${c.id}">✕ Descartar</button>` : ''}
           </div>
         </div>`;
       };
@@ -13717,6 +13717,19 @@ document.addEventListener('click', async ev => {
       const r = saltarCitaAgenda(estado, d.cita);
       if (!r.ok) { toast(r.mensaje); break; }
       conDeshacer(r.mensaje, () => { estado.plan.agenda = r.agenda; });
+      break;
+    }
+    case 'descartarPerdida': {
+      // Descartar una perdida que ya no se va a hacer (captura de
+      // Daniel, 2027-01-01): visible en Hoy y en Semana, no solo
+      // escondido dentro de Mover. Reutiliza saltarCitaAgenda: la
+      // cita queda marcada «saltada», no se borra ni toca el
+      // historial, y conDeshacer permite volver atrás; también se
+      // puede reactivar en Semana.
+      cerrarModal();
+      const r = saltarCitaAgenda(estado, d.cita);
+      if (!r.ok) { toast(r.mensaje); break; }
+      conDeshacer('Sesión descartada. No contará como perdida; puedes reactivarla en Semana.', () => { estado.plan.agenda = r.agenda; });
       break;
     }
     case 'reactivarCita': {

@@ -949,6 +949,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'seguro anti-subida de estado vacío: local solo rgpd + remoto completo + pendiente reciente baja/fusiona, nunca sube vacío',
     estado: 'parcial',
     hueco: 'el plan se ejecuta en Node con el código real extraído de app.js; la prueba contra Supabase real y en el móvil la confirma Daniel tras publicar',
+  },
+  {
+    clase: 'Sesión perdida sin opción visible de descartarla: solo Hacer hoy y Mover',
+    origen: 'Captura de Daniel, 2027-01-01 09:01: «No veo la opción de descartar ya que no voy a hacerlas» (3 sesiones perdidas en Hoy); descartar existía escondido como «Saltar esta sesión» dentro de Mover y como ✕ sin texto en Semana',
+    comprobacion: 'descartar sesión perdida visible en Hoy y en Semana, con deshacer y sin borrar historial',
+    estado: 'parcial',
+    hueco: 'el detector del repo es estructural y ejecuta saltarCitaAgenda real; tocar el botón en el móvil real lo confirma Daniel tras publicar',
   }
 ];
 
@@ -1792,6 +1799,31 @@ export function detectarCrearReceta(app = '') {
   return h;
 }
 
+
+// Descartar sesión perdida visible (captura de Daniel, 2027-01-01
+// 09:01): en Hoy cada perdida solo ofrecía Hacer hoy · Mover y
+// descartar vivía escondido dentro de Mover («Saltar esta sesión»)
+// y como ✕ sin texto en Semana. Debe verse «Descartar» en la fila
+// de Hoy y en Semana, con handler que reutilice saltarCitaAgenda
+// (marca «saltada», no borra ni toca el historial) y deshacer.
+export function detectarDescartarPerdida(app = '') {
+  const h = [];
+  const filaHoy = app.slice(app.indexOf('sesiones perdidas'), app.indexOf('runningHoyEnHoy()'));
+  if (!/data-a="descartarPerdida"[^>]*>Descartar<\/button>/.test(filaHoy)) {
+    h.push('en Hoy, la sesión perdida no ofrece «Descartar» visible junto a Hacer hoy y Mover');
+  }
+  if (!/data-a="descartarPerdida"[^>]*>✕ Descartar<\/button>/.test(app)) {
+    h.push('en Semana, descartar sigue como icono sin texto o escondido dentro de Mover');
+  }
+  const handler = app.slice(app.indexOf("case 'descartarPerdida':"), app.indexOf("case 'reactivarCita':"));
+  if (!handler || !/saltarCitaAgenda\(estado, d\.cita\)/.test(handler) || !/conDeshacer\(/.test(handler)) {
+    h.push('descartar no reutiliza saltarCitaAgenda con deshacer: puede borrar la cita o perder el historial');
+  }
+  if (/historial\s*=|historial\.splice|agenda\.splice/.test(handler)) {
+    h.push('descartar toca el historial o borra la cita de la agenda');
+  }
+  return h;
+}
 
 // Seguro anti-subida de estado vacío (2027-01-01): un navegador nuevo
 // vacío aceptó la política 1.5; estadoVacio contaba rgpd como dato,
@@ -3191,7 +3223,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 44, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 44`);
+    afirmar(REGISTRO_REGRESIONES.length === 45, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 45`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -3445,6 +3477,29 @@ async function principal() {
     return 'buscador reutilizado diario|receta, filas sin límite con Quitar, borrador antes de buscar/repintar, guardado dinámico con decimales y no resuelto conservado; el código de la captura caza hallazgos';
   });
 
+
+  await prueba('descartar sesión perdida visible en Hoy y en Semana, con deshacer y sin borrar historial', async () => {
+    const app = leer('js/app.js').replace(/\r\n/g, '\n');
+    afirmarSin(detectarDescartarPerdida(app), 'descartar sesión perdida no visible o sin deshacer');
+    // Autoprueba: el código de la captura (solo Hacer hoy · Mover en
+    // Hoy y ✕ sin texto en Semana) debe cazar hallazgos.
+    const antes = app
+      .replace(' · <button class="enlace" data-a="descartarPerdida" data-cita="${c.id}">Descartar</button>', '')
+      .replace('>✕ Descartar</button>', '>✕</button>');
+    afirmar(detectarDescartarPerdida(antes).length >= 2,
+      `el detector no caza el código de la captura (solo ${detectarDescartarPerdida(antes).length} hallazgos)`);
+    // La acción real: marca «saltada», conserva cita e historial.
+    const { saltarCitaAgenda } = await import('../js/planificador.js');
+    const estadoPrueba = { historial: [{ id: 'h1' }], plan: { agenda: [
+      { id: 'p1', fecha: '2026-12-28', sesion: 0, estado: 'pendiente' },
+      { id: 'p2', fecha: '2026-12-29', sesion: 1, estado: 'pendiente' },
+    ] } };
+    const r = saltarCitaAgenda(estadoPrueba, 'p1');
+    afirmar(r.ok && r.agenda.length === 2 && r.agenda[0].estado === 'saltada'
+      && r.agenda[1].estado === 'pendiente' && estadoPrueba.historial.length === 1,
+      'descartar no marca saltada conservando cita e historial');
+    return 'Descartar visible en Hoy y Semana, handler con deshacer, cita marcada saltada sin borrar historial; el código de la captura caza hallazgos';
+  });
 
   await prueba('seguro anti-subida de estado vacío: local solo rgpd + remoto completo + pendiente reciente baja/fusiona, nunca sube vacío', () => {
     const app = leer('js/app.js').replace(/\r\n/g, '\n');

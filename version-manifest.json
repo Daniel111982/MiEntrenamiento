@@ -1,9 +1,21 @@
 {
-  "appVersion": "2.108",
-  "swVersion": "dantal-v10.86",
+  "appVersion": "2.109",
+  "swVersion": "dantal-v10.87",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.109",
+      "swVersion": "dantal-v10.87",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Descartar sesiones perdidas, a la vista",
+      "changes": [
+        "En Hoy, cada sesión perdida ofrece Hacer hoy, Mover y Descartar: si no vas a hacerla, la descartas ahí mismo sin buscarla dentro de Mover.",
+        "Descartar no borra tu historial: la sesión queda marcada como saltada, deja de contar como perdida, puedes deshacerlo al momento o reactivarla en Semana.",
+        "En Semana, el botón de descartar ya dice «✕ Descartar» con texto, no solo un símbolo."
+      ]
+    },
     {
       "version": "2.108",
       "swVersion": "dantal-v10.86",
