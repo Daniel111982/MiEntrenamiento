@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.117",
-  "swVersion": "dantal-v10.95",
+  "appVersion": "2.118",
+  "swVersion": "dantal-v10.96",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.118",
+      "swVersion": "dantal-v10.96",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Bombilla junto al coach",
+      "changes": [
+        "La bombilla de ideas pasa junto al botón del coach y ya no tapa contenido."
+      ]
+    },
     {
       "version": "2.117",
       "swVersion": "dantal-v10.95",

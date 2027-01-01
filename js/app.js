@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.117'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.118'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1869,10 +1869,10 @@ function pagina({ titulo, padre = null, sub = '', extra = '', cuerpo, sinCoach =
         <div class="barra-tit"><h1>${titulo}</h1>${sub ? `<p class="tenue">${sub}</p>` : ''}</div>
         ${controlAdelante}
       </div>
-      ${!sinCoach && coachFijoVisible() ? botonCoachFijo(coachSugerencia) : ''}
+      ${!sinCoach && coachFijoVisible() ? `<div class="coach-fila">${botonCoachFijo(coachSugerencia)}${globoIdea()}</div>` : ''}
     </header>
     ${cuerpo}
-    ${globoIdea()}`;
+    ${sinCoach ? globoIdea() : ''}`;
 }
 const celda = (href, icono, titulo, sub = '', color = 'azul', valor = '') =>
   `<a class="celda" href="#${href}"><span class="ic ${color}">${icoDe(icono)}</span>

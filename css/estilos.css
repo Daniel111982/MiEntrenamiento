@@ -2313,3 +2313,7 @@ button.chip-mini { background: var(--acento); color: var(--sobre-acento);
 .progreso-ses.con-info { margin: 14px 48px 18px 0; }
 .progreso-ses.con-info > .info { top: -18px; right: -48px; }
 .descanso.con-info > .info { right: auto; left: 6px; }
+
+.coach-fila { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.coach-fila .coach-fijo { flex: 1; min-width: 0; margin: 0; }
+.coach-fila .globo-idea { position: static; flex: none; width: 44px; height: 44px; box-shadow: none; }
