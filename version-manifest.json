@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.124",
-  "swVersion": "dantal-v10.102",
+  "appVersion": "2.125",
+  "swVersion": "dantal-v10.103",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.125",
+      "swVersion": "dantal-v10.103",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Aviso de perfil en Nutre",
+      "changes": [
+        "Nutre avisa cuando faltan datos del perfil para calcular calorías y macros, con acceso a completarlo."
+      ]
+    },
     {
       "version": "2.124",
       "swVersion": "dantal-v10.102",

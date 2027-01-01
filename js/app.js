@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.124'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.125'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -5598,7 +5598,7 @@ function bloqueMacrosHTML(consumo, metas, fecha, aguaMl = 0, aguaMeta = 0, conDa
     principal = `<div class="rosco-principal">
       ${anilloKcal(0, 0, { sinDato: true, centro: '—', pie: false })}
       <div class="rosco-principal-txt"><p class="kcal-etiqueta">kcal</p>
-      <p class="tenue">Los registros de este día no declaran aporte nutricional; no se cuentan como cero.</p></div>
+      <p class="tenue">${entradasDelDia(fecha).length ? 'Los registros de este día no declaran aporte nutricional; no se cuentan como cero.' : 'Aún no has registrado comidas este día.'}</p></div>
     </div>`;
   } else if (!metas) {
     principal = `<div class="rosco-principal">
@@ -5642,6 +5642,16 @@ const comidaSugerida = () => {
 // corrección de Daniel 2026-12-26: «Foto» no decía qué hacía) + habituales
 // de la franja; Receta vive
 // en la hoja «Añadir» de cada comida (4 bloques), total 7 como en la fase I.
+function avisoPerfilNutriHTML() {
+  const faltan = datosNutricionFaltantes();
+  if (!faltan.length) return '';
+  return `<div class="tarjeta">
+    <h2>Completa tu perfil</h2>
+    <p class="tenue">Para calcular tus calorías y macros falta: ${esc(faltan.join(', '))}.</p>
+    <a class="btn" href="#nutricion/objetivos">Completar ahora</a>
+  </div>`;
+}
+
 function accesosRegistroNutre() {
   const c = comidaSugerida();
   return `<div class="accesos-registro">
@@ -5810,6 +5820,7 @@ function nutricion() {
       ${segmentosNutre('diario')}
       ${navegadorDiasNutri()}
       ${accesosRegistroNutre()}
+      ${avisoPerfilNutriHTML()}
       ${bloqueMacrosHTML(consumo, metas, f, aguaMl, aguaMeta, conDato)}
       ${tipoDiaHTML(f, metas)}
       ${queComerHTML(f, metas, consumo)}
