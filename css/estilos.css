@@ -1913,12 +1913,24 @@ button.enlace { display: inline-flex; align-items: center; min-height: 44px; }
 .dibujo-grande .visor-capas, .posturas .visor-capas { aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; border-radius: var(--radio-s); background: var(--tarjeta2); }
 .dibujo-grande .visor-gif, .dibujo-grande .visor-img { width: 100%; height: 100%; }
 .posturas figure .visor-img { width: 100%; height: 100%; }
-/* 2.43: sin GIF exacto en el repositorio, la animación principal es el
-   fundido inicio/fin de la ilustración realista local. */
+/* Animación principal de la ficha: fundido inicio/fin gobernado aquí.
+   2.43 nació para los ejercicios sin GIF exacto; tanda 2 animación
+   (2.129 provisional, Daniel 2027-01-01: «muy rápido y la máquina se
+   descompone en varias piezas») lo extiende a todo medio propio: el
+   -mov.webp era ese mismo fundido incrustado en un ciclo de 1,32 s y
+   un <img> animado no admite gobernar su velocidad desde la app.
+   Ahora: 3,8 s por sentido (ciclo de 7,6 s), pausa del 35 % en cada
+   extremo (1,33 s quieto en inicio y en fin) y transición del 30 %
+   (1,14 s), sin la doble imagen fantasma larga de antes.
+   Donde inicio/fin no comparten escena/encuadre (los 7 de
+   SIN_FUNDIDO_ESCENA_DISTINTA) el fundido está prohibido: corte seco
+   a mitad de ciclo, cada postura quieta 3,8 s, sin mezclarlas. */
 .visor-fundido { position: relative; }
 .visor-fundido .visor-img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.visor-fundido .fundido-b { animation: fundido-medios 2.4s ease-in-out infinite alternate; }
-@keyframes fundido-medios { 0%, 18% { opacity: 0; } 82%, 100% { opacity: 1; } }
+.visor-fundido .fundido-b { animation: fundido-medios 3.8s ease-in-out infinite alternate; }
+@keyframes fundido-medios { 0%, 35% { opacity: 0; } 65%, 100% { opacity: 1; } }
+.visor-corte .fundido-b { animation: corte-medios 3.8s linear infinite alternate; }
+@keyframes corte-medios { 0%, 49.9% { opacity: 0; } 50%, 100% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .visor-fundido .fundido-b { animation: none; opacity: 1; } }
 .visor-sin-foto { font-size: 3rem; }
 

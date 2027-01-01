@@ -80,6 +80,26 @@ export const ANATOMICOS_CREADOS = new Set([
   'bulgara', 'gemelos-maquina', 'ytw', 'plancha', 'triceps-bandas', 'laterales-bandas', 'elevacion-rodillas-colgado',
 ]);
 
+// Tanda 2 animación de la auditoría de los 228 (Daniel, 2027-01-01
+// 22:27: «el movimiento se ve mal muy rápido y la máquina se descompone
+// en varias piezas» y «eso pasa en más ejercicios»; 22:34: «Empieza por
+// graves. Seguimos el orden que dices»). En estos 7, inicio y fin no
+// comparten escena/encuadre: fundirlos crea una doble imagen fantasma y
+// el cuerpo/la máquina se descompone en piezas. Prohibido el fundido:
+// la ficha alterna inicio y fin con corte seco y pausa (clase
+// visor-corte en css/estilos.css), sin mezclar las dos posturas. Solo
+// salen de aquí con un medio nuevo de la misma escena revisado
+// visualmente; el detector de la herramienta fija la lista exacta.
+export const SIN_FUNDIDO_ESCENA_DISTINTA = {
+  'bulgara': 'Inicio y fin con encuadre distinto: al fundir se descompone la figura',
+  'sentadilla-pared': 'Inicio y fin con escena distinta: al fundir se descompone la figura contra la pared',
+  'laterales-bandas': 'Inicio y fin con encuadre distinto: al fundir se descompone la figura y la banda',
+  'ytw': 'Inicio y fin con encuadre distinto: al fundir se descompone la figura en el banco',
+  'hip-thrust-maquina': 'Inicio y fin con escena distinta: al fundir la máquina se descompone en piezas',
+  'press-suelo-mancuernas': 'Al fundir, una mancuerna desaparece: inicio bilateral y fin con una sola visible',
+  'thruster-mancuernas': 'Inicio y fin con encuadre distinto: al fundir se descompone la figura',
+};
+
 // GIF que no deben mostrarse nunca (los de SIN_GIF_EN_REPO ya no están en
 // js/gifs.js; esto protege también si un global trae otro mapeo).
 export const GIF_OCULTOS = Object.fromEntries(Object.entries(SIN_GIF_EN_REPO));

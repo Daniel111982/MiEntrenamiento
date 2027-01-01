@@ -7,7 +7,9 @@
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { EJERCICIOS, EQUIPOS, TECNICA_VOCAB } from '../js/ejercicios.js';
-import { SIN_GIF_EN_REPO, ANATOMICOS_CREADOS, VIDEOS_RETIRADOS } from '../js/verificacion-medios.js';
+import { SIN_GIF_EN_REPO, ANATOMICOS_CREADOS, VIDEOS_RETIRADOS, SIN_FUNDIDO_ESCENA_DISTINTA } from '../js/verificacion-medios.js';
+import { MEDIOS_PROPIOS_IDS } from '../js/medios-propios-ids.js';
+import { esGifDelRepositorio } from '../js/gifs.js';
 import { guiaClave, guiaEjercicio } from '../js/tecnica.js';
 
 const errores = [];
@@ -233,6 +235,55 @@ for (const [id, huellas] of Object.entries(GRAVES_17)) {
     if (Buffer.from(b64, 'base64').compare(datos) !== 0) errores.push(`${id}: ${sufijo}.webp.b64 no coincide con el medio revisado`);
   });
 }
+
+// Tanda 2 animación de la auditoría de los 228 (Daniel, 2027-01-01
+// 22:27: «el movimiento se ve mal muy rápido y la máquina se descompone
+// en varias piezas» y «eso pasa en más ejercicios»). La animación de la
+// ficha se gobierna en CSS: fundido inicio/fin a 3,8 s con pausa en los
+// extremos; prohibido fundir donde inicio/fin no comparten escena (los
+// 7 de SIN_FUNDIDO_ESCENA_DISTINTA van con corte seco). El -mov.webp
+// propio (fundido incrustado de 1,32 s por ciclo) ya no se sirve y el
+// único GIF del repositorio servido es bicicleta-estatica, sin medio
+// propio, con la velocidad que fija su archivo (un <img> animado no
+// admite gobernarla desde la app; ver js/gifs.js). Si esto cambia, hay
+// que decidirlo y actualizar aquí, no que vuelva en silencio.
+const SIN_FUNDIDO_ESPERADOS = ['bulgara', 'sentadilla-pared', 'laterales-bandas', 'ytw',
+  'hip-thrust-maquina', 'press-suelo-mancuernas', 'thruster-mancuernas'];
+if (JSON.stringify(Object.keys(SIN_FUNDIDO_ESCENA_DISTINTA).sort()) !== JSON.stringify([...SIN_FUNDIDO_ESPERADOS].sort())) {
+  errores.push(`SIN_FUNDIDO_ESCENA_DISTINTA ya no son los 7 de la auditoría: ${Object.keys(SIN_FUNDIDO_ESCENA_DISTINTA).join(', ')}`);
+}
+for (const id of SIN_FUNDIDO_ESPERADOS) {
+  if (!base.some(e => e.id === id)) errores.push(`${id}: sin fundido pero fuera del catálogo base`);
+  if (!MEDIOS_PROPIOS_IDS.has(id)) errores.push(`${id}: sin fundido pero sin medio propio inicio/fin para el corte seco`);
+  if (!SIN_FUNDIDO_ESCENA_DISTINTA[id]) errores.push(`${id}: sin motivo registrado para prohibir el fundido`);
+}
+const gifRepoServidos = EJERCICIOS.filter(e => esGifDelRepositorio(e.id)).map(e => e.id);
+if (JSON.stringify(gifRepoServidos) !== JSON.stringify(['bicicleta-estatica'])) {
+  errores.push(`GIF del repositorio servidos sin decidir su velocidad: ${gifRepoServidos.join(', ') || 'ninguno'} (esperado solo bicicleta-estatica)`);
+}
+const cssAnim = readFileSync(new URL('../css/estilos.css', import.meta.url), 'utf8');
+if (!/\.visor-fundido \.fundido-b \{ animation: fundido-medios 3\.8s ease-in-out infinite alternate; \}/.test(cssAnim)) {
+  errores.push('fundido de la ficha ya no va a 3,8 s en alternancia');
+}
+if (!/@keyframes fundido-medios \{ 0%, 35% \{ opacity: 0; \} 65%, 100% \{ opacity: 1; \} \}/.test(cssAnim)) {
+  errores.push('fundido de la ficha sin pausa del 35 % en los extremos');
+}
+if (!/\.visor-corte \.fundido-b \{ animation: corte-medios 3\.8s linear infinite alternate; \}/.test(cssAnim)
+  || !/@keyframes corte-medios \{ 0%, 49\.9% \{ opacity: 0; \} 50%, 100% \{ opacity: 1; \} \}/.test(cssAnim)) {
+  errores.push('corte seco de los 7 sin escena compartida ausente o con mezcla de posturas');
+}
+if (/fundido-medios 2\.4s/.test(cssAnim)) errores.push('vuelve el fundido rápido de 2,4 s');
+const appAnim = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+if (!appAnim.includes('SIN_FUNDIDO_ESCENA_DISTINTA[e.id]') || !appAnim.includes('visor-corte')) {
+  errores.push('la ficha no aplica el corte seco a los 7 sin escena compartida');
+}
+const iFundido = appAnim.indexOf('mediaIni && mediaFin && !esGifDelRepositorio(e.id)');
+const iGif = appAnim.indexOf("capaVisor(gif, `Animación del movimiento");
+if (iFundido < 0 || iGif < 0 || iFundido > iGif) {
+  errores.push('la ficha vuelve a servir el medio animado (-mov.webp/GIF) antes que el fundido gobernado');
+}
+const generadorMedios = readFileSync(new URL('./generar-medios-propios.py', import.meta.url), 'utf8');
+if (/duration=110/.test(generadorMedios)) errores.push('el generador de medios vuelve a crear el -mov.webp a 110 ms por fotograma');
 
 for (const a of avisos) console.log(`AVISO ${a}`);
 if (errores.length) {

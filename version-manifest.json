@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.128",
-  "swVersion": "dantal-v10.106",
+  "appVersion": "2.129",
+  "swVersion": "dantal-v10.107",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.129",
+      "swVersion": "dantal-v10.107",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Movimiento más lento y sin descomponerse",
+      "changes": [
+        "La animación de cada ejercicio va más despacio y se para en el inicio y en el fin; en los que cambiaban de escena ya no se mezclan las dos posturas."
+      ]
+    },
     {
       "version": "2.128",
       "swVersion": "dantal-v10.106",

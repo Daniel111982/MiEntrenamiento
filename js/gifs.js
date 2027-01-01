@@ -209,5 +209,22 @@ export const MEDIOS_PROPIOS = {
 // Un GIF marcado contradictorio no se muestra: la ficha usa la animación propia.
 export const urlGif = id => (MEDIOS_PROPIOS_IDS.has(id) ? `./assets/medios-dantal/${id}-mov.webp` : null) || MEDIOS_PROPIOS[id]
   || ((!medioOculto(id, 'gif') && GIF_POR_EJERCICIO[id]) ? BASE + GIF_POR_EJERCICIO[id] : null);
+// Tanda 2 animación (2.129 provisional): la velocidad de un GIF/WebP
+// animado servido en un <img> NO se puede gobernar desde la app: no hay
+// playbackRate como en <video> y animation-duration de CSS no afecta a
+// los fotogramas internos del archivo. Las vías serían decodificar los
+// fotogramas en canvas (ImageDecoder, soporte desigual entre
+// navegadores y más peso) o regenerar cada archivo con otras
+// duraciones. El -mov.webp propio era además un fundido inicio/fin
+// incrustado de 12 fotogramas a 110 ms (ciclo de 1,32 s: por eso se veía
+// «muy rápido» y fantasma), así que la ficha ya no lo sirve: anima el
+// fundido inicio/fin en CSS, a 3,8 s con pausa en los extremos y corte
+// seco donde inicio/fin no comparten escena (SIN_FUNDIDO_ESCENA_DISTINTA
+// en js/verificacion-medios.js). El único GIF del repositorio que aún se
+// sirve es bicicleta-estatica (sin medio propio): su velocidad la fija
+// el archivo y queda documentada como excepción; el detector falla si
+// aparece otro ejercicio servido con GIF del repositorio sin decidirlo.
+export const esGifDelRepositorio = id =>
+  Boolean(id && !MEDIOS_PROPIOS_IDS.has(id) && !medioOculto(id, 'gif') && GIF_POR_EJERCICIO[id]);
 export const GIF_ATRIBUCION = 'GIFs de Exercise Gym GIFs DB';
 export const GIF_URL = 'https://github.com/JahelCuadrado/ExerciseGymGifsDB';

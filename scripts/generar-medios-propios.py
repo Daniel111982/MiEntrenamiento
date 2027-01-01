@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """Genera pack medios propios DanTal: inicio/fin WebP 256 q72 y movimiento
 fundido WebP animado 320 q70 method 4 (10x mas rapido que 6, +6% peso medido), desde ~/workspace/dantal-ejercicios/medios.
+Tanda 2 animacion (2.129 provisional): la ficha ya NO sirve el -mov.webp
+(era un ciclo de 1,32 s; Daniel: «muy rapido y la maquina se descompone»):
+anima el fundido inicio/fin en CSS a 3,8 s con pausa en los extremos y
+corte seco en los 7 sin escena compartida. El -mov.webp se sigue
+generando solo como respaldo, ya con pausa en los extremos (ciclo de
+7,6 s) por si algun dia vuelve a servirse: nunca a 110 ms por fotograma.
 Uso: python3 scripts/generar-medios-propios.py [--limite N] [--procesos 4]
 Salida: assets/medios-dantal/<id>-inicio.webp, -fin.webp, -mov.webp (~73 MB/883).
 No precargar en SW: carga perezosa + caché runtime."""
@@ -33,8 +39,11 @@ def uno(carpeta):
     for i in range(12):
         alfa = (1 - math.cos(2 * math.pi * i / 12)) / 2
         frames.append(Image.blend(a, b, alfa))
+    # Pausa en los extremos (fotogramas 0 y 6: alfa 0 y 1) y transicion
+    # repartida: ciclo total 7,6 s, como el fundido CSS de la ficha.
+    duraciones = [2660] + [228] * 5 + [2660] + [228] * 5  # suma 7600 ms
     frames[0].save(SALIDA / f"{id_}-mov.webp", save_all=True, append_images=frames[1:],
-                   duration=110, loop=0, quality=70, method=4)
+                   duration=duraciones, loop=0, quality=70, method=4)
     return id_
 
 if __name__ == "__main__":

@@ -97,6 +97,42 @@ export function detectarSombreado(texto, archivo = '') {
   return hallazgos;
 }
 
+// Animación de la ficha rápida o que se descompone (tanda 2 de la
+// auditoría de los 228; Daniel, 2027-01-01: «muy rápido y la máquina se
+// descompone en varias piezas»). Caza el estado anterior: fundido de
+// 2,4 s sin pausa bastante, medio animado servido antes que el fundido
+// gobernado (el -mov.webp de 1,32 s por ciclo o un GIF del repositorio,
+// cuya velocidad un <img> no deja gobernar) y los 7 con inicio/fin de
+// escena distinta sin corte seco registrado.
+export function detectarAnimacionDescompuesta(css, app, sinFundido = {}) {
+  const hallazgos = [];
+  const dur = css.match(/\.visor-fundido \.fundido-b \{ animation: fundido-medios ([\d.]+)s/);
+  if (!dur) hallazgos.push('sin fundido inicio/fin gobernado en CSS');
+  else if (Number(dur[1]) < 3.6 || Number(dur[1]) > 4) {
+    hallazgos.push(`fundido a ${dur[1]} s: fuera de 3,6-4 s con pausa en los extremos`);
+  }
+  if (!/@keyframes fundido-medios \{ 0%, 35% \{ opacity: 0; \} 65%, 100% \{ opacity: 1; \} \}/.test(css)) {
+    hallazgos.push('fundido sin pausa del 35 % en los extremos (doble imagen fantasma larga)');
+  }
+  if (!/\.visor-corte \.fundido-b \{ animation: corte-medios [\d.]+s linear infinite alternate; \}/.test(css)
+    || !/@keyframes corte-medios \{ 0%, 49\.9% \{ opacity: 0; \} 50%, 100% \{ opacity: 1; \} \}/.test(css)) {
+    hallazgos.push('sin corte seco para inicio/fin de escena distinta: el fundido descompone la máquina');
+  }
+  const iFundido = app.indexOf('mediaIni && mediaFin && !esGifDelRepositorio(e.id)');
+  const iGif = app.indexOf("capaVisor(gif, `Animación del movimiento");
+  if (iFundido < 0 || iGif < 0 || iFundido > iGif) {
+    hallazgos.push('la ficha sirve el medio animado (-mov.webp/GIF) antes que el fundido gobernado');
+  }
+  if (!app.includes('SIN_FUNDIDO_ESCENA_DISTINTA[e.id]') || !app.includes('visor-corte')) {
+    hallazgos.push('la ficha no aplica el corte seco a los ejercicios sin escena compartida');
+  }
+  for (const id of ['bulgara', 'sentadilla-pared', 'laterales-bandas', 'ytw',
+    'hip-thrust-maquina', 'press-suelo-mancuernas', 'thruster-mancuernas']) {
+    if (!sinFundido[id]) hallazgos.push(`${id}: inicio/fin de escena distinta sin prohibir el fundido`);
+  }
+  return hallazgos;
+}
+
 // Tablas fuera de un contenedor con desplazamiento propio: en el móvil
 // empujan la página de lado (Evolución, 2.65). Una tabla es segura si
 // está dentro de .tabla-scroll / .evo-tabla-scroll o es la de series de
@@ -1004,6 +1040,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'tanda 1 graves: 17 variantes exactas fijadas en el lint (nombre/técnica y huella del medio revisado visualmente), vídeos de otra variante retirados',
     estado: 'parcial',
     hueco: 'la huella caza sustituciones sin revisar; que el medio nuevo sea la variante exacta lo confirma la revisión visual y el móvil de Daniel',
+  },
+  {
+    clase: 'Animación muy rápida y máquina que se descompone en piezas al fundir inicio/fin',
+    origen: 'Daniel, 2027-01-01 22:27: «el movimiento se ve mal muy rápido y la máquina se descompone en varias piezas» y «eso pasa en más ejercicios»; auditoría de los 228, tanda 2 en el orden confirmado 22:34. En la 2.128 el -mov.webp propio era un fundido incrustado de 12 fotogramas a 110 ms (ciclo de 1,32 s) y el fundido CSS de reserva iba a 2,4 s con ~1,5 s de doble imagen fantasma; en 7 ejercicios inicio/fin no comparten escena/encuadre',
+    comprobacion: 'tanda 2 animación: fundido CSS 3,8 s con pausa en los extremos, corte seco en los 7 sin escena compartida, detector con autoprueba contra el código anterior y lint que fija la lista y el único GIF del repositorio servido',
+    estado: 'parcial',
+    hueco: 'el detector es estructural (CSS/app/registro); que el ritmo se vea bien y no se descomponga en su móvil lo confirma Daniel tras publicar. La ampliación de 884 puede esconder más escenas distintas: es la tanda 7',
   },
 ];
 
@@ -3492,7 +3535,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 52, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 52`);
+    afirmar(REGISTRO_REGRESIONES.length === 53, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 53`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -4640,6 +4683,34 @@ async function principal() {
       'curl-muneca sigue descrito contra su medio sentado');
     return '17 graves con medio revisado visualmente y huella fijada · 2 vídeos de otra variante retirados';
   });
+  await prueba('tanda 2 animación: fundido lento con pausa y corte seco en los 7 (auditoría 228)', async () => {
+    const css = leer('css/estilos.css');
+    const app = leer('js/app.js');
+    const { SIN_FUNDIDO_ESCENA_DISTINTA } = await import(new URL('../js/verificacion-medios.js', import.meta.url));
+    const { esGifDelRepositorio } = await import(new URL('../js/gifs.js', import.meta.url));
+    const Ej = await import(new URL('../js/ejercicios.js', import.meta.url));
+    afirmarSin(detectarAnimacionDescompuesta(css, app, SIN_FUNDIDO_ESCENA_DISTINTA),
+      'animación de la ficha rápida o que se descompone');
+    // Autoprueba: el detector tiene que fallar con el código anterior
+    // (fundido de 2,4 s, GIF servido primero y sin registro de los 7).
+    const cssAntes = '.visor-fundido .fundido-b { animation: fundido-medios 2.4s ease-in-out infinite alternate; }\n'
+      + '@keyframes fundido-medios { 0%, 18% { opacity: 0; } 82%, 100% { opacity: 1; } }';
+    const appAntes = "const movimiento = gif ? capaVisor(gif, `Animación del movimiento de ${e.nombre}`, 'visor-gif') : fundido;";
+    const antes = detectarAnimacionDescompuesta(cssAntes, appAntes, {});
+    afirmar(antes.length >= 5, `autoprueba: el detector solo caza ${antes.length} fallos del código anterior`);
+    // Velocidad GIF: un <img> animado no admite gobernarla; solo queda
+    // servido el del repositorio sin medio propio, documentado.
+    const gifRepo = Ej.EJERCICIOS.filter(e => esGifDelRepositorio(e.id)).map(e => e.id);
+    afirmar(JSON.stringify(gifRepo) === JSON.stringify(['bicicleta-estatica']),
+      `GIF del repositorio servidos sin decidir: ${gifRepo.join(', ')}`);
+    afirmar(leer('js/gifs.js').includes('NO se puede gobernar desde la app'),
+      'sin documentar por qué la velocidad del GIF no se gobierna en la app');
+    afirmar(!/duration=110/.test(leer('scripts/generar-medios-propios.py')),
+      'el generador vuelve a crear el -mov.webp a 110 ms por fotograma');
+    const r = ejecutarScript('scripts/lint-catalogo.mjs');
+    afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
+    return 'fundido 3,8 s con pausa del 35 % · corte seco en 7 · autoprueba caza el código anterior · 1 GIF del repositorio documentado';
+  });
   await prueba('vídeo de técnica visible también con preset casa o corporal (tanda 1)', () => {
     const app = leer('js/app.js');
     afirmar(app.includes('tarjetaTechnogymVisible'),
@@ -4709,6 +4780,7 @@ async function principal() {
       'títulos de vídeo con el ejercicio y generador de gifs al día (tanda 3)',
       'vídeo de técnica visible también con preset casa o corporal (tanda 1)',
       'tanda 1 graves: los 17 enseñan su variante exacta (auditoría 228)',
+      'tanda 2 animación: fundido lento con pausa y corte seco en los 7 (auditoría 228)',
     ];
     const problemas = obligatorias.flatMap(nombre => {
       const r = resultados.find(x => x.nombre === nombre);

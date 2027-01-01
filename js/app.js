@@ -5,8 +5,8 @@ import {
   EQUIPAMIENTO, EQUIPAMIENTO_EXTRAS,
 } from './generador.js';
 import { pasosDibujo, guiaEjercicio } from './tecnica.js';
-import { medioOculto, medioLocal, cargarMediosLocales, mediosLocalesListos, estadoMediosLocales, mensajeMediosSinDescargar } from './verificacion-medios.js';
-import { urlGif } from './gifs.js';
+import { medioOculto, medioLocal, cargarMediosLocales, mediosLocalesListos, estadoMediosLocales, mensajeMediosSinDescargar, SIN_FUNDIDO_ESCENA_DISTINTA } from './verificacion-medios.js';
+import { urlGif, esGifDelRepositorio } from './gifs.js';
 import { CUERPO_REAL, ZONA_A_GRUPOS, NOMBRES_GRUPOS } from './cuerpo-real.js';
 import { aplicarAyudas, esconder as esconderAyuda } from './ayudas.js';
 import { volumenSesion, mejorSerie, recordAntes, recordsDeSesion, racha, volumenMuscular, recuperacion, volumenSemanas, recuperacionDiaria, historialCSV, TIPOS_SERIE, tipoSerie, esEfectiva, seriesEfectivas, frescuraMuscular } from './stats.js';
@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.128'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.129'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1903,7 +1903,10 @@ const iconoReal = e => {
   // Sin medio real correcto (ejercicio propio sin foto), icono del patrón:
   // nunca un dibujo esquemático ni la imagen de otro ejercicio.
   if (!src) return `<span class="ic azul">${icoDe(emoji)}</span>`;
-  const fallback = gif && src !== gif ? esc(gif) : '';
+  // Respaldo estático (inicio), nunca el -mov.webp animado rápido de la
+  // tanda 2: una miniatura que falla no debe resucitar el fantasma.
+  const ini = medioLocal(e?.id, 'ini');
+  const fallback = ini && src !== ini ? esc(ini) : '';
   return `<span class="ic-foto" data-icono="${emoji}" data-fallback="${fallback}"><img class="ic-foto-img" src="${esc(src)}" alt="" loading="lazy" decoding="async"></span>`;
 };
 
@@ -8002,11 +8005,13 @@ function technogymHTML(e) {
  const vid = info.video || '';
  const esId = /^[A-Za-z0-9_-]{11}$/.test(vid); // identificador de YouTube incrustable
  const esUrl = /^https?:/i.test(vid);
- const gif = urlGif(e.id);
- const media = gif || medioLocal(e.id, 'fin');
+ // Postura final estática: el -mov.webp animado (ciclo de 1,32 s) ya no
+ // se sirve en ninguna tarjeta (tanda 2 animación); el movimiento, con
+ // su pausa, vive en la ficha. Sin medio propio queda el GIF del repo.
+ const media = medioLocal(e.id, 'fin') || urlGif(e.id);
  const fallback = '';
  const ilustracion = media
- ? `<img class="tg-ilus tg-foto" src="${esc(media)}" alt="Movimiento de ${esc(e.nombre)}" data-fallback="${esc(fallback)}" loading="lazy" decoding="async">`
+ ? `<img class="tg-ilus tg-foto" src="${esc(media)}" alt="Postura final de ${esc(e.nombre)}" data-fallback="${esc(fallback)}" loading="lazy" decoding="async">`
  : '';
  return `<div class="tarjeta">
     <div class="tg-ficha">
@@ -12371,12 +12376,19 @@ function tecnicaHTML(e, { compacta = false } = {}) {
  ${figura(mediaIni, 'A', ini, 1)}
  ${figura(mediaFin, 'B', fin, 2)}
  </div>`;
-  // Animación principal: GIF anatómico del repositorio; si el ejercicio no
-  // tiene GIF exacto, fundido inicio/fin de su imagen anatómica propia.
-  const movimiento = gif
-    ? capaVisor(gif, `Animación del movimiento de ${e.nombre}`, 'visor-gif')
-    : (mediaIni && mediaFin)
-      ? `<div class="visor-capas visor-fundido" role="img" aria-label="Animación del movimiento de ${esc(e.nombre)}"><img class="visor-img fundido-a" src="${esc(mediaIni)}" alt="" loading="lazy" decoding="async"><img class="visor-img fundido-b" src="${esc(mediaFin)}" alt="" loading="lazy" decoding="async"></div>`
+  // Animación principal (tanda 2 animación, 2.129 provisional): fundido
+  // inicio/fin en CSS a 3,8 s con pausa en los extremos, gobernado por
+  // la app. El -mov.webp propio era ese fundido incrustado a 1,32 s por
+  // ciclo y un <img> animado no admite gobernar su velocidad; ya no se
+  // sirve. Si inicio/fin no comparten escena/encuadre (los 7 de
+  // SIN_FUNDIDO_ESCENA_DISTINTA), corte seco sin mezclar posturas.
+  // Único GIF del repositorio servido: bicicleta-estatica, sin medio
+  // propio, con la velocidad que fija su archivo (ver js/gifs.js).
+  const sinFundido = Boolean(SIN_FUNDIDO_ESCENA_DISTINTA[e.id]);
+  const movimiento = (mediaIni && mediaFin && !esGifDelRepositorio(e.id))
+    ? `<div class="visor-capas visor-fundido${sinFundido ? ' visor-corte' : ''}" role="img" aria-label="${sinFundido ? 'Inicio y fin' : 'Animación del movimiento'} de ${esc(e.nombre)}"><img class="visor-img fundido-a" src="${esc(mediaIni)}" alt="" loading="lazy" decoding="async"><img class="visor-img fundido-b" src="${esc(mediaFin)}" alt="" loading="lazy" decoding="async"></div>`
+    : gif
+      ? capaVisor(gif, `Animación del movimiento de ${e.nombre}`, 'visor-gif')
       : `<div class="visor-capas visor-sin-foto" role="img" aria-label="Animación del movimiento de ${esc(e.nombre)}">${ico(ICONO_PATRON[e.patron] || 'pesas')}</div>`;
   return `
  <div class="tarjeta tecnica">
