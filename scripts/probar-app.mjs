@@ -157,6 +157,51 @@ export function detectarRecorridoInvertido(reales = {}, esperadas = {}) {
   return hallazgos;
 }
 
+// Texto/pasos/músculo contra el medio (tanda 4 resto MAL de la
+// auditoría de los 228; orden confirmado por Daniel, 2027-01-01
+// 22:34). fichas: id -> { nombre, desc, nota, pasos, musculos,
+// equipo, tecnica } de la ficha servida. Cada regla es el rasgo que
+// el medio propio inicio/fin revisado visualmente contra la 2.130
+// muestra de verdad; la autoprueba lo enfrenta al texto anterior
+// (face-pull de rodillas, ytw en banco inclinado, curl femoral con
+// toalla, gemelos con talones por debajo, pullover con maneral en D,
+// músculo marcado de otro ejercicio…).
+export function detectarTextoContraMedio(fichas = {}) {
+  const hallazgos = [];
+  const texto = f => `${f?.nombre || ''} ${f?.desc || ''} ${f?.nota || ''} ${(f?.pasos || []).join(' ')}`;
+  const reglas = [
+    ['sentadilla-barra', f => /sobre los trapecios/i.test(f.desc), 'la barra va sobre los trapecios, no barra baja'],
+    ['sentadilla-peso', f => /brazos a los lados/i.test(f.pasos?.[0] || ''), 'el inicio es con los brazos a los lados'],
+    ['remo-bandas', f => /tronco inclinado/i.test(f.desc), 'el remo es con el tronco inclinado'],
+    ['superman', f => !/y lleva los codos hacia las costillas/i.test(texto(f)), 'los brazos se elevan extendidos, sin llevar los codos a las costillas'],
+    ['curl-femoral-fitball', f => f.equipo?.includes('balon') && /balón/i.test(texto(f)) && !/toalla/i.test(texto(f)), 'es con balón de ejercicio, no con toalla deslizante'],
+    ['flexiones-diamante', f => /manos juntas/i.test(f.desc) && f.tecnica?.agarre === 'estrecho', 'las manos van juntas bajo el pecho'],
+    ['curl-mancuernas', f => f.tecnica?.lado === 'bilateral' && !/alterna|girando/i.test(f.desc), 'los dos brazos a la vez, palmas arriba desde el inicio'],
+    ['fondos-banco', f => /piernas extendidas/i.test(f.desc) && !/silla/i.test(texto(f)), 'es en banco con las piernas extendidas'],
+    ['face-pull', f => f.tecnica?.posicion === 'de-pie' && f.tecnica?.maneral === 'cuerda' && !/de rodillas/i.test(f.desc), 'es de pie con cuerda, no de rodillas'],
+    ['ytw', f => f.tecnica?.apoyo === 'suelo' && !f.equipo?.includes('banco') && !/banco inclinado/i.test(texto(f)), 'es boca abajo en el suelo, no en banco inclinado'],
+    ['burpees', f => /plancha/i.test(f.pasos?.[1] || ''), 'el paso 2 es la plancha con el pecho cerca del suelo'],
+    ['prensa-horizontal', f => f.tecnica?.posicion === 'sentado' && /^Sentado/.test(f.pasos?.[0] || ''), 'es sentado, no tumbado'],
+    ['pullover-polea-cuerda', f => f.tecnica?.maneral === 'cuerda', 'el maneral es la cuerda, no un agarre en D'],
+    ['pajaros-polea-cruzada', f => f.tecnica?.alturaPolea === 'alta' && /poleas altas/i.test(f.desc), 'las poleas van altas y cruzadas'],
+    ['press-frances-barra-z', f => /extendidos/.test(f.pasos?.[0] || '') && /hacia la frente/.test(f.pasos?.[1] || ''), 'inicio con brazos extendidos y fin hacia la frente'],
+    ['elevacion-frontal-bandas', f => /asas/i.test(f.desc), 'se agarran las asas de la banda'],
+    ['paseo-granjero', f => f.musculos?.includes('antebrazos') && !f.musculos?.includes('cuadriceps') && !f.musculos?.includes('gemelos'), 'el músculo marcado es antebrazo/trapecio, no cuádriceps ni gemelos'],
+    ['dominadas-lastradas', f => f.musculos?.includes('espalda') && !f.musculos?.includes('pecho'), 'el músculo marcado es la espalda, no el pecho'],
+    ['toque-talones-alterno', f => f.musculos?.includes('abdomen') && !f.musculos?.includes('pecho') && /brazos a los lados/i.test(f.pasos?.[0] || ''), 'el músculo marcado es el abdomen y el inicio es centrado con brazos a los lados'],
+    ['gemelos-pie', f => /pie plano/i.test(f.pasos?.[0] || '') && !/baja estirando los talones por debajo/i.test(f.desc), 'el inicio es pie plano, no talones por debajo del escalón'],
+    ['gemelos-maquina', f => /pie plano/i.test(f.pasos?.[0] || ''), 'el inicio es pie plano en la plataforma'],
+    ['gemelos-prensa', f => /pie plano/i.test(f.pasos?.[0] || ''), 'el inicio es pie plano en la plataforma'],
+    ['gemelos-una-pierna', f => /pie plano/i.test(f.pasos?.[0] || '') && f.tecnica?.apoyo === 'agarrado' && !f.equipo?.includes('mancuernas'), 'es pie plano agarrado a un apoyo y sin mancuerna'],
+  ];
+  for (const [id, cumple, rasgo] of reglas) {
+    const f = fichas[id];
+    if (!f) { hallazgos.push(`${id}: sin ficha que revisar contra su medio`); continue; }
+    if (!cumple(f)) hallazgos.push(`${id}: texto/pasos/músculo contra el medio revisado (${rasgo})`);
+  }
+  return hallazgos;
+}
+
 // Tablas fuera de un contenedor con desplazamiento propio: en el móvil
 // empujan la página de lado (Evolución, 2.65). Una tabla es segura si
 // está dentro de .tabla-scroll / .evo-tabla-scroll o es la de series de
@@ -958,7 +1003,7 @@ export const REGISTRO_REGRESIONES = [
   {
     clase: 'Coherencia de catálogo comprobada solo a veces: una publicación sale sin pasar las tandas 1-3',
     origen: 'Daniel, 2026-12-31 16:28: «La herramienta debe comprobar estas cosas con cada publicación»',
-    comprobacion: 'puerta de publicación: coherencia de catálogo tandas 1-3 completa',
+    comprobacion: 'puerta de publicación: coherencia de catálogo tandas 1-4 completa',
     estado: 'parcial',
     hueco: 'la puerta exige las cinco comprobaciones presentes y en verde también en --rapido; que se ejecute antes de cada publicación sigue siendo el paso previo acordado',
   },
@@ -1078,6 +1123,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'tanda 3 invertidos: 14 inicio/fin/movimiento fijados por huella en el lint con el orden de pasos revisado, detector con autoprueba cruzando e igualando extremos',
     estado: 'parcial',
     hueco: 'la huella caza cruces, igualaciones y sustituciones sin revisar; que un medio nuevo vaya en orden y con recorrido lo confirma la revisión visual y el móvil de Daniel',
+  },
+  {
+    clase: 'Texto, pasos o músculo marcado contra la imagen (maneral, posición o variante distinta en la ficha)',
+    origen: 'Auditoría de los 228 sobre la 2.113, 2027-01-01: 31 de texto/pasos contra imagen y 3 de músculo marcado mal; orden de tandas confirmado por Daniel 22:34. Revisados visualmente contra la 2.130, 19 ya estaban bien con el medio propio de la 2.126/2.127 y 15 seguían mal (face-pull de rodillas en el texto y de pie en la imagen, ytw en banco inclinado en el texto y en el suelo en la imagen, curl femoral con toalla en el texto y balón en la imagen, flexiones cerradas con las manos separadas en la imagen, gemelos con talones por debajo en el texto y pie plano en la imagen)',
+    comprobacion: 'tanda 4 resto MAL: 38 medios fijados por huella en el lint con la variante revisada, detector de texto contra medio con autoprueba contra el texto anterior',
+    estado: 'parcial',
+    hueco: 'el detector caza el texto y la huella caza sustituciones sin revisar; que un medio nuevo muestre la variante exacta lo confirma la revisión visual y el móvil de Daniel',
   },
 ];
 
@@ -3566,7 +3618,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 54, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 54`);
+    afirmar(REGISTRO_REGRESIONES.length === 55, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 55`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -4745,7 +4797,7 @@ async function principal() {
   await prueba('tanda 3 invertidos: inicio/fin en orden y con recorrido (auditoría 228)', async () => {
     const lint = leer('scripts/lint-catalogo.mjs');
     afirmar(lint.includes('TANDA3_INVERTIDOS'), 'el lint no fija los 14 de la tanda 3');
-    const bloque = lint.slice(lint.indexOf('TANDA3_INVERTIDOS'), lint.indexOf('for (const a of avisos)'));
+    const bloque = lint.slice(lint.indexOf('TANDA3_INVERTIDOS'), lint.indexOf('TANDA4_RESTO_MAL'));
     const esperadas = {};
     for (const m of bloque.matchAll(/'([\w-]+)': \['([0-9a-f]{16})', '([0-9a-f]{16})', '([0-9a-f]{16})'/g)) {
       esperadas[m[1]] = [m[2], m[3], m[4]];
@@ -4773,6 +4825,61 @@ async function principal() {
     const r = ejecutarScript('scripts/lint-catalogo.mjs');
     afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
     return '14 en orden inicio→fin con recorrido (revisados visualmente en la 2.129, sin regenerar) · autoprueba caza cruces e inicio=fin';
+  });
+  await prueba('tanda 4 resto MAL: texto, pasos y músculo con el medio (auditoría 228)', async () => {
+    const lint = leer('scripts/lint-catalogo.mjs');
+    afirmar(lint.includes('TANDA4_RESTO_MAL') && lint.includes('VARIANTE_TANDA4'),
+      'el lint no fija la tanda 4');
+    const bloque = lint.slice(lint.indexOf('TANDA4_RESTO_MAL'), lint.indexOf('const VARIANTE_TANDA4'));
+    const ids = [...bloque.matchAll(/'([\w-]+)': \['[0-9a-f]{16}'/g)].map(m => m[1]);
+    afirmar(ids.length === 38, `tanda 4 con ${ids.length} ejercicios fijados, se esperaban 38 (34 + 4 gemelos)`);
+    const Ej = await import(new URL('../js/ejercicios.js', import.meta.url));
+    const Tec = await import(new URL('../js/tecnica.js', import.meta.url));
+    const fichas = {};
+    for (const id of ids) {
+      const e = Ej.EJERCICIOS.find(x => x.id === id);
+      afirmar(e, `${id} fuera del catálogo`);
+      fichas[id] = { nombre: e.nombre, desc: e.desc, nota: e.tecnica?.nota || '',
+        pasos: Tec.pasosDibujo(e), musculos: e.musculos, equipo: e.equipo, tecnica: e.tecnica };
+    }
+    afirmarSin(detectarTextoContraMedio(fichas), 'texto/pasos/músculo contra el medio en la tanda 4');
+    // Autoprueba contra el estado anterior a la tanda 4: cada defecto
+    // corregido tiene que saltar en el detector.
+    const antes = JSON.parse(JSON.stringify(fichas));
+    antes['face-pull'].tecnica.posicion = 'de-rodillas';
+    antes['face-pull'].desc = 'De rodillas con la cuerda a la altura de la cara.';
+    antes['ytw'].tecnica.apoyo = 'banco'; antes['ytw'].equipo = ['banco'];
+    antes['ytw'].pasos = ['Boca abajo en el banco inclinado, brazos colgando', 'Eleva en cruz (T)'];
+    antes['curl-femoral-fitball'].equipo = [];
+    antes['curl-femoral-fitball'].nombre = 'Curl femoral deslizante';
+    antes['curl-femoral-fitball'].desc = 'Talones sobre una toalla en suelo liso.';
+    antes['curl-femoral-fitball'].pasos = ['Talones lejos', 'Desliza los talones hacia ti'];
+    antes['gemelos-pie'].pasos = ['Talones por debajo del escalón', 'De puntillas'];
+    antes['gemelos-pie'].desc = 'Baja estirando los talones por debajo del escalón.';
+    antes['gemelos-una-pierna'].equipo = ['mancuernas'];
+    antes['gemelos-una-pierna'].tecnica.apoyo = 'sin-apoyo';
+    antes['pullover-polea-cuerda'].tecnica.maneral = 'agarre-d';
+    antes['paseo-granjero'].musculos = ['cuadriceps', 'gemelos'];
+    antes['dominadas-lastradas'].musculos = ['pecho'];
+    antes['toque-talones-alterno'].musculos = ['pecho'];
+    antes['prensa-horizontal'].tecnica.posicion = 'tumbado-boca-arriba';
+    antes['prensa-horizontal'].pasos = ['Tumbado, pies en la plataforma', 'Empuja'];
+    antes['curl-mancuernas'].tecnica.lado = 'alternado';
+    antes['curl-mancuernas'].desc = 'Alterna brazos, girando las palmas al subir.';
+    const caza = detectarTextoContraMedio(antes);
+    for (const id of ['face-pull', 'ytw', 'curl-femoral-fitball', 'gemelos-pie',
+      'gemelos-una-pierna', 'pullover-polea-cuerda', 'paseo-granjero',
+      'dominadas-lastradas', 'toque-talones-alterno', 'prensa-horizontal', 'curl-mancuernas']) {
+      afirmar(caza.some(h => h.startsWith(`${id}:`)), `autoprueba: el detector no caza el defecto anterior de ${id}`);
+    }
+    // Los 3 GIF de otra variante retirados no vuelven al mapa.
+    const gifs = leer('js/gifs.js');
+    for (const id of ['face-pull', 'prensa-horizontal', 'gemelos-una-pierna']) {
+      afirmar(!new RegExp(`^  '${id}':`, 'm').test(gifs), `${id}: GIF de otra variante de vuelta en js/gifs.js`);
+    }
+    const r = ejecutarScript('scripts/lint-catalogo.mjs');
+    afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
+    return '34 revisados contra la 2.130 (19 ya bien, 15 corregidos: 14 texto/pasos/técnica y flexiones cerradas con medio regenerado) + 4 gemelos pie plano · autoprueba caza el texto anterior';
   });
   await prueba('vídeo de técnica visible también con preset casa o corporal (tanda 1)', () => {
     const app = leer('js/app.js');
@@ -4832,10 +4939,10 @@ async function principal() {
 
   // Puerta de publicación de catálogo (Daniel, 2026-12-31: «La
   // herramienta debe comprobar estas cosas con cada publicación»).
-  // Las cinco comprobaciones de las tandas 1-3 corren también en
+  // Las comprobaciones de las tandas 1-4 corren también en
   // --rapido y son obligatorias: si alguna falta (borrada o renombrada)
   // o no pasa, esta puerta falla y la versión no se publica.
-  await prueba('puerta de publicación: coherencia de catálogo tandas 1-3 completa', () => {
+  await prueba('puerta de publicación: coherencia de catálogo tandas 1-4 completa', () => {
     const obligatorias = [
       '228 ejercicios con la misma estructura (lint existente)',
       'guía de cada ejercicio es de su patrón y nombre/técnica no se contradicen (tanda 1)',
@@ -4845,6 +4952,7 @@ async function principal() {
       'tanda 1 graves: los 17 enseñan su variante exacta (auditoría 228)',
       'tanda 2 animación: fundido lento con pausa y corte seco en los 7 (auditoría 228)',
       'tanda 3 invertidos: inicio/fin en orden y con recorrido (auditoría 228)',
+      'tanda 4 resto MAL: texto, pasos y músculo con el medio (auditoría 228)',
     ];
     const problemas = obligatorias.flatMap(nombre => {
       const r = resultados.find(x => x.nombre === nombre);

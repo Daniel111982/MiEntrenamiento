@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.130",
-  "swVersion": "dantal-v10.108",
+  "appVersion": "2.131",
+  "swVersion": "dantal-v10.109",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.131",
+      "swVersion": "dantal-v10.109",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Texto y pasos con la imagen",
+      "changes": [
+        "Revisados los ejercicios cuyo texto no coincidía con la imagen: ya dicen lo que se ve (tirón a la cara de pie, elevaciones en el suelo, curl femoral con balón, gemelos desde pie plano) y las flexiones cerradas enseñan las manos juntas."
+      ]
+    },
     {
       "version": "2.130",
       "swVersion": "dantal-v10.108",

@@ -33,7 +33,7 @@ export const SIN_GIF_EN_REPO = {
   'zancada-atras': 'Solo hay zancada atrás con barra o mancuernas; el ejercicio es sin material',
   'superman': 'lower-back-curl eleva solo el pecho con brazos atrás; no es superman con brazos en Y',
   'sentadilla-pared': 'march-sit-wall marcha en la pared; no es el aguante isométrico',
-  'curl-femoral-fitball': 'Solo deslizante a una pierna en plataforma; el ejercicio es bilateral con toalla',
+  'curl-femoral-fitball': 'Solo deslizante a una pierna en plataforma; el ejercicio es bilateral con balón de ejercicio (tanda 4: el medio propio muestra el balón, no una toalla)',
   'curl-toalla': 'No hay curl isométrico con toalla pisada',
   'hip-thrust-maquina': 'No hay hip thrust en máquina dedicada; lever-hip-extension es la patada de glúteo',
   'remo-alto-maquina': 'lever-high-row es remo alto sentado, no remo al cuello con codos fuera y arriba',
@@ -61,13 +61,19 @@ export const SIN_GIF_EN_REPO = {
   // Fase D (2.49): GIF del repositorio de otra variante; imagen anatómica propia.
   'bulgara': 'dumbbell-single-leg-split-squat es con mancuernas (es bulgara-mancuernas); la ficha es sin material',
   'gemelos-maquina': 'lever-seated-calf-raise es sentado (es gemelos-sentado); la ficha es de pie en máquina y no hay GIF de pie en máquina dedicada',
-  'ytw': 'dumbbell-lying-rear-lateral-raise es con mancuernas tumbado; la ficha es Y-T-W sin material en banco inclinado',
+  'ytw': 'dumbbell-lying-rear-lateral-raise es con mancuernas tumbado; la ficha es Y-T-W sin material boca abajo en el suelo (tanda 4: el medio propio es en el suelo, no en banco)',
   'plancha': 'power-point-plank levanta brazo y pierna contrarios; la ficha es plancha de antebrazos',
   'plancha-lateral': 'bodyweight-incline-side-plank es inclinada con apoyo elevado y casi estática; la ficha es en el suelo sobre antebrazo',
   'triceps-bandas': 'band-side-triceps-extension es lateral a una mano; la ficha es bilateral con anclaje alto',
   'laterales-bandas': 'band-front-lateral-raise eleva al frente; la ficha es elevación lateral pisando la banda',
   'elevacion-rodillas-colgado': 'hanging-leg-raise es piernas rectas (es elevacion-piernas); no hay GIF de rodillas al pecho colgado',
   'remo-ergometro': 'Sin GIF exacto: no hay máquina de remo/ergómetro de remo en el catálogo; el único ergómetro es de esquí (triceps/ski-ergometer.gif), ejercicio distinto.',
+  // Tanda 4 resto MAL (auditoría 228): el GIF del repositorio era otra
+  // variante que el medio propio revisado; se retira del mapa para que
+  // su nombre no vuelva a mandar sobre la ficha.
+  'face-pull': 'cable-kneeling-rear-delt-row-with-rope es de rodillas; la ficha y el medio propio son de pie con cuerda a la cara',
+  'prensa-horizontal': 'sled-lying-squat es tumbado; la ficha y el medio propio son sentado con empuje horizontal',
+  'gemelos-una-pierna': 'dumbbell-single-leg-calf-raise es con mancuerna; la ficha y el medio propio son sin carga, agarrado a un apoyo y pie plano en el escalón',
 };
 
 // 2.48/2.49: ejercicios sin GIF exacto en el repositorio (SIN_GIF_EN_REPO)
@@ -78,6 +84,8 @@ export const ANATOMICOS_CREADOS = new Set([
   'zancada-atras', 'superman', 'sentadilla-pared', 'curl-femoral-fitball', 'curl-toalla', 'hip-thrust-maquina', 'remo-alto-maquina', 'press-suelo-mancuernas', 'press-landmine', 'remo-t-barra', 'remo-invertido-supino', 'remo-kettlebell-una-mano', 'sentadilla-sumo-mancuerna', 'rumano-una-pierna', 'hip-thrust-mancuerna', 'zancadas-caminando', 'zancada-lateral', 'pistol-asistida', 'zancada-inversa-smith', 'extension-cuadriceps-una-pierna', 'curl-femoral-pie-una-pierna', 'abduccion-polea', 'lateral-inclinado-una-mano', 'frontal-polea-cuerda', 'press-jm-smith', 'press-pallof', 'thruster-mancuernas', 'remo-ergometro', 'plancha-lateral',
   // Fase D (2.49): dudosos resueltos con imagen anatómica propia exacta.
   'bulgara', 'gemelos-maquina', 'ytw', 'plancha', 'triceps-bandas', 'laterales-bandas', 'elevacion-rodillas-colgado',
+  // Tanda 4: GIF de otra variante retirado, medio propio revisado.
+  'face-pull', 'prensa-horizontal', 'gemelos-una-pierna',
 ]);
 
 // Tanda 2 animación de la auditoría de los 228 (Daniel, 2027-01-01
@@ -94,7 +102,7 @@ export const SIN_FUNDIDO_ESCENA_DISTINTA = {
   'bulgara': 'Inicio y fin con encuadre distinto: al fundir se descompone la figura',
   'sentadilla-pared': 'Inicio y fin con escena distinta: al fundir se descompone la figura contra la pared',
   'laterales-bandas': 'Inicio y fin con encuadre distinto: al fundir se descompone la figura y la banda',
-  'ytw': 'Inicio y fin con encuadre distinto: al fundir se descompone la figura en el banco',
+  'ytw': 'Inicio y fin con encuadre distinto: al fundir se descompone la figura en el suelo',
   'hip-thrust-maquina': 'Inicio y fin con escena distinta: al fundir la máquina se descompone en piezas',
   'press-suelo-mancuernas': 'Al fundir, una mancuerna desaparece: inicio bilateral y fin con una sola visible',
   'thruster-mancuernas': 'Inicio y fin con encuadre distinto: al fundir se descompone la figura',

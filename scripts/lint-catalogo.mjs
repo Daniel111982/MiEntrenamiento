@@ -300,7 +300,7 @@ if (/duration=110/.test(generadorMedios)) errores.push('el generador de medios v
 const TANDA3_INVERTIDOS = {
   // id: [huella inicio, huella fin, huella movimiento, paso 1, paso 2]
   'press-maquina': ['d21a22aa28c79437', 'acdcc27eb3fd941c', '8f571b5d218d9860', 'asas a la altura del pecho', 'Empuja al frente'],
-  'gemelos-pie': ['67e9cf504c6114d9', '3771371adcd5c57b', 'f543d9c6884a476f', 'Talones por debajo', 'De puntillas'],
+  'gemelos-pie': ['67e9cf504c6114d9', '3771371adcd5c57b', 'f543d9c6884a476f', 'Pie plano en el escalón', 'De puntillas'],
   'triceps-bandas': ['fdfa789665e92d66', '733b21f30fe92b7d', '3338f84459424933', 'codos pegados y flexionados', 'Extiende ambos brazos'],
   'press-inclinado-maquina': ['d0be972171340152', 'd50537e1f24537e9', 'c3525d5a0c8e80d8', 'asas a la altura del pecho alto', 'diagonal hacia arriba'],
   'flexiones-pies-elevados': ['0f211a51470ac59c', '8a84d5cf5432a64b', '806cfe2a2c0a5684', 'brazos extendidos', 'Pecho casi al suelo'],
@@ -309,9 +309,9 @@ const TANDA3_INVERTIDOS = {
   'puente-gluteo-barra': ['ac9e6595c3fb1b56', '94c1e4a39f18fc17', '963cfc89754512db', 'cadera en el suelo', 'Cadera arriba'],
   'patada-gluteo-banda': ['4ae253e5b1ce6efe', '7e72e66ca1e18ce0', '5b2503b2407a1a5d', 'pierna de trabajo abajo', 'extendida atrás'],
   'puente-gluteo': ['cb8d4c9bd8a8427e', '38332d5b893e1377', 'bb1bc000f4726758', 'rodillas flexionadas', 'Cadera arriba'],
-  'gemelos-maquina': ['eebb49a35341c5cd', 'c46e24aaeef58db0', 'c3a4bf612ec79cab', 'talones bajos', 'De puntillas al máximo'],
-  'gemelos-prensa': ['b51969b9bf068a50', '1a2d60ad9a499e6a', '5cee865e4bd8fa8f', 'talones bajos', 'Empuja con las puntas'],
-  'gemelos-una-pierna': ['4effdf8ca973fe3c', '4f9247aec93689ee', 'e277465441fd39bc', 'talón bajo', 'lo más alto posible'],
+  'gemelos-maquina': ['eebb49a35341c5cd', 'c46e24aaeef58db0', 'c3a4bf612ec79cab', 'pie plano en la plataforma', 'De puntillas al máximo'],
+  'gemelos-prensa': ['b51969b9bf068a50', '1a2d60ad9a499e6a', '5cee865e4bd8fa8f', 'Pie plano en la plataforma', 'Empuja con las puntas'],
+  'gemelos-una-pierna': ['4effdf8ca973fe3c', '4f9247aec93689ee', 'e277465441fd39bc', 'Pie plano en el escalón', 'lo más alto posible'],
   'press-pallof': ['7305d8701a2b3a7c', '2827d118386049d2', 'b76dbc13196f06c8', 'Manos al pecho', 'Brazos extendidos al frente'],
 };
 for (const [id, [hIni, hFin, hMov, paso1, paso2]] of Object.entries(TANDA3_INVERTIDOS)) {
@@ -333,6 +333,108 @@ for (const [id, [hIni, hFin, hMov, paso1, paso2]] of Object.entries(TANDA3_INVER
     } else if (huella !== esperada) {
       errores.push(`${id}: medio ${sufijo} sustituido sin revisión visual (huella ${huella}, revisada ${esperada})`);
     }
+    const b64 = readFileSync(new URL(`../assets/medios-dantal/${id}-${sufijo}.webp.b64`, import.meta.url), 'utf8');
+    if (Buffer.from(b64, 'base64').compare(datos) !== 0) errores.push(`${id}: ${sufijo}.webp.b64 no coincide con el medio revisado`);
+  });
+}
+
+// Tanda 4 resto MAL de la auditoría de los 228 (orden confirmado por
+// Daniel, 2027-01-01 22:34: «Empieza por graves. Seguimos el orden que
+// dices»): 31 de texto/pasos contra imagen y 3 de músculo marcado mal,
+// revisados visualmente contra la 2.130 (lámina inicio/fin en
+// medios-corregidos/lamina-tanda4-resto-mal.jpg). 19 ya estaban bien
+// con el medio propio de la 2.126/2.127 (sentadilla-barra con barra
+// sobre trapecios, pullover-polea-cuerda con cuerda, crunch-inverso en
+// banco y los 3 de músculo marcado, entre otros) y 15 se corrigieron:
+// texto/pasos/técnica a lo que muestra el medio (face-pull de pie, ytw
+// en el suelo, curl femoral con balón, prensa sentado, pájaros en
+// polea alta, curl de mancuernas bilateral…) y flexiones-diamante con
+// medio regenerado a manos juntas. Matiz de gemelos: el inicio es pie
+// plano, no «talones por debajo del escalón» (gemelos-pie, -maquina,
+// -prensa y -una-pierna, esta además sin mancuerna y agarrada a un
+// apoyo, como muestra su medio). Quedan fijados por huella y por
+// variante: sustituir un medio o volver al texto anterior rompe el lint.
+const TANDA4_RESTO_MAL = {
+  'sentadilla-barra': ['9d51837128700087', '19ac8c39369af3fb', '55efd7eb9765952d'],
+  'sentadilla-peso': ['0362834c00f23085', '6d536a022d91f0db', '204e8136cedac767'],
+  'remo-bandas': ['8030c38fa27a14c9', 'a699734b561a51ca', '3dd7d4b9114b9015'],
+  'superman': ['c1f87190ed8d3c9f', 'f43d375a78751b0f', '4b1cb56a55eb2bdc'],
+  'sentadilla-pared': ['9d9704e3e4bada85', '23ab2a96b4a50d78', 'baf4e03228b0a5df'],
+  'curl-femoral-fitball': ['3ed6cc716cbf143d', '14a26e07574550e0', 'ae7af23e8983fd45'],
+  'cruce-poleas': ['ad2091ce653e02fd', '275a37c6721ab9a8', '5da9068ebef3a669'],
+  'flexiones-diamante': ['b242985da1995310', '689f78a1c257bab1', 'ac9c31c2097c25f3'],
+  'curl-mancuernas': ['d68b0ad775adfdac', '8d487af0971aeb9a', '631c975ce4dedfa9'],
+  'fondos-banco': ['902d3f8b83c6d3c9', 'de393679111ac80f', 'fc56333768b36de4'],
+  'face-pull': ['ba0436c4b3b06859', '29afa2c42eca7881', '10eefcabdea8e20c'],
+  'ytw': ['ec065ad496a4be43', '14058bfd996e1c5a', '8c8f43503962741e'],
+  'burpees': ['119b32d883d83662', '3897e58933e4bd74', 'a8c8333c65a4be8d'],
+  'prensa-horizontal': ['3a7124d27a896e19', '77f41dbff4476103', 'f63770a48d5ce3e3'],
+  'press-militar-sentado': ['702594ee9c5a11fd', 'a1ca0748dada79fa', '90b5814d58655343'],
+  'aperturas-polea-baja': ['e80c87341951db04', '671203765fad0586', '0e8232e5d4a62e9f'],
+  'pullover-polea-cuerda': ['207782b4ddfa1c6a', '21594768494f589d', '957ddab126895a49'],
+  'subida-cajon': ['bc5107cc51f56822', 'a2957bbe022105c1', '53b98f3a5e5100e3'],
+  'sentadilla-sissy': ['5cc84c99a8eab143', '4d380ab951856ab0', '4b9865b6fbc22dca'],
+  'pajaros-polea-cruzada': ['04d2bdf35a3e9605', '194f7b92e78bbbcc', 'b74b41d5abed5d67'],
+  'press-frances-barra-z': ['a4f5972d59b6ea37', '7144e6e3d6b1606e', '46808c03d8da38fa'],
+  'crunch-inverso': ['7bd6af48068ce6cc', 'a460145e0363b7e1', 'e92ed380921499e4'],
+  'elevacion-frontal-bandas': ['7a04239fc9a0be40', '2072ab4d47a052db', '0c4583d32cb970c1'],
+  'remo-pendlay-barra': ['3aa0795e52f86d50', '28891b926f44e26c', '5b85236d30cca98a'],
+  'remo-banda-sentado': ['e3f88d07bbe12e91', '09a08c5006bf52f1', '6bb78e61ad92eb7b'],
+  'dominadas-asistidas-banda': ['a449a513b8779160', '5e67fab0bf699de5', '0aece6d0b27971f3'],
+  'curl-muneca-banda': ['12bc0cfa4d6f3e29', '9830643b994f5b01', 'e09abb49266b8dc9'],
+  'sentadilla-mancuernas-lados': ['411c36e856755bb9', 'a60319ccf9030548', '0dffeba22f6338d0'],
+  'curl-concentrado-banda': ['9f6ea5548425bbbc', '8fa203e2981a68cf', '1c4e1e9e92943fa1'],
+  'crunch-suelo': ['9b51a8320ff52d7a', 'be4b33015670ef1a', 'e77ebc837b40daba'],
+  'jackknife-suelo': ['805b04379a9f7a45', 'd1fbc7a427171281', 'b189605be3260b45'],
+  'paseo-granjero': ['bdd09878d5a2c1da', '08a978ea4203055c', '00c6933ea95e8a61'],
+  'dominadas-lastradas': ['79d46eda692e8608', '0b86a1964933aa65', '6f0ae556c5d68be7'],
+  'toque-talones-alterno': ['44d33c0f99e21060', 'f6340a80b821a8cf', '32556769c07d72ed'],
+  'gemelos-pie': ['67e9cf504c6114d9', '3771371adcd5c57b', 'f543d9c6884a476f'],
+  'gemelos-maquina': ['eebb49a35341c5cd', 'c46e24aaeef58db0', 'c3a4bf612ec79cab'],
+  'gemelos-prensa': ['b51969b9bf068a50', '1a2d60ad9a499e6a', '5cee865e4bd8fa8f'],
+  'gemelos-una-pierna': ['4effdf8ca973fe3c', '4f9247aec93689ee', 'e277465441fd39bc'],
+};
+const VARIANTE_TANDA4 = {
+  'sentadilla-barra': e => /sobre los trapecios/i.test(e.desc),
+  'sentadilla-peso': e => /brazos a los lados/i.test(pasosDibujo(e)[0]),
+  'remo-bandas': e => /tronco inclinado/i.test(e.desc) && e.tecnica.lado === 'unilateral',
+  'superman': e => !/y lleva los codos hacia las costillas/i.test(`${e.desc} ${pasosDibujo(e).join(' ')}`),
+  'curl-femoral-fitball': e => e.equipo.includes('balon') && /balón/i.test(e.nombre) && !/toalla/i.test(e.desc),
+  'flexiones-diamante': e => /manos juntas/i.test(e.desc) && e.tecnica.agarre === 'estrecho',
+  'curl-mancuernas': e => e.tecnica.lado === 'bilateral' && !/alterna|girando/i.test(e.desc),
+  'fondos-banco': e => /piernas extendidas/i.test(e.desc) && !/silla/i.test(`${e.desc} ${pasosDibujo(e).join(' ')}`),
+  'face-pull': e => e.tecnica.posicion === 'de-pie' && e.tecnica.maneral === 'cuerda' && !/de rodillas/i.test(e.desc),
+  'ytw': e => e.tecnica.apoyo === 'suelo' && !e.equipo.includes('banco') && !/banco inclinado/i.test(`${e.desc} ${pasosDibujo(e).join(' ')}`),
+  'burpees': e => /plancha/i.test(pasosDibujo(e)[1]),
+  'prensa-horizontal': e => e.tecnica.posicion === 'sentado' && /^Sentado/.test(pasosDibujo(e)[0]),
+  'pullover-polea-cuerda': e => e.tecnica.maneral === 'cuerda' && e.tecnica.alturaPolea === 'alta',
+  'pajaros-polea-cruzada': e => e.tecnica.alturaPolea === 'alta' && /poleas altas/i.test(e.desc),
+  'press-frances-barra-z': e => /extendidos/.test(pasosDibujo(e)[0]) && /hacia la frente/.test(pasosDibujo(e)[1]),
+  'crunch-inverso': e => e.tecnica.apoyo === 'banco' && /banco/i.test(e.nombre),
+  'elevacion-frontal-bandas': e => /asas/i.test(e.desc),
+  'paseo-granjero': e => e.musculos.includes('antebrazos') && !e.musculos.includes('cuadriceps') && !e.musculos.includes('gemelos'),
+  'dominadas-lastradas': e => e.musculos.includes('espalda') && !e.musculos.includes('pecho'),
+  'toque-talones-alterno': e => e.musculos.includes('abdomen') && !e.musculos.includes('pecho')
+    && /brazos a los lados/i.test(pasosDibujo(e)[0]),
+  'gemelos-pie': e => /pie plano/i.test(pasosDibujo(e)[0]) && !/baja estirando los talones por debajo/i.test(e.desc),
+  'gemelos-maquina': e => /pie plano/i.test(pasosDibujo(e)[0]),
+  'gemelos-prensa': e => /pie plano/i.test(pasosDibujo(e)[0]),
+  'gemelos-una-pierna': e => /pie plano/i.test(pasosDibujo(e)[0]) && e.tecnica.apoyo === 'agarrado'
+    && !e.equipo.includes('mancuernas') && !/mancuerna/i.test(e.desc),
+};
+for (const [id, huellas] of Object.entries(TANDA4_RESTO_MAL)) {
+  const e = base.find(x => x.id === id);
+  if (!e) { errores.push(`${id}: tanda 4 fuera del catálogo base`); continue; }
+  if (!MEDIOS_PROPIOS_IDS.has(id)) errores.push(`${id}: tanda 4 sin medio propio inicio/fin`);
+  if (VARIANTE_TANDA4[id] && !VARIANTE_TANDA4[id](e)) {
+    errores.push(`${id}: nombre/texto/pasos ya no describen el medio revisado de la tanda 4`);
+  }
+  ['inicio', 'fin', 'mov'].forEach((sufijo, i) => {
+    let datos;
+    try { datos = readFileSync(new URL(`../assets/medios-dantal/${id}-${sufijo}.webp`, import.meta.url)); }
+    catch { errores.push(`${id}: falta medio propio ${sufijo}`); return; }
+    const huella = createHash('sha256').update(datos).digest('hex').slice(0, 16);
+    if (huella !== huellas[i]) errores.push(`${id}: medio ${sufijo} sustituido sin revisión visual (huella ${huella}, revisada ${huellas[i]})`);
     const b64 = readFileSync(new URL(`../assets/medios-dantal/${id}-${sufijo}.webp.b64`, import.meta.url), 'utf8');
     if (Buffer.from(b64, 'base64').compare(datos) !== 0) errores.push(`${id}: ${sufijo}.webp.b64 no coincide con el medio revisado`);
   });
