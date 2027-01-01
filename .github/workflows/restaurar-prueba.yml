@@ -103,14 +103,13 @@ jobs:
       - name: Filtrar parámetros no permitidos vía pooler
         run: |
           set -euo pipefail
-          patron='((ALTER[[:space:]]+(ROLE|USER|DATABASE).*log_[A-Za-z0-9_]*)|(SET[[:space:]]+(LOCAL[[:space:]]+|SESSION[[:space:]]+)?"?log_[A-Za-z0-9_]*))'
+          # Retira sentencias completas ALTER ROLE/USER/DATABASE o SET con log_* (pueden ocupar varias líneas)
           for archivo in "$WORKDIR/roles.sql" "$WORKDIR/schema.sql"; do
             antes=$(wc -l < "$archivo")
-            retiradas=$(grep -ciE "$patron" "$archivo" || true)
-            grep -inE "$patron" "$archivo" || true
-            grep -viE "$patron" "$archivo" > "$archivo.tmp" || [ "$?" -eq 1 ]
-            mv "$archivo.tmp" "$archivo"
+            perl -0777 -i -pe 's/(?:^|(?<=;))[ \t]*(?:ALTER\s+(?:ROLE|USER|DATABASE)\b|SET\s+(?:LOCAL\s+|SESSION\s+)?"?)[^;]*?\blog_[A-Za-z0-9_]*[^;]*;[ \t]*\r?\n?//gim' "$archivo"
+            # data.sql nunca se toca
             despues=$(wc -l < "$archivo")
+            retiradas=$((antes - despues))
             echo "$archivo: antes=$antes retiradas=$retiradas despues=$despues"
           done
           echo "data.sql: sin tocar"
