@@ -540,7 +540,7 @@ const PASOS_EJERCICIO = {
   'fondos-paralelas': ['Brazos extendidos en las paralelas', 'Abajo: brazos paralelos al suelo, tronco vertical'],
   'patada-triceps-polea': ['Tronco inclinado, codo fijo y antebrazo flexionado', 'Brazo extendido hacia atrás'],
   'press-jm-smith': ['Barra guiada sobre el pecho, agarre estrecho', 'Baja hacia la barbilla y empuja extendiendo los tríceps'],
-  'curl-muneca': ['Antebrazos apoyados, muñecas caídas con la barra en los dedos', 'Cierra las manos flexionando las muñecas'],
+  'curl-muneca': ['Antebrazos en los muslos, muñecas caídas con la barra en los dedos', 'Cierra las manos flexionando las muñecas'],
   'curl-inverso-barra-z': ['Palmas hacia abajo, brazos estirados', 'Flexiona con las muñecas rectas'],
   'paseo-granjero': ['Mancuernas pesadas a los lados, erguido', 'Camina con pasos cortos sin balancearte'],
   'rueda-abdominal': ['De rodillas, rueda bajo los hombros', 'Rueda al frente extendiendo el cuerpo sin arquear'],

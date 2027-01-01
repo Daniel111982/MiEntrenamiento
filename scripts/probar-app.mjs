@@ -998,6 +998,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'duración del generador en banda ±10 % o topes de volumen declarados',
     estado: 'automática',
   },
+  {
+    clase: 'Ejercicio que enseña otro ejercicio: nombre, animación, inicio/fin o vídeo de otra variante',
+    origen: 'Captura de Daniel, 2027-01-01 22:26, press declinado en máquina con paso 2 en banco declinado; auditoría de los 228: 17 MAL-GRAVE. Daniel 22:34: «Empieza por graves. Seguimos el orden que dices»',
+    comprobacion: 'tanda 1 graves: 17 variantes exactas fijadas en el lint (nombre/técnica y huella del medio revisado visualmente), vídeos de otra variante retirados',
+    estado: 'parcial',
+    hueco: 'la huella caza sustituciones sin revisar; que el medio nuevo sea la variante exacta lo confirma la revisión visual y el móvil de Daniel',
+  },
 ];
 
 const textoVisibleDe = html => html
@@ -3485,7 +3492,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 51, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 51`);
+    afirmar(REGISTRO_REGRESIONES.length === 52, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 52`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -4615,6 +4622,24 @@ async function principal() {
       `generar-gifs.mjs no reproduce js/gifs.js; difieren: ${difieren.join(', ')}`);
     return `${Object.keys(enUso).length} GIF en uso reproducibles por el generador · títulos con nombre`;
   });
+  await prueba('tanda 1 graves: los 17 enseñan su variante exacta (auditoría 228)', async () => {
+    const lint = leer('scripts/lint-catalogo.mjs');
+    afirmar(lint.includes('GRAVES_17') && lint.includes('VARIANTE_GRAVE'),
+      'el lint no fija los 17 graves revisados');
+    const r = ejecutarScript('scripts/lint-catalogo.mjs');
+    afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
+    // Autoprueba contra el estado anterior: vídeos de otra variante y
+    // texto contra el medio ya no están.
+    const videos = leer('js/videos.js');
+    afirmar(!/^  'remo-invertido':/m.test(videos) && !/^  'remo-alto-maquina':/m.test(videos),
+      'sigue un vídeo de otra variante en un grave');
+    const { VIDEOS_RETIRADOS } = await import(new URL('../js/verificacion-medios.js', import.meta.url));
+    afirmar(VIDEOS_RETIRADOS['remo-invertido'] && VIDEOS_RETIRADOS['remo-alto-maquina'],
+      'vídeos graves retirados sin registrar');
+    afirmar(leer('js/ejercicios.js').includes('antebrazos apoyados en los muslos'),
+      'curl-muneca sigue descrito contra su medio sentado');
+    return '17 graves con medio revisado visualmente y huella fijada · 2 vídeos de otra variante retirados';
+  });
   await prueba('vídeo de técnica visible también con preset casa o corporal (tanda 1)', () => {
     const app = leer('js/app.js');
     afirmar(app.includes('tarjetaTechnogymVisible'),
@@ -4683,6 +4708,7 @@ async function principal() {
       'pasos que describían otro ejercicio tienen texto propio (tanda 2 mínima)',
       'títulos de vídeo con el ejercicio y generador de gifs al día (tanda 3)',
       'vídeo de técnica visible también con preset casa o corporal (tanda 1)',
+      'tanda 1 graves: los 17 enseñan su variante exacta (auditoría 228)',
     ];
     const problemas = obligatorias.flatMap(nombre => {
       const r = resultados.find(x => x.nombre === nombre);

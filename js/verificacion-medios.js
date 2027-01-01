@@ -196,4 +196,6 @@ export const VIDEOS_RETIRADOS = {
   'gemelos-maquina': '«Gemelos en máquina» genérico; la ficha es de pie en máquina',
   'curl-biceps-maquina': 'Título genérico; la ficha es predicador en máquina',
   'triceps-bandas': 'Título genérico; la ficha es bilateral con anclaje alto',
+  'remo-invertido': 'El vídeo es remo invertido con barra; la ficha es bajo mesa (tanda graves 2027-01-01)',
+  'remo-alto-maquina': '«Remo al cuello para trapecios» genérico; la ficha es en máquina sentado (tanda graves 2027-01-01)',
 };

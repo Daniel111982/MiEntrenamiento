@@ -5,6 +5,7 @@
 // medio verificado (nombre de archivo del GIF anatómico registrado).
 // Fase D: ya no hay excepciones conocidas; toda discrepancia es error.
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { EJERCICIOS, EQUIPOS, TECNICA_VOCAB } from '../js/ejercicios.js';
 import { SIN_GIF_EN_REPO, ANATOMICOS_CREADOS, VIDEOS_RETIRADOS } from '../js/verificacion-medios.js';
 import { guiaClave, guiaEjercicio } from '../js/tecnica.js';
@@ -169,6 +170,70 @@ for (const e of base) {
   if (e.id.startsWith('aductores') && !e.musculos.includes('aductores')) mal('aductores sin músculo aductores');
   if (e.id.startsWith('tibial') && !e.musculos.includes('tibial')) mal('tibial sin músculo tibial');
 }
+
+// Tanda 1 graves de la auditoría de los 228 (Daniel, 2027-01-01 22:34:
+// «Empieza por graves»). Los 17 que enseñaban otro ejercicio/variante
+// quedan fijados: nombre/técnica/pasos de la variante exacta y huella
+// del medio propio inicio/fin/movimiento revisado visualmente contra
+// la 2.127 (12 ya correctos con medio propio; 4 regenerados a la
+// variante exacta y curl-muneca con texto a lo que muestra). Si un
+// medio se sustituye, hay que mirarlo y actualizar la huella aquí;
+// el GIF viejo del repositorio ya no manda (medio propio primero),
+// pero su nombre no puede volver a ser el medio servido.
+const GRAVES_17 = {
+  // id: [huella inicio, huella fin, huella movimiento] (sha256, 16)
+  'pike': ['e89b468298563512', '994e1e4609502731', '836ede09cc365657'],
+  'remo-mancuerna': ['c8d531bf3a344c41', 'a78efbb54cf20aaa', '4baec4ad0006c297'],
+  'remo-invertido': ['85c7633f0ce14165', 'ffad172bfa67c303', 'c1a0b95c81f218cf'],
+  'jalon-bandas': ['56f61a5c493bd7ae', '171e043562de8269', '4727b7bf32e54633'],
+  'laterales-polea': ['b6eafbe859c2e5b9', 'c077341494c2a77a', 'c7cd92bb983dc4d2'],
+  'pajaro': ['ca149c7f3f725ad9', '80a16f0a84e57fb9', 'c00f0848cab0a2dc'],
+  'jumping-jacks': ['978079f8008a8b5a', 'f23ee358b5b7aef7', 'e482b89737daf090'],
+  'patada-gluteo': ['b94b7ccb4e946fd5', '8e341c5744975dc2', 'a296a4fff139abb9'],
+  'remo-alto-maquina': ['e938ce21916878dc', '7c906441a6dc102a', '0a23e30bfc219a94'],
+  'press-suelo-mancuernas': ['8f57697d526b47b4', '61c31d26daf89313', '7398ad9415cff96c'],
+  'remo-pecho-apoyado-mancuernas': ['3d45bbb28a9a0cea', '34c5060925515da4', 'a536756840dcb6c4'],
+  'tibial-banda': ['f8d63171707d1ec0', 'b8234fbf0c923fa1', '3d175749b6e915a5'],
+  'fondos-paralelas': ['ac2b8b675f593930', '02b15824a8d922d5', '8546ee45e07124a5'],
+  'curl-muneca': ['511967638eaafcd3', 'f70a0cf7e49be59f', '09b445e89b2da773'],
+  'rueda-abdominal': ['5a9af41137a19c2f', '353dbf5bddcfc040', '9ddff566c4685e75'],
+  'curl-nordico-asistido': ['2f4086d2f299b565', '0d84bd54ad3d8bdb', '631a686da1fe91bc'],
+  'patada-triceps-mancuerna': ['2cbfee4198fb2215', '825f486514b29b31', '3ec42e6174c3f51d'],
+};
+const VARIANTE_GRAVE = {
+  'pike': e => e.tecnica.posicion === 'prono',
+  'remo-mancuerna': e => e.tecnica.unidades === 1 && e.tecnica.lado === 'unilateral',
+  'remo-invertido': e => /mesa/i.test(e.nombre) && /mesa/i.test(e.desc),
+  'jalon-bandas': e => e.tecnica.posicion === 'de-rodillas',
+  'laterales-polea': e => e.tecnica.lado === 'unilateral',
+  'pajaro': e => e.tecnica.posicion === 'inclinado' && e.tecnica.apoyo === 'sin-apoyo',
+  'jumping-jacks': e => /tijera/i.test(e.nombre),
+  'patada-gluteo': e => e.tecnica.implemento === 'maquina' && e.tecnica.posicion === 'de-pie',
+  'remo-alto-maquina': e => e.tecnica.implemento === 'maquina' && e.tecnica.posicion === 'sentado',
+  'press-suelo-mancuernas': e => e.tecnica.unidades === 2 && e.tecnica.lado === 'bilateral',
+  'remo-pecho-apoyado-mancuernas': e => e.tecnica.unidades === 2 && e.tecnica.lado === 'bilateral' && e.tecnica.apoyo === 'pecho-apoyado',
+  'tibial-banda': e => e.tecnica.posicion === 'sentado' && e.tecnica.lado === 'unilateral',
+  'fondos-paralelas': e => e.equipo.includes('paralelas') && e.tecnica.posicion === 'suspendido',
+  'curl-muneca': e => e.tecnica.implemento === 'barra' && e.tecnica.posicion === 'sentado' && /muslos/i.test(e.desc),
+  'rueda-abdominal': e => e.tecnica.posicion === 'de-rodillas',
+  'curl-nordico-asistido': e => e.tecnica.implemento === 'corporal' && /manos/i.test(e.desc),
+  'patada-triceps-mancuerna': e => e.tecnica.unidades === 1 && e.tecnica.apoyo === 'banco',
+};
+for (const [id, huellas] of Object.entries(GRAVES_17)) {
+  const e = base.find(x => x.id === id);
+  if (!e) { errores.push(`${id}: grave de la auditoría 228 fuera del catálogo base`); continue; }
+  if (!VARIANTE_GRAVE[id](e)) errores.push(`${id}: nombre/técnica ya no describen la variante exacta revisada`);
+  ['inicio', 'fin', 'mov'].forEach((sufijo, i) => {
+    let datos;
+    try { datos = readFileSync(new URL(`../assets/medios-dantal/${id}-${sufijo}.webp`, import.meta.url)); }
+    catch { errores.push(`${id}: falta medio propio ${sufijo}`); return; }
+    const huella = createHash('sha256').update(datos).digest('hex').slice(0, 16);
+    if (huella !== huellas[i]) errores.push(`${id}: medio ${sufijo} sustituido sin revisión visual (huella ${huella}, revisada ${huellas[i]})`);
+    const b64 = readFileSync(new URL(`../assets/medios-dantal/${id}-${sufijo}.webp.b64`, import.meta.url), 'utf8');
+    if (Buffer.from(b64, 'base64').compare(datos) !== 0) errores.push(`${id}: ${sufijo}.webp.b64 no coincide con el medio revisado`);
+  });
+}
+
 for (const a of avisos) console.log(`AVISO ${a}`);
 if (errores.length) {
   for (const e of errores) console.error(`ERROR ${e}`);

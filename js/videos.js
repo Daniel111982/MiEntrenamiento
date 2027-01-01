@@ -71,8 +71,6 @@ export const VIDEOS_TECNICA = {
   'remo-barra': 'zmeGZ4I-C8w',              // Gabriel fitness · Remo con barra, técnica correcta
   'remo-mancuerna': 'Pkr1WW3p05A',          // ATHLEAN-X Español · Remo con mancuerna
   'remo-polea': 'nwdptbhYjTw',              // DrVíctorLópez · Remo sentado en polea
-  'remo-invertido': 'clJOKVg4Ce8',          // Ninolift · Remo invertido con barra
-  'remo-alto-maquina': 'MkHUeSnMUEU',       // Alto Rendimiento · Remo al cuello para trapecios
 
   // ---- Tirón vertical (espalda) ----
   'dominadas': 'ZZbQ8x9BW4U',               // Oswal Candela · Dominadas perfectas en 3 pasos

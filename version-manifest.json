@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.127",
-  "swVersion": "dantal-v10.105",
+  "appVersion": "2.128",
+  "swVersion": "dantal-v10.106",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.128",
+      "swVersion": "dantal-v10.106",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Ejercicios graves corregidos",
+      "changes": [
+        "Los 17 ejercicios que enseñaban otra variante ya muestran la suya: remo bajo mesa, remo con pecho apoyado a dos manos, nórdico asistido sin banda y tibial a una pierna, entre otros."
+      ]
+    },
     {
       "version": "2.127",
       "swVersion": "dantal-v10.105",
