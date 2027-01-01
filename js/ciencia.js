@@ -510,7 +510,7 @@ export function htmlRevistaCiencia({ guardadas = new Set() } = {}) {
   const piezas = piezasCiencia().slice(0, 8);
   if (!piezas.length) return '';
   return `<section class="ciencia-revista" aria-label="Ciencia en claro">
-    <div class="ciencia-revista-cab"><h2>Ciencia en claro</h2><a class="enlace fuerte" href="#ciencia">Ver todo ›</a></div>
+    <div class="ciencia-revista-cab"><h2>Ciencia en claro</h2><a class="enlace fuerte" href="#ciencia">Ver todo</a></div>
     <div class="ciencia-carrusel">${piezas.map(p => `
       <article class="tarjeta ciencia-tarjeta">
         <div class="badges"><span class="badge prim">${esc(nombreCategoria(p.categoria))}</span><span class="badge">Evidencia ${esc(p.evidencia.toLowerCase())}</span></div>

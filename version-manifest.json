@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.119",
-  "swVersion": "dantal-v10.97",
+  "appVersion": "2.120",
+  "swVersion": "dantal-v10.98",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.120",
+      "swVersion": "dantal-v10.98",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Textos y botones legibles",
+      "changes": [
+        "Textos pequeños a 12 px, botón de vídeo de 44 px y sin flecha doble en Ciencia."
+      ]
+    },
     {
       "version": "2.119",
       "swVersion": "dantal-v10.97",

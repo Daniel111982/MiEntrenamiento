@@ -2317,3 +2317,13 @@ button.chip-mini { background: var(--acento); color: var(--sobre-acento);
 .coach-fila { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 .coach-fila .coach-fijo { flex: 1; min-width: 0; margin: 0; }
 .coach-fila .globo-idea { position: static; flex: none; width: 44px; height: 44px; box-shadow: none; }
+
+.barra-util .estado-conexion,
+.hero .eyebrow,
+.rosco-macro .rosco-detalle > span,
+.mini-semana-barras .mini-semana-dia > small,
+.g-leyenda small,
+.series th,
+.series button.tipo-serie,
+.coach-panel > summary.coach-panel-t { font-size: .75rem; }
+.ej-cab button.ic-ej.ic-video { min-width: 44px; min-height: 44px; }
