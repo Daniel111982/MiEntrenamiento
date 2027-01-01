@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.115",
-  "swVersion": "dantal-v10.93",
+  "appVersion": "2.116",
+  "swVersion": "dantal-v10.94",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.116",
+      "swVersion": "dantal-v10.94",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Cargando DanTal",
+      "changes": [
+        "Al abrir la app se muestra «Cargando DanTal…» mientras carga, en vez de una pantalla vacía."
+      ]
+    },
     {
       "version": "2.115",
       "swVersion": "dantal-v10.93",
