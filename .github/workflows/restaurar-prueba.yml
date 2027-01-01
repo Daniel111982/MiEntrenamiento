@@ -104,6 +104,10 @@ jobs:
         run: |
           set -euo pipefail
           # Retira sentencias completas ALTER ROLE/USER/DATABASE o SET con log_* (pueden ocupar varias líneas)
+          echo "roles.sql (cadenas entre comillas simples redactadas):"
+          sed -E "s/'[^']*'/'***'/g" "$WORKDIR/roles.sql"
+          echo "lineas con log_ en roles.sql: $(grep -ci 'log_' "$WORKDIR/roles.sql" || true)"
+          echo "lineas con log_ en schema.sql: $(grep -ci 'log_' "$WORKDIR/schema.sql" || true)"
           for archivo in "$WORKDIR/roles.sql" "$WORKDIR/schema.sql"; do
             antes=$(wc -l < "$archivo")
             perl -0777 -i -pe 's/(?:^|(?<=;))[ \t]*(?:ALTER\s+(?:ROLE|USER|DATABASE)\b|SET\s+(?:LOCAL\s+|SESSION\s+)?"?)[^;]*?\blog_[A-Za-z0-9_]*[^;]*;[ \t]*\r?\n?//gim' "$archivo"
