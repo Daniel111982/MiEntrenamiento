@@ -133,6 +133,30 @@ export function detectarAnimacionDescompuesta(css, app, sinFundido = {}) {
   return hallazgos;
 }
 
+// Recorrido invertido o inicio≈fin sin recorrido (tanda 3 de la
+// auditoría de los 228; orden confirmado por Daniel, 2027-01-01
+// 22:34). reales/esperadas: id -> [huella inicio, huella fin, huella
+// movimiento] del medio propio revisado visualmente (inicio = paso 1,
+// fin = paso 2, con recorrido visible). Caza el estado de la
+// auditoría sobre la 2.113: extremos cruzados, inicio y fin iguales
+// o casi (sin recorrido) y medios sustituidos sin revisar.
+export function detectarRecorridoInvertido(reales = {}, esperadas = {}) {
+  const hallazgos = [];
+  for (const [id, esp] of Object.entries(esperadas)) {
+    const real = reales[id];
+    if (!real) { hallazgos.push(`${id}: sin medio propio inicio/fin que revisar`); continue; }
+    if (real[0] === real[1]) hallazgos.push(`${id}: inicio y fin idénticos, sin recorrido`);
+    if (real[0] === esp[1] && real[1] === esp[0]) {
+      hallazgos.push(`${id}: recorrido invertido, inicio y fin están cruzados`);
+    } else {
+      if (real[0] !== esp[0]) hallazgos.push(`${id}: inicio sustituido sin revisión visual`);
+      if (real[1] !== esp[1]) hallazgos.push(`${id}: fin sustituido sin revisión visual`);
+    }
+    if (real[2] !== esp[2]) hallazgos.push(`${id}: movimiento sustituido sin revisión visual`);
+  }
+  return hallazgos;
+}
+
 // Tablas fuera de un contenedor con desplazamiento propio: en el móvil
 // empujan la página de lado (Evolución, 2.65). Una tabla es segura si
 // está dentro de .tabla-scroll / .evo-tabla-scroll o es la de series de
@@ -1047,6 +1071,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'tanda 2 animación: fundido CSS 3,8 s con pausa en los extremos, corte seco en los 7 sin escena compartida, detector con autoprueba contra el código anterior y lint que fija la lista y el único GIF del repositorio servido',
     estado: 'parcial',
     hueco: 'el detector es estructural (CSS/app/registro); que el ritmo se vea bien y no se descomponga en su móvil lo confirma Daniel tras publicar. La ampliación de 884 puede esconder más escenas distintas: es la tanda 7',
+  },
+  {
+    clase: 'Recorrido invertido inicio/fin o inicio≈fin sin recorrido visible',
+    origen: 'Auditoría de los 228 sobre la 2.113, 2027-01-01: 9 con recorrido invertido y 5 con inicio≈fin; orden de tandas confirmado por Daniel 22:34. Revisados visualmente contra la 2.129, los 14 ya iban en orden y con recorrido con el medio propio de la 2.126/2.127',
+    comprobacion: 'tanda 3 invertidos: 14 inicio/fin/movimiento fijados por huella en el lint con el orden de pasos revisado, detector con autoprueba cruzando e igualando extremos',
+    estado: 'parcial',
+    hueco: 'la huella caza cruces, igualaciones y sustituciones sin revisar; que un medio nuevo vaya en orden y con recorrido lo confirma la revisión visual y el móvil de Daniel',
   },
 ];
 
@@ -3535,7 +3566,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 53, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 53`);
+    afirmar(REGISTRO_REGRESIONES.length === 54, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 54`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -4711,6 +4742,38 @@ async function principal() {
     afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
     return 'fundido 3,8 s con pausa del 35 % · corte seco en 7 · autoprueba caza el código anterior · 1 GIF del repositorio documentado';
   });
+  await prueba('tanda 3 invertidos: inicio/fin en orden y con recorrido (auditoría 228)', async () => {
+    const lint = leer('scripts/lint-catalogo.mjs');
+    afirmar(lint.includes('TANDA3_INVERTIDOS'), 'el lint no fija los 14 de la tanda 3');
+    const bloque = lint.slice(lint.indexOf('TANDA3_INVERTIDOS'), lint.indexOf('for (const a of avisos)'));
+    const esperadas = {};
+    for (const m of bloque.matchAll(/'([\w-]+)': \['([0-9a-f]{16})', '([0-9a-f]{16})', '([0-9a-f]{16})'/g)) {
+      esperadas[m[1]] = [m[2], m[3], m[4]];
+    }
+    afirmar(Object.keys(esperadas).length === 14,
+      `tanda 3 con ${Object.keys(esperadas).length} ejercicios fijados, se esperaban 14`);
+    const huella = ruta => createHash('sha256')
+      .update(readFileSync(join(RAIZ, ruta))).digest('hex').slice(0, 16);
+    const reales = Object.fromEntries(Object.keys(esperadas).map(id => [id,
+      ['inicio', 'fin', 'mov'].map(s => huella(`assets/medios-dantal/${id}-${s}.webp`))]));
+    afirmarSin(detectarRecorridoInvertido(reales, esperadas),
+      'recorrido invertido o inicio≈fin en la tanda 3');
+    // Autoprueba contra el estado de la auditoría (2.113): extremos
+    // cruzados e inicio=fin tienen que saltar en los 14.
+    const cruzados = Object.fromEntries(Object.entries(esperadas)
+      .map(([id, [i, f, m]]) => [id, [f, i, m]]));
+    const cazaCruce = detectarRecorridoInvertido(cruzados, esperadas);
+    afirmar(cazaCruce.filter(h => h.includes('invertido')).length === 14,
+      `autoprueba: solo caza ${cazaCruce.length} cruces de 14`);
+    const iguales = Object.fromEntries(Object.entries(esperadas)
+      .map(([id, [i, , m]]) => [id, [i, i, m]]));
+    const cazaIgual = detectarRecorridoInvertido(iguales, esperadas);
+    afirmar(cazaIgual.filter(h => h.includes('sin recorrido')).length === 14,
+      `autoprueba: solo caza ${cazaIgual.length} inicio=fin de 14`);
+    const r = ejecutarScript('scripts/lint-catalogo.mjs');
+    afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
+    return '14 en orden inicio→fin con recorrido (revisados visualmente en la 2.129, sin regenerar) · autoprueba caza cruces e inicio=fin';
+  });
   await prueba('vídeo de técnica visible también con preset casa o corporal (tanda 1)', () => {
     const app = leer('js/app.js');
     afirmar(app.includes('tarjetaTechnogymVisible'),
@@ -4781,6 +4844,7 @@ async function principal() {
       'vídeo de técnica visible también con preset casa o corporal (tanda 1)',
       'tanda 1 graves: los 17 enseñan su variante exacta (auditoría 228)',
       'tanda 2 animación: fundido lento con pausa y corte seco en los 7 (auditoría 228)',
+      'tanda 3 invertidos: inicio/fin en orden y con recorrido (auditoría 228)',
     ];
     const problemas = obligatorias.flatMap(nombre => {
       const r = resultados.find(x => x.nombre === nombre);

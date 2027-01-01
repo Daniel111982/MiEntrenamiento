@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.129",
-  "swVersion": "dantal-v10.107",
+  "appVersion": "2.130",
+  "swVersion": "dantal-v10.108",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.130",
+      "swVersion": "dantal-v10.108",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Inicio y fin en orden, con recorrido",
+      "changes": [
+        "Revisados los ejercicios que podían enseñar el movimiento al revés o sin recorrido: ya van de inicio a fin y quedan fijados para que no vuelva a pasar."
+      ]
+    },
     {
       "version": "2.129",
       "swVersion": "dantal-v10.107",
