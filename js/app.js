@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.121'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.122'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -7921,12 +7921,27 @@ function itemEjercicio(e) {
     <span class="celda-t"><b>${esc(e.nombre)}${tg}</b><small>${e.musculos.map(m => MUSCULOS[m]).join(', ')} · ${equipoTxt(e)}${tecnicaLinea(e) ? ` · ${esc(tecnicaLinea(e))}` : ''}${e.propio ? ' · propio' : ''}${e.motivo ? `<br>⇄ ${esc(e.motivo)}` : ''}</small></span><span class="chev">›</span></a>`;
 }
 
+const sinAcentos = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function coincideBusqueda(nombre, consulta) {
+ const vacias = new Set(['de','del','la','el','los','las','un','una','y','en']);
+ const palabras = [...new Set(sinAcentos(consulta).split(/[^a-z0-9]+/).filter(w => w && !vacias.has(w)))];
+ if (!palabras.length) return true;
+ const destino = sinAcentos(nombre).split(/[^a-z0-9]+/).filter(Boolean);
+ const cerca = (a,b) => {
+  if (b.includes(a) || a.includes(b)) return true;
+  if (Math.abs(a.length-b.length)>1 || a.length<4) return false;
+  let i=0,j=0,d=0;
+  while(i<a.length && j<b.length){ if(a[i]===b[j]){i++;j++;} else { d++; if(d>1) return false; if(a.length>b.length) i++; else if(b.length>a.length) j++; else {i++;j++;} } }
+  return d + (a.length-i) + (b.length-j) <= 1;
+ };
+ return palabras.every(w => destino.some(d => cerca(w,d)));
+}
 function ejercicios() {
- const q = ui.q.toLowerCase();
+ const q = ui.q.trim();
  const lista = EJERCICIOS.filter(e =>
  (!ui.filtro || e.musculos.includes(ui.filtro)) &&
  (!ui.soloPropios || e.propio) &&
- (!q || e.nombre.toLowerCase().includes(q)));
+ (!q || coincideBusqueda(e.nombre + ' ' + e.musculos.map(m=>MUSCULOS[m]||m).join(' '), q)));
  let cuerpo;
  if (!lista.length) cuerpo = vacioMsg('⌕', 'Sin resultados', 'Prueba con otra palabra o quita el filtro.');
  // Al buscar o filtrar se ven todos los resultados (lista plana); sin

@@ -1646,6 +1646,13 @@ export function detectarTusMensajes(app, nube, sql) {
 // herramienta. Aquí el patrón único no puede volver a recortar, y
 // en la herramienta visual el h1 cortado o descuadrado bloquea.
 
+export function detectarBuscadorEjercicios(app='') {
+ const fallos=[];
+ if (!app.includes('function coincideBusqueda')) fallos.push('sin busqueda tolerante');
+ if (app.includes('e.nombre.toLowerCase().includes(q)')) fallos.push('busqueda por frase exacta');
+ if (!app.includes("vacias")) fallos.push('no ignora palabras vacias/repetidas');
+ return fallos;
+}
 export function detectarBarraEjercicios(app = '', css = '') {
   const h = [];
   if (!/chips scroll chips-ej/.test(app)) h.push('Ejercicios sin barra única chips-ej');
@@ -3614,6 +3621,8 @@ async function principal() {
     const app = leer('js/app.js');
     afirmarSin(detectarCabecera(css, app), 'cabecera recortada, descuadrada o asimétrica');
     afirmarSin(detectarBarraEjercicios(app, css), 'barra de Ejercicios redundante o no fija');
+    afirmarSin(detectarBuscadorEjercicios(app), 'buscador ejercicios no tolera errores');
+    afirmar(detectarBuscadorEjercicios('e.nombre.toLowerCase().includes(q)').length>=2, 'detector buscador no caza captura Pres de de pecho');
     afirmar(detectarBarraEjercicios('<details class="grupo grupo-ej"><button data-a="soloTG">Technogym', '').length >= 5, 'detector barra Ejercicios no caza captura anterior');
     const antes = css.replace(/\.barra\.con-nav h1 \{[^}]*\}/,
       '.barra.con-nav h1 { font-size: 1.35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }')

@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.121",
-  "swVersion": "dantal-v10.99",
+  "appVersion": "2.122",
+  "swVersion": "dantal-v10.100",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.122",
+      "swVersion": "dantal-v10.100",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Buscador de ejercicios",
+      "changes": [
+        "Busca por palabras y tolera errores de escritura."
+      ]
+    },
     {
       "version": "2.121",
       "swVersion": "dantal-v10.99",
