@@ -4,7 +4,7 @@
 //
 // Uso:  node scripts/probar-app.mjs           (todo, ~1-2 min máximo)
 //       node scripts/probar-app.mjs --rapido  (sin pintar pantallas;
-//       incluye siempre la puerta de publicación de catálogo tandas 1-5:
+//       incluye siempre la puerta de publicación de catálogo tandas 1-6:
 //       si falta o falla alguna, sale con 1 y no se publica)
 // Sale con 1 si algo falla. Sin dependencias: Node pelado, como el resto
 // de la app (sin npm ni compilación). Reutiliza las regresiones que ya
@@ -239,6 +239,51 @@ export function detectarDudosoContraMedio(fichas = {}, gifRepo = []) {
   }
   for (const id of gifRepo) {
     hallazgos.push(`${id}: servido con GIF del repositorio cuya velocidad no se puede gobernar`);
+  }
+  return hallazgos;
+}
+
+// Vídeo de otra variante (tanda 6 vídeos de la auditoría de los 228;
+// orden confirmado por Daniel, 2027-01-01 22:34). videos: mapa
+// id -> id de YouTube servido; retirados: VIDEOS_RETIRADOS. El título
+// no prueba la variante: en la tanda 6 se vio el contenido de los 70
+// vídeos que quedaban y 9 enseñaban otra (zancada sin mancuernas,
+// jalón con banda sentado y no de rodillas, gemelos en máquina/polea y
+// no corporal en escalón, curl con toalla de rodillas, press francés
+// de pie y no sentado, pájaros con pecho apoyado, patada de glúteo de
+// rodillas en la máquina, y dos con cuerda/soga en fichas de barra
+// recta reasignados a su ficha de cuerda). La autoprueba lo enfrenta
+// al mapa anterior a la tanda 6.
+export function detectarVideoContraVariante(videos = {}, retirados = {}) {
+  const hallazgos = [];
+  const mal = {
+    'zancada-mancuernas': 'zancada sin material en la ficha con dos mancuernas',
+    'jalon-bandas': 'sentado en banco en la ficha de rodillas',
+    'gemelos-pie': 'en máquina/polea en la ficha corporal en escalón',
+    'curl-toalla': 'de rodillas en la ficha de pie pisando la toalla',
+    'press-frances': 'de pie en la ficha sentado',
+    'pajaro': 'con pecho apoyado en la ficha inclinado libre',
+    'patada-gluteo': 'de rodillas en la máquina en la ficha de pie apoyado',
+    'curl-polea': 'con soga y palmas enfrentadas en la ficha de barra recta',
+    'extension-triceps-polea': 'con cuerda en la ficha de barra recta',
+  };
+  for (const [id, rasgo] of Object.entries(mal)) {
+    if (videos[id]) hallazgos.push(`${id}: vídeo de otra variante (${rasgo})`);
+  }
+  for (const id of Object.keys(retirados)) {
+    if (videos[id]) hallazgos.push(`${id}: vídeo retirado presente en el mapa`);
+  }
+  if (videos['curl-martillo-cuerda'] !== 'lI5r6DnQhC4') {
+    hallazgos.push('curl-martillo-cuerda: el curl con soga verificado no está en su ficha');
+  }
+  if (videos['extension-triceps-cuerda'] !== 'HAS8uy73HqM') {
+    hallazgos.push('extension-triceps-cuerda: la extensión con cuerda verificada no está en su ficha');
+  }
+  const vistos = new Map();
+  for (const [id, vid] of Object.entries(videos)) {
+    if (!/^[A-Za-z0-9_-]{11}$/.test(vid || '')) hallazgos.push(`${id}: id de vídeo no válido`);
+    if (vistos.has(vid)) hallazgos.push(`${id}: mismo vídeo que ${vistos.get(vid)} (dos variantes, un vídeo)`);
+    else vistos.set(vid, id);
   }
   return hallazgos;
 }
@@ -1042,9 +1087,9 @@ export const REGISTRO_REGRESIONES = [
     hueco: 'el lint caza la clase de guía y las contradicciones de texto; que el vídeo se vea en la ficha lo confirma la herramienta visual y el móvil de Daniel',
   },
   {
-    clase: 'Coherencia de catálogo comprobada solo a veces: una publicación sale sin pasar las tandas 1-3',
+    clase: 'Coherencia de catálogo comprobada solo a veces: una publicación sale sin pasar las tandas 1-6',
     origen: 'Daniel, 2026-12-31 16:28: «La herramienta debe comprobar estas cosas con cada publicación»',
-    comprobacion: 'puerta de publicación: coherencia de catálogo tandas 1-5 completa',
+    comprobacion: 'puerta de publicación: coherencia de catálogo tandas 1-6 completa',
     estado: 'parcial',
     hueco: 'la puerta exige las comprobaciones presentes y en verde también en --rapido; que se ejecute antes de cada publicación sigue siendo el paso previo acordado',
   },
@@ -1178,6 +1223,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'tanda 5 dudosos: 15 medios fijados por huella en el lint con la variante revisada, detector de dudoso contra medio con autoprueba contra el estado anterior y ningún GIF del repositorio servido',
     estado: 'parcial',
     hueco: 'el detector caza el texto y la huella caza sustituciones sin revisar; que un medio nuevo muestre la variante exacta lo confirma la revisión visual y el móvil de Daniel',
+  },
+  {
+    clase: 'Vídeo de técnica de otra variante: el título cuadraba y el contenido enseñaba otro implemento, maneral o posición',
+    origen: 'Auditoría de los 228 sobre la 2.113, 2027-01-01: 72 con vídeo y 156 sin vídeo, títulos acordes salvo 2 retirados en la tanda 1; orden de tandas confirmado por Daniel 22:34. En la tanda 6 se vio el contenido de los 70 que quedaban (tres fotogramas y portada por vídeo) y 9 enseñaban otra variante: zancada sin mancuernas, jalón con banda sentado, gemelos en máquina/polea, curl con toalla de rodillas, press francés de pie, pájaros con pecho apoyado, patada de glúteo de rodillas en la máquina y dos con cuerda/soga en fichas de barra recta',
+    comprobacion: 'tanda 6 vídeos: 63 vídeos verificados por contenido fijados exactos en el lint, 7 retirados y 2 reasignados a su ficha de cuerda, detector con autoprueba contra el mapa anterior',
+    estado: 'parcial',
+    hueco: 'el lint caza añadir o cambiar un vídeo sin revisión; que un vídeo nuevo enseñe la variante exacta lo confirma ver su contenido antes de fijarlo, y YouTube puede retirar o cambiar un vídeo ajeno',
   },
 ];
 
@@ -3666,7 +3718,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 56, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 56`);
+    afirmar(REGISTRO_REGRESIONES.length === 57, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 57`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -4978,6 +5030,45 @@ async function principal() {
     afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
     return '15 ampliados contra la 2.131 (9 ya bien, 6 corregidos: 2 medios regenerados, 3 texto/pasos/maneral y bicicleta con medio propio) · autoprueba caza el estado anterior · ningún GIF del repositorio servido';
   });
+  await prueba('tanda 6 vídeos: contenido verificado, otra variante fuera (auditoría 228)', async () => {
+    const lint = leer('scripts/lint-catalogo.mjs');
+    afirmar(lint.includes('TANDA6_VIDEOS_VERIFICADOS'), 'el lint no fija el mapa de vídeos verificado por contenido');
+    const bloque = lint.slice(lint.indexOf('TANDA6_VIDEOS_VERIFICADOS'), lint.indexOf('for (const [id, vid] of Object.entries(TANDA6_VIDEOS_VERIFICADOS))'));
+    const fijados = [...bloque.matchAll(/'([\w-]+)': '[A-Za-z0-9_-]{11}'/g)].map(m => m[1]);
+    afirmar(fijados.length === 63, `tanda 6 con ${fijados.length} vídeos fijados, se esperaban 63`);
+    const Ej = await import(new URL('../js/ejercicios.js', import.meta.url));
+    const { VIDEOS_TECNICA } = await import(new URL('../js/videos.js', import.meta.url));
+    const { VIDEOS_RETIRADOS } = await import(new URL('../js/verificacion-medios.js', import.meta.url));
+    const { MEDIOS_PROPIOS_IDS } = await import(new URL('../js/medios-propios-ids.js', import.meta.url));
+    afirmar(Object.keys(VIDEOS_TECNICA).length === 63, `vídeos servidos ${Object.keys(VIDEOS_TECNICA).length}, se esperaban 63 de 228`);
+    afirmar(Ej.EJERCICIOS_BASE.filter(e => !VIDEOS_TECNICA[e.id]).length === 165,
+      'sin vídeo en la base no son 165');
+    afirmar(Ej.EJERCICIOS_BASE.every(e => MEDIOS_PROPIOS_IDS.has(e.id)),
+      'algún ejercicio base sin medio propio que cubra la ficha sin vídeo');
+    afirmarSin(detectarVideoContraVariante(VIDEOS_TECNICA, VIDEOS_RETIRADOS),
+      'vídeo de otra variante o retirado en el mapa');
+    // Autoprueba contra el mapa anterior a la tanda 6 (2.132): los 9
+    // vídeos que enseñaban otra variante tienen que saltar.
+    const antes = { ...VIDEOS_TECNICA };
+    delete antes['curl-martillo-cuerda'];
+    delete antes['extension-triceps-cuerda'];
+    Object.assign(antes, {
+      'zancada-mancuernas': 'uqvt79Uh4o4', 'jalon-bandas': 'cX1AoSUeIwg',
+      'gemelos-pie': 'XvHhG4E4tDo', 'curl-toalla': 'MTdYNFd3Gzg',
+      'press-frances': 'fQ-KB40W3d8', 'pajaro': '24z3h_bZ7Zo',
+      'patada-gluteo': 'RT5ZuVCy5Ac', 'curl-polea': 'lI5r6DnQhC4',
+      'extension-triceps-polea': 'HAS8uy73HqM',
+    });
+    const caza = detectarVideoContraVariante(antes, VIDEOS_RETIRADOS);
+    for (const id of ['zancada-mancuernas', 'jalon-bandas', 'gemelos-pie', 'curl-toalla',
+      'press-frances', 'pajaro', 'patada-gluteo', 'curl-polea', 'extension-triceps-polea',
+      'curl-martillo-cuerda', 'extension-triceps-cuerda']) {
+      afirmar(caza.some(h => h.startsWith(`${id}:`)), `autoprueba: el detector no caza el vídeo anterior de ${id}`);
+    }
+    const r = ejecutarScript('scripts/lint-catalogo.mjs');
+    afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
+    return '70 vídeos vistos por contenido (61 su variante, 7 retirados, 2 reasignados a su ficha de cuerda) · 63 fijados exactos en el lint · 165 sin vídeo con medio propio · autoprueba caza el mapa de la 2.132';
+  });
   await prueba('vídeo de técnica visible también con preset casa o corporal (tanda 1)', () => {
     const app = leer('js/app.js');
     afirmar(app.includes('tarjetaTechnogymVisible'),
@@ -5036,10 +5127,10 @@ async function principal() {
 
   // Puerta de publicación de catálogo (Daniel, 2026-12-31: «La
   // herramienta debe comprobar estas cosas con cada publicación»).
-  // Las comprobaciones de las tandas 1-5 corren también en
+  // Las comprobaciones de las tandas 1-6 corren también en
   // --rapido y son obligatorias: si alguna falta (borrada o renombrada)
   // o no pasa, esta puerta falla y la versión no se publica.
-  await prueba('puerta de publicación: coherencia de catálogo tandas 1-5 completa', () => {
+  await prueba('puerta de publicación: coherencia de catálogo tandas 1-6 completa', () => {
     const obligatorias = [
       '228 ejercicios con la misma estructura (lint existente)',
       'guía de cada ejercicio es de su patrón y nombre/técnica no se contradicen (tanda 1)',
@@ -5051,6 +5142,7 @@ async function principal() {
       'tanda 3 invertidos: inicio/fin en orden y con recorrido (auditoría 228)',
       'tanda 4 resto MAL: texto, pasos y músculo con el medio (auditoría 228)',
       'tanda 5 dudosos: ampliados y resueltos con su variante (auditoría 228)',
+      'tanda 6 vídeos: contenido verificado, otra variante fuera (auditoría 228)',
     ];
     const problemas = obligatorias.flatMap(nombre => {
       const r = resultados.find(x => x.nombre === nombre);

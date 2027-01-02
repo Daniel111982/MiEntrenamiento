@@ -5,25 +5,33 @@
 // Un vídeo por ejercicio, de canales en español, elegidos y verificados
 // (existencia e incrustación) el 17/11/2026 mediante el servicio oEmbed de YouTube.
 //
-// Auditoría 2027-01-01 (solo datos y títulos registrados, sin ver el
-// contenido): 72 vídeos para 884 ejercicios (228 base + 656 de ampliación);
-// 72/228 base y 0/656 de ampliación tienen vídeo. Sin id de YouTube
-// repetido, sin clave huérfana y ningún retirado reaparece. Ningún título
-// registrado contradice explícitamente su ficha, así que no se retira
-// ninguno sin ver el contenido; pero en estos 31 el título registrado es
-// genérico y no garantiza el rasgo que define la ficha (implemento,
-// maneral, posición o lado) frente a una variante hermana separada, y
-// quedan pendientes de verificación visual antes de darlos por exactos:
-// sentadilla-barra, prensa, sentadilla-goblet, peso-muerto-rumano,
-// puente-gluteo, zancada-mancuernas, zancada-atras, press-mancuernas,
-// press-hombro-bandas, remo-mancuerna, remo-polea, remo-alto-maquina,
-// dominadas, jalon, jalon-bandas, extension-cuadriceps, gemelos-pie,
-// aperturas-mancuernas, cruce-poleas, elevaciones-laterales,
-// laterales-polea, curl-mancuernas, curl-polea, curl-bandas,
-// extension-triceps-polea, press-frances, face-pull, ytw, plancha,
-// plancha-lateral y crunch-polea. El más dudoso es remo-alto-maquina:
-// el título dice «Remo al cuello para trapecios» sin mencionar la
-// máquina de la ficha.
+// Tanda 6 vídeos de la auditoría de los 228 (orden confirmado por
+// Daniel, 2027-01-01 22:34: «Empieza por graves. Seguimos el orden que
+// dices»): verificados VIENDO el contenido los 70 vídeos que quedaban
+// (72 de la auditoría menos remo-invertido y remo-alto-maquina, retirados
+// en la tanda 1), con tres fotogramas del propio vídeo y su portada por
+// ejercicio contra nombre/técnica de la ficha (láminas en
+// medios-corregidos/lamina-tanda6-*.jpg). 61 enseñaban su variante y se
+// quedan; 9 enseñaban otra: 7 retirados a VIDEOS_RETIRADOS
+// (zancada-mancuernas sin mancuernas, jalon-bandas sentado y no de
+// rodillas, gemelos-pie en máquina/polea y no corporal en escalón,
+// curl-toalla de rodillas y no de pie pisando la toalla, press-frances
+// de pie y no sentado, pajaro con pecho apoyado y no inclinado libre,
+// patada-gluteo de rodillas en la máquina y no de pie apoyado) y 2
+// reasignados a la ficha que sí enseñan (el curl en polea era con soga
+// y palmas enfrentadas: curl-martillo-cuerda; la extensión en polea era
+// con cuerda y no barra recta: extension-triceps-cuerda). Quedan 63
+// vídeos verificados por contenido para 228 base (165 sin vídeo) y 0
+// para los 656 de ampliación. Sin vídeo no es ficha incompleta: los 884
+// tienen medio propio inicio/fin con fundido gobernado, pasos y guía;
+// el vídeo es un extra solo donde está verificado exacto. Decisión
+// preparada para los 165 sin vídeo (sin importar en bloque ni pagar):
+// dejarlos con su medio propio, o buscar vídeos en español uno a uno
+// verificando el contenido como en esta tanda empezando por los
+// compuestos básicos, o vídeo propio por tandas si Daniel lo decide;
+// pack de pago con licencia clara solo si DanTal pasa a comercial y
+// Daniel lo autoriza. El lint fija este mapa exacto: cambiar un vídeo
+// sin revisión visual rompe la puerta de publicación.
 //
 // La clave es el id del ejercicio (ver js/ejercicios.js) y el valor es el
 // identificador de YouTube de 11 caracteres (la parte de la URL tras "v=").
@@ -51,7 +59,6 @@ export const VIDEOS_TECNICA = {
   'hip-thrust-maquina': 'gdUC0EFGWfQ',      // DrVíctorLópez · Hip thrust en máquina
 
   // ---- Zancada ----
-  'zancada-mancuernas': 'uqvt79Uh4o4',      // Oswal Candela · Zancadas perfectas
   'zancada-atras': 'iQcb_o9kNiE',           // Pierdeloss90 · Zancada hacia atrás
 
   // ---- Empuje horizontal (pecho) ----
@@ -75,7 +82,6 @@ export const VIDEOS_TECNICA = {
   // ---- Tirón vertical (espalda) ----
   'dominadas': 'ZZbQ8x9BW4U',               // Oswal Candela · Dominadas perfectas en 3 pasos
   'jalon': 'EO9AmI-bu_0',                   // Fit Generation · Jalón al pecho
-  'jalon-bandas': 'cX1AoSUeIwg',            // Proet · Jalón dorsal con banda elástica
   'pullover-mancuerna': 'NfCTdUmWYx0',      // Fran Osés · Pullover con mancuerna
   'pullover-maquina': 'IgA67VlbiGc',        // Grizzly Performance · Pullover en máquina
   'superman': 'C6j6bza795E',                // Calistenia para principiantes · Superman en el suelo
@@ -87,7 +93,6 @@ export const VIDEOS_TECNICA = {
   // ---- Femoral ----
 
   // ---- Gemelos ----
-  'gemelos-pie': 'XvHhG4E4tDo',            // Manuel Escalera · Gemelos de pie
   'gemelos-sentado': 'rfkYC-mbQus',         // Vitar Club · Gemelos sentado en máquina
 
   // ---- Pecho (aislamiento) ----
@@ -104,19 +109,16 @@ export const VIDEOS_TECNICA = {
   // ---- Bíceps ----
   'curl-barra': 'oHO6dV7aQbE',              // Powerexplosive · Curl de bíceps con barra
   'curl-mancuernas': 'qERAhN-qpaU',         // Guillermo Fernández · Curl de bíceps con mancuernas
-  'curl-polea': 'lI5r6DnQhC4',              // Fitness Consciente · Curl de bíceps en polea
+  'curl-martillo-cuerda': 'lI5r6DnQhC4',    // Fitness Consciente · Curl de bíceps con soga (tanda 6: cuerda, palmas enfrentadas)
   'curl-bandas': 'eBXEQ3v8fSY',             // Adrian Estrada · Curl de bíceps con bandas
-  'curl-toalla': 'MTdYNFd3Gzg',             // A10 Entrenamiento Personal · Curl isométrico con toalla
 
   // ---- Tríceps ----
-  'extension-triceps-polea': 'HAS8uy73HqM', // Galvistrainer · Extensión de tríceps en polea
-  'press-frances': 'fQ-KB40W3d8',           // Guillermo Fernández · Tríceps con mancuerna sobre la cabeza
+  'extension-triceps-cuerda': 'HAS8uy73HqM', // Galvistrainer · Extensión de tríceps en polea (tanda 6: con cuerda, no barra recta)
   'fondos-banco': 'H6r0fh2-YNU',            // Javi NewBody · Fondos en banco para tríceps
   'extension-triceps-maquina': 'w8SgkepYfME', // Pro Club Panamá · Máquina de extensión de tríceps
 
   // ---- Hombro posterior ----
   'face-pull': 'X-xCQ1gh-kA',               // HSNstore · Face pull correctamente
-  'pajaro': '24z3h_bZ7Zo',                  // Manuel Escalera · Pájaros con mancuernas
   'aperturas-bandas': 'dGf0e8XriNc',        // Malagaentrena · Apertura posterior con bandas
   'ytw': 'rGpqCrupSGA',                     // sintora · Elevación Y-T-W boca abajo
 
@@ -136,7 +138,6 @@ export const VIDEOS_TECNICA = {
   // ---- Máquinas guiadas (glúteos) ----
   'abductores-maquina': '-g5AF8wA740',      // Fitness Consciente · Abductores en máquina
   'aductores-maquina': 'udHXS4AD2iI',       // Vitar Club · Aductores en máquina
-  'patada-gluteo': 'RT5ZuVCy5Ac',           // Zonapablo · Patada de glúteo en máquina
 };
 
 /**

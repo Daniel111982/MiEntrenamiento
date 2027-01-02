@@ -10,6 +10,7 @@ import { EJERCICIOS, EQUIPOS, TECNICA_VOCAB } from '../js/ejercicios.js';
 import { SIN_GIF_EN_REPO, ANATOMICOS_CREADOS, VIDEOS_RETIRADOS, SIN_FUNDIDO_ESCENA_DISTINTA } from '../js/verificacion-medios.js';
 import { MEDIOS_PROPIOS_IDS } from '../js/medios-propios-ids.js';
 import { esGifDelRepositorio } from '../js/gifs.js';
+import { VIDEOS_TECNICA } from '../js/videos.js';
 import { guiaClave, guiaEjercicio, pasosDibujo } from '../js/tecnica.js';
 
 const errores = [];
@@ -513,6 +514,66 @@ for (const [id, huellas] of Object.entries(TANDA5_DUDOSOS)) {
     const b64 = readFileSync(new URL(`../assets/medios-dantal/${id}-${sufijo}.webp.b64`, import.meta.url), 'utf8');
     if (Buffer.from(b64, 'base64').compare(datos) !== 0) errores.push(`${id}: ${sufijo}.webp.b64 no coincide con el medio revisado`);
   });
+}
+
+// Tanda 6 vídeos de la auditoría de los 228 (orden confirmado por
+// Daniel, 2027-01-01 22:34: «Empieza por graves. Seguimos el orden que
+// dices»): los 70 vídeos que quedaban verificados viendo su contenido
+// (tres fotogramas y portada por vídeo contra nombre/técnica, láminas
+// en medios-corregidos/lamina-tanda6-*.jpg). 61 enseñaban su variante,
+// 7 enseñaban otra y están retirados en VIDEOS_RETIRADOS
+// (zancada-mancuernas sin mancuernas, jalon-bandas sentado, gemelos-pie
+// en máquina/polea, curl-toalla de rodillas, press-frances de pie,
+// pajaro con pecho apoyado, patada-gluteo de rodillas en la máquina) y
+// 2 se reasignaron a la ficha que sí enseñan (curl con soga a
+// curl-martillo-cuerda, extensión con cuerda a
+// extension-triceps-cuerda). El mapa verificado queda fijado exacto:
+// añadir, quitar o cambiar un vídeo sin revisión visual de su contenido
+// rompe el lint. Los 165 base sin vídeo y los 656 de ampliación quedan
+// con su medio propio inicio/fin, pasos y guía (decisión preparada en
+// js/videos.js: sin importar en bloque ni pagar nada).
+const TANDA6_VIDEOS_VERIFICADOS = {
+  'sentadilla-barra': 'qsAkuNORgmk', 'prensa': 'hl-EJUQ2yuc', 'sentadilla-goblet': 'dB3TCDQFUtQ',
+  'sentadilla-goblet-kb': 'bkuQd3HEOcU', 'sentadilla-peso': 'YeETM1mffxQ', 'prensa-horizontal': 'D63zdwUzhXQ',
+  'hack-squat': 'D5NAofeaa58', 'peso-muerto-rumano': 'rjvlSfZ-PQw', 'peso-muerto': '7Sjfm61-HC4',
+  'rumano-mancuernas': 'yxLk9X5C7RU', 'swing-kb': '12v0lWy_qT0', 'puente-gluteo': 'NUFvi-gPojg',
+  'hip-thrust': 'efe-QObKAZU', 'hip-thrust-maquina': 'gdUC0EFGWfQ', 'zancada-atras': 'iQcb_o9kNiE',
+  'press-banca': 'jlFl7WJ1TzI', 'press-mancuernas': 'v-oZh21hDyI', 'press-maquina': 'd-gwsl5BlMQ',
+  'flexiones': 'b2UagYWNErY', 'press-inclinado-maquina': 'O1hoMf5FtDQ', 'press-militar': '4I6gCfiIHlw',
+  'press-hombro-maquina': 'A20O8ZMn190', 'pike': 'C0Yrir9kSXQ', 'press-hombro-bandas': 'VZyPv405b6E',
+  'remo-barra': 'zmeGZ4I-C8w', 'remo-mancuerna': 'Pkr1WW3p05A', 'remo-polea': 'nwdptbhYjTw',
+  'dominadas': 'ZZbQ8x9BW4U', 'jalon': 'EO9AmI-bu_0', 'pullover-mancuerna': 'NfCTdUmWYx0',
+  'pullover-maquina': 'IgA67VlbiGc', 'superman': 'C6j6bza795E', 'extension-cuadriceps': 'GMFFZnDz6wE',
+  'sentadilla-pared': '4W6u3Q_Nj2s', 'gemelos-sentado': 'rfkYC-mbQus', 'aperturas-mancuernas': 'OrlXQdNwNwM',
+  'cruce-poleas': 'WNtBIde3Qks', 'flexiones-diamante': 'NO3fnbQr5nk', 'pec-deck': 'StdxZNWZeUI',
+  'elevaciones-laterales': 'hgLpdwMtEEs', 'laterales-polea': 'jp070OTX3pA', 'laterales-bandas': 'eLQy1G8EaXM',
+  'curl-barra': 'oHO6dV7aQbE', 'curl-mancuernas': 'qERAhN-qpaU', 'curl-martillo-cuerda': 'lI5r6DnQhC4',
+  'curl-bandas': 'eBXEQ3v8fSY', 'extension-triceps-cuerda': 'HAS8uy73HqM', 'fondos-banco': 'H6r0fh2-YNU',
+  'extension-triceps-maquina': 'w8SgkepYfME', 'face-pull': 'X-xCQ1gh-kA', 'aperturas-bandas': 'dGf0e8XriNc',
+  'ytw': 'rGpqCrupSGA', 'plancha': 'hAqEhJb9oDs', 'dead-bug': 'XkTtXA3-IqU',
+  'elevacion-piernas': '_QMu7MSAYQg', 'crunch-polea': 'ui3iEsYbXtI', 'plancha-lateral': '45t3tTcRcKE',
+  'crunch-maquina': 'NpCfRO6RCl0', 'burpees': 'awbFx6HqWns', 'escaladores': '_0rXcBZjd7w',
+  'jumping-jacks': '8cLAFjNtjDU', 'abductores-maquina': '-g5AF8wA740', 'aductores-maquina': 'udHXS4AD2iI',
+};
+for (const [id, vid] of Object.entries(TANDA6_VIDEOS_VERIFICADOS)) {
+  if (VIDEOS_TECNICA[id] !== vid) {
+    errores.push(`${id}: vídeo ${VIDEOS_TECNICA[id] || 'ausente'} distinto del verificado por contenido en la tanda 6 (${vid})`);
+  }
+  if (!base.some(e => e.id === id)) errores.push(`${id}: vídeo verificado fuera del catálogo base`);
+  if (!MEDIOS_PROPIOS_IDS.has(id)) errores.push(`${id}: con vídeo pero sin medio propio de reserva`);
+}
+for (const id of Object.keys(VIDEOS_TECNICA)) {
+  if (!(id in TANDA6_VIDEOS_VERIFICADOS)) {
+    errores.push(`${id}: vídeo sin verificar por contenido (tanda 6): no se añade por el título`);
+  }
+}
+if (Object.keys(VIDEOS_TECNICA).length !== 63) {
+  errores.push(`vídeos verificados: ${Object.keys(VIDEOS_TECNICA).length}, se esperaban 63 de 228 (165 sin vídeo con medio propio)`);
+}
+for (const e of base) {
+  if (!VIDEOS_TECNICA[e.id] && !MEDIOS_PROPIOS_IDS.has(e.id)) {
+    errores.push(`${e.id}: sin vídeo y sin medio propio inicio/fin que cubra la ficha`);
+  }
 }
 
 for (const a of avisos) console.log(`AVISO ${a}`);

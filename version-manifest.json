@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.132",
-  "swVersion": "dantal-v10.110",
+  "appVersion": "2.133",
+  "swVersion": "dantal-v10.111",
   "releaseDate": "2027-01-01",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.133",
+      "swVersion": "dantal-v10.111",
+      "date": "2027-01-01",
+      "type": "fix",
+      "title": "Vídeos de técnica revisados por dentro",
+      "changes": [
+        "Vistos los vídeos de técnica uno a uno: los que enseñaban otra variante ya no están en esas fichas, y dos vídeos con cuerda están ahora en el ejercicio que sí enseñan. Cada ficha sigue completa con su animación y sus pasos."
+      ]
+    },
     {
       "version": "2.132",
       "swVersion": "dantal-v10.110",

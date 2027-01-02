@@ -231,4 +231,11 @@ export const VIDEOS_RETIRADOS = {
   'triceps-bandas': 'Título genérico; la ficha es bilateral con anclaje alto',
   'remo-invertido': 'El vídeo es remo invertido con barra; la ficha es bajo mesa (tanda graves 2027-01-01)',
   'remo-alto-maquina': '«Remo al cuello para trapecios» genérico; la ficha es en máquina sentado (tanda graves 2027-01-01)',
+  'zancada-mancuernas': 'El vídeo es zancada sin material; la ficha es con dos mancuernas (tanda 6 vídeos, contenido visto)',
+  'jalon-bandas': 'El vídeo es sentado en banco; la ficha es de rodillas con anclaje alto (tanda 6 vídeos, contenido visto)',
+  'gemelos-pie': 'El vídeo es en máquina/polea apoyado; la ficha es corporal pie plano en un escalón (tanda 6 vídeos, contenido visto)',
+  'curl-toalla': 'El vídeo es de rodillas tirando de la toalla; la ficha es de pie pisándola con codos a 90° (tanda 6 vídeos, contenido visto)',
+  'press-frances': 'El vídeo es de pie con una mancuerna tras la nuca; la ficha es sentado (tanda 6 vídeos, contenido visto)',
+  'pajaro': 'El vídeo es con el pecho apoyado en banco inclinado; la ficha es inclinado libre sin apoyo (tanda 6 vídeos, contenido visto)',
+  'patada-gluteo': 'El vídeo es de rodillas en la máquina; la ficha es de pie apoyado en la máquina, una pierna (tanda 6 vídeos, contenido visto)',
 };
