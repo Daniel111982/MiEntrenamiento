@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.140",
-  "swVersion": "dantal-v10.118",
+  "appVersion": "2.141",
+  "swVersion": "dantal-v10.119",
   "releaseDate": "2027-01-02",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.141",
+      "swVersion": "dantal-v10.119",
+      "date": "2027-01-02",
+      "type": "fix",
+      "title": "Pasos de banda que cuadran con la imagen",
+      "changes": [
+        "Revisadas las fichas de banda de la biblioteca: los pasos ya describen la postura de la imagen (peso muerto desde abajo hasta de pie, una mano o una pierna en singular, tríceps sobre la cabeza y variantes dichas) y los datos de lado y patrón quedan corregidos."
+      ]
+    },
     {
       "version": "2.140",
       "swVersion": "dantal-v10.118",

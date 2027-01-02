@@ -144,7 +144,10 @@ for (const e of todos) {
       && (/zancada|bulgara|sentadilla dividida|subida (al|lateral al|alta al)|sentadilla cosaca/.test(nom)
         || /plancha (lateral|copenhague)/.test(nom)
         || ((/patada (de gluteo|lateral)|abduccion de cadera|almeja/.test(nom) && !nom.includes('suspension'))
-        || (/^aduccion/.test(nom) && !/en maquina sentado|en puente|isometrica|suspension/.test(nom))))) {
+        || (/^aduccion/.test(nom) && !/en maquina sentado|en puente|isometrica|suspension/.test(nom)
+          // Tanda 7 banda 7E-1: tumbado/sentado con banda junta las dos
+          // piernas en la imagen auditada, bilateral de verdad.
+          && !/con banda (tumbado|sentado)/.test(nom))))) {
     fallo('familia-unilateral-en-bilateral', e);
   }
   // Guía e inicio/fin por movimiento: biblioteca siempre con regla propia.

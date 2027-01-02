@@ -921,6 +921,170 @@ for (const [id, huellas] of Object.entries(TANDA7_MANCUERNAS_TEXTO_DATOS)) {
   });
 }
 
+// Tanda 7 banda 7E-1 (auditoría 656, 2027-01-02): 68 fichas con
+// pasos propios/lado/patrón/guía contra su medio auditado; huella del
+// medio para que sustituirlo exija revisión visual. Sin tocar medios:
+// encogimientos 14 y rotación 78 quedan para regenerar en 7E-2.
+const TANDA7_BANDA_TEXTO_DATOS = {
+  'press-de-pecho-con-banda-a-una-mano-de-pie': ['4ca898cc885339ea', '047e2afc4a290743', '088836f644ecb188'],
+  'press-de-pecho-inclinado-con-banda': ['bc12fe8b3a6539ff', 'c64c3155944d0cf7', '50913e02be791d72'],
+  'aperturas-con-banda-a-una-mano-de-pie': ['0273e428f6827e5b', 'e662546c71e329c3', 'fdfb0cff5ef588cd'],
+  'flexiones-a-una-mano-asistidas-con-banda': ['558cca2d999ae020', '33c50f330ef049ab', 'ae0491f17a230407'],
+  'jalon-con-banda-a-una-mano-arrodillado': ['2dbe8675ad1b7dbd', 'd40c26834a927f37', '3552ddd5b81a9729'],
+  'remo-inclinado-con-banda-a-dos-manos': ['6f89f7a24e53318f', '1c9b17e3360e807a', '8620c18650cf1218'],
+  'extension-lumbar-con-banda-de-pie': ['d09a7fe081f8d887', 'dbc9853f64857ed9', 'dbe24fa510436e7c'],
+  'press-de-hombros-con-banda-a-una-mano': ['a0a636074d064af5', 'a41bb1d8f972c29a', 'bbe810329b284c62'],
+  'elevacion-lateral-con-banda-a-una-mano': ['cc02402acee9618e', '860295a8a5cbf7e9', 'aa4f7ddd967912ac'],
+  'pajaros-inclinado-con-banda': ['9b51954ab067e338', '2af34dc545042003', '1fecd1935b772f9b'],
+  'aperturas-posteriores-con-banda-a-una-mano': ['91434d6ddc66b209', 'ef80e95ab05d2e3e', '77e98a6f5a9748cb'],
+  'tiron-a-la-cara-con-banda': ['3e4894e2161bc106', '23a1b97518430d3c', 'd0a38650615a4e50'],
+  'elevacion-en-y-con-banda': ['5cf9452833f34370', 'f3a0127b9961aba6', 'cfc1178c45843ed8'],
+  'curl-predicador-con-banda': ['e190d1bd682780fc', 'f4419cf69adbf931', 'a478d056a10031c7'],
+  'curl-de-biceps-sentado-con-banda-a-dos-manos': ['2a2d704fd777c504', '350cd3503cca35d1', '33b8c23cb0538add'],
+  'curl-de-biceps-con-banda-tras-la-espalda': ['af488fdc40520077', 'ce56fec27ccfb81c', '9db03696309ef69a'],
+  'curl-martillo-con-banda': ['9a0f92b8d10d487c', 'cc91a81708415461', 'a68e3ba606202512'],
+  'curl-con-banda-a-una-mano-arrodillado': ['68b16ab479be933b', '52ab36e245a4d6e5', '45143f48c82dcddb'],
+  'curl-de-biceps-arrodillado-con-banda-a-dos-manos': ['0f35b832390a082e', 'a08187a9769bd7c6', '13b7cfc901b7e231'],
+  'extension-de-triceps-sobre-la-cabeza-con-banda': ['e66cf7681430533d', '01513a87b2b75e0d', 'bee93c9ad74c9c3d'],
+  'patada-de-triceps-con-banda-a-una-mano': ['b17bff10a882a957', '0a3fd45b4c94a239', '3e52b0f022446015'],
+  'extension-de-triceps-con-banda-a-una-mano-de-pie': ['746b90f927a523d3', '325bda1ea9e023ef', '4bb5ecf6cc72e050'],
+  'extension-de-triceps-inclinado-con-banda-a-dos-manos': ['4277e2c77f46973e', 'c5531223fe5d766e', 'c56273b8848b61aa'],
+  'extension-de-triceps-con-banda-sobre-la-cabeza-a-una-mano': ['88722055922109b1', '274910ebeb08ed96', 'caa7f5b698b6eb31'],
+  'sentadilla-frontal-con-banda': ['c781bfd5e7a98bd9', '2297e489dde4e364', '4287a7013f42f59f'],
+  'sentadilla-con-banda-y-talones-elevados': ['f79391427e0a7d54', 'b6ad4b6dc839cd49', '81f449e779e7130b'],
+  'sentadilla-dividida-con-banda': ['c180510dc845690e', '79992fafffe1b30e', 'f533e570d658e86a'],
+  'sentadilla-a-una-pierna-asistida-con-banda': ['259eef070a03fb3f', '26ec57d154e97d36', '31f0dbdf981f4e65'],
+  'extension-de-cuadriceps-con-banda-a-una-pierna': ['789310d3802cb594', '4547b4bcd134445d', '829aff09585ba1a9'],
+  'peso-muerto-rumano-con-banda-a-una-pierna': ['74c7c2d56490fbaf', '3f5b752bbe594345', '66e438f7f985ae4a'],
+  'buenos-dias-con-banda': ['4e9b93fcb8d94294', 'e0445fc33091dca7', '68c69ee4a6c70a37'],
+  'peso-muerto-a-una-pierna-con-banda': ['e83e33ac787bd495', '34d2f9bf9efc5fde', 'f30ef16f4ab79d8d'],
+  'peso-muerto-con-banda-desde-el-suelo': ['899b8d9c85d73604', 'f1bae4a826d345b6', 'eecd36590ecd8620'],
+  'curl-femoral-con-banda-de-pie': ['28e4b66d4184771f', 'aebd01e5f1720659', '9bd1e7d8ce1a033c'],
+  'curl-femoral-tumbado-con-banda-a-una-pierna': ['4c091ed4cc4c3d30', '58549401e077dbae', '6ae28252134d117b'],
+  'curl-femoral-arrodillado-con-banda-a-una-pierna': ['05e3c26ecb468cfa', 'a0d6eebc5de415a0', '2fa269439d4df366'],
+  'curl-femoral-sentado-con-banda': ['a5361071e98114eb', '069663e63427983c', '7732b700d419bb7b'],
+  'deslizamiento-de-talones-con-banda': ['4c5975ac2af66b75', '3e6bef22acd9c1e0', '34383ed784797f53'],
+  'hip-thrust-con-banda': ['050dc55e1b13aeb7', 'eb01d81e7c02aa86', '0a729a22e26a15be'],
+  'puente-de-gluteo-a-una-pierna-con-banda': ['b67c40d55e3d81ec', 'e1adc1ad473954eb', '77c032e6841291eb'],
+  'extension-de-cadera-en-banco-romano-con-banda': ['7988cb2a9fb03353', '1ce3c518a6f34642', '1009905a2afa9a1e'],
+  'extension-de-cadera-con-banda-de-pie': ['51e52a412c138e5b', '1d453a3e2c9ddc20', 'add057f0dd6f83fb'],
+  'patada-de-gluteo-en-cuadrupedia-con-banda': ['5bee4b9a164b847b', '943c9674dce1ba61', '08adcaecfc2b0753'],
+  'abduccion-de-cadera-con-banda-de-pie': ['750a3f244cdf87ad', 'e8454d3d08ef3bc7', '8776f6a4c5be797e'],
+  'abduccion-de-cadera-tumbado-de-lado-con-banda': ['24fdfed79c79f365', '0363dec3f423014f', 'f5e48e9e1def04a7'],
+  'almeja-con-banda-tumbado-de-lado': ['e5784665ae108ded', 'd1f5a752a32f25d2', '022510958f3697b2'],
+  'abduccion-en-puente-de-gluteo-con-banda': ['cd41f5c099902496', '70dfb0dcc2491055', 'ad6634a3ced61dca'],
+  'sentadilla-con-banda-en-las-rodillas': ['ff5297b91e73515e', '6c5acee230b0e0fa', 'e87d801f4e0cde88'],
+  'sentadilla-sumo-con-banda-en-las-rodillas': ['cac6c3f1be82fba7', 'cafc424ad3a78589', 'b335b42c99b59cc2'],
+  'peso-muerto-sumo-con-banda-para-gluteos': ['b58de7cae8a49891', '7b486f7f519375f6', '69339864303a9629'],
+  'sentadilla-bulgara-con-banda-inclinado-adelante': ['f689fe2b06924e51', '6f61f53047390cae', '8cd54cc5821a5a9a'],
+  'puente-de-gluteo-con-pies-en-banco-y-banda': ['655706f4564c9f4f', '143a723e9b008629', 'fdffaab05db3433e'],
+  'elevacion-de-gemelos-sentado-con-banda': ['5a3b0d20f3a8d080', '13310625d5f5c510', '1f70d938e4ffa767'],
+  'elevacion-de-gemelos-de-pie-con-banda-a-una-pierna': ['f9a8f946f8bf9353', '5de06c752352679e', 'ea08fc919b54adc6'],
+  'lenador-con-banda': ['df31d8707a065afc', '9b1b798b6a2232bc', '7f304e056caccd98'],
+  'brazo-y-pierna-contrarios-boca-arriba-con-banda': ['f914fc5727fdb35d', '04e3c37ce300fd6f', 'cfb7fda629d89a02'],
+  'brazo-y-pierna-contrarios-en-cuadrupedia-con-banda': ['9de0e8c2c03ab740', '651f99cec99659c8', '9b9ea69fe5ccf36d'],
+  'pronacion-de-antebrazo-con-banda': ['586261a9e4fabf88', '19c71a9d2157fc36', '01d14577db8c0fb2'],
+  'supinacion-de-antebrazo-con-banda': ['bcc2daa4c495ab4d', '57828149bd63f426', '01db6be555ef1407'],
+  'extension-de-dedos-con-banda': ['6a253198794bbba9', 'de0f683c84bbae95', 'f5f6051a15e13db2'],
+  'apertura-de-mano-con-banda': ['a79e65881dd3dbdc', 'ad9b8f86e2bc4492', '5bf4e064a5562222'],
+  'aduccion-de-cadera-con-banda-tumbado': ['f58bc3cc3adbadc5', '8a5cd974788b7a08', '5f18b223d153c654'],
+  'aduccion-de-cadera-con-banda-sentado': ['dfc549d00bb95efe', 'a699652f7114d673', '14340a4b068a4528'],
+  'desplazamiento-lateral-profundo-con-banda-para-aductores': ['6b89702491c0af5a', 'ffe6f5bc07c78918', 'b580d4c3dbcae50b'],
+  'elevacion-tibial-anterior-sentado-con-banda-a-dos-pies': ['d47a3b116a3b3776', 'be6d181534567d29', '0f19c43c0b56698a'],
+  'elevacion-tibial-anterior-sentado-con-banda-a-una-pierna': ['8ebbdeea84e97f86', 'e4d1f03855d3471a', '2c439f8465be0d68'],
+  'dorsiflexion-con-banda-tumbado': ['94ac4f5ac0182994', '057dde4a97d874b3', '390da689fe52ebab'],
+  'elevacion-tibial-anterior-con-banda-y-talones-en-escalon': ['5c39191e089d07f8', '979b0b1a9bbc58d8', '44e9374cc8b3310f'],
+};
+const VARIANTE_TANDA7_BANDA = {
+  'press-de-pecho-con-banda-a-una-mano-de-pie': e => /ese\ brazo/.test(pasosDibujo(e).join(' ')),
+  'press-de-pecho-inclinado-con-banda': e => /inclinado\ hacia\ arriba/.test(pasosDibujo(e).join(' ')),
+  'aperturas-con-banda-a-una-mano-de-pie': e => /esa\ mano/.test(pasosDibujo(e).join(' ')),
+  'flexiones-a-una-mano-asistidas-con-banda': e => /banda\ asistiendo/.test(pasosDibujo(e).join(' ')),
+  'jalon-con-banda-a-una-mano-arrodillado': e => /Arrodillado,\ brazo/.test(pasosDibujo(e).join(' ')),
+  'remo-inclinado-con-banda-a-dos-manos': e => /banda\ bajo\ los\ pies/.test(pasosDibujo(e).join(' ')),
+  'extension-lumbar-con-banda-de-pie': e => /banda\ tras\ el\ cuello/.test(pasosDibujo(e).join(' ')),
+  'press-de-hombros-con-banda-a-una-mano': e => /ese\ brazo/.test(pasosDibujo(e).join(' ')),
+  'elevacion-lateral-con-banda-a-una-mano': e => /ese\ brazo/.test(pasosDibujo(e).join(' ')),
+  'pajaros-inclinado-con-banda': e => /Tronco\ inclinado,\ brazos\ colgando/.test(pasosDibujo(e).join(' ')),
+  'aperturas-posteriores-con-banda-a-una-mano': e => /ese\ brazo/.test(pasosDibujo(e).join(' ')),
+  'tiron-a-la-cara-con-banda': e => /hacia\ la\ cara/.test(pasosDibujo(e).join(' ')),
+  'elevacion-en-y-con-banda': e => /en\ Y/.test(pasosDibujo(e).join(' ')),
+  'curl-predicador-con-banda': e => /pupitre\ predicador/.test(pasosDibujo(e).join(' ')),
+  'curl-de-biceps-sentado-con-banda-a-dos-manos': e => /Flexiona\ sentado/.test(pasosDibujo(e).join(' ')),
+  'curl-de-biceps-con-banda-tras-la-espalda': e => /tras\ la\ espalda/.test(pasosDibujo(e).join(' ')),
+  'curl-martillo-con-banda': e => /Agarre\ martillo/.test(pasosDibujo(e).join(' ')),
+  'curl-con-banda-a-una-mano-arrodillado': e => /Arrodillado,\ brazo/.test(pasosDibujo(e).join(' ')),
+  'curl-de-biceps-arrodillado-con-banda-a-dos-manos': e => /Flexiona\ arrodillado/.test(pasosDibujo(e).join(' ')),
+  'extension-de-triceps-sobre-la-cabeza-con-banda': e => /sobre\ la\ cabeza/.test(pasosDibujo(e).join(' ')),
+  'patada-de-triceps-con-banda-a-una-mano': e => /Tronco\ inclinado,\ codo\ pegado/.test(pasosDibujo(e).join(' ')),
+  'extension-de-triceps-con-banda-a-una-mano-de-pie': e => /ese\ brazo\ sobre\ la\ cabeza/.test(pasosDibujo(e).join(' ')),
+  'extension-de-triceps-inclinado-con-banda-a-dos-manos': e => /Tronco\ inclinado,\ codos\ pegados/.test(pasosDibujo(e).join(' ')),
+  'extension-de-triceps-con-banda-sobre-la-cabeza-a-una-mano': e => /ese\ brazo\ sobre\ la\ cabeza/.test(pasosDibujo(e).join(' ')),
+  'sentadilla-frontal-con-banda': e => /banda\ frontal\ al\ pecho/.test(pasosDibujo(e).join(' ')),
+  'sentadilla-con-banda-y-talones-elevados': e => /talones\ apoyados\ en\ la\ cuña/.test(pasosDibujo(e).join(' ')) && guiaClave(e) === 'sentadilla_talones',
+  'sentadilla-dividida-con-banda': e => /Ya\ en\ posición\ dividida/.test(pasosDibujo(e).join(' ')),
+  'sentadilla-a-una-pierna-asistida-con-banda': e => /banda\ asistiendo/.test(pasosDibujo(e).join(' ')),
+  'extension-de-cuadriceps-con-banda-a-una-pierna': e => /esa\ pierna/.test(pasosDibujo(e).join(' ')),
+  'peso-muerto-rumano-con-banda-a-una-pierna': e => /a\ una\ pierna,\ banda/.test(pasosDibujo(e).join(' ')),
+  'buenos-dias-con-banda': e => /banda\ tras\ el\ cuello/.test(pasosDibujo(e).join(' ')),
+  'peso-muerto-a-una-pierna-con-banda': e => /Ya\ en\ bisagra\ a\ una\ pierna/.test(pasosDibujo(e).join(' ')),
+  'peso-muerto-con-banda-desde-el-suelo': e => /desde\ el\ suelo/.test(pasosDibujo(e).join(' ')),
+  'curl-femoral-con-banda-de-pie': e => /una\ pierna\ apoyada/.test(pasosDibujo(e).join(' ')) && e.tecnica.lado === 'unilateral',
+  'curl-femoral-tumbado-con-banda-a-una-pierna': e => /una\ pierna\ estirada/.test(pasosDibujo(e).join(' ')),
+  'curl-femoral-arrodillado-con-banda-a-una-pierna': e => /Arrodillado\ con\ apoyo/.test(pasosDibujo(e).join(' ')),
+  'curl-femoral-sentado-con-banda': e => /Sentado,\ piernas\ estiradas/.test(pasosDibujo(e).join(' ')),
+  'deslizamiento-de-talones-con-banda': e => /cadera\ en\ el\ suelo/.test(pasosDibujo(e).join(' ')),
+  'hip-thrust-con-banda': e => /Espalda\ alta\ en\ el\ banco/.test(pasosDibujo(e).join(' ')),
+  'puente-de-gluteo-a-una-pierna-con-banda': e => /Ya\ con\ la\ cadera\ arriba/.test(pasosDibujo(e).join(' ')),
+  'extension-de-cadera-en-banco-romano-con-banda': e => /banco\ romano/.test(pasosDibujo(e).join(' ')),
+  'extension-de-cadera-con-banda-de-pie': e => /piernas\ juntas/.test(pasosDibujo(e).join(' ')),
+  'patada-de-gluteo-en-cuadrupedia-con-banda': e => /En\ cuadrupedia/.test(pasosDibujo(e).join(' ')),
+  'abduccion-de-cadera-con-banda-de-pie': e => /Abre\ una\ pierna/.test(pasosDibujo(e).join(' ')),
+  'abduccion-de-cadera-tumbado-de-lado-con-banda': e => /Tumbado\ de\ lado/.test(pasosDibujo(e).join(' ')),
+  'almeja-con-banda-tumbado-de-lado': e => /como\ una\ almeja/.test(pasosDibujo(e).join(' ')),
+  'abduccion-en-puente-de-gluteo-con-banda': e => /Ya\ en\ puente/.test(pasosDibujo(e).join(' ')),
+  'sentadilla-con-banda-en-las-rodillas': e => /banda\ en\ las\ rodillas/.test(pasosDibujo(e).join(' ')),
+  'sentadilla-sumo-con-banda-en-las-rodillas': e => /en\ sumo,\ pies\ anchos/.test(pasosDibujo(e).join(' ')),
+  'peso-muerto-sumo-con-banda-para-gluteos': e => /Abajo\ en\ sumo/.test(pasosDibujo(e).join(' ')) && e.patron === 'bisagra',
+  'sentadilla-bulgara-con-banda-inclinado-adelante': e => /Ya\ en\ posición\ búlgara/.test(pasosDibujo(e).join(' ')) && guiaClave(e) === 'zancada_inclinada',
+  'puente-de-gluteo-con-pies-en-banco-y-banda': e => /pies\ en\ el\ banco/.test(pasosDibujo(e).join(' ')),
+  'elevacion-de-gemelos-sentado-con-banda': e => /Sentado\ con\ piernas\ estiradas/.test(pasosDibujo(e).join(' ')),
+  'elevacion-de-gemelos-de-pie-con-banda-a-una-pierna': e => /con\ esa\ pierna/.test(pasosDibujo(e).join(' ')),
+  'lenador-con-banda': e => /en\ diagonal/.test(pasosDibujo(e).join(' ')),
+  'brazo-y-pierna-contrarios-boca-arriba-con-banda': e => /brazos\ arriba\ con\ la\ banda/.test(pasosDibujo(e).join(' ')),
+  'brazo-y-pierna-contrarios-en-cuadrupedia-con-banda': e => /En\ cuadrupedia,\ banda/.test(pasosDibujo(e).join(' ')),
+  'pronacion-de-antebrazo-con-banda': e => /una\ mano\ agarrando/.test(pasosDibujo(e).join(' ')) && e.tecnica.lado === 'unilateral',
+  'supinacion-de-antebrazo-con-banda': e => /una\ mano\ agarrando/.test(pasosDibujo(e).join(' ')) && e.tecnica.lado === 'unilateral',
+  'extension-de-dedos-con-banda': e => /Una\ mano\ con\ la\ banda/.test(pasosDibujo(e).join(' ')) && e.tecnica.lado === 'unilateral',
+  'apertura-de-mano-con-banda': e => /Abre\ la\ mano/.test(pasosDibujo(e).join(' ')),
+  'aduccion-de-cadera-con-banda-tumbado': e => /Junta\ las\ dos\ piernas/.test(pasosDibujo(e).join(' ')) && e.tecnica.lado === 'bilateral',
+  'aduccion-de-cadera-con-banda-sentado': e => /Sentado,\ piernas\ abiertas/.test(pasosDibujo(e).join(' ')) && e.tecnica.lado === 'bilateral',
+  'desplazamiento-lateral-profundo-con-banda-para-aductores': e => /desplazamiento\ lateral\ profundo/.test(pasosDibujo(e).join(' ')) && guiaClave(e) === 'cosaca',
+  'elevacion-tibial-anterior-sentado-con-banda-a-dos-pies': e => /las\ dos\ puntas/.test(pasosDibujo(e).join(' ')),
+  'elevacion-tibial-anterior-sentado-con-banda-a-una-pierna': e => /esa\ punta/.test(pasosDibujo(e).join(' ')),
+  'dorsiflexion-con-banda-tumbado': e => /Tumbado,\ talones\ apoyados/.test(pasosDibujo(e).join(' ')),
+  'elevacion-tibial-anterior-con-banda-y-talones-en-escalon': e => /Talones\ en\ el\ escalón/.test(pasosDibujo(e).join(' ')),
+};
+for (const [id, huellas] of Object.entries(TANDA7_BANDA_TEXTO_DATOS)) {
+  const e = biblioteca.find(x => x.id === id);
+  if (!e) { errores.push(`${id}: tanda 7 banda fuera de la biblioteca 656`); continue; }
+  if (!MEDIOS_PROPIOS_IDS.has(id)) errores.push(`${id}: tanda 7 banda sin medio propio inicio/fin`);
+  if (!VARIANTE_TANDA7_BANDA[id](e)) {
+    errores.push(`${id}: nombre/texto/pasos/lado/guía ya no describen el medio auditado de la tanda 7 banda`);
+  }
+  ['inicio', 'fin', 'mov'].forEach((sufijo, i) => {
+    let datos;
+    try { datos = readFileSync(new URL(`../assets/medios-dantal/${id}-${sufijo}.webp`, import.meta.url)); }
+    catch { errores.push(`${id}: falta medio propio ${sufijo}`); return; }
+    const huella = createHash('sha256').update(datos).digest('hex').slice(0, 16);
+    if (huella !== huellas[i]) {
+      errores.push(`${id}: medio ${sufijo} sustituido sin revisión visual (huella ${huella}, auditada ${huellas[i]})`);
+    }
+    const b64 = readFileSync(new URL(`../assets/medios-dantal/${id}-${sufijo}.webp.b64`, import.meta.url), 'utf8');
+    if (Buffer.from(b64, 'base64').compare(datos) !== 0) errores.push(`${id}: ${sufijo}.webp.b64 no coincide con el medio auditado`);
+  });
+}
+
 for (const a of avisos) console.log(`AVISO ${a}`);
 if (errores.length) {
   for (const e of errores) console.error(`ERROR ${e}`);

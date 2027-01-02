@@ -290,8 +290,8 @@ export function detectarVideoContraVariante(videos = {}, retirados = {}) {
 
 
 // Texto/datos genéricos de la biblioteca contra su medio (tanda 7
-// máquinas+polea, barra/barra Z y mancuernas de la auditoría de los
-// 656, 2027-01-02; Daniel 12:51, 13:07 y 13:20: preparar en local sin generar
+// máquinas+polea, barra/barra Z, mancuernas y banda de la auditoría de
+// los 656, 2027-01-02; Daniel 12:51, 13:07, 13:20 y 13:33: preparar en local sin generar
 // imágenes). fichas: id -> { nombre, patron, pasos, claves, guia,
 // tecnica }. Cada regla es el rasgo que el medio inicio/fin auditado
 // muestra de verdad; la autoprueba lo enfrenta al estado anterior
@@ -419,6 +419,77 @@ export function detectarTextoDatosTanda7(fichas = {}) {
     ['brazo-y-pierna-contrarios-boca-arriba-con-mancuerna', f => /Boca arriba/.test(f.pasos?.[0] || '') && /pierna contraria/.test(f.pasos?.[1] || ''), 'brazo y pierna contrarios descritos'],
     ['sujecion-lateral-con-mancuerna-de-pie', f => /como una maleta/.test(f.pasos?.[0] || '') && /sin inclinarte hacia la mancuerna/.test(f.pasos?.[1] || ''), 'sujeción lateral, no press Pallof'],
     ['hip-thrust-a-una-pierna-con-mancuerna', f => /Espalda alta en el banco/.test(f.pasos?.[0] || '') && /a una pierna/.test(f.pasos?.[1] || '') && !/tumbado/i.test(todo(f)), 'espalda en el banco, no tumbado'],
+    // Banda 7E-1: invertidos 46/69 en el orden de la imagen, 53 con
+    // la cadera en el suelo y 56 ya arriba; plural a una mano/pierna,
+    // tríceps sobre la cabeza, lado de 47/87/88/89/92/93, patrón de 69.
+    ['press-de-pecho-con-banda-a-una-mano-de-pie', f => /ese\ brazo/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['press-de-pecho-inclinado-con-banda', f => /inclinado\ hacia\ arriba/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['aperturas-con-banda-a-una-mano-de-pie', f => /esa\ mano/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['flexiones-a-una-mano-asistidas-con-banda', f => /banda\ asistiendo/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['jalon-con-banda-a-una-mano-arrodillado', f => /Arrodillado,\ brazo/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['remo-inclinado-con-banda-a-dos-manos', f => /banda\ bajo\ los\ pies/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['extension-lumbar-con-banda-de-pie', f => /banda\ tras\ el\ cuello/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['press-de-hombros-con-banda-a-una-mano', f => /ese\ brazo/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['elevacion-lateral-con-banda-a-una-mano', f => /ese\ brazo/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['pajaros-inclinado-con-banda', f => /Tronco\ inclinado,\ brazos\ colgando/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['aperturas-posteriores-con-banda-a-una-mano', f => /ese\ brazo/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['tiron-a-la-cara-con-banda', f => /hacia\ la\ cara/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['elevacion-en-y-con-banda', f => /en\ Y/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['curl-predicador-con-banda', f => /pupitre\ predicador/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['curl-de-biceps-sentado-con-banda-a-dos-manos', f => /Flexiona\ sentado/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['curl-de-biceps-con-banda-tras-la-espalda', f => /tras\ la\ espalda/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['curl-martillo-con-banda', f => /Agarre\ martillo/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['curl-con-banda-a-una-mano-arrodillado', f => /Arrodillado,\ brazo/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['curl-de-biceps-arrodillado-con-banda-a-dos-manos', f => /Flexiona\ arrodillado/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['extension-de-triceps-sobre-la-cabeza-con-banda', f => /sobre\ la\ cabeza/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['patada-de-triceps-con-banda-a-una-mano', f => /Tronco\ inclinado,\ codo\ pegado/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['extension-de-triceps-con-banda-a-una-mano-de-pie', f => /ese\ brazo\ sobre\ la\ cabeza/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['extension-de-triceps-inclinado-con-banda-a-dos-manos', f => /Tronco\ inclinado,\ codos\ pegados/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['extension-de-triceps-con-banda-sobre-la-cabeza-a-una-mano', f => /ese\ brazo\ sobre\ la\ cabeza/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['sentadilla-frontal-con-banda', f => /banda\ frontal\ al\ pecho/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['sentadilla-con-banda-y-talones-elevados', f => /talones\ apoyados\ en\ la\ cuña/.test(pasos(f)) && f.guia === 'sentadilla_talones', 'pasos/datos de banda contra su medio auditado'],
+    ['sentadilla-dividida-con-banda', f => /Ya\ en\ posición\ dividida/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['sentadilla-a-una-pierna-asistida-con-banda', f => /banda\ asistiendo/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['extension-de-cuadriceps-con-banda-a-una-pierna', f => /esa\ pierna/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['peso-muerto-rumano-con-banda-a-una-pierna', f => /a\ una\ pierna,\ banda/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['buenos-dias-con-banda', f => /banda\ tras\ el\ cuello/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['peso-muerto-a-una-pierna-con-banda', f => /Ya\ en\ bisagra\ a\ una\ pierna/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['peso-muerto-con-banda-desde-el-suelo', f => /desde\ el\ suelo/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['curl-femoral-con-banda-de-pie', f => /una\ pierna\ apoyada/.test(pasos(f)) && f.tecnica?.lado === 'unilateral', 'pasos/datos de banda contra su medio auditado'],
+    ['curl-femoral-tumbado-con-banda-a-una-pierna', f => /una\ pierna\ estirada/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['curl-femoral-arrodillado-con-banda-a-una-pierna', f => /Arrodillado\ con\ apoyo/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['curl-femoral-sentado-con-banda', f => /Sentado,\ piernas\ estiradas/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['deslizamiento-de-talones-con-banda', f => /cadera\ en\ el\ suelo/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['hip-thrust-con-banda', f => /Espalda\ alta\ en\ el\ banco/.test(pasos(f)) && !/tumbado/i.test(todo(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['puente-de-gluteo-a-una-pierna-con-banda', f => /Ya\ con\ la\ cadera\ arriba/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['extension-de-cadera-en-banco-romano-con-banda', f => /banco\ romano/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['extension-de-cadera-con-banda-de-pie', f => /piernas\ juntas/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['patada-de-gluteo-en-cuadrupedia-con-banda', f => /En\ cuadrupedia/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['abduccion-de-cadera-con-banda-de-pie', f => /Abre\ una\ pierna/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['abduccion-de-cadera-tumbado-de-lado-con-banda', f => /Tumbado\ de\ lado/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['almeja-con-banda-tumbado-de-lado', f => /como\ una\ almeja/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['abduccion-en-puente-de-gluteo-con-banda', f => /Ya\ en\ puente/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['sentadilla-con-banda-en-las-rodillas', f => /banda\ en\ las\ rodillas/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['sentadilla-sumo-con-banda-en-las-rodillas', f => /en\ sumo,\ pies\ anchos/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['peso-muerto-sumo-con-banda-para-gluteos', f => /Abajo\ en\ sumo/.test(pasos(f)) && f.patron === 'bisagra', 'pasos/datos de banda contra su medio auditado'],
+    ['sentadilla-bulgara-con-banda-inclinado-adelante', f => /Ya\ en\ posición\ búlgara/.test(pasos(f)) && f.guia === 'zancada_inclinada', 'pasos/datos de banda contra su medio auditado'],
+    ['puente-de-gluteo-con-pies-en-banco-y-banda', f => /pies\ en\ el\ banco/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['elevacion-de-gemelos-sentado-con-banda', f => /Sentado\ con\ piernas\ estiradas/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['elevacion-de-gemelos-de-pie-con-banda-a-una-pierna', f => /con\ esa\ pierna/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['lenador-con-banda', f => /en\ diagonal/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['brazo-y-pierna-contrarios-boca-arriba-con-banda', f => /brazos\ arriba\ con\ la\ banda/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['brazo-y-pierna-contrarios-en-cuadrupedia-con-banda', f => /En\ cuadrupedia,\ banda/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['pronacion-de-antebrazo-con-banda', f => /una\ mano\ agarrando/.test(pasos(f)) && f.tecnica?.lado === 'unilateral', 'pasos/datos de banda contra su medio auditado'],
+    ['supinacion-de-antebrazo-con-banda', f => /una\ mano\ agarrando/.test(pasos(f)) && f.tecnica?.lado === 'unilateral', 'pasos/datos de banda contra su medio auditado'],
+    ['extension-de-dedos-con-banda', f => /Una\ mano\ con\ la\ banda/.test(pasos(f)) && f.tecnica?.lado === 'unilateral', 'pasos/datos de banda contra su medio auditado'],
+    ['apertura-de-mano-con-banda', f => /Abre\ la\ mano/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['aduccion-de-cadera-con-banda-tumbado', f => /Junta\ las\ dos\ piernas/.test(pasos(f)) && f.tecnica?.lado === 'bilateral', 'pasos/datos de banda contra su medio auditado'],
+    ['aduccion-de-cadera-con-banda-sentado', f => /Sentado,\ piernas\ abiertas/.test(pasos(f)) && f.tecnica?.lado === 'bilateral', 'pasos/datos de banda contra su medio auditado'],
+    ['desplazamiento-lateral-profundo-con-banda-para-aductores', f => /desplazamiento\ lateral\ profundo/.test(pasos(f)) && f.guia === 'cosaca', 'pasos/datos de banda contra su medio auditado'],
+    ['elevacion-tibial-anterior-sentado-con-banda-a-dos-pies', f => /las\ dos\ puntas/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['elevacion-tibial-anterior-sentado-con-banda-a-una-pierna', f => /esa\ punta/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['dorsiflexion-con-banda-tumbado', f => /Tumbado,\ talones\ apoyados/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
+    ['elevacion-tibial-anterior-con-banda-y-talones-en-escalon', f => /Talones\ en\ el\ escalón/.test(pasos(f)), 'pasos/datos de banda contra su medio auditado'],
   ];
   for (const [id, cumple, rasgo] of reglas) {
     const f = fichas[id];
@@ -1405,6 +1476,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'tanda 7 barra y barra Z: texto y datos con su medio (auditoría 656)',
     estado: 'parcial',
     hueco: 'el detector y el lint fijan los 28 corregidos y su huella; los medios MAL de recorrido y escena (press anclado arrodillado 6, encogimientos 14, peso muerto desde bloques 54) y los DUDOSO de agarre o implemento que la imagen no distingue quedan para regenerar (7C-2, juntable con 7A-2+7B-2) y los 404 sin auditar pueden esconder más texto genérico contra su imagen: se cazan por sub-tanda al auditarlos, y el móvil real lo confirma Daniel tras publicar',
+  },
+  {
+    clase: 'Texto genérico de biblioteca contra su imagen en banda: invertidos, plural a una mano o pierna y lado o patrón registrados al contrario que el medio',
+    origen: 'Auditoría tanda 7 banda 7E de los 656, 2027-01-02: 98 auditados (28 OK, 0 MAL-GRAVE, 6 MAL, 64 DUDOSO); invertidos peso muerto desde el suelo 46 y sumo 69, deslizamiento 53 y puente a una pierna 56 contra su texto, plural en ejercicios a una mano o pierna, tríceps sobre la cabeza con «codos junto al cuerpo», lado contrario al registro en 47/87/88/89/92/93 y patrón glúteo aislado en el sumo 69. Daniel 13:33: «Prepara en local la corrección de texto y datos de banda, sin generar imágenes»',
+    comprobacion: 'tanda 7 banda: texto y datos con su medio (auditoría 656)',
+    estado: 'parcial',
+    hueco: 'el detector y el lint fijan los 68 corregidos y su huella; los medios MAL de recorrido y giro (encogimientos 14, rotación 78) quedan para regenerar (7E-2, juntable con 7A-2+7B-2+7C-2+7D-2) y los 191 sin auditar pueden esconder más texto genérico contra su imagen: se cazan por sub-tanda al auditarlos, y el móvil real lo confirma Daniel tras publicar',
   },
 ];
 
@@ -3947,7 +4025,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 62, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 62`);
+    afirmar(REGISTRO_REGRESIONES.length === 63, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 63`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -5443,6 +5521,13 @@ _diferidaVersion COMPROBACION_MINIMA = 60 * 1000 VACIAS`;
       fichas[id] = { nombre: e.nombre, patron: e.patron, pasos: Tec.pasosDibujo(e),
         claves: g.claves, guia: Tec.guiaClave(e), tecnica: e.tecnica };
     }
+    const bloqueBanda = lint.slice(lint.indexOf('TANDA7_BANDA_TEXTO_DATOS'), lint.indexOf('const VARIANTE_TANDA7_BANDA'));
+    for (const id of [...bloqueBanda.matchAll(/'([\w-]+)': \['[0-9a-f]{16}'/g)].map(m => m[1])) {
+      const e = Ej.EJERCICIOS.find(x => x.id === id);
+      const g = Tec.guiaEjercicio(e);
+      fichas[id] = { nombre: e.nombre, patron: e.patron, pasos: Tec.pasosDibujo(e),
+        claves: g.claves, guia: Tec.guiaClave(e), tecnica: e.tecnica };
+    }
     afirmarSin(detectarTextoDatosTanda7(fichas), 'texto/datos contra el medio en la tanda 7');
     // Patrón frontal completo: 10 elevaciones frontales (2 base + 8
     // biblioteca) en hombro_front, ninguna en hombro_lat, y las 2 base
@@ -5545,6 +5630,13 @@ _diferidaVersion COMPROBACION_MINIMA = 60 * 1000 VACIAS`;
       fichas[id] = { nombre: e.nombre, patron: e.patron, pasos: Tec.pasosDibujo(e),
         claves: g.claves, guia: Tec.guiaClave(e), tecnica: e.tecnica };
     }
+    const bloqueBanda = lint.slice(lint.indexOf('TANDA7_BANDA_TEXTO_DATOS'), lint.indexOf('const VARIANTE_TANDA7_BANDA'));
+    for (const id of [...bloqueBanda.matchAll(/'([\w-]+)': \['[0-9a-f]{16}'/g)].map(m => m[1])) {
+      const e = Ej.EJERCICIOS.find(x => x.id === id);
+      const g = Tec.guiaEjercicio(e);
+      fichas[id] = { nombre: e.nombre, patron: e.patron, pasos: Tec.pasosDibujo(e),
+        claves: g.claves, guia: Tec.guiaClave(e), tecnica: e.tecnica };
+    }
     afirmarSin(detectarTextoDatosTanda7(fichas), 'texto/datos contra el medio en la tanda 7 barra');
     // Autoprueba contra el estado anterior a la 7C-1 (2.138): el texto
     // genérico y los datos viejos tienen que saltar en los 28.
@@ -5630,6 +5722,13 @@ _diferidaVersion COMPROBACION_MINIMA = 60 * 1000 VACIAS`;
       fichas[id] = { nombre: e.nombre, patron: e.patron, pasos: Tec.pasosDibujo(e),
         claves: g.claves, guia: Tec.guiaClave(e), tecnica: e.tecnica };
     }
+    const bloqueBanda = lint.slice(lint.indexOf('TANDA7_BANDA_TEXTO_DATOS'), lint.indexOf('const VARIANTE_TANDA7_BANDA'));
+    for (const id of [...bloqueBanda.matchAll(/'([\w-]+)': \['[0-9a-f]{16}'/g)].map(m => m[1])) {
+      const e = Ej.EJERCICIOS.find(x => x.id === id);
+      const g = Tec.guiaEjercicio(e);
+      fichas[id] = { nombre: e.nombre, patron: e.patron, pasos: Tec.pasosDibujo(e),
+        claves: g.claves, guia: Tec.guiaClave(e), tecnica: e.tecnica };
+    }
     afirmarSin(detectarTextoDatosTanda7(fichas), 'texto/datos contra el medio en la tanda 7 mancuernas');
     // Autoprueba contra el estado anterior a la 7D-1 (2.139): el texto
     // genérico y los datos viejos tienen que saltar en los 50.
@@ -5706,6 +5805,127 @@ _diferidaVersion COMPROBACION_MINIMA = 60 * 1000 VACIAS`;
     const r = ejecutarScript('scripts/lint-catalogo.mjs');
     afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
     return '50 con pasos propios contra su medio (3 invertidos en el orden de la imagen + alternos/pausa/sujeciones + genérico que contradecía) · lado alternado del martillo cruzado · guía propia en 6 · autoprueba caza el texto/datos de la 2.139 en los 50';
+  });
+  await prueba('tanda 7 banda: texto y datos con su medio (auditoría 656)', async () => {
+    const lint = leer('scripts/lint-catalogo.mjs');
+    afirmar(lint.includes('TANDA7_BANDA_TEXTO_DATOS') && lint.includes('VARIANTE_TANDA7_BANDA'),
+      'el lint no fija la tanda 7 banda');
+    const bloque = lint.slice(lint.indexOf('TANDA7_BANDA_TEXTO_DATOS'), lint.indexOf('const VARIANTE_TANDA7_BANDA'));
+    const ids = [...bloque.matchAll(/'([\w-]+)': \['[0-9a-f]{16}'/g)].map(m => m[1]);
+    afirmar(ids.length === 68, `tanda 7 banda con ${ids.length} ejercicios fijados, se esperaban 68`);
+    const Ej = await import(new URL('../js/ejercicios.js', import.meta.url));
+    const Tec = await import(new URL('../js/tecnica.js', import.meta.url));
+    const { MEDIOS_PROPIOS_IDS } = await import(new URL('../js/medios-propios-ids.js', import.meta.url));
+    const fichas = {};
+    for (const [bloquePrevio, fin] of [['TANDA7_TEXTO_DATOS', 'const VARIANTE_TANDA7'],
+      ['TANDA7_BARRA_TEXTO_DATOS', 'const VARIANTE_TANDA7_BARRA'],
+      ['TANDA7_MANCUERNAS_TEXTO_DATOS', 'const VARIANTE_TANDA7_MANCUERNAS']]) {
+      const b = lint.slice(lint.indexOf(bloquePrevio), lint.indexOf(fin));
+      for (const id of [...b.matchAll(/'([\w-]+)': \['[0-9a-f]{16}'/g)].map(m => m[1])) {
+        const e = Ej.EJERCICIOS.find(x => x.id === id);
+        afirmar(e && e.soloBiblioteca, `${id} fuera de la biblioteca 656`);
+        const g = Tec.guiaEjercicio(e);
+        fichas[id] = { nombre: e.nombre, patron: e.patron, pasos: Tec.pasosDibujo(e),
+          claves: g.claves, guia: Tec.guiaClave(e), tecnica: e.tecnica };
+      }
+    }
+    for (const id of ids) {
+      const e = Ej.EJERCICIOS.find(x => x.id === id);
+      afirmar(e && e.soloBiblioteca, `${id} fuera de la biblioteca 656`);
+      afirmar(MEDIOS_PROPIOS_IDS.has(id), `${id} sin medio propio`);
+      const g = Tec.guiaEjercicio(e);
+      fichas[id] = { nombre: e.nombre, patron: e.patron, pasos: Tec.pasosDibujo(e),
+        claves: g.claves, guia: Tec.guiaClave(e), tecnica: e.tecnica };
+    }
+    afirmarSin(detectarTextoDatosTanda7(fichas), 'texto/datos contra el medio en la tanda 7 banda');
+    // Autoprueba contra el estado anterior a la 7E-1 (2.140): el texto
+    // genérico y los datos viejos tienen que saltar en los 68.
+    const antes = JSON.parse(JSON.stringify(fichas));
+    const generico = {
+      'press-de-pecho-con-banda-a-una-mano-de-pie': ["Manos a la altura del pecho, codos flexionados", "Empuja hasta extender los brazos"],
+      'press-de-pecho-inclinado-con-banda': ["Manos a la altura del pecho, codos flexionados", "Empuja hasta extender los brazos"],
+      'aperturas-con-banda-a-una-mano-de-pie': ["Brazos abiertos, codos algo flexionados", "Junta los brazos apretando el pecho"],
+      'flexiones-a-una-mano-asistidas-con-banda': ["Brazos extendidos, cuerpo en línea recta", "Pecho casi al suelo, sin hundir la cadera"],
+      'jalon-con-banda-a-una-mano-arrodillado': ["Brazos estirados hacia arriba", "Agarre al pecho, codos abajo y atrás"],
+      'remo-inclinado-con-banda-a-dos-manos': ["Brazos estirados, escápulas sueltas", "Codos atrás, escápulas juntas"],
+      'extension-lumbar-con-banda-de-pie': ["Tronco inclinado o boca abajo, con control", "Extiende hasta alinear el tronco y baja despacio"],
+      'press-de-hombros-con-banda-a-una-mano': ["Peso a la altura de los hombros", "Brazos extendidos sobre la cabeza"],
+      'elevacion-lateral-con-banda-a-una-mano': ["Brazos a los lados", "Brazos en cruz a la altura de los hombros"],
+      'pajaros-inclinado-con-banda': ["Brazos al frente o colgando, escápulas sueltas", "Abre o tira juntando las escápulas, codos altos"],
+      'aperturas-posteriores-con-banda-a-una-mano': ["Brazos al frente o colgando, escápulas sueltas", "Abre o tira juntando las escápulas, codos altos"],
+      'tiron-a-la-cara-con-banda': ["Brazos al frente o colgando, escápulas sueltas", "Abre o tira juntando las escápulas, codos altos"],
+      'elevacion-en-y-con-banda': ["Brazos al frente o colgando, escápulas sueltas", "Abre o tira juntando las escápulas, codos altos"],
+      'curl-predicador-con-banda': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'curl-de-biceps-sentado-con-banda-a-dos-manos': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'curl-de-biceps-con-banda-tras-la-espalda': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'curl-martillo-con-banda': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'curl-con-banda-a-una-mano-arrodillado': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'curl-de-biceps-arrodillado-con-banda-a-dos-manos': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'extension-de-triceps-sobre-la-cabeza-con-banda': ["Codos fijos junto al cuerpo", "Extiende los brazos por completo"],
+      'patada-de-triceps-con-banda-a-una-mano': ["Codos fijos junto al cuerpo", "Extiende los brazos por completo"],
+      'extension-de-triceps-con-banda-a-una-mano-de-pie': ["Codos fijos junto al cuerpo", "Extiende los brazos por completo"],
+      'extension-de-triceps-inclinado-con-banda-a-dos-manos': ["Codos fijos junto al cuerpo", "Extiende los brazos por completo"],
+      'extension-de-triceps-con-banda-sobre-la-cabeza-a-una-mano': ["Codos fijos junto al cuerpo", "Extiende los brazos por completo"],
+      'sentadilla-frontal-con-banda': ["De pie, peso sobre todo el pie", "Abajo: muslos paralelos, espalda neutra"],
+      'sentadilla-con-banda-y-talones-elevados': ["De pie, peso sobre todo el pie", "Abajo: muslos paralelos, espalda neutra"],
+      'sentadilla-dividida-con-banda': ["De pie, pies a la anchura de la cadera", "Rodilla trasera cerca del suelo, tronco vertical"],
+      'sentadilla-a-una-pierna-asistida-con-banda': ["De pie, peso sobre la pierna que trabaja", "Baja o sube empujando solo con esa pierna"],
+      'extension-de-cuadriceps-con-banda-a-una-pierna': ["Sentado, rodillas a 90°", "Piernas extendidas, aprieta arriba"],
+      'peso-muerto-rumano-con-banda-a-una-pierna': ["Erguido, peso cerca del cuerpo", "Cadera atrás, espalda recta, rodillas casi fijas"],
+      'buenos-dias-con-banda': ["Erguido, peso cerca del cuerpo", "Cadera atrás, espalda recta, rodillas casi fijas"],
+      'peso-muerto-a-una-pierna-con-banda': ["Erguido, peso cerca del cuerpo", "Cadera atrás, espalda recta, rodillas casi fijas"],
+      'peso-muerto-con-banda-desde-el-suelo': ["Erguido, peso cerca del cuerpo", "Cadera atrás, espalda recta, rodillas casi fijas"],
+      'curl-femoral-con-banda-de-pie': ["Piernas estiradas, cadera quieta", "Talones hacia los glúteos y vuelta despacio"],
+      'curl-femoral-tumbado-con-banda-a-una-pierna': ["Piernas estiradas, cadera quieta", "Talones hacia los glúteos y vuelta despacio"],
+      'curl-femoral-arrodillado-con-banda-a-una-pierna': ["Piernas estiradas, cadera quieta", "Talones hacia los glúteos y vuelta despacio"],
+      'curl-femoral-sentado-con-banda': ["Piernas estiradas, cadera quieta", "Talones hacia los glúteos y vuelta despacio"],
+      'deslizamiento-de-talones-con-banda': ["Boca arriba, cadera arriba y talones lejos", "Desliza los talones hacia ti sin bajar la cadera"],
+      'hip-thrust-con-banda': ["Tumbado, rodillas flexionadas y cadera baja", "Cadera arriba: rodilla, cadera y hombro en línea"],
+      'puente-de-gluteo-a-una-pierna-con-banda': ["Tumbado, rodillas flexionadas y cadera baja", "Cadera arriba: rodilla, cadera y hombro en línea"],
+      'extension-de-cadera-en-banco-romano-con-banda': ["Pierna de trabajo atrás, pelvis nivelada", "Extiende la cadera apretando el glúteo"],
+      'extension-de-cadera-con-banda-de-pie': ["Pierna de trabajo atrás, pelvis nivelada", "Extiende la cadera apretando el glúteo"],
+      'patada-de-gluteo-en-cuadrupedia-con-banda': ["Pierna de trabajo atrás, pelvis nivelada", "Extiende la cadera apretando el glúteo"],
+      'abduccion-de-cadera-con-banda-de-pie': ["Piernas juntas o cerca, tronco quieto", "Abre las piernas contra la resistencia y vuelve despacio"],
+      'abduccion-de-cadera-tumbado-de-lado-con-banda': ["Piernas juntas o cerca, tronco quieto", "Abre las piernas contra la resistencia y vuelve despacio"],
+      'almeja-con-banda-tumbado-de-lado': ["Piernas juntas o cerca, tronco quieto", "Abre las piernas contra la resistencia y vuelve despacio"],
+      'abduccion-en-puente-de-gluteo-con-banda': ["Piernas juntas o cerca, tronco quieto", "Abre las piernas contra la resistencia y vuelve despacio"],
+      'sentadilla-con-banda-en-las-rodillas': ["De pie, peso sobre todo el pie", "Abajo: muslos paralelos, espalda neutra"],
+      'sentadilla-sumo-con-banda-en-las-rodillas': ["De pie, peso sobre todo el pie", "Abajo: muslos paralelos, espalda neutra"],
+      'peso-muerto-sumo-con-banda-para-gluteos': ["Erguido, peso cerca del cuerpo", "Cadera atrás, espalda recta, rodillas casi fijas"],
+      'sentadilla-bulgara-con-banda-inclinado-adelante': ["De pie, pies a la anchura de la cadera", "Rodilla trasera cerca del suelo, tronco vertical"],
+      'puente-de-gluteo-con-pies-en-banco-y-banda': ["Tumbado, rodillas flexionadas y cadera baja", "Cadera arriba: rodilla, cadera y hombro en línea"],
+      'elevacion-de-gemelos-sentado-con-banda': ["Talones abajo, estirando", "Sube de puntillas lo más alto posible y pausa"],
+      'elevacion-de-gemelos-de-pie-con-banda-a-una-pierna': ["Talones abajo, estirando", "Sube de puntillas lo más alto posible y pausa"],
+      'lenador-con-banda': ["Tronco girado hacia un lado, con control", "Gira el tronco hacia el lado contrario"],
+      'brazo-y-pierna-contrarios-boca-arriba-con-banda': ["Espalda neutra, brazo y pierna listos", "Extiende brazo y pierna contrarios y alterna"],
+      'brazo-y-pierna-contrarios-en-cuadrupedia-con-banda': ["En cuadrupedia, espalda neutra y mirada al suelo", "Extiende brazo y pierna contrarios sin girar la cadera y alterna"],
+      'pronacion-de-antebrazo-con-banda': ["Antebrazo apoyado, mano con la carga", "Gira el antebrazo sin mover el codo"],
+      'supinacion-de-antebrazo-con-banda': ["Antebrazo apoyado, mano con la carga", "Gira el antebrazo sin mover el codo"],
+      'extension-de-dedos-con-banda': ["Dedos en la carga, muñeca firme", "Aprieta o abre los dedos sin mover la muñeca"],
+      'apertura-de-mano-con-banda': ["Dedos en la carga, muñeca firme", "Aprieta o abre los dedos sin mover la muñeca"],
+      'aduccion-de-cadera-con-banda-tumbado': ["Piernas abiertas o apoyo lateral, tronco quieto", "Aprieta la cara interna del muslo y vuelve controlando"],
+      'aduccion-de-cadera-con-banda-sentado': ["Piernas abiertas o apoyo lateral, tronco quieto", "Aprieta la cara interna del muslo y vuelve controlando"],
+      'desplazamiento-lateral-profundo-con-banda-para-aductores': ["De pie, peso sobre la pierna que trabaja", "Baja o sube empujando solo con esa pierna"],
+      'elevacion-tibial-anterior-sentado-con-banda-a-dos-pies': ["Talón apoyado, punta alejada", "Tira de la punta del pie hacia ti y vuelve despacio"],
+      'elevacion-tibial-anterior-sentado-con-banda-a-una-pierna': ["Talón apoyado, punta alejada", "Tira de la punta del pie hacia ti y vuelve despacio"],
+      'dorsiflexion-con-banda-tumbado': ["Talón apoyado, punta alejada", "Tira de la punta del pie hacia ti y vuelve despacio"],
+      'elevacion-tibial-anterior-con-banda-y-talones-en-escalon': ["Talón apoyado, punta alejada", "Tira de la punta del pie hacia ti y vuelve despacio"],
+    };
+    for (const [id, pasos] of Object.entries(generico)) antes[id].pasos = pasos;
+    for (const id of ['curl-femoral-con-banda-de-pie', 'pronacion-de-antebrazo-con-banda',
+      'supinacion-de-antebrazo-con-banda', 'extension-de-dedos-con-banda']) antes[id].tecnica.lado = 'bilateral';
+    for (const id of ['aduccion-de-cadera-con-banda-tumbado', 'aduccion-de-cadera-con-banda-sentado']) antes[id].tecnica.lado = 'unilateral';
+    antes['peso-muerto-sumo-con-banda-para-gluteos'].patron = 'gluteos_aisl';
+    antes['sentadilla-con-banda-y-talones-elevados'].guia = 'sentadilla';
+    antes['sentadilla-bulgara-con-banda-inclinado-adelante'].guia = 'zancada';
+    antes['desplazamiento-lateral-profundo-con-banda-para-aductores'].guia = 'unilateral_pierna';
+    const caza = detectarTextoDatosTanda7(antes);
+    for (const id of ids) {
+      afirmar(caza.some(h => h.startsWith(`${id}:`)), `autoprueba: el detector no caza el estado anterior de ${id}`);
+    }
+    const r = ejecutarScript('scripts/lint-catalogo.mjs');
+    afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
+    return '68 con pasos propios contra su medio (invertidos 46/69 en el orden de la imagen, 53 cadera en el suelo, 56 ya arriba, plural a una mano/pierna y genérico que contradecía) · lado en 6 · patrón bisagra del sumo 69 · guía propia en 3 · autoprueba caza el texto/datos de la 2.140 en los 68';
   });
   await prueba('vídeo de técnica visible también con preset casa o corporal (tanda 1)', () => {
     const app = leer('js/app.js');
@@ -5784,6 +6004,7 @@ _diferidaVersion COMPROBACION_MINIMA = 60 * 1000 VACIAS`;
       'tanda 7 máquinas y polea: texto y datos con su medio (auditoría 656)',
       'tanda 7 barra y barra Z: texto y datos con su medio (auditoría 656)',
       'tanda 7 mancuernas: texto y datos con su medio (auditoría 656)',
+      'tanda 7 banda: texto y datos con su medio (auditoría 656)',
     ];
     const problemas = obligatorias.flatMap(nombre => {
       const r = resultados.find(x => x.nombre === nombre);
