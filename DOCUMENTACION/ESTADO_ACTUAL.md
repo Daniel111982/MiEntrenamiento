@@ -7,6 +7,11 @@
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `origin`, presupuesto **0 €**, sin npm ni compilación, sin `commit`, `push` ni publicación sin autorización expresa; no duplicar módulos ni mecanismos; sin secretos en repo ni informes).
 
 
+### Principiante sencillo y banco romano fuera de casa: publicada como 2.134 (2027-01-02, autorización expresa de Daniel 11:05 CET)
+
+- Publicada sobre la 2.133, commit d51f3bcc5e5cbde84ad3980ffb89a4c998834101, caché dantal-v10.112: el generador prefiere ejercicios básicos para principiante, con máximo 7 por sesión, y la extensión lumbar en banco romano queda excluida de los presets casa y peso corporal (implemento `banco-romano`), disponible en gimnasio.
+- Pruebas: `node scripts/probar-app.mjs` 140 pasan, 0 fallan, 0 omitidas («Todo pasa»); lint de catálogo OK (228/228 + 656). Programas de principiante en casa y peso corporal regenerados sin banco romano. Pendiente verlo en su móvil.
+
 ### Cabeceras enteras y supervisión reforzada: publicada como 2.96 (2026-12-30, autorización expresa de Daniel)
 
 - **Origen:** captura de Daniel 18:48 («El título queda descuadrado y no se lee entero», «¿Una idea o un probl...») y 18:51 («La herramienta debería detectar este tipo de fallos que estoy detectando»).
