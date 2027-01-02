@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.142",
-  "swVersion": "dantal-v10.120",
+  "appVersion": "2.143",
+  "swVersion": "dantal-v10.121",
   "releaseDate": "2027-01-02",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.143",
+      "swVersion": "dantal-v10.121",
+      "date": "2027-01-02",
+      "type": "fix",
+      "title": "Pasos del resto de la biblioteca que cuadran con la imagen",
+      "changes": [
+        "Revisadas las fichas restantes de la biblioteca (pesa rusa, disco, cajón, balón, chaleco, comba, trineo, banco y rueda): los pasos ya describen la postura de la imagen (peso muerto, deslizamiento de talones y flexiones explosivas en el orden de la imagen, enrollado de toalla de pie, una mano o una pierna en singular y sin «codos junto al cuerpo» sobre la cabeza) y los datos de lado, equipo e implemento quedan corregidos. Con esto, los 656 ejercicios de la biblioteca están auditados."
+      ]
+    },
     {
       "version": "2.142",
       "swVersion": "dantal-v10.120",

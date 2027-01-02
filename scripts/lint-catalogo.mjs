@@ -1289,6 +1289,141 @@ for (const [id, huellas] of Object.entries(TANDA7_CORPORAL_TEXTO_DATOS)) {
   });
 }
 
+// Tanda 7 resto 7G-1 (auditoría 656, 2027-01-02): 53 fichas con
+// pasos propios/lado/equipo/implemento/guía contra su medio auditado;
+// huella del medio para que sustituirlo exija revisión visual. Sin
+// tocar medios: recorrido casi nulo 8 y 31, recorte 26, balón que
+// desaparece 64 y músculo en naranja 20 quedan para regenerar en 7G-2.
+const TANDA7_RESTO_TEXTO_DATOS = {
+  'press-inclinado-con-pesas-rusas': ['2442f46ba78955c5', '60256bce7d21f527', '0cbb0716248f8ad8'],
+  'press-declinado-con-pesas-rusas': ['f3c8e36f91177ec5', 'cd03d120650526d8', '7889cced662e337a'],
+  'press-de-suelo-con-dos-pesas-rusas': ['8b41fd0727059f9f', '5040573ba33b6116', 'f6ae474106489136'],
+  'remo-con-pesa-rusa-con-pecho-apoyado': ['84ad3510bb312c74', 'cc7e1fb4b30d3649', 'eec76fe745b5d5b1'],
+  'remo-alterno-inclinado-con-pesas-rusas': ['570c881ac502d6ad', '556a7140b5795d81', '5e7601614eda70c6'],
+  'press-de-hombros-sentado-con-pesa-rusa-a-una-mano': ['7a923386bf1d87e6', '29a9ce4ee2dfdec9', '9cd5fd143a6d0ab5'],
+  'press-con-empuje-de-piernas-con-pesa-rusa-a-una-mano': ['ba9882dad6821996', '485569df22b0750e', 'a79276371cfb602c'],
+  'curl-de-biceps-con-pesa-rusa-a-una-mano': ['3e5a5264852e41d2', 'cd85096977323668', 'ec82a7dca0578a5a'],
+  'curl-martillo-con-pesas-rusas': ['fd76a4c798ae661b', '158856622cb5fb85', '0f61e139f27b7a78'],
+  'extension-de-triceps-sobre-la-cabeza-con-pesa-rusa': ['5431236a79911e95', 'ada4e44a34d3f792', 'b51728032790cabc'],
+  'sentadilla-con-pesas-rusas-y-talones-elevados': ['6de1ff4de55b55a4', '69b3a6c0cee69f4a', '7fd41b68ced946a2'],
+  'sentadilla-bulgara-con-pesa-rusa': ['4a2e937c038c36ef', '87252995ed4c2988', '0cf675ee8afc3d14'],
+  'zancada-inversa-con-pesa-rusa': ['4885e3692e99e8f1', 'df673ea39af191ab', 'abdcd63cb9566c21'],
+  'zancadas-caminando-con-pesa-rusa': ['b72eaa97bd7720d3', '51a7767b6973eab8', 'fde08bd9b9a0c506'],
+  'subida-al-cajon-con-pesa-rusa': ['ce8b0ce113bc5391', '60e305af11b2efa7', '7f0cdbabd6421dab'],
+  'buenos-dias-con-pesa-rusa': ['140b7fe338b59295', 'b94d1d863605188f', 'e875e4abd70da96b'],
+  'peso-muerto-con-dos-pesas-rusas': ['1b8ba8cd98b250ee', '26baa1e0a149a736', 'c6a0548fed1150f1'],
+  'peso-muerto-con-piernas-rigidas-con-pesas-rusas': ['85dff3f8febbd396', 'd0c546151922686b', 'c1ab575ac68eeb1a'],
+  'elevacion-tibial-anterior-con-pesa-rusa-colgando-del-pie-sentado': ['50215f9d8f8b7ba0', '69b61f3aa3f61464', '1b9c4ddaf75d53e5'],
+  'encogimientos-de-hombros-con-disco-a-una-mano': ['111979df79383581', 'a497772e60155a76', '6cac75ebef6050a4'],
+  'elevacion-lateral-con-disco-a-una-mano': ['cd1e4953e708133b', '9c835e3f286d9d62', '6d1e863bf7327f2f'],
+  'extension-de-triceps-con-disco-sobre-la-cabeza': ['c232e5f131c002aa', '73fb2d3ec6551611', 'a621c1abb4e24706'],
+  'sentadilla-sobre-la-cabeza-con-disco': ['fa86f41acb99ff30', 'ae9ba0115287d756', 'da422ea46a99d355'],
+  'sentadilla-con-cinturon-y-disco-entre-bancos': ['9cc18f7f043518ad', 'f20181223069c537', '08a891b2c661a3e6'],
+  'sentadilla-con-disco-al-pecho': ['d330a1f4a772ece9', 'c7adfc6dc1b0a169', 'f6ae9dffb01f4a1e'],
+  'deslizamiento-de-talones-con-discos': ['063a3723298a6139', '5654e41ffe7e92ab', 'a50202cc7bbe0d61'],
+  'buenos-dias-con-disco-al-pecho': ['29b8065f3ae12058', '35f858dedda5f2e4', 'c121a4de4bc4f44a'],
+  'elevacion-de-gemelos-sentado-con-disco': ['30e4f7a7619970a2', '252643a6fc3b6d85', '1fb5e31638748c9d'],
+  'elevacion-de-gemelos-de-pie-con-disco-en-cinturon': ['e9e815701a2b4021', '6f087dc103b4eda6', '96cec0572dc459ce'],
+  'sujecion-de-disco-con-pinza-de-dedos': ['a3954f1f178a8558', '2305a2bbb8df92f9', '7e4ad29313038605'],
+  'sujecion-de-dos-discos-con-pinza-de-dedos': ['9dd2bcc323fbed73', 'f66eef5a52535bc3', 'c8b85e6c3103ee5d'],
+  'aduccion-de-cadera-tumbado-de-lado-con-disco': ['1e12669e0e318158', 'f01e3e4cc77292cc', 'eec1ae3967a69cb2'],
+  'elevacion-tibial-anterior-sentado-con-disco-sobre-los-pies': ['8767cd6b34b72660', '53e184452ebfff06', '32181eb259382911'],
+  'flexiones-explosivas-con-manos-en-cajon': ['a9a2c7faa8e61e9b', '9bae1c536602c73e', '4fc425e795723e79'],
+  'subida-alta-al-cajon-sin-impulso': ['d48cb92acfb187a7', 'c2e0e5a240d1c477', '9a03367acd1030b2'],
+  'descenso-de-cajon-a-una-pierna': ['5d8b0f761955af6b', '2c581de15baa998e', '2fd06dd533516d79'],
+  'sentadilla-a-una-pierna-en-cajon': ['fdaa8c5af923f51d', 'cc383bbd483c4286', '9efc994a2a7bcc09'],
+  'curl-femoral-con-balon-entre-los-talones-tumbado': ['4f33aa855d7404d7', '91dde40f8b6e830a', 'f7e7eb0d4ce1a054'],
+  'plancha-con-pies-en-balon': ['7261f0dec78da7a6', '59cfce06f6d6b7d6', '275cc4ad2a81a022'],
+  'crunch-en-balon': ['ad1414b4c785e9b3', '3c52e14efec7dbe5', '701636c8afe82838'],
+  'aduccion-isometrica-con-balon-sentado': ['cb04124be915d6c1', '2ff83a7b351651a6', '0c261ce8bf63b622'],
+  'elevacion-lateral-tumbado-de-lado-en-el-suelo': ['d176638724e5aaa0', '8d52b0b31b4bddba', 'ba46df04cbf82d60'],
+  'extension-de-triceps-sobre-la-cabeza-a-una-mano-sentado': ['7ca405aff92c5d78', '67cf53f8d56c0678', '1ed4bb0632a8b6f5'],
+  'extension-de-triceps-sobre-la-cabeza-a-una-mano-de-pie': ['eb040101d0b25502', 'b386fdc52b836c09', '919d7a7f2cd42d3e'],
+  'elevacion-de-gemelos-en-escalon-con-mochila-lastrada': ['0a29bd3c0d3e18b2', 'e8fbf6540fb4285b', '31f265945dfde13e'],
+  'enrollado-de-toalla-con-peso': ['aedb04e6c29d7062', 'bfd9caff69462346', 'a9b238a03e34b521'],
+  'zancada-inversa-con-chaleco-lastrado': ['a6a991755595907a', '4843a9cec9888dac', '7f4c2d3aeac6010d'],
+  'salto-a-la-comba-a-una-pierna': ['6d088f9e0dfb1645', '35901edd4dd5e4da', 'dfd5740d29a1613d'],
+  'salto-a-la-comba-alterno': ['1d66aa4fdfa61add', '85bcb7afa1323645', '10755d69ff007561'],
+  'arrastre-de-trineo-hacia-atras': ['b2602b90016366e5', 'a07f90d935ec782d', '329060d182a34a24'],
+  'elevacion-lateral-tumbado-de-lado-en-banco-inclinado': ['fde74a525664c9aa', '40591a61bf664609', 'b3088d471821b04a'],
+  'curl-con-agarre-neutro-en-banco-inclinado': ['3210292f5ec10b63', '2ada36a7898f31d1', '12ad47d49775aa9d'],
+  'rueda-abdominal-de-pie-asistida-con-banda': ['0b9987619c1dba65', 'cc004d38b3311349', '299663c802b8d856'],
+};
+const VARIANTE_TANDA7_RESTO = {
+  'press-inclinado-con-pesas-rusas': e => /banco inclinado.*pecho alto/.test(pasosDibujo(e).join(' ')),
+  'press-declinado-con-pesas-rusas': e => /banco declinado con los pies anclados/.test(pasosDibujo(e).join(' ')),
+  'press-de-suelo-con-dos-pesas-rusas': e => /codos apoyados en el suelo/.test(pasosDibujo(e).join(' ')),
+  'remo-con-pesa-rusa-con-pecho-apoyado': e => /Pecho apoyado en el banco inclinado, un brazo/.test(pasosDibujo(e).join(' ')),
+  'remo-alterno-inclinado-con-pesas-rusas': e => /alterna con el otro/.test(pasosDibujo(e).join(' ')),
+  'press-de-hombros-sentado-con-pesa-rusa-a-una-mano': e => /^Sentado, pesa rusa junto a un hombro/.test(pasosDibujo(e).join(' ')),
+  'press-con-empuje-de-piernas-con-pesa-rusa-a-una-mano': e => /junto a un hombro/.test(pasosDibujo(e).join(' ')),
+  'curl-de-biceps-con-pesa-rusa-a-una-mano': e => /^Un brazo estirado/.test(pasosDibujo(e).join(' ')),
+  'curl-martillo-con-pesas-rusas': e => /Agarre martillo con palmas enfrentadas/.test(pasosDibujo(e).join(' ')),
+  'extension-de-triceps-sobre-la-cabeza-con-pesa-rusa': e => /junto a la cabeza.*tras la cabeza/.test(pasosDibujo(e).join(' ')),
+  'sentadilla-con-pesas-rusas-y-talones-elevados': e => /talones apoyados en la cuña/.test(pasosDibujo(e).join(' ')) && guiaClave(e) === 'sentadilla_talones',
+  'sentadilla-bulgara-con-pesa-rusa': e => /Ya en posición búlgara.*pesa rusa al pecho/.test(pasosDibujo(e).join(' ')),
+  'zancada-inversa-con-pesa-rusa': e => /Paso atrás/.test(pasosDibujo(e).join(' ')),
+  'zancadas-caminando-con-pesa-rusa': e => /una pesa rusa en cada mano.*caminando, alternando/.test(pasosDibujo(e).join(' ')),
+  'subida-al-cajon-con-pesa-rusa': e => /Ya con un pie en el cajón/.test(pasosDibujo(e).join(' ')),
+  'buenos-dias-con-pesa-rusa': e => /pesa rusa agarrada al pecho/.test(pasosDibujo(e).join(' ')),
+  'peso-muerto-con-dos-pesas-rusas': e => /Abajo agarrando las dos pesas rusas/.test(pasosDibujo(e).join(' ')),
+  'peso-muerto-con-piernas-rigidas-con-pesas-rusas': e => /piernas rígidas, casi sin flexionar/.test(pasosDibujo(e).join(' ')),
+  'elevacion-tibial-anterior-con-pesa-rusa-colgando-del-pie-sentado': e => /colgando de un pie/.test(pasosDibujo(e).join(' ')) && e.equipo.includes('banco'),
+  'encogimientos-de-hombros-con-disco-a-una-mano': e => /^Hombro abajo, brazo estirado con el disco a una mano/.test(pasosDibujo(e).join(' ')),
+  'elevacion-lateral-con-disco-a-una-mano': e => /^Brazo a un lado con el disco/.test(pasosDibujo(e).join(' ')),
+  'extension-de-triceps-con-disco-sobre-la-cabeza': e => /junto a la cabeza, disco tras la cabeza/.test(pasosDibujo(e).join(' ')),
+  'sentadilla-sobre-la-cabeza-con-disco': e => /disco sobre la cabeza con los brazos extendidos/.test(pasosDibujo(e).join(' ')) && guiaClave(e) === 'sentadilla_sobrecabeza',
+  'sentadilla-con-cinturon-y-disco-entre-bancos': e => /cinturón con cadena y disco colgando/.test(pasosDibujo(e).join(' ')),
+  'sentadilla-con-disco-al-pecho': e => /disco agarrado al pecho/.test(pasosDibujo(e).join(' ')),
+  'deslizamiento-de-talones-con-discos': e => /talones cerca con los discos.*cadera arriba/.test(pasosDibujo(e).join(' ')),
+  'buenos-dias-con-disco-al-pecho': e => /disco agarrado al pecho/.test(pasosDibujo(e).join(' ')),
+  'elevacion-de-gemelos-sentado-con-disco': e => /Sentado en el banco, disco en los muslos/.test(pasosDibujo(e).join(' ')),
+  'elevacion-de-gemelos-de-pie-con-disco-en-cinturon': e => /disco en el cinturón con cadena/.test(pasosDibujo(e).join(' ')),
+  'sujecion-de-disco-con-pinza-de-dedos': e => /pinza de dedos a una mano/.test(pasosDibujo(e).join(' ')) && guiaClave(e) === 'pinza_isometrica' && e.tecnica.lado === 'unilateral',
+  'sujecion-de-dos-discos-con-pinza-de-dedos': e => /dos discos pegados en pinza/.test(pasosDibujo(e).join(' ')) && guiaClave(e) === 'pinza_isometrica' && e.tecnica.lado === 'unilateral',
+  'aduccion-de-cadera-tumbado-de-lado-con-disco': e => /disco en el muslo de arriba/.test(pasosDibujo(e).join(' ')),
+  'elevacion-tibial-anterior-sentado-con-disco-sobre-los-pies': e => /disco sobre los dos pies/.test(pasosDibujo(e).join(' ')) && e.equipo.includes('banco'),
+  'flexiones-explosivas-con-manos-en-cajon': e => /manos en el suelo junto al cajón/.test(pasosDibujo(e).join(' ')),
+  'subida-alta-al-cajon-sin-impulso': e => /cajón alto, sin impulso/.test(pasosDibujo(e).join(' ')),
+  'descenso-de-cajon-a-una-pierna': e => /descenso a una pierna/.test(pasosDibujo(e).join(' ')),
+  'sentadilla-a-una-pierna-en-cajon': e => /sentarte en el cajón/.test(pasosDibujo(e).join(' ')),
+  'curl-femoral-con-balon-entre-los-talones-tumbado': e => /balón entre los talones/.test(pasosDibujo(e).join(' ')),
+  'plancha-con-pies-en-balon': e => /pies en el balón y rodillas flexionadas/.test(pasosDibujo(e).join(' ')),
+  'crunch-en-balon': e => /Espalda apoyada en el balón/.test(pasosDibujo(e).join(' ')),
+  'aduccion-isometrica-con-balon-sentado': e => /Ya sentado con el balón entre las rodillas/.test(pasosDibujo(e).join(' ')) && guiaClave(e) === 'aductores_isometrico',
+  'elevacion-lateral-tumbado-de-lado-en-el-suelo': e => /Tumbado de lado en el suelo, mancuerna/.test(pasosDibujo(e).join(' ')) && e.equipo.includes('mancuernas') && e.tecnica.implemento === 'mancuernas',
+  'extension-de-triceps-sobre-la-cabeza-a-una-mano-sentado': e => /Sentado en el banco, codo flexionado arriba/.test(pasosDibujo(e).join(' ')) && e.equipo.includes('mancuernas') && e.equipo.includes('banco') && e.tecnica.implemento === 'mancuernas',
+  'extension-de-triceps-sobre-la-cabeza-a-una-mano-de-pie': e => /^De pie, codo flexionado arriba/.test(pasosDibujo(e).join(' ')) && e.equipo.includes('mancuernas') && e.tecnica.implemento === 'mancuernas',
+  'elevacion-de-gemelos-en-escalon-con-mochila-lastrada': e => /mochila lastrada, mano en un apoyo/.test(pasosDibujo(e).join(' ')) && e.equipo.includes('mochila') && e.tecnica.implemento === 'mochila',
+  'enrollado-de-toalla-con-peso': e => /Enrolla la toalla girando las muñecas/.test(pasosDibujo(e).join(' ')) && guiaClave(e) === 'antebrazo_giro' && e.equipo.includes('disco') && e.tecnica.implemento === 'disco',
+  'zancada-inversa-con-chaleco-lastrado': e => /Paso atrás con el chaleco/.test(pasosDibujo(e).join(' ')),
+  'salto-a-la-comba-a-una-pierna': e => /Ya saltando a la comba a una pierna/.test(pasosDibujo(e).join(' ')) && guiaClave(e) === 'comba',
+  'salto-a-la-comba-alterno': e => /Ya saltando a la comba alternando piernas/.test(pasosDibujo(e).join(' ')) && guiaClave(e) === 'comba',
+  'arrastre-de-trineo-hacia-atras': e => /De espaldas al trineo, correas/.test(pasosDibujo(e).join(' ')),
+  'elevacion-lateral-tumbado-de-lado-en-banco-inclinado': e => /banco inclinado, mancuerna abajo/.test(pasosDibujo(e).join(' ')) && e.equipo.includes('mancuernas') && e.equipo.includes('banco') && e.tecnica.implemento === 'mancuernas',
+  'curl-con-agarre-neutro-en-banco-inclinado': e => /agarre neutro con mancuernas/.test(pasosDibujo(e).join(' ')) && e.equipo.includes('mancuernas') && e.equipo.includes('banco') && e.tecnica.implemento === 'mancuernas',
+  'rueda-abdominal-de-pie-asistida-con-banda': e => /banda a la cadera asistiendo/.test(pasosDibujo(e).join(' ')) && guiaClave(e) === 'rueda_de_pie',
+};
+for (const [id, huellas] of Object.entries(TANDA7_RESTO_TEXTO_DATOS)) {
+  const e = biblioteca.find(x => x.id === id);
+  if (!e) { errores.push(`${id}: tanda 7 resto fuera de la biblioteca 656`); continue; }
+  if (!MEDIOS_PROPIOS_IDS.has(id)) errores.push(`${id}: tanda 7 resto sin medio propio inicio/fin`);
+  if (!VARIANTE_TANDA7_RESTO[id](e)) {
+    errores.push(`${id}: nombre/texto/pasos/lado/equipo/implemento/guía ya no describen el medio auditado de la tanda 7 resto`);
+  }
+  ['inicio', 'fin', 'mov'].forEach((sufijo, i) => {
+    let datos;
+    try { datos = readFileSync(new URL(`../assets/medios-dantal/${id}-${sufijo}.webp`, import.meta.url)); }
+    catch { errores.push(`${id}: falta medio propio ${sufijo}`); return; }
+    const huella = createHash('sha256').update(datos).digest('hex').slice(0, 16);
+    if (huella !== huellas[i]) {
+      errores.push(`${id}: medio ${sufijo} sustituido sin revisión visual (huella ${huella}, auditada ${huellas[i]})`);
+    }
+    const b64 = readFileSync(new URL(`../assets/medios-dantal/${id}-${sufijo}.webp.b64`, import.meta.url), 'utf8');
+    if (Buffer.from(b64, 'base64').compare(datos) !== 0) errores.push(`${id}: ${sufijo}.webp.b64 no coincide con el medio auditado`);
+  });
+}
+
 for (const a of avisos) console.log(`AVISO ${a}`);
 if (errores.length) {
   for (const e of errores) console.error(`ERROR ${e}`);

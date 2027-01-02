@@ -934,6 +934,64 @@ const PASOS_EJERCICIO = {
   'caminata-sobre-los-talones-hacia-atras': ["Sobre los talones, puntas arriba y tronco erguido", "Camina hacia atrás sobre los talones sin bajar las puntas"],
   'elevacion-de-puntas-en-escalon-apoyando-los-talones': ["Talones en el escalón, puntas alejadas y tronco erguido", "Tira de las dos puntas hacia ti con los talones en el escalón y vuelve despacio"],
   'dorsiflexion-isometrica-contra-la-pared': ["Talones apoyados contra la pared y puntas arriba", "Aguanta las puntas arriba contra la pared sin bajarlas"],
+  // Tanda 7 resto 7G-1 (auditoría 656, 2027-01-02): pasos propios
+  // donde el genérico contradecía el medio auditado. Sin tocar medios:
+  // invertidos 28, 43 y 56 en el orden de la imagen, texto de otro
+  // movimiento 70, plural a una mano, «codos junto al cuerpo» sobre la
+  // cabeza y variantes/apoyos/cargas dichas.
+  'press-inclinado-con-pesas-rusas': ["En banco inclinado, pesas rusas junto al pecho alto, codos flexionados", "Empuja en el banco inclinado hasta extender los brazos"],
+  'press-declinado-con-pesas-rusas': ["En banco declinado con los pies anclados, pesas rusas junto al pecho bajo", "Empuja en el banco declinado hasta extender los brazos"],
+  'press-de-suelo-con-dos-pesas-rusas': ["Tumbado en el suelo, codos apoyados en el suelo y pesas rusas junto al pecho", "Empuja desde el suelo hasta extender los brazos"],
+  'remo-con-pesa-rusa-con-pecho-apoyado': ["Pecho apoyado en el banco inclinado, un brazo estirado con la pesa rusa", "Rema con ese brazo llevando el codo atrás; luego cambia de brazo"],
+  'remo-alterno-inclinado-con-pesas-rusas': ["Tronco inclinado, brazos estirados con las pesas rusas", "Rema con un brazo y alterna con el otro sin enderezar el tronco"],
+  'press-de-hombros-sentado-con-pesa-rusa-a-una-mano': ["Sentado, pesa rusa junto a un hombro y codo flexionado", "Empuja con ese brazo hasta extenderlo sobre la cabeza; luego cambia de brazo"],
+  'press-con-empuje-de-piernas-con-pesa-rusa-a-una-mano': ["Pesa rusa junto a un hombro, rodillas flexionadas listas para empujar", "Empuja con piernas y ese brazo hasta extenderlo sobre la cabeza; luego cambia de brazo"],
+  'curl-de-biceps-con-pesa-rusa-a-una-mano': ["Un brazo estirado con la pesa rusa y el codo pegado", "Flexiona ese brazo sin mover el codo; luego cambia de brazo"],
+  'curl-martillo-con-pesas-rusas': ["Agarre martillo con palmas enfrentadas, brazos estirados y codos pegados", "Flexiona en martillo sin girar las muñecas ni mover los codos"],
+  'extension-de-triceps-sobre-la-cabeza-con-pesa-rusa': ["Codos flexionados arriba junto a la cabeza, pesa rusa tras la cabeza", "Extiende los brazos sobre la cabeza sin abrir los codos"],
+  'sentadilla-con-pesas-rusas-y-talones-elevados': ["De pie, pesas rusas a los lados, talones apoyados en la cuña y peso en el antepié", "Abajo con el peso en el antepié y los talones en la cuña, torso erguido"],
+  'sentadilla-bulgara-con-pesa-rusa': ["Ya en posición búlgara, empeine trasero en el banco y pesa rusa al pecho", "Baja en vertical sobre la pierna delantera y sube sin juntar los pies"],
+  'zancada-inversa-con-pesa-rusa': ["De pie, pesa rusa al pecho y pies a la anchura de la cadera", "Paso atrás: rodilla trasera cerca del suelo, tronco vertical y vuelve; luego cambia de pierna"],
+  'zancadas-caminando-con-pesa-rusa': ["De pie, una pesa rusa en cada mano a los lados", "Avanza en zancadas caminando, alternando piernas, rodilla trasera cerca del suelo"],
+  'subida-al-cajon-con-pesa-rusa': ["Ya con un pie en el cajón y la pesa rusa al pecho, la otra pierna abajo", "Sube al cajón empujando solo con la pierna de arriba y baja controlando; luego cambia"],
+  'buenos-dias-con-pesa-rusa': ["Erguido, pesa rusa agarrada al pecho", "Cadera atrás inclinando el tronco con la pesa al pecho y vuelve erguido"],
+  'peso-muerto-con-dos-pesas-rusas': ["Abajo agarrando las dos pesas rusas en el suelo, espalda recta y cadera atrás", "Tira hasta quedar de pie erguido apretando glúteos y baja las pesas al suelo"],
+  'peso-muerto-con-piernas-rigidas-con-pesas-rusas': ["Erguido, pesas rusas pegadas a los muslos y piernas casi rectas", "Cadera atrás con las piernas rígidas, casi sin flexionar las rodillas, y vuelve erguido"],
+  'elevacion-tibial-anterior-con-pesa-rusa-colgando-del-pie-sentado': ["Sentado en el banco, pesa rusa colgando de un pie y el otro apoyado, punta alejada", "Tira de esa punta hacia ti y vuelve despacio; luego cambia de pie"],
+  'encogimientos-de-hombros-con-disco-a-una-mano': ["Hombro abajo, brazo estirado con el disco a una mano", "Sube ese hombro hacia la oreja y baja despacio; luego cambia de mano"],
+  'elevacion-lateral-con-disco-a-una-mano': ["Brazo a un lado con el disco, codo algo flexionado", "Eleva ese brazo al lado hasta la altura del hombro; luego cambia de brazo"],
+  'extension-de-triceps-con-disco-sobre-la-cabeza': ["Codos flexionados arriba junto a la cabeza, disco tras la cabeza a dos manos", "Extiende los brazos sobre la cabeza sin abrir los codos"],
+  'sentadilla-sobre-la-cabeza-con-disco': ["De pie, disco sobre la cabeza con los brazos extendidos y abdomen apretado", "Baja en sentadilla sin doblar los codos ni perder el disco sobre la cabeza; si se va, suéltalo y apártate"],
+  'sentadilla-con-cinturon-y-disco-entre-bancos': ["De pie entre bancos, cinturón con cadena y disco colgando entre las piernas", "Baja en sentadilla con el disco colgando del cinturón y sube sin tocar los bancos"],
+  'sentadilla-con-disco-al-pecho': ["De pie, disco agarrado al pecho y peso sobre todo el pie", "Abajo con el disco al pecho, muslos paralelos y espalda neutra"],
+  'deslizamiento-de-talones-con-discos': ["Boca arriba, talones cerca con los discos, rodillas flexionadas y cadera arriba", "Desliza los talones lejos extendiendo las piernas y bajando la cadera; vuelve acercándolos"],
+  'buenos-dias-con-disco-al-pecho': ["Erguido, disco agarrado al pecho", "Cadera atrás inclinando el tronco con el disco al pecho y vuelve erguido"],
+  'elevacion-de-gemelos-sentado-con-disco': ["Sentado en el banco, disco en los muslos, puntas en el bloque y talones abajo", "Sube de puntillas sentado lo más alto posible, pausa y baja"],
+  'elevacion-de-gemelos-de-pie-con-disco-en-cinturon': ["De pie en el bloque, disco en el cinturón con cadena, mano en un apoyo y talones abajo", "Sube de puntillas con el disco en el cinturón, pausa y baja agarrándote al apoyo"],
+  'sujecion-de-disco-con-pinza-de-dedos': ["De pie, un disco en pinza de dedos a una mano, muñeca firme", "Aguanta la sujeción de pinza sin mover la muñeca; luego cambia de mano"],
+  'sujecion-de-dos-discos-con-pinza-de-dedos': ["De pie, dos discos pegados en pinza de dedos a una mano, muñeca firme", "Aguanta la sujeción de los dos discos sin mover la muñeca; luego cambia de mano"],
+  'aduccion-de-cadera-tumbado-de-lado-con-disco': ["Tumbado de lado, disco en el muslo de arriba y pierna inferior extendida", "Sube la pierna inferior apretando la cara interna y baja despacio; luego cambia de lado"],
+  'elevacion-tibial-anterior-sentado-con-disco-sobre-los-pies': ["Sentado en el banco, disco sobre los dos pies, talones apoyados y puntas alejadas", "Tira de las dos puntas hacia ti y vuelve despacio"],
+  'flexiones-explosivas-con-manos-en-cajon': ["Abajo, pecho casi al suelo y manos en el suelo junto al cajón", "Empuja explosivo, despega las manos y aterriza con las manos en el cajón y brazos extendidos"],
+  'subida-alta-al-cajon-sin-impulso': ["Ya con un pie en el cajón alto, sin impulso de la otra pierna", "Sube al cajón alto empujando solo con esa pierna, sin impulso, y baja controlando; luego cambia"],
+  'descenso-de-cajon-a-una-pierna': ["De pie en el cajón sobre una pierna, la otra en el aire", "Baja en descenso a una pierna tocando el suelo con el talón y vuelve al cajón; luego cambia"],
+  'sentadilla-a-una-pierna-en-cajon': ["De pie a una pierna frente al cajón, la otra extendida al frente", "Baja a una pierna hasta sentarte en el cajón y sube empujando con esa pierna; luego cambia"],
+  'curl-femoral-con-balon-entre-los-talones-tumbado': ["Boca arriba, balón entre los talones, piernas estiradas y cadera en el suelo", "Flexiona las rodillas acercando el balón entre los talones a los glúteos y vuelve despacio"],
+  'plancha-con-pies-en-balon': ["Manos en el suelo, pies en el balón y rodillas flexionadas", "Extiende las piernas a plancha con los pies en el balón y aguanta sin hundir la cadera"],
+  'crunch-en-balon': ["Espalda apoyada en el balón, pies en el suelo y tronco extendido", "Flexiona el tronco sobre el balón: esternón hacia la pelvis y vuelve despacio"],
+  'aduccion-isometrica-con-balon-sentado': ["Ya sentado con el balón entre las rodillas, pies en el suelo", "Aprieta el balón entre las rodillas y aguanta sentado sin soltar"],
+  'elevacion-lateral-tumbado-de-lado-en-el-suelo': ["Tumbado de lado en el suelo, mancuerna abajo junto al muslo", "Eleva ese brazo al lado hasta la altura del hombro; luego cambia de lado"],
+  'extension-de-triceps-sobre-la-cabeza-a-una-mano-sentado': ["Sentado en el banco, codo flexionado arriba junto a la cabeza con la mancuerna", "Extiende ese brazo sobre la cabeza sin mover el codo; luego cambia de brazo"],
+  'extension-de-triceps-sobre-la-cabeza-a-una-mano-de-pie': ["De pie, codo flexionado arriba junto a la cabeza con la mancuerna", "Extiende ese brazo sobre la cabeza sin mover el codo; luego cambia de brazo"],
+  'elevacion-de-gemelos-en-escalon-con-mochila-lastrada': ["En el escalón con la mochila lastrada, mano en un apoyo y talones abajo", "Sube de puntillas con la mochila lo más alto posible, pausa y baja agarrándote al apoyo"],
+  'enrollado-de-toalla-con-peso': ["De pie, brazos al frente agarrando la toalla con el disco colgando", "Enrolla la toalla girando las muñecas hasta subir el disco y desenrolla despacio"],
+  'zancada-inversa-con-chaleco-lastrado': ["De pie con el chaleco lastrado, pies a la anchura de la cadera", "Paso atrás con el chaleco: rodilla trasera cerca del suelo, tronco vertical y vuelve; luego cambia de pierna"],
+  'salto-a-la-comba-a-una-pierna': ["Ya saltando a la comba a una pierna, sobre la punta del pie", "Sigue saltando a la comba a una pierna con saltos bajos; luego cambia de pierna"],
+  'salto-a-la-comba-alterno': ["Ya saltando a la comba alternando piernas, sobre las puntas", "Sigue saltando a la comba alternando piernas con saltos bajos y ritmo constante"],
+  'arrastre-de-trineo-hacia-atras': ["De espaldas al trineo, correas en las manos y tronco erguido", "Camina hacia atrás arrastrando el trineo con pasos firmes, sin inclinar el tronco"],
+  'elevacion-lateral-tumbado-de-lado-en-banco-inclinado': ["Tumbado de lado en el banco inclinado, mancuerna abajo junto al muslo", "Eleva ese brazo al lado hasta la altura del hombro; luego cambia de lado"],
+  'curl-con-agarre-neutro-en-banco-inclinado': ["En banco inclinado, brazos colgando tras el tronco en agarre neutro con mancuernas", "Flexiona en agarre neutro sin adelantar los codos que cuelgan"],
+  'rueda-abdominal-de-pie-asistida-con-banda': ["De pie flexionado, rueda en el suelo bajo los hombros y banda a la cadera asistiendo", "Rueda de pie alejándote extendiendo el cuerpo sin arquear la lumbar y vuelve con ayuda de la banda"],
 };
 export const pasosDibujo = ej => {
   if (PASOS_EJERCICIO[ej?.id]) return PASOS_EJERCICIO[ej.id];
@@ -1298,6 +1356,29 @@ const GUIA = {
     errores: ['Girar la pelvis hacia el suelo', 'Dejar caer la cadera'],
     claves: ['Aprieta la cara interna del muslo y aguanta la posición', 'Cadera alta y pelvis nivelada todo el tiempo'],
   },
+  // Tanda 7 resto 7G-1: guía de su movimiento, no la genérica que
+  // describía otro (talones en el suelo, cerrar piernas, antebrazo
+  // apoyado, salto genérico, rueda de rodillas, aprieta/abre en pinza).
+  sentadilla_sobrecabeza: {
+    resp: 'Coge aire y aprieta el abdomen antes de bajar; suéltalo al pasar la parte más dura de la subida.',
+    errores: ['Doblar los codos y perder la carga sobre la cabeza', 'Arquear la zona lumbar para compensar', 'Seguir bajando cuando la carga se va hacia delante'],
+    claves: ['Brazos extendidos y carga sobre la línea de los pies', 'Si la carga se va, suéltala y apártate', 'Baja solo hasta donde mantengas la carga quieta arriba'],
+  },
+  pinza_isometrica: {
+    resp: 'Respira con normalidad, sin aguantar el aire.',
+    errores: ['Mover la muñeca en vez de aguantar con los dedos', 'Soltar el disco de golpe al terminar'],
+    claves: ['Muñeca firme y quieta: la sujeción es de los dedos', 'Aguanta el tiempo sin que el disco se deslice'],
+  },
+  comba: {
+    resp: 'Respira de forma rítmica; no aguantes el aire.',
+    errores: ['Saltar alto y perder el ritmo', 'Mover todo el brazo en vez de girar las muñecas'],
+    claves: ['Saltos bajos sobre las puntas de los pies', 'Gira la comba con las muñecas, codos cerca del cuerpo'],
+  },
+  rueda_de_pie: {
+    resp: 'Coge aire antes de salir y suéltalo al volver.',
+    errores: ['Hundir la zona lumbar al alejarte de pie', 'Salir más lejos de lo que la banda te deja volver'],
+    claves: ['De pie con la banda asistiendo en la cadera: cuerpo como una tabla', 'Empieza con recorridos cortos y alarga solo si vuelves sin arquear'],
+  },
 };
 
 const GUIA_ALIAS = {
@@ -1373,6 +1454,16 @@ const GUIA_EJERCICIO = {
   'plancha-copenhague-con-movimiento-de-pierna': 'aductores_isometrico',
   'plancha-copenhague-con-rodilla-apoyada': 'aductores_isometrico',
   'aduccion-isometrica-con-bloque-entre-las-rodillas-en-puente': 'aductores_isometrico',
+  // Tanda 7 resto 7G-1: guía de su movimiento (ver GUIA).
+  'sentadilla-con-pesas-rusas-y-talones-elevados': 'sentadilla_talones',
+  'sentadilla-sobre-la-cabeza-con-disco': 'sentadilla_sobrecabeza',
+  'sujecion-de-disco-con-pinza-de-dedos': 'pinza_isometrica',
+  'sujecion-de-dos-discos-con-pinza-de-dedos': 'pinza_isometrica',
+  'aduccion-isometrica-con-balon-sentado': 'aductores_isometrico',
+  'enrollado-de-toalla-con-peso': 'antebrazo_giro',
+  'salto-a-la-comba-a-una-pierna': 'comba',
+  'salto-a-la-comba-alterno': 'comba',
+  'rueda-abdominal-de-pie-asistida-con-banda': 'rueda_de_pie',
 };
 // Clave de guía resuelta de un ejercicio (para el lint de coherencia).
 export function guiaClave(ej) {

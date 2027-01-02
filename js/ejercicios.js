@@ -18,7 +18,7 @@ export const EQUIPOS = {
   bandas: 'Bandas elásticas',
   paralelas: 'Barras paralelas',
   rueda: 'Rueda abdominal',
-  comba: 'Comba', anillas: 'Anillas', suspension: 'Correas de suspensión', disco: 'Disco', cajon: 'Cajón', trineo: 'Trineo', balon: 'Balón', chaleco: 'Chaleco lastrado',
+  comba: 'Comba', anillas: 'Anillas', suspension: 'Correas de suspensión', disco: 'Disco', cajon: 'Cajón', trineo: 'Trineo', balon: 'Balón', chaleco: 'Chaleco lastrado', mochila: 'Mochila lastrada',
 };
 
 export const MUSCULOS = {
@@ -44,7 +44,7 @@ export const TECNICA_VOCAB = {
   implemento: {
     barra: 'Barra', 'barra-z': 'Barra Z', mancuernas: 'Mancuernas', polea: 'Polea',
     maquina: 'Máquina', smith: 'Multipower (Smith)', banda: 'Banda elástica',
-    corporal: 'Peso corporal', kettlebell: 'Pesa rusa (kettlebell)', 'barra-dominadas': 'Barra de dominadas', rueda: 'Rueda abdominal', comba: 'Comba', rodillo: 'Rodillo de muñeca', anillas: 'Anillas', suspension: 'Correas de suspensión', disco: 'Disco', cajon: 'Cajón', trineo: 'Trineo', balon: 'Balón', chaleco: 'Chaleco lastrado', banco: 'Banco', 'banco-romano': 'Banco romano', paralelas: 'Barras paralelas',
+    corporal: 'Peso corporal', kettlebell: 'Pesa rusa (kettlebell)', 'barra-dominadas': 'Barra de dominadas', rueda: 'Rueda abdominal', comba: 'Comba', rodillo: 'Rodillo de muñeca', anillas: 'Anillas', suspension: 'Correas de suspensión', disco: 'Disco', cajon: 'Cajón', trineo: 'Trineo', balon: 'Balón', chaleco: 'Chaleco lastrado', mochila: 'Mochila lastrada', banco: 'Banco', 'banco-romano': 'Banco romano', paralelas: 'Barras paralelas',
   },
   posicion: {
     'de-pie': 'De pie', sentado: 'Sentado', 'tumbado-boca-arriba': 'Tumbado boca arriba',
