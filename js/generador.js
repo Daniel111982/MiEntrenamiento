@@ -115,13 +115,13 @@ export const EQUIPAMIENTO = {
   },
   casa: {
     nombre: 'Casa con mancuernas',
-    desc: 'Mancuernas, banco y peso corporal. Sin barra, máquinas, polea ni multipower (Smith).',
-    equipo: ['mancuernas', 'banco'], implementosExcluidos: [], maneralesExcluidos: [],
+    desc: 'Mancuernas, banco y peso corporal. Sin barra, máquinas, polea, multipower (Smith) ni banco romano.',
+    equipo: ['mancuernas', 'banco'], implementosExcluidos: ['banco-romano'], maneralesExcluidos: [],
   },
   corporal: {
     nombre: 'Peso corporal',
-    desc: 'Sin material; solo un banco o silla de casa como apoyo.',
-    equipo: ['banco'], implementosExcluidos: [], maneralesExcluidos: [],
+    desc: 'Sin material; solo un banco o silla de casa como apoyo, sin banco romano.',
+    equipo: ['banco'], implementosExcluidos: ['banco-romano'], maneralesExcluidos: [],
   },
 };
 
@@ -163,7 +163,9 @@ export function compatibleEquipamiento(ej, perfil, equipo = equipoDisponible(per
   const faltantes = ej.equipo.filter(q => !equipo.has(q));
   if (faltantes.length && !faltantes.every(q => EXTRA_CUBRE[ej.tecnica?.implemento] === q && extras.includes(ej.tecnica.implemento))) return false;
   const preset = presetDe(perfil);
-  if (!preset) return true;
+  // Sin preset (perfil antiguo o sesión a la carta en casa): un banco o
+  // silla de casa no es un banco romano; solo entra en gimnasio.
+  if (!preset) return ej.tecnica?.implemento !== 'banco-romano' || perfil?.lugar === 'gimnasio';
   const t = ej.tecnica || {};
   if (t.implemento && preset.implementosExcluidos.includes(t.implemento) && !extras.includes(t.implemento)) return false;
   if (t.maneral && preset.maneralesExcluidos.includes(t.maneral) && !extras.includes(t.maneral)) return false;
@@ -296,7 +298,7 @@ export function duracionEstimada(ejercicios) {
 // (ya lo añade construirSesion si el objetivo lo pide). Topes de
 // volumen por nivel para no llenar minutos a base de series imposibles.
 export const TOPES_VOLUMEN = {
-  principiante: { seriesSesion: 32, seriesAccesorio: 4, seriesCompuesto: 5, ejercicios: 10 },
+  principiante: { seriesSesion: 32, seriesAccesorio: 4, seriesCompuesto: 5, ejercicios: 7 },
   intermedio: { seriesSesion: 40, seriesAccesorio: 4, seriesCompuesto: 5, ejercicios: 10 },
   avanzado: { seriesSesion: 46, seriesAccesorio: 5, seriesCompuesto: 6, ejercicios: 10 },
 };
@@ -345,9 +347,42 @@ export function ajustarDuracion(ejercicios, minutos, { nivel = 'intermedio', ana
   return lista;
 }
 
+const BASICOS_PRINCIPIANTE = new Set(`
+  prensa prensa-horizontal sentadilla-goblet sentadilla-peso
+  rumano-mancuernas hip-thrust-maquina hip-thrust-mancuerna puente-gluteo extension-lumbar-romano
+  zancada-atras zancada-mancuernas subida-cajon
+  press-maquina press-mancuernas press-inclinado-mancuernas flexiones flexiones-manos-elevadas flexiones-bandas
+  press-hombro-maquina press-hombro-mancuernas press-hombro-bandas pike
+  remo-polea remo-maquina remo-mancuerna remo-invertido remo-bandas
+  jalon jalon-neutro-estrecho jalon-maquina jalon-bandas pullover-mancuerna superman
+  pec-deck aperturas-mancuernas
+  laterales-maquina elevaciones-laterales elevaciones-laterales-sentado laterales-bandas
+  aperturas-posteriores-maquina face-pull pajaro ytw
+  curl-mancuernas curl-polea curl-biceps-maquina curl-martillo curl-bandas curl-toalla
+  extension-triceps-polea extension-triceps-cuerda extension-triceps-maquina press-frances triceps-bandas extension-triceps-corporal-rodillas
+  plancha dead-bug plancha-lateral crunch-suelo crunch-maquina
+  gemelos-maquina gemelos-pie gemelos-prensa gemelos-una-pierna
+  curl-femoral curl-femoral-sentado
+  extension-cuadriceps sentadilla-pared
+  abductores-maquina puente-gluteo-una-pierna
+  bicicleta-estatica jumping-jacks
+`.trim().split(/\s+/));
+
+export function preferirBasicos(lista, perfil) {
+  if ((perfil?.nivel || 'principiante') !== 'principiante') return lista;
+  let basicos = lista.filter(e => BASICOS_PRINCIPIANTE.has(e.id));
+  // Con máquinas o polea, las bandas quedan para el final.
+  const equipo = equipoDisponible(perfil);
+  if (equipo.has('maquinas') || equipo.has('polea')) {
+    const sinBandas = basicos.filter(e => !e.equipo.includes('bandas'));
+    if (sinBandas.length) basicos = sinBandas;
+  }
+  return basicos.length ? basicos : lista;
+}
+
 function construirSesion(nombre, huecos, perfil, usoPatron, equipo, contextoSemana = [], frescura = null) {
   const enfoque = perfil.enfoque || [];
-  const max = 9;
+  const max = perfil.nivel === 'principiante' ? 7 : 9;
   const usados = new Set();
   const elegidos = []; // ejercicios de esta sesión, para puntuar diversidad
   let ejercicios = [];
@@ -357,7 +392,7 @@ function construirSesion(nombre, huecos, perfil, usoPatron, equipo, contextoSema
     if (!lista.length) continue;
     const n = usoPatron[h] || 0;
     usoPatron[h] = n + 1;
-    const ej = elegirCandidato(lista, [...contextoSemana, ...elegidos], n, frescura);
+    const ej = elegirCandidato(preferirBasicos(lista, perfil), [...contextoSemana, ...elegidos], n, frescura);
     usados.add(ej.id);
     elegidos.push(ej);
     ejercicios.push(prescripcion(ej, perfil, enfoque));
@@ -368,14 +403,14 @@ function construirSesion(nombre, huecos, perfil, usoPatron, equipo, contextoSema
   if (enfoque.includes('abdomen')) {
     for (let k = 0; k < 2; k++) {
       const lista = candidatos('core', perfil, equipo).filter(e => !usados.has(e.id));
-      const e = elegirCandidato(lista, [...contextoSemana, ...elegidos], k, frescura);
+      const e = elegirCandidato(preferirBasicos(lista, perfil), [...contextoSemana, ...elegidos], k, frescura);
       if (!e) break;
       usados.add(e.id); elegidos.push(e); ejercicios.push(prescripcion(e, perfil, enfoque));
     }
   }
   // Perder grasa y recomposición terminan con un bloque metabólico (Tabata).
   if (OBJETIVOS[perfil.objetivo]?.finalizador) {
-    const met = elegirCandidato(candidatos('metabolico', perfil, equipo).filter(e => !usados.has(e.id)), [...contextoSemana, ...elegidos], 0, frescura);
+    const met = elegirCandidato(preferirBasicos(candidatos('metabolico', perfil, equipo).filter(e => !usados.has(e.id)), perfil), [...contextoSemana, ...elegidos], 0, frescura);
     if (met) { elegidos.push(met); ejercicios.push({ ...prescripcion(met, perfil, enfoque), metodo: 'tabata', final: true }); }
   }
   contextoSemana.push(...elegidos);
@@ -383,7 +418,7 @@ function construirSesion(nombre, huecos, perfil, usoPatron, equipo, contextoSema
   const anadirEjercicio = usadosAhora => {
     for (const h of huecos) {
       const lista = candidatos(h, perfil, equipo).filter(e => !usadosAhora.has(e.id));
-      const ej = elegirCandidato(lista, [...contextoSemana, ...elegidos], 0, frescura);
+      const ej = elegirCandidato(preferirBasicos(lista, perfil), [...contextoSemana, ...elegidos], 0, frescura);
       if (ej) { elegidos.push(ej); contextoSemana.push(ej); return prescripcion(ej, perfil, enfoque); }
     }
     return null;

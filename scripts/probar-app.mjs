@@ -5473,6 +5473,26 @@ async function principal() {
       `generador alcanza ${alcanzables.length} de ${Ej.EJERCICIOS_BASE.length} con comercial/avanzado`);
     return `228/228 alcanzables; los filtros son del equipamiento y nivel que declara cada usuario, no de su cuenta`;
   });
+  await prueba('generador: el banco romano no entra en casa ni peso corporal', async () => {
+    const Ej = await import(new URL('../js/ejercicios.js', import.meta.url));
+    const Gen = await import(new URL('../js/generador.js', import.meta.url));
+    const romano = Ej.porId['extension-lumbar-romano'];
+    afirmar(romano, 'falta extension-lumbar-romano en el catálogo');
+    for (const preset of ['casa', 'corporal']) {
+      afirmar(!Gen.compatibleEquipamiento(romano, { equipamiento: preset }),
+        `preset ${preset}: el banco romano no debe ser compatible`);
+      const plan = Gen.generarPrograma({ nivel: 'principiante', objetivo: 'musculo', duracion: 60, diasSemana: [0, 2, 4], equipamiento: preset });
+      afirmar(!plan.sesiones.some(s => s.ejercicios.some(e => e.id === romano.id)),
+        `preset ${preset}: el programa de principiante incluye el banco romano`);
+    }
+    for (const preset of ['comercial', 'basico']) {
+      afirmar(Gen.compatibleEquipamiento(romano, { equipamiento: preset }),
+        `preset ${preset}: el banco romano debe seguir disponible en gimnasio`);
+    }
+    afirmar(!Gen.compatibleEquipamiento(romano, { lugar: 'casa', equipo: ['mancuernas', 'banco'] }),
+      'sin preset en casa: un banco de casa no es un banco romano');
+    return 'banco romano fuera de casa/peso corporal y disponible en gimnasio';
+  });
   await prueba('alimentos buscables por fuente y dictado con marca de supermercado', async () => {
     const Al = await import(new URL('../js/alimentos.js', import.meta.url));
     const Coach = await import(new URL('../js/coach.js', import.meta.url));

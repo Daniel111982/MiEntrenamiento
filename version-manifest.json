@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.133",
-  "swVersion": "dantal-v10.111",
-  "releaseDate": "2027-01-01",
+  "appVersion": "2.134",
+  "swVersion": "dantal-v10.112",
+  "releaseDate": "2027-01-02",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.134",
+      "swVersion": "dantal-v10.112",
+      "date": "2027-01-02",
+      "type": "fix",
+      "title": "Principiante con ejercicios sencillos",
+      "changes": [
+        "Si estás empezando, tu programa usa primero ejercicios sencillos y como máximo 7 por sesión. En casa y con peso corporal ya no sale la extensión lumbar en banco romano, porque ese equipo no suele estar en casa."
+      ]
+    },
     {
       "version": "2.133",
       "swVersion": "dantal-v10.111",

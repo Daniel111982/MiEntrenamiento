@@ -44,7 +44,7 @@ export const TECNICA_VOCAB = {
   implemento: {
     barra: 'Barra', 'barra-z': 'Barra Z', mancuernas: 'Mancuernas', polea: 'Polea',
     maquina: 'Máquina', smith: 'Multipower (Smith)', banda: 'Banda elástica',
-    corporal: 'Peso corporal', kettlebell: 'Pesa rusa (kettlebell)', 'barra-dominadas': 'Barra de dominadas', rueda: 'Rueda abdominal', comba: 'Comba', rodillo: 'Rodillo de muñeca', anillas: 'Anillas', suspension: 'Correas de suspensión', disco: 'Disco', cajon: 'Cajón', trineo: 'Trineo', balon: 'Balón', chaleco: 'Chaleco lastrado', banco: 'Banco', paralelas: 'Barras paralelas',
+    corporal: 'Peso corporal', kettlebell: 'Pesa rusa (kettlebell)', 'barra-dominadas': 'Barra de dominadas', rueda: 'Rueda abdominal', comba: 'Comba', rodillo: 'Rodillo de muñeca', anillas: 'Anillas', suspension: 'Correas de suspensión', disco: 'Disco', cajon: 'Cajón', trineo: 'Trineo', balon: 'Balón', chaleco: 'Chaleco lastrado', banco: 'Banco', 'banco-romano': 'Banco romano', paralelas: 'Barras paralelas',
   },
   posicion: {
     'de-pie': 'De pie', sentado: 'Sentado', 'tumbado-boca-arriba': 'Tumbado boca arriba',
@@ -484,7 +484,7 @@ export const EJERCICIOS = [
     tecnica: { implemento: 'mancuernas', unidades: 1, posicion: 'tumbado-boca-arriba', agarre: 'neutro', lado: 'bilateral', apoyo: 'espalda-apoyada', nota: 'Espalda alta en el banco, mancuerna en la cadera' },
     desc: 'Espalda alta en el banco y una mancuerna sobre la cadera. Empuja hasta extender la cadera apretando glúteos.' },
   { id: 'extension-lumbar-romano', nombre: 'Extensión lumbar en banco romano', patron: 'bisagra', musculos: ['espalda', 'gluteos', 'femorales'], equipo: ['banco'], compuesto: false,
-    tecnica: { implemento: 'corporal', posicion: 'inclinado', lado: 'bilateral', apoyo: 'banco', nota: 'Banco romano a 45°, talones sujetos' },
+    tecnica: { implemento: 'banco-romano', posicion: 'inclinado', lado: 'bilateral', apoyo: 'banco', nota: 'Banco romano a 45°, talones sujetos' },
     desc: 'Cadera en el borde del banco romano a 45° y talones sujetos. Baja el tronco y sube hasta alinearlo con las piernas.' },
   { id: 'zancadas-caminando', nombre: 'Zancadas caminando con mancuernas', patron: 'zancada', musculos: ['cuadriceps', 'gluteos'], equipo: ['mancuernas'], compuesto: true,
     tecnica: { implemento: 'mancuernas', unidades: 2, posicion: 'de-pie', agarre: 'neutro', lado: 'alternado', apoyo: 'sin-apoyo', nota: 'Avanzando, alterna piernas' },
