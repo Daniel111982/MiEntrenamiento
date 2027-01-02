@@ -546,7 +546,7 @@ export const EJERCICIOS = [
   { id: 'pajaros-polea-cruzada', nombre: 'Pájaros en polea cruzada', patron: 'hombro_post', musculos: ['hombros', 'espalda'], equipo: ['polea'], compuesto: false,
     tecnica: { implemento: 'polea', posicion: 'de-pie', agarre: 'neutro', maneral: 'agarre-d', alturaPolea: 'alta', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Poleas altas cruzadas' },
     desc: 'Poleas altas y cables cruzados. Abre los brazos hacia atrás con los codos algo flexionados.' },
-  { id: 'frontal-polea-cuerda', nombre: 'Elevación frontal en polea baja con cuerda', patron: 'hombro_lat', musculos: ['hombros'], equipo: ['polea'], compuesto: false,
+  { id: 'frontal-polea-cuerda', nombre: 'Elevación frontal en polea baja con cuerda', patron: 'hombro_front', musculos: ['hombros'], equipo: ['polea'], compuesto: false,
     tecnica: { implemento: 'polea', posicion: 'de-pie', agarre: 'neutro', maneral: 'cuerda', alturaPolea: 'baja', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'De espaldas a la polea, cuerda entre las piernas' },
     desc: 'De espaldas a la polea baja con la cuerda entre las piernas. Eleva los brazos al frente hasta la altura de los hombros.' },
   { id: 'curl-barra-z', nombre: 'Curl con barra Z', patron: 'biceps', musculos: ['biceps'], equipo: ['barra'], compuesto: false,
@@ -658,7 +658,7 @@ export const EJERCICIOS = [
   { id: 'aperturas-tumbado-polea', nombre: 'Aperturas tumbado en polea', patron: 'pecho_aisl', musculos: ['pecho'], equipo: ['polea', 'banco'], compuesto: false,
     tecnica: { implemento: 'polea', posicion: 'tumbado-boca-arriba', inclinacion: 0, agarre: 'neutro', maneral: 'agarre-d', alturaPolea: 'baja', lado: 'bilateral', apoyo: 'banco', nota: 'Banco plano entre poleas bajas' },
     desc: 'Banco plano entre dos poleas bajas. Abre los brazos con los codos algo flexionados hasta notar estiramiento y junta las manos sobre el pecho manteniendo la tensión.' },
-  { id: 'elevacion-frontal-bandas', nombre: 'Elevación frontal con banda', patron: 'hombro_lat', musculos: ['hombros'], equipo: ['bandas'], compuesto: false,
+  { id: 'elevacion-frontal-bandas', nombre: 'Elevación frontal con banda', patron: 'hombro_front', musculos: ['hombros'], equipo: ['bandas'], compuesto: false,
     tecnica: { implemento: 'banda', posicion: 'de-pie', agarre: 'prono', lado: 'bilateral', apoyo: 'sin-apoyo', nota: 'Pisa la banda, asas junto a los muslos' },
     desc: 'Pisa la banda y agarra las asas junto a los muslos. Eleva los brazos al frente hasta la altura de los hombros sin balancearte.' },
   { id: 'elevaciones-laterales-sentado', nombre: 'Elevaciones laterales sentado con mancuernas', patron: 'hombro_lat', musculos: ['hombros'], equipo: ['mancuernas', 'banco'], compuesto: false,
@@ -826,7 +826,7 @@ export const PATRONES = {
   sentadilla: 'Sentadilla', bisagra: 'Bisagra de cadera (flexionar la cadera)', zancada: 'Pierna a un lado cada vez',
   empuje_h: 'Empuje horizontal', empuje_v: 'Empuje vertical', tiron_h: 'Tirón horizontal', tiron_v: 'Tirón vertical',
   cuadriceps_aisl: 'Cuádriceps', femoral: 'Femoral', gemelo: 'Gemelos', pecho_aisl: 'Pecho',
-  hombro_lat: 'Hombro lateral', hombro_post: 'Hombro posterior', biceps: 'Bíceps', triceps: 'Tríceps',
+  hombro_lat: 'Hombro lateral', hombro_front: 'Hombro frontal', hombro_post: 'Hombro posterior', biceps: 'Bíceps', triceps: 'Tríceps',
   gluteos_aisl: 'Glúteos (ejercicio concreto)', core: 'Abdomen y tronco', metabolico: 'Final intenso y corto', antebrazo: 'Antebrazo y agarre', aductores: 'Aductores', tibial: 'Tibial anterior', trapecio: 'Trapecio', rotadores: 'Rotadores del hombro',
 };
 

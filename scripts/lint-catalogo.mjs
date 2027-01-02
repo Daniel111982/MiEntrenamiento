@@ -143,10 +143,11 @@ for (const id of Object.keys(VIDEOS_RETIRADOS)) {
 const GUIAS_POR_PATRON = {
   sentadilla: ['sentadilla', 'prensa'], bisagra: ['bisagra', 'puente', 'superman'],
   zancada: ['zancada', 'unilateral_pierna'], empuje_h: ['empuje_h', 'flexion'],
-  empuje_v: ['empuje_v', 'flexion', 'landmine', 'pike'], tiron_h: ['tiron_h'],
+  empuje_v: ['empuje_v', 'flexion', 'landmine', 'pike'], tiron_h: ['tiron_h', 'escapular'],
   tiron_v: ['tiron_v', 'pullover', 'superman'], cuadriceps_aisl: ['cuadriceps_aisl', 'sentadilla', 'sissy', 'isometrico', 'pared_isometrica'],
   femoral: ['femoral', 'deslizante', 'nordico'], gemelo: ['gemelo', 'tibial'],
   pecho_aisl: ['pecho_aisl', 'flexion'], hombro_lat: ['frontal', 'frontal_elevacion'],
+  hombro_front: ['frontal_elevacion', 'frontal'],
   hombro_post: ['hombro_post', 'superman'], biceps: ['biceps', 'isometrico'],
   triceps: ['triceps', 'fondos'], antebrazo: ['antebrazo', 'agarre', 'curl_inverso'],
   gluteos_aisl: ['abductores', 'aductores', 'patada_gluteo', 'puente'],
@@ -573,6 +574,120 @@ if (Object.keys(VIDEOS_TECNICA).length !== 63) {
 for (const e of base) {
   if (!VIDEOS_TECNICA[e.id] && !MEDIOS_PROPIOS_IDS.has(e.id)) {
     errores.push(`${e.id}: sin vídeo y sin medio propio inicio/fin que cubra la ficha`);
+  }
+}
+
+
+// Tanda 7 máquinas+polea, texto/datos (auditoría 656, 2027-01-02;
+// Daniel 12:51: preparar en local sin generar imágenes). Los 181
+// auditados (85 máquina + 96 polea) enseñaban su ejercicio salvo los
+// medios MAL/MAL-GRAVE de recorrido/estilo, que quedan para regenerar
+// (7A-2+7B-2) y no se tocan aquí. Lo corregido sin tocar medios:
+// pasos propios en estos 30 donde el genérico contradecía la imagen
+// (invertidos de multipower en el orden de la imagen, escapular con
+// brazos rectos, prensa a una pierna/pies bajos, extensión de cadera
+// desde abajo/de rodillas, press de polea baja desde la cadera,
+// aperturas a una mano, rotación interna desde fuera, curl en polea
+// alta con el codo al hombro, extensión sobre la cabeza/tras la nuca,
+// patada lateral, abducción a una pierna, rodillo de pie, hip thrust
+// con la espalda en el banco o sentado reclinado, tibial a un pie,
+// frontal a una mano), lado unilateral de curl femoral de pie y
+// tibial en polea, nombre sentado (no tumbado) en gemelos en prensa
+// horizontal con id estable, y patrón hombro_front para la elevación
+// frontal (10: 2 base + 8 biblioteca, antes hombro_lat). Quedan
+// fijados por huella y variante: sustituir un medio sin revisión
+// visual o volver al texto/dato anterior rompe el lint.
+const TANDA7_TEXTO_DATOS = {
+  'press-cerrado-en-multipower': ['c29e79b25e0764fc', '3ff7909ba26d30bd', '868e323df551acb0'],
+  'extension-de-triceps-con-peso-corporal-en-multipower': ['f904f3050554b3f5', '6a31822c03af09b3', '5e95cfc439aadd50'],
+  'extension-de-triceps-tumbado-en-multipower-con-agarre-estrecho': ['310777fd2d699ea2', '6fa881a7304ee3ca', 'ed46bac14b581754'],
+  'curl-femoral-en-maquina-de-palanca-de-pie': ['b53aa4a913a79f9d', '86f7caa155ce4aac', '9544a82f745a23f0'],
+  'elevacion-de-gemelos-tumbado-en-prensa-horizontal': ['462e3a15803b4b26', 'a94858ab9d699e03', '24d0677062cd0fb7'],
+  'remo-escapular-en-maquina-con-pecho-apoyado': ['823cc528445eeff5', '9c57138a007809e5', 'c011d48f4f0f04fe'],
+  'prensa-de-piernas-a-una-pierna': ['1fba0bf37b0b4c9c', '6751624f9dfb93f1', '26f20853c48cfc51'],
+  'prensa-de-piernas-con-pies-bajos': ['78a5e0604b2ee0f5', '80c22c53da3824e7', 'c7e3d5593d96905d'],
+  'extension-inversa-de-cadera-en-multipower': ['ad8b475235f57fd2', '5cdeee38ba10ce05', 'a3afb1a677596565'],
+  'extension-inversa-de-cadera-en-maquina': ['6b57d35d0076fc62', '0efa2fafd00e9840', '4df6af310a796a76'],
+  'extension-de-cadera-en-maquina-de-pie': ['04ff931466ee58e5', 'bebe1303a2d5b699', '5432bba1b7f95c08'],
+  'extension-de-cadera-de-rodillas-en-multipower': ['280f73ede2e4a7b5', 'b9804aac0622f247', 'f15cbf00d4b7a9f4'],
+  'extension-de-cadera-en-maquina-a-una-pierna-de-pie': ['7f009f3c5e2cab6f', '9015fa1325c27947', 'c0767518c14bfd83'],
+  'hip-thrust-a-una-pierna-en-maquina': ['5e304cf8a8ec020d', '1a656babb98c4618', 'cb14452cc49654e6'],
+  'press-de-pecho-en-polea-baja-hacia-arriba': ['990e48ac332611a5', 'af12492e5138b225', '9b8f2523191cb8f7'],
+  'aperturas-en-polea-alta-a-una-mano': ['04c21208adc69468', '0bde6f1cad7ada7b', '2ef5a927d052421d'],
+  'retraccion-escapular-en-polea-sentado': ['6a25d2fbb6c98e30', '34149ff2e5c81535', '90a15ca2b67e78de'],
+  'rotacion-interna-en-polea-a-una-mano': ['3eb0f666ccdc117d', '68d4bebbc860f4fc', 'cd248ec4fd923517'],
+  'curl-en-polea-alta-a-una-mano': ['52f2f47008f8410a', '4645f5e8a0deca54', '7ff4765de3777230'],
+  'curl-en-polea-alta-alterno': ['bb92c3ca354327b0', '579de60c2b30ece3', 'ac3988c9dc469218'],
+  'extension-de-triceps-sobre-la-cabeza-en-polea-baja': ['60e3e8c66b49cb14', 'b1490f790d48ebe3', '5a98e6b3a1c0facb'],
+  'extension-de-triceps-en-polea-tras-la-nuca-a-una-mano': ['b39be622168b41b9', '36dee3f4ea4389b0', '040b4804e20f646d'],
+  'patada-lateral-de-gluteo-en-polea-baja': ['2415e1e335b3978e', 'ce94018320bf9bd6', '1c0949391550505c'],
+  'abduccion-de-cadera-en-polea-sentado': ['1a9ee7524746e462', 'ed1d5388695adb6f', '4ac183a1218a0dcc'],
+  'rodillo-de-muneca-en-polea': ['2bb58ac1220a363a', '850ae11be560ff19', '316c7c7114cdbb03'],
+  'hip-thrust-en-polea': ['ae443dec0fb6ac18', '1465cc19c14dbae4', 'c45e73d7f29e3055'],
+  'elevacion-tibial-anterior-en-polea-sentado': ['56e1181f386a9cae', '41f91f12016ce1ed', 'ad40213111a5e002'],
+  'elevacion-tibial-anterior-en-polea-de-pie': ['dea91e4e2aca44b6', 'a4e728029b004f8c', 'a2abb1ffe9b67222'],
+  'elevacion-frontal-en-polea-a-una-mano': ['f6bf9c83e7184632', 'e455a263272cd7e6', 'b9bed30f8b862193'],
+  'extension-de-cadera-en-polea-a-una-pierna-inclinado': ['1e8b31dbf6e61244', 'dda2390c0da72738', '83110ce5e3c57225'],
+};
+const VARIANTE_TANDA7 = {
+  'press-cerrado-en-multipower': e => /brazos extendidos/.test(pasosDibujo(e)[0]) && /Baja la barra al pecho/.test(pasosDibujo(e)[1]),
+  'extension-de-triceps-con-peso-corporal-en-multipower': e => /brazos extendidos/.test(pasosDibujo(e)[0]) && /Flexiona los codos/.test(pasosDibujo(e)[1]),
+  'extension-de-triceps-tumbado-en-multipower-con-agarre-estrecho': e => /brazos extendidos/.test(pasosDibujo(e)[0]) && /hacia la frente/.test(pasosDibujo(e)[1]),
+  'curl-femoral-en-maquina-de-palanca-de-pie': e => e.tecnica?.lado === 'unilateral' && /una pierna apoyada/.test(pasosDibujo(e)[0]),
+  'elevacion-de-gemelos-tumbado-en-prensa-horizontal': e => /sentado en prensa horizontal/i.test(e.nombre) && !/tumbado/i.test(e.nombre) && /^Sentado reclinado/.test(pasosDibujo(e)[0]),
+  'remo-escapular-en-maquina-con-pecho-apoyado': e => guiaClave(e) === 'escapular' && /sin flexionar los codos/.test(pasosDibujo(e)[1]),
+  'prensa-de-piernas-a-una-pierna': e => /un pie en el centro/.test(pasosDibujo(e)[0]),
+  'prensa-de-piernas-con-pies-bajos': e => /pies bajos/.test(pasosDibujo(e)[0]) && !/centro de la plataforma/.test(pasosDibujo(e).join(' ')),
+  'extension-inversa-de-cadera-en-multipower': e => /piernas abajo flexionadas/.test(pasosDibujo(e)[0]),
+  'extension-inversa-de-cadera-en-maquina': e => /piernas abajo flexionadas/.test(pasosDibujo(e)[0]),
+  'extension-de-cadera-en-maquina-de-pie': e => /adelantada en la plataforma/.test(pasosDibujo(e)[0]),
+  'extension-de-cadera-de-rodillas-en-multipower': e => /^De rodillas/.test(pasosDibujo(e)[0]),
+  'extension-de-cadera-en-maquina-a-una-pierna-de-pie': e => /a una pierna/.test(pasosDibujo(e)[0]) && /adelantada/.test(pasosDibujo(e)[0]),
+  'hip-thrust-a-una-pierna-en-maquina': e => /^Sentado reclinado/.test(pasosDibujo(e)[0]) && !/tumbado/i.test(pasosDibujo(e).join(' ')),
+  'press-de-pecho-en-polea-baja-hacia-arriba': e => /junto a la cadera/.test(pasosDibujo(e)[0]) && /hacia arriba/.test(pasosDibujo(e)[1]),
+  'aperturas-en-polea-alta-a-una-mano': e => /brazo abierto arriba/.test(pasosDibujo(e)[0]) && /frente del abdomen/.test(pasosDibujo(e)[1]),
+  'retraccion-escapular-en-polea-sentado': e => guiaClave(e) === 'escapular' && /sin flexionar los codos/.test(pasosDibujo(e)[1]),
+  'rotacion-interna-en-polea-a-una-mano': e => /girado hacia fuera/.test(pasosDibujo(e)[0]) && /hacia dentro/.test(pasosDibujo(e)[1]),
+  'curl-en-polea-alta-a-una-mano': e => /codo a la altura del hombro/.test(pasosDibujo(e)[0]) && !/codos pegados/.test(pasosDibujo(e).join(' ')),
+  'curl-en-polea-alta-alterno': e => /codos a la altura de los hombros/.test(pasosDibujo(e)[0]) && /alterna/.test(pasosDibujo(e)[1]),
+  'extension-de-triceps-sobre-la-cabeza-en-polea-baja': e => /junto a la cabeza/.test(pasosDibujo(e)[0]) && /sobre la cabeza/.test(pasosDibujo(e)[1]),
+  'extension-de-triceps-en-polea-tras-la-nuca-a-una-mano': e => /tras la nuca/.test(pasosDibujo(e)[0]) && /sobre la cabeza/.test(pasosDibujo(e)[1]),
+  'patada-lateral-de-gluteo-en-polea-baja': e => guiaClave(e) === 'abductores' && /hacia el lado/.test(pasosDibujo(e)[1]) && !/pierna de trabajo atrás/.test(pasosDibujo(e).join(' ')),
+  'abduccion-de-cadera-en-polea-sentado': e => /pierna que trabaja/.test(pasosDibujo(e)[0]) && !/Abre las piernas/.test(pasosDibujo(e).join(' ')),
+  'rodillo-de-muneca-en-polea': e => guiaClave(e) === 'antebrazo_giro' && /^De pie, brazos al frente/.test(pasosDibujo(e)[0]) && !/antebrazo apoyado/i.test(pasosDibujo(e).join(' ')),
+  'hip-thrust-en-polea': e => /Espalda alta en el banco/.test(pasosDibujo(e)[0]) && !/tumbado/i.test(pasosDibujo(e).join(' ')),
+  'elevacion-tibial-anterior-en-polea-sentado': e => e.tecnica?.lado === 'unilateral' && /un pie con el cable/.test(pasosDibujo(e)[0]),
+  'elevacion-tibial-anterior-en-polea-de-pie': e => e.tecnica?.lado === 'unilateral' && /un pie con el cable/.test(pasosDibujo(e)[0]),
+  'elevacion-frontal-en-polea-a-una-mano': e => e.patron === 'hombro_front' && /al frente hasta la altura del hombro/.test(pasosDibujo(e)[1]),
+  'extension-de-cadera-en-polea-a-una-pierna-inclinado': e => /pierna que trabaja abajo/.test(pasosDibujo(e)[0]) && !/pierna de trabajo atrás/.test(pasosDibujo(e).join(' ')),
+};
+for (const [id, huellas] of Object.entries(TANDA7_TEXTO_DATOS)) {
+  const e = biblioteca.find(x => x.id === id);
+  if (!e) { errores.push(`${id}: tanda 7 fuera de la biblioteca 656`); continue; }
+  if (!MEDIOS_PROPIOS_IDS.has(id)) errores.push(`${id}: tanda 7 sin medio propio inicio/fin`);
+  if (!VARIANTE_TANDA7[id](e)) {
+    errores.push(`${id}: nombre/texto/pasos/lado/patrón ya no describen el medio auditado de la tanda 7`);
+  }
+  ['inicio', 'fin', 'mov'].forEach((sufijo, i) => {
+    let datos;
+    try { datos = readFileSync(new URL(`../assets/medios-dantal/${id}-${sufijo}.webp`, import.meta.url)); }
+    catch { errores.push(`${id}: falta medio propio ${sufijo}`); return; }
+    const huella = createHash('sha256').update(datos).digest('hex').slice(0, 16);
+    if (huella !== huellas[i]) {
+      errores.push(`${id}: medio ${sufijo} sustituido sin revisión visual (huella ${huella}, auditada ${huellas[i]})`);
+    }
+    const b64 = readFileSync(new URL(`../assets/medios-dantal/${id}-${sufijo}.webp.b64`, import.meta.url), 'utf8');
+    if (Buffer.from(b64, 'base64').compare(datos) !== 0) errores.push(`${id}: ${sufijo}.webp.b64 no coincide con el medio auditado`);
+  });
+}
+// Patrón frontal: ninguna elevación frontal queda en hombro_lat y
+// ningún lateral se cuela en hombro_front (tanda 7, dato de 34 polea).
+for (const e of EJERCICIOS) {
+  if (/^elevaci/i.test(e.nombre) && /frontal/i.test(e.nombre) && e.patron !== 'hombro_front') {
+    errores.push(`${e.id}: elevación frontal con patrón ${e.patron}, no hombro_front`);
+  }
+  if (e.patron === 'hombro_front' && !/frontal/i.test(e.nombre)) {
+    errores.push(`${e.id}: patrón hombro_front sin frontal en el nombre`);
   }
 }
 

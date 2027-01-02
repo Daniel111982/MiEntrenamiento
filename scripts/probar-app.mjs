@@ -4,7 +4,7 @@
 //
 // Uso:  node scripts/probar-app.mjs           (todo, ~1-2 min máximo)
 //       node scripts/probar-app.mjs --rapido  (sin pintar pantallas;
-//       incluye siempre la puerta de publicación de catálogo tandas 1-6:
+//       incluye siempre la puerta de publicación de catálogo tandas 1-7:
 //       si falta o falla alguna, sale con 1 y no se publica)
 // Sale con 1 si algo falla. Sin dependencias: Node pelado, como el resto
 // de la app (sin npm ni compilación). Reutiliza las regresiones que ya
@@ -284,6 +284,59 @@ export function detectarVideoContraVariante(videos = {}, retirados = {}) {
     if (!/^[A-Za-z0-9_-]{11}$/.test(vid || '')) hallazgos.push(`${id}: id de vídeo no válido`);
     if (vistos.has(vid)) hallazgos.push(`${id}: mismo vídeo que ${vistos.get(vid)} (dos variantes, un vídeo)`);
     else vistos.set(vid, id);
+  }
+  return hallazgos;
+}
+
+
+// Texto/datos genéricos de la biblioteca contra su medio (tanda 7
+// máquinas+polea de la auditoría de los 656, 2027-01-02; Daniel 12:51:
+// preparar en local sin generar imágenes). fichas: id -> { nombre,
+// patron, pasos, claves, guia, tecnica }. Cada regla es el rasgo que
+// el medio inicio/fin auditado muestra de verdad; la autoprueba lo
+// enfrenta al estado anterior (pasos genéricos por movimiento, lado
+// bilateral en imagen a una pierna/pie, «tumbado» sentado, frontal en
+// hombro_lat, guía de remo/patada trasera/antebrazo apoyado).
+export function detectarTextoDatosTanda7(fichas = {}) {
+  const hallazgos = [];
+  const pasos = f => (f?.pasos || []).join(' ');
+  const todo = f => `${f?.nombre || ''} ${pasos(f)} ${(f?.claves || []).join(' ')}`;
+  const reglas = [
+    ['press-cerrado-en-multipower', f => /brazos extendidos/.test(f.pasos?.[0] || '') && /Baja la barra al pecho/.test(f.pasos?.[1] || ''), 'inicio extendido y fin con la barra en el pecho, como la imagen'],
+    ['extension-de-triceps-con-peso-corporal-en-multipower', f => /brazos extendidos/.test(f.pasos?.[0] || '') && /Flexiona los codos/.test(f.pasos?.[1] || ''), 'inicio extendido y fin flexionado, como la imagen'],
+    ['extension-de-triceps-tumbado-en-multipower-con-agarre-estrecho', f => /brazos extendidos/.test(f.pasos?.[0] || '') && /hacia la frente/.test(f.pasos?.[1] || ''), 'inicio extendido y fin con la barra en la frente, como la imagen'],
+    ['curl-femoral-en-maquina-de-palanca-de-pie', f => f.tecnica?.lado === 'unilateral' && /una pierna apoyada/.test(f.pasos?.[0] || ''), 'a una pierna, no bilateral'],
+    ['elevacion-de-gemelos-tumbado-en-prensa-horizontal', f => /sentado en prensa horizontal/i.test(f.nombre || '') && !/tumbado/i.test(todo(f)), 'sentado reclinado en prensa horizontal, no tumbado'],
+    ['remo-escapular-en-maquina-con-pecho-apoyado', f => f.guia === 'escapular' && /sin flexionar los codos/.test(f.pasos?.[1] || '') && !/codos atrás/i.test(todo(f)), 'escapular con brazos rectos, no remo con codos atrás'],
+    ['prensa-de-piernas-a-una-pierna', f => /un pie en el centro/.test(f.pasos?.[0] || ''), 'un pie en la plataforma, no pies en plural'],
+    ['prensa-de-piernas-con-pies-bajos', f => /pies bajos/.test(f.pasos?.[0] || '') && !/centro de la plataforma/.test(pasos(f)), 'pies bajos, no en el centro'],
+    ['extension-inversa-de-cadera-en-multipower', f => /piernas abajo flexionadas/.test(f.pasos?.[0] || ''), 'inicio con las piernas abajo flexionadas'],
+    ['extension-inversa-de-cadera-en-maquina', f => /piernas abajo flexionadas/.test(f.pasos?.[0] || ''), 'inicio con las piernas abajo flexionadas'],
+    ['extension-de-cadera-en-maquina-de-pie', f => /adelantada en la plataforma/.test(f.pasos?.[0] || '') && !/pierna de trabajo atrás/.test(pasos(f)), 'inicio con la pierna adelantada, no atrás'],
+    ['extension-de-cadera-de-rodillas-en-multipower', f => /^De rodillas/.test(f.pasos?.[0] || ''), 'de rodillas bajo la barra'],
+    ['extension-de-cadera-en-maquina-a-una-pierna-de-pie', f => /a una pierna/.test(f.pasos?.[0] || '') && /adelantada/.test(f.pasos?.[0] || ''), 'a una pierna adelantada en la plataforma'],
+    ['hip-thrust-a-una-pierna-en-maquina', f => /^Sentado reclinado/.test(f.pasos?.[0] || '') && !/tumbado/i.test(todo(f)), 'sentado reclinado en la máquina, no tumbado'],
+    ['press-de-pecho-en-polea-baja-hacia-arriba', f => /junto a la cadera/.test(f.pasos?.[0] || '') && /hacia arriba/.test(f.pasos?.[1] || ''), 'inicio con las manos abajo junto a la cadera'],
+    ['aperturas-en-polea-alta-a-una-mano', f => /brazo abierto arriba/.test(f.pasos?.[0] || '') && /frente del abdomen/.test(f.pasos?.[1] || ''), 'a una mano hasta el frente del abdomen'],
+    ['retraccion-escapular-en-polea-sentado', f => f.guia === 'escapular' && /sin flexionar los codos/.test(f.pasos?.[1] || '') && !/codos atrás/i.test(todo(f)), 'escapular con brazos rectos, no remo con codos atrás'],
+    ['rotacion-interna-en-polea-a-una-mano', f => /girado hacia fuera/.test(f.pasos?.[0] || '') && /hacia dentro/.test(f.pasos?.[1] || ''), 'inicio girado hacia fuera, no antebrazo al frente'],
+    ['curl-en-polea-alta-a-una-mano', f => /codo a la altura del hombro/.test(f.pasos?.[0] || '') && !/codos pegados/.test(todo(f)), 'codo a la altura del hombro, no pegado al cuerpo'],
+    ['curl-en-polea-alta-alterno', f => /codos a la altura de los hombros/.test(f.pasos?.[0] || '') && /alterna/.test(f.pasos?.[1] || '') && !/codos pegados/.test(todo(f)), 'codos a la altura de los hombros y alterno'],
+    ['extension-de-triceps-sobre-la-cabeza-en-polea-baja', f => /junto a la cabeza/.test(f.pasos?.[0] || '') && /sobre la cabeza/.test(f.pasos?.[1] || '') && !/junto al cuerpo/.test(pasos(f)), 'codos junto a la cabeza, no junto al cuerpo'],
+    ['extension-de-triceps-en-polea-tras-la-nuca-a-una-mano', f => /tras la nuca/.test(f.pasos?.[0] || '') && /sobre la cabeza/.test(f.pasos?.[1] || '') && !/junto al cuerpo/.test(pasos(f)), 'tras la nuca, no codos junto al cuerpo'],
+    ['patada-lateral-de-gluteo-en-polea-baja', f => f.guia === 'abductores' && /hacia el lado/.test(f.pasos?.[1] || '') && !/pierna de trabajo atrás|extiende la cadera/i.test(todo(f)), 'patada lateral, no patada trasera'],
+    ['abduccion-de-cadera-en-polea-sentado', f => /pierna que trabaja/.test(f.pasos?.[0] || '') && !/Abre las piernas/.test(todo(f)), 'a una pierna, no abre las piernas en plural'],
+    ['rodillo-de-muneca-en-polea', f => f.guia === 'antebrazo_giro' && /^De pie, brazos al frente/.test(f.pasos?.[0] || '') && !/antebrazo apoyado/i.test(todo(f)), 'de pie con los brazos al frente, no antebrazo apoyado'],
+    ['hip-thrust-en-polea', f => /Espalda alta en el banco/.test(f.pasos?.[0] || '') && !/tumbado/i.test(todo(f)), 'espalda en el banco, no tumbado'],
+    ['elevacion-tibial-anterior-en-polea-sentado', f => f.tecnica?.lado === 'unilateral' && /un pie con el cable/.test(f.pasos?.[0] || ''), 'a un pie, no bilateral'],
+    ['elevacion-tibial-anterior-en-polea-de-pie', f => f.tecnica?.lado === 'unilateral' && /un pie con el cable/.test(f.pasos?.[0] || ''), 'a un pie, no bilateral'],
+    ['elevacion-frontal-en-polea-a-una-mano', f => f.patron === 'hombro_front' && /al frente hasta la altura del hombro/.test(f.pasos?.[1] || ''), 'patrón hombro frontal, no lateral'],
+    ['extension-de-cadera-en-polea-a-una-pierna-inclinado', f => /pierna que trabaja abajo/.test(f.pasos?.[0] || '') && !/pierna de trabajo atrás/.test(pasos(f)), 'inicio con la pierna abajo, no atrás'],
+  ];
+  for (const [id, cumple, rasgo] of reglas) {
+    const f = fichas[id];
+    if (!f) { hallazgos.push(`${id}: sin ficha que revisar contra su medio auditado`); continue; }
+    if (!cumple(f)) hallazgos.push(`${id}: texto/datos contra el medio auditado de la tanda 7 (${rasgo})`);
   }
   return hallazgos;
 }
@@ -1087,9 +1140,9 @@ export const REGISTRO_REGRESIONES = [
     hueco: 'el lint caza la clase de guía y las contradicciones de texto; que el vídeo se vea en la ficha lo confirma la herramienta visual y el móvil de Daniel',
   },
   {
-    clase: 'Coherencia de catálogo comprobada solo a veces: una publicación sale sin pasar las tandas 1-6',
+    clase: 'Coherencia de catálogo comprobada solo a veces: una publicación sale sin pasar las tandas 1-7',
     origen: 'Daniel, 2026-12-31 16:28: «La herramienta debe comprobar estas cosas con cada publicación»',
-    comprobacion: 'puerta de publicación: coherencia de catálogo tandas 1-6 completa',
+    comprobacion: 'puerta de publicación: coherencia de catálogo tandas 1-7 completa',
     estado: 'parcial',
     hueco: 'la puerta exige las comprobaciones presentes y en verde también en --rapido; que se ejecute antes de cada publicación sigue siendo el paso previo acordado',
   },
@@ -1244,6 +1297,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'buscador por palabra entera con orden por relevancia y autoprueba contra el código de la 2.135',
     estado: 'parcial',
     hueco: 'el detector ejecuta la coincidencia y el orden reales con los casos de Daniel; que el teclado y el foco se comporten en su móvil lo confirma él tras publicar',
+  },
+  {
+    clase: 'Texto genérico de biblioteca contra su imagen: pasos por movimiento que describen otra postura, lado o patrón registrados al contrario que el medio',
+    origen: 'Auditoría tanda 7 de los 656, 2027-01-02: máquinas 85 (55 OK, 9 MAL, 21 DUDOSO) y polea 96 (58 OK, 1 MAL-GRAVE, 7 MAL, 30 DUDOSO); la clase mayor de DUDOSO era el texto genérico deducido del nombre contradiciendo la variante o la postura de inicio, con invertidos de multipower, escapular como remo, patada lateral como trasera, «tumbado» sentado, bilateral en imagen a una pierna/pie y frontal en hombro lateral. Daniel 12:51: «Prepara en local la corrección de texto y datos de máquinas y polea, sin generar imágenes»',
+    comprobacion: 'tanda 7 máquinas y polea: texto y datos con su medio (auditoría 656)',
+    estado: 'parcial',
+    hueco: 'el detector y el lint fijan los 30 corregidos y su huella; los medios MAL/MAL-GRAVE de recorrido y estilo quedan para regenerar (7A-2+7B-2) y los 475 sin auditar pueden esconder más texto genérico contra su imagen: se cazan por sub-tanda al auditarlos, y el móvil real lo confirma Daniel tras publicar',
   },
 ];
 
@@ -3786,7 +3846,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 59, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 59`);
+    afirmar(REGISTRO_REGRESIONES.length === 60, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 60`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -5244,6 +5304,91 @@ _diferidaVersion COMPROBACION_MINIMA = 60 * 1000 VACIAS`;
     afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
     return '70 vídeos vistos por contenido (61 su variante, 7 retirados, 2 reasignados a su ficha de cuerda) · 63 fijados exactos en el lint · 165 sin vídeo con medio propio · autoprueba caza el mapa de la 2.132';
   });
+  await prueba('tanda 7 máquinas y polea: texto y datos con su medio (auditoría 656)', async () => {
+    const lint = leer('scripts/lint-catalogo.mjs');
+    afirmar(lint.includes('TANDA7_TEXTO_DATOS') && lint.includes('VARIANTE_TANDA7'),
+      'el lint no fija la tanda 7 máquinas+polea');
+    const bloque = lint.slice(lint.indexOf('TANDA7_TEXTO_DATOS'), lint.indexOf('const VARIANTE_TANDA7'));
+    const ids = [...bloque.matchAll(/'([\w-]+)': \['[0-9a-f]{16}'/g)].map(m => m[1]);
+    afirmar(ids.length === 30, `tanda 7 con ${ids.length} ejercicios fijados, se esperaban 30`);
+    const Ej = await import(new URL('../js/ejercicios.js', import.meta.url));
+    const Tec = await import(new URL('../js/tecnica.js', import.meta.url));
+    const Gen = await import(new URL('../js/generador.js', import.meta.url));
+    const { MEDIOS_PROPIOS_IDS } = await import(new URL('../js/medios-propios-ids.js', import.meta.url));
+    const fichas = {};
+    for (const id of ids) {
+      const e = Ej.EJERCICIOS.find(x => x.id === id);
+      afirmar(e && e.soloBiblioteca, `${id} fuera de la biblioteca 656`);
+      afirmar(MEDIOS_PROPIOS_IDS.has(id), `${id} sin medio propio`);
+      const g = Tec.guiaEjercicio(e);
+      fichas[id] = { nombre: e.nombre, patron: e.patron, pasos: Tec.pasosDibujo(e),
+        claves: g.claves, guia: Tec.guiaClave(e), tecnica: e.tecnica };
+    }
+    afirmarSin(detectarTextoDatosTanda7(fichas), 'texto/datos contra el medio en la tanda 7');
+    // Patrón frontal completo: 10 elevaciones frontales (2 base + 8
+    // biblioteca) en hombro_front, ninguna en hombro_lat, y las 2 base
+    // siguen alcanzables por el generador sin entrar la biblioteca.
+    const frontales = Ej.EJERCICIOS.filter(e => /^elevaci/i.test(e.nombre) && /frontal/i.test(e.nombre));
+    afirmar(frontales.length === 10 && frontales.every(e => e.patron === 'hombro_front'),
+      `frontales ${frontales.length} con patrones ${[...new Set(frontales.map(e => e.patron))].join(',')}`);
+    afirmar(Ej.PATRONES.hombro_front === 'Hombro frontal', 'sin etiqueta Hombro frontal');
+    const candFront = Gen.candidatos('hombro_front', { nivel: 'avanzado', equipamiento: 'comercial' });
+    afirmar(candFront.length === 2 && candFront.every(e => !e.soloBiblioteca),
+      `candidatos hombro_front ${candFront.map(e => e.id).join(',')}`);
+    // Autoprueba contra el estado anterior a la tanda 7 (2.137): el
+    // texto genérico y los datos viejos tienen que saltar en los 30.
+    const antes = JSON.parse(JSON.stringify(fichas));
+    const generico = {
+      'press-cerrado-en-multipower': ['Codos cerrados y fijos, antebrazos flexionados', 'Extiende los brazos sin abrir los codos'],
+      'extension-de-triceps-con-peso-corporal-en-multipower': ['Codos fijos junto al cuerpo', 'Extiende los brazos por completo'],
+      'extension-de-triceps-tumbado-en-multipower-con-agarre-estrecho': ['Codos fijos junto al cuerpo', 'Extiende los brazos por completo'],
+      'curl-femoral-en-maquina-de-palanca-de-pie': ['Piernas estiradas, cadera quieta', 'Talones hacia los glúteos y vuelta despacio'],
+      'elevacion-de-gemelos-tumbado-en-prensa-horizontal': ['Talones abajo, estirando', 'Sube de puntillas lo más alto posible y pausa'],
+      'remo-escapular-en-maquina-con-pecho-apoyado': ['Brazos estirados, escápulas sueltas', 'Codos atrás, escápulas juntas'],
+      'prensa-de-piernas-a-una-pierna': ['Pies en el centro de la plataforma, rodillas a 90°', 'Empuja sin bloquear las rodillas'],
+      'prensa-de-piernas-con-pies-bajos': ['Pies en el centro de la plataforma, rodillas a 90°', 'Empuja sin bloquear las rodillas'],
+      'extension-inversa-de-cadera-en-multipower': ['Pierna de trabajo atrás, pelvis nivelada', 'Extiende la cadera apretando el glúteo'],
+      'extension-inversa-de-cadera-en-maquina': ['Pierna de trabajo atrás, pelvis nivelada', 'Extiende la cadera apretando el glúteo'],
+      'extension-de-cadera-en-maquina-de-pie': ['Pierna de trabajo atrás, pelvis nivelada', 'Extiende la cadera apretando el glúteo'],
+      'extension-de-cadera-de-rodillas-en-multipower': ['Pierna de trabajo atrás, pelvis nivelada', 'Extiende la cadera apretando el glúteo'],
+      'extension-de-cadera-en-maquina-a-una-pierna-de-pie': ['Pierna de trabajo atrás, pelvis nivelada', 'Extiende la cadera apretando el glúteo'],
+      'hip-thrust-a-una-pierna-en-maquina': ['Tumbado, rodillas flexionadas y cadera baja', 'Cadera arriba: rodilla, cadera y hombro en línea'],
+      'press-de-pecho-en-polea-baja-hacia-arriba': ['Manos a la altura del pecho, codos flexionados', 'Empuja hasta extender los brazos'],
+      'aperturas-en-polea-alta-a-una-mano': ['Brazos abiertos, codos algo flexionados', 'Junta los brazos apretando el pecho'],
+      'retraccion-escapular-en-polea-sentado': ['Brazos estirados, escápulas sueltas', 'Codos atrás, escápulas juntas'],
+      'rotacion-interna-en-polea-a-una-mano': ['Codo pegado al cuerpo, antebrazo al frente', 'Gira el antebrazo hacia dentro sin mover el codo'],
+      'curl-en-polea-alta-a-una-mano': ['Brazos estirados, codos pegados', 'Flexiona sin mover los codos'],
+      'curl-en-polea-alta-alterno': ['Brazos estirados, codos pegados', 'Flexiona sin mover los codos'],
+      'extension-de-triceps-sobre-la-cabeza-en-polea-baja': ['Codos fijos junto al cuerpo', 'Extiende los brazos por completo'],
+      'extension-de-triceps-en-polea-tras-la-nuca-a-una-mano': ['Codos fijos junto al cuerpo', 'Extiende los brazos por completo'],
+      'patada-lateral-de-gluteo-en-polea-baja': ['Pierna de trabajo atrás, pelvis nivelada', 'Extiende la cadera apretando el glúteo'],
+      'abduccion-de-cadera-en-polea-sentado': ['Piernas juntas o cerca, tronco quieto', 'Abre las piernas contra la resistencia y vuelve despacio'],
+      'rodillo-de-muneca-en-polea': ['Antebrazo apoyado y quieto', 'Mueve solo la muñeca en todo el recorrido'],
+      'hip-thrust-en-polea': ['Tumbado, rodillas flexionadas y cadera baja', 'Cadera arriba: rodilla, cadera y hombro en línea'],
+      'elevacion-tibial-anterior-en-polea-sentado': ['Talón apoyado, punta alejada', 'Tira de la punta del pie hacia ti y vuelve despacio'],
+      'elevacion-tibial-anterior-en-polea-de-pie': ['Talón apoyado, punta alejada', 'Tira de la punta del pie hacia ti y vuelve despacio'],
+      'elevacion-frontal-en-polea-a-una-mano': ['Brazos abajo, peso ligero', 'Brazos al frente a la altura de los hombros'],
+      'extension-de-cadera-en-polea-a-una-pierna-inclinado': ['Pierna de trabajo atrás, pelvis nivelada', 'Extiende la cadera apretando el glúteo'],
+    };
+    for (const [id, pasos] of Object.entries(generico)) antes[id].pasos = pasos;
+    antes['curl-femoral-en-maquina-de-palanca-de-pie'].tecnica.lado = 'bilateral';
+    antes['elevacion-tibial-anterior-en-polea-sentado'].tecnica.lado = 'bilateral';
+    antes['elevacion-tibial-anterior-en-polea-de-pie'].tecnica.lado = 'bilateral';
+    antes['elevacion-de-gemelos-tumbado-en-prensa-horizontal'].nombre = 'Elevación de gemelos tumbado en prensa horizontal';
+    antes['elevacion-frontal-en-polea-a-una-mano'].patron = 'hombro_lat';
+    antes['remo-escapular-en-maquina-con-pecho-apoyado'].guia = 'tiron_h';
+    antes['retraccion-escapular-en-polea-sentado'].guia = 'tiron_h';
+    antes['patada-lateral-de-gluteo-en-polea-baja'].guia = 'patada_gluteo';
+    antes['rodillo-de-muneca-en-polea'].guia = 'antebrazo';
+    antes['rodillo-de-muneca-en-polea'].claves = ['Antebrazo apoyado y quieto'];
+    const caza = detectarTextoDatosTanda7(antes);
+    for (const id of ids) {
+      afirmar(caza.some(h => h.startsWith(`${id}:`)), `autoprueba: el detector no caza el estado anterior de ${id}`);
+    }
+    const r = ejecutarScript('scripts/lint-catalogo.mjs');
+    afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
+    return '30 con pasos propios contra su medio (14 máquina + 16 polea) · lado unilateral en 3 · nombre sentado con id estable · patrón hombro_front en 10 frontales · autoprueba caza el texto/datos de la 2.137 en los 30';
+  });
   await prueba('vídeo de técnica visible también con preset casa o corporal (tanda 1)', () => {
     const app = leer('js/app.js');
     afirmar(app.includes('tarjetaTechnogymVisible'),
@@ -5302,10 +5447,10 @@ _diferidaVersion COMPROBACION_MINIMA = 60 * 1000 VACIAS`;
 
   // Puerta de publicación de catálogo (Daniel, 2026-12-31: «La
   // herramienta debe comprobar estas cosas con cada publicación»).
-  // Las comprobaciones de las tandas 1-6 corren también en
+  // Las comprobaciones de las tandas 1-7 corren también en
   // --rapido y son obligatorias: si alguna falta (borrada o renombrada)
   // o no pasa, esta puerta falla y la versión no se publica.
-  await prueba('puerta de publicación: coherencia de catálogo tandas 1-6 completa', () => {
+  await prueba('puerta de publicación: coherencia de catálogo tandas 1-7 completa', () => {
     const obligatorias = [
       '228 ejercicios con la misma estructura (lint existente)',
       'guía de cada ejercicio es de su patrón y nombre/técnica no se contradicen (tanda 1)',
@@ -5318,6 +5463,7 @@ _diferidaVersion COMPROBACION_MINIMA = 60 * 1000 VACIAS`;
       'tanda 4 resto MAL: texto, pasos y músculo con el medio (auditoría 228)',
       'tanda 5 dudosos: ampliados y resueltos con su variante (auditoría 228)',
       'tanda 6 vídeos: contenido verificado, otra variante fuera (auditoría 228)',
+      'tanda 7 máquinas y polea: texto y datos con su medio (auditoría 656)',
     ];
     const problemas = obligatorias.flatMap(nombre => {
       const r = resultados.find(x => x.nombre === nombre);

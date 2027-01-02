@@ -38,8 +38,11 @@ const tAmp = leer('js/ejercicios-ampliacion.js');
 const dicc = nombre => JSON.parse(tAmp.match(new RegExp(`const ${nombre} = (\\[.*?\\]);`))[1]);
 const PAT = dicc('PATRONES_BIB'), MUS = dicc('MUSCULOS_BIB'), EQ = dicc('EQUIPOS_BIB'), IMP = dicc('IMPLEMENTOS_BIB');
 const filas = JSON.parse(tAmp.match(/const FILAS = (\[.*\]);\nconst idDe/s)[1]);
+// Id estable al corregir un nombre (tanda 7): el id no siempre es el slug.
+const idEstable = Object.fromEntries([...(tAmp.match(/const ID_ESTABLE = \{([^}]*)\}/)?.[1] || '')
+  .matchAll(/'([^']+)': '([\w-]+)'/g)].map(m => [m[1], m[2]]));
 const amp = filas.map(([nombre, p, musc, eq, comp, imp, lado, tipo]) => ({
-  id: slug(nombre), nombre, patron: PAT[p],
+  id: idEstable[nombre] || slug(nombre), nombre, patron: PAT[p],
   musculos: musc.map(i => MUS[i]), equipo: eq.map(i => EQ[i]),
   compuesto: Boolean(comp), tipo: tipo || null, desc: '', soloBiblioteca: true,
   tecnica: {
@@ -87,7 +90,7 @@ if (!leer('js/app.js').includes('Paso a paso en revisión técnica')) {
 // ---- Reglas por ejercicio ----
 const PRIMARIO = {
   empuje_h: ['pecho', 'triceps'], pecho_aisl: ['pecho'], tiron_h: ['espalda'], tiron_v: ['espalda'],
-  empuje_v: ['hombros'], hombro_lat: ['hombros'], hombro_post: ['hombros'], biceps: ['biceps'],
+  empuje_v: ['hombros'], hombro_lat: ['hombros'], hombro_front: ['hombros'], hombro_post: ['hombros'], biceps: ['biceps'],
   triceps: ['triceps'], sentadilla: ['cuadriceps', 'gluteos'], zancada: ['cuadriceps', 'gluteos'],
   bisagra: ['femorales', 'gluteos', 'espalda'], femoral: ['femorales'], cuadriceps_aisl: ['cuadriceps'],
   gemelo: ['gemelos', 'tibial'], gluteos_aisl: ['gluteos', 'aductores'], aductores: ['aductores'],

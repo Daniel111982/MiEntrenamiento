@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.137",
-  "swVersion": "dantal-v10.115",
+  "appVersion": "2.138",
+  "swVersion": "dantal-v10.116",
   "releaseDate": "2027-01-02",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.138",
+      "swVersion": "dantal-v10.116",
+      "date": "2027-01-02",
+      "type": "fix",
+      "title": "Pasos de máquinas y polea que cuadran con la imagen",
+      "changes": [
+        "Revisadas las fichas de máquinas y polea de la biblioteca: los pasos ya describen la postura de la imagen (escapular con brazos rectos, prensa a una pierna y con pies bajos, patada lateral hacia el lado, hip thrust con la espalda en el banco) y los datos de lado y hombro frontal quedan corregidos."
+      ]
+    },
     {
       "version": "2.137",
       "swVersion": "dantal-v10.115",

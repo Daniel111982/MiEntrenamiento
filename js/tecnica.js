@@ -306,7 +306,7 @@ const DIBUJO_EJERCICIO = {
   'fondos-banco': 'fondos', 'flexiones-bandas': 'press_banda',
 };
 
-const DIBUJO_PATRON = { hombro_lat: 'frontal', gluteos_aisl: 'abductores', core: 'crunch_maquina', antebrazo: 'biceps' };
+const DIBUJO_PATRON = { hombro_lat: 'frontal', hombro_front: 'frontal', gluteos_aisl: 'abductores', core: 'crunch_maquina', antebrazo: 'biceps' };
 // Sin fallback a sentadilla: un patrón desconocido usa el dibujo genérico,
 // nunca el de otro movimiento.
 export const tipoDibujo = ej => DIBUJO_EJERCICIO[ej?.id] || DIBUJO_PATRON[ej?.patron] ||
@@ -647,6 +647,40 @@ const PASOS_EJERCICIO = {
   'face-pull': ['De pie, brazos al frente con la cuerda a la altura de la cara', 'Tira hacia la frente, codos altos'],
   'curl-femoral-fitball': ['Boca arriba, cadera arriba y talones sobre el balón con las piernas estiradas', 'Rueda el balón hacia ti flexionando las rodillas sin bajar la cadera'],
   'gemelos-pie': ['Pie plano en el escalón', 'De puntillas, lo más alto posible'],
+  // Tanda 7 máquinas+polea (auditoría 656, 2027-01-02): pasos propios
+  // donde el texto genérico contradecía el medio inicio/fin auditado.
+  // Sin tocar medios: en los invertidos de multipower el paso 1 es la
+  // posición extendida de la imagen de inicio y el paso 2 la flexionada.
+  'press-cerrado-en-multipower': ['Tumbado, brazos extendidos con agarre estrecho sobre el pecho', 'Baja la barra al pecho con los codos pegados y vuelve a extender'],
+  'extension-de-triceps-con-peso-corporal-en-multipower': ['Inclinado con las manos en la barra y los brazos extendidos', 'Flexiona los codos acercando la cabeza a la barra y vuelve a extender'],
+  'extension-de-triceps-tumbado-en-multipower-con-agarre-estrecho': ['Tumbado, brazos extendidos con agarre estrecho sobre el pecho', 'Baja la barra hacia la frente flexionando solo los codos y vuelve a extender'],
+  'curl-femoral-en-maquina-de-palanca-de-pie': ['De pie, una pierna apoyada en el suelo y la otra extendida en la palanca', 'Talón de la pierna que trabaja hacia el glúteo y vuelta despacio; luego cambia de pierna'],
+  'elevacion-de-gemelos-tumbado-en-prensa-horizontal': ['Sentado reclinado en la prensa horizontal, pies en la plataforma y talones abajo', 'Empuja con las puntas lo más alto posible y pausa'],
+  'remo-escapular-en-maquina-con-pecho-apoyado': ['Pecho apoyado, brazos estirados y escápulas sueltas', 'Junta las escápulas sin flexionar los codos y vuelve despacio'],
+  'prensa-de-piernas-a-una-pierna': ['Sentado, un pie en el centro de la plataforma y rodilla a 90°', 'Empuja con esa pierna sin bloquear la rodilla; luego cambia de pierna'],
+  'prensa-de-piernas-con-pies-bajos': ['Sentado, pies bajos en la plataforma y rodillas a 90°', 'Empuja sin bloquear las rodillas ni despegar la zona lumbar'],
+  'extension-inversa-de-cadera-en-multipower': ['Boca abajo en el banco, piernas abajo flexionadas bajo la barra', 'Extiende la cadera empujando la barra arriba apretando glúteos'],
+  'extension-inversa-de-cadera-en-maquina': ['Boca abajo en la máquina, piernas abajo flexionadas', 'Extiende la cadera hacia atrás apretando glúteos y baja despacio'],
+  'extension-de-cadera-en-maquina-de-pie': ['De pie, pierna que trabaja adelantada en la plataforma', 'Empuja la plataforma atrás hasta extender la cadera y vuelve despacio'],
+  'extension-de-cadera-de-rodillas-en-multipower': ['De rodillas bajo la barra, cadera flexionada', 'Extiende la cadera hasta quedar erguido de rodillas apretando glúteos'],
+  'extension-de-cadera-en-maquina-a-una-pierna-de-pie': ['De pie a una pierna, la que trabaja adelantada en la plataforma', 'Empuja atrás hasta extender la cadera sin girar la pelvis; luego cambia de pierna'],
+  'hip-thrust-a-una-pierna-en-maquina': ['Sentado reclinado en la máquina, un pie en la plataforma y cadera baja', 'Extiende la cadera a una pierna apretando el glúteo; luego cambia de pierna'],
+  'press-de-pecho-en-polea-baja-hacia-arriba': ['De pie, manos abajo junto a la cadera y codos flexionados', 'Empuja hacia arriba y al frente hasta extender los brazos'],
+  'aperturas-en-polea-alta-a-una-mano': ['De lado a la polea alta, brazo abierto arriba con el codo algo flexionado', 'Lleva la mano en arco hasta el frente del abdomen apretando el pecho; luego cambia de brazo'],
+  'retraccion-escapular-en-polea-sentado': ['Sentado, brazos estirados hacia la polea y escápulas sueltas', 'Junta las escápulas sin flexionar los codos y vuelve despacio'],
+  'rotacion-interna-en-polea-a-una-mano': ['Codo pegado al cuerpo, antebrazo girado hacia fuera', 'Gira el antebrazo hacia dentro sin mover el codo; luego cambia de brazo'],
+  'curl-en-polea-alta-a-una-mano': ['Brazo extendido hacia la polea alta, codo a la altura del hombro', 'Flexiona el codo llevando la mano hacia la oreja sin bajar el codo; luego cambia de brazo'],
+  'curl-en-polea-alta-alterno': ['Brazos extendidos hacia las poleas altas, codos a la altura de los hombros', 'Flexiona un codo llevando la mano hacia la oreja y alterna sin bajar los codos'],
+  'extension-de-triceps-sobre-la-cabeza-en-polea-baja': ['De espaldas a la polea baja, codos flexionados junto a la cabeza', 'Extiende los brazos sobre la cabeza sin abrir los codos'],
+  'extension-de-triceps-en-polea-tras-la-nuca-a-una-mano': ['Codo flexionado tras la nuca, mano tras la cabeza', 'Extiende el brazo sobre la cabeza sin mover el codo; luego cambia de brazo'],
+  'patada-lateral-de-gluteo-en-polea-baja': ['De pie de lado a la polea baja, pierna que trabaja abajo', 'Abre la pierna hacia el lado sin girar la pelvis; luego cambia de pierna'],
+  'abduccion-de-cadera-en-polea-sentado': ['Sentado, pierna que trabaja cerca de la otra con la tobillera puesta', 'Abre esa pierna hacia el lado contra la polea y vuelve despacio; luego cambia de pierna'],
+  'rodillo-de-muneca-en-polea': ['De pie, brazos al frente agarrando el rodillo de muñeca', 'Enrolla girando las muñecas sin mover los brazos y desenrolla despacio'],
+  'hip-thrust-en-polea': ['Espalda alta en el banco, pies en el suelo y cadera baja', 'Extiende la cadera apretando glúteos: rodilla, cadera y hombro en línea'],
+  'elevacion-tibial-anterior-en-polea-sentado': ['Sentado, un pie con el cable y el otro apoyado en el suelo, punta alejada', 'Tira de la punta hacia ti y vuelve despacio; luego cambia de pie'],
+  'elevacion-tibial-anterior-en-polea-de-pie': ['De pie, un pie con el cable y el otro apoyado en el suelo, punta alejada', 'Tira de la punta hacia ti y vuelve despacio; luego cambia de pie'],
+  'elevacion-frontal-en-polea-a-una-mano': ['De espaldas a la polea baja, brazo abajo junto al muslo', 'Eleva el brazo al frente hasta la altura del hombro; luego cambia de brazo'],
+  'extension-de-cadera-en-polea-a-una-pierna-inclinado': ['Tronco inclinado, pierna que trabaja abajo con la tobillera', 'Empuja la pierna atrás hasta extender la cadera sin arquear la lumbar; luego cambia de pierna'],
 };
 export const pasosDibujo = ej => {
   if (PASOS_EJERCICIO[ej?.id]) return PASOS_EJERCICIO[ej.id];
@@ -954,6 +988,11 @@ const GUIA = {
     errores: ['Girar la cadera hacia el lado de la pierna', 'Arquear la zona lumbar al extender'],
     claves: ['Espalda neutra y cadera nivelada', 'Alterna lados despacio, sin balancearte'],
   },
+  escapular: {
+    resp: 'Suelta el aire al juntar las escápulas y coge aire al volver.',
+    errores: ['Flexionar los codos y convertirlo en un remo', 'Encoger los hombros hacia las orejas'],
+    claves: ['Brazos estirados: el movimiento sale de las escápulas', 'Recorrido corto y vuelta despacio, sin soltar de golpe'],
+  },
   cosaca: {
     resp: 'Inspira al bajar hacia un lado y suelta el aire al volver al centro.',
     errores: ['Levantar el talón de la pierna que flexiona', 'Doblar la pierna que debe quedar recta'],
@@ -989,6 +1028,12 @@ const GUIA_EJERCICIO = {
   'subida-cajon': 'unilateral_pierna', 'pistol-asistida': 'unilateral_pierna',
   'extension-lumbar-romano': 'superman', 'plancha-toque-hombro': 'plancha', 'zancada-lateral': 'unilateral_pierna',
   'pike': 'pike',
+  // Tanda 7 máquinas+polea: guía de su movimiento, no la genérica que
+  // describía otro (remo con codos atrás, patada trasera, antebrazo apoyado).
+  'remo-escapular-en-maquina-con-pecho-apoyado': 'escapular',
+  'retraccion-escapular-en-polea-sentado': 'escapular',
+  'patada-lateral-de-gluteo-en-polea-baja': 'abductores',
+  'rodillo-de-muneca-en-polea': 'antebrazo_giro',
 };
 // Clave de guía resuelta de un ejercicio (para el lint de coherencia).
 export function guiaClave(ej) {

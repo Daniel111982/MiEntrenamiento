@@ -644,7 +644,7 @@ export function generarAgenda(plan, perfil) {
 
 // Sesión a la carta: músculos elegidos, material y duración.
 const HUECOS_MUSCULO = {
-  pecho: ['empuje_h', 'pecho_aisl'], espalda: ['tiron_v', 'tiron_h'], hombros: ['empuje_v', 'hombro_lat', 'hombro_post'],
+  pecho: ['empuje_h', 'pecho_aisl'], espalda: ['tiron_v', 'tiron_h'], hombros: ['empuje_v', 'hombro_lat', 'hombro_front', 'hombro_post'],
   biceps: ['biceps'], triceps: ['triceps'], cuadriceps: ['sentadilla', 'zancada', 'cuadriceps_aisl'],
   femorales: ['bisagra', 'femoral'], gluteos: ['bisagra', 'zancada', 'gluteos_aisl'], gemelos: ['gemelo'], abdomen: ['core', 'core'],
 };

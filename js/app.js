@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.137'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.138'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -1978,7 +1978,7 @@ const tile = (icono, valor, texto, color = 'azul') => `<div class="tile"><span c
 const fmtNum = n => Math.round(n).toLocaleString('es-ES');
 const ICONO_PATRON = {
   sentadilla: 'pierna', bisagra: 'gluteo', zancada: 'caminar', empuje_h: 'musculo', empuje_v: 'subir', tiron_h: 'pesas', tiron_v: 'escalar',
-  cuadriceps_aisl: 'pierna', femoral: 'pierna', gemelo: 'pasos', pecho_aisl: 'musculo', hombro_lat: 'musculo', hombro_post: 'objetivo',
+  cuadriceps_aisl: 'pierna', femoral: 'pierna', gemelo: 'pasos', pecho_aisl: 'musculo', hombro_lat: 'musculo', hombro_front: 'musculo', hombro_post: 'objetivo',
   biceps: 'musculo', triceps: 'musculo', core: 'objetivo', metabolico: 'fuego', antebrazo: 'musculo', gluteos_aisl: 'gluteo',
 };
 // Miniatura real del ejercicio (2.45): siempre anatómica, el fotograma
