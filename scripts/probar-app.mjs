@@ -290,8 +290,8 @@ export function detectarVideoContraVariante(videos = {}, retirados = {}) {
 
 
 // Texto/datos genéricos de la biblioteca contra su medio (tanda 7
-// máquinas+polea y barra/barra Z de la auditoría de los 656,
-// 2027-01-02; Daniel 12:51 y 13:07: preparar en local sin generar
+// máquinas+polea, barra/barra Z y mancuernas de la auditoría de los
+// 656, 2027-01-02; Daniel 12:51, 13:07 y 13:20: preparar en local sin generar
 // imágenes). fichas: id -> { nombre, patron, pasos, claves, guia,
 // tecnica }. Cada regla es el rasgo que el medio inicio/fin auditado
 // muestra de verdad; la autoprueba lo enfrenta al estado anterior
@@ -366,7 +366,59 @@ export function detectarTextoDatosTanda7(fichas = {}) {
     ['sentadilla-dividida-con-pie-delantero-elevado-con-barra', f => /^Ya en posición dividida, pie delantero elevado/.test(f.pasos?.[0] || '') && !/anchura de la cadera/.test(todo(f)), 'ya dividida con el pie delantero elevado, no pies a la anchura de la cadera'],
     ['buenos-dias-sentado-con-barra', f => /^Sentado en el banco/.test(f.pasos?.[0] || '') && /Inclínate sentado/.test(f.pasos?.[1] || '') && !/rodillas casi fijas/.test(todo(f)), 'inclinarse sentado, no bisagra de pie de rodillas casi fijas'],
     ['buenos-dias-con-barra-anclada', f => /extremo de la barra anclada agarrado al pecho/.test(f.pasos?.[0] || '') && /extremo al pecho/.test(f.pasos?.[1] || ''), 'el extremo va al pecho, no la barra a la espalda'],
-    ['hip-thrust-con-barra-anclada', f => /^Espalda alta en el banco/.test(f.pasos?.[0] || '') && !/tumbado/i.test(todo(f)), 'espalda en el banco, no tumbado'],
+    ['hip-thrust-con-barra-anclada', f => /^Espalda alta en el banco/.test(f.pasos?.[0] || '') && !/tumbado/i.test(todo(f)), 'espalda en el banco, no tumbado'],    // Mancuernas 7D-1: 3 invertidos en el orden de la imagen, alternos,
+    // lado alternado del martillo cruzado, pausa, sujeciones y pasos
+    // donde el genérico contradecía la variante o la postura.
+    ['pullover-con-mancuerna-en-banco-inclinado', f => /sobre el pecho/.test(f.pasos?.[0] || '') && /tras la cabeza/.test(f.pasos?.[1] || ''), 'inicio sobre el pecho y fin tras la cabeza, como la imagen'],
+    ['curl-excentrico-a-una-mano-asistido-con-mancuerna', f => /asiste para subir/.test(f.pasos?.[0] || '') && /Baja despacio/.test(f.pasos?.[1] || ''), 'inicio asistido arriba y bajada excéntrica, como la imagen'],
+    ['press-jm-con-mancuernas', f => /brazos extendidos/.test(f.pasos?.[0] || '') && /hacia la garganta/.test(f.pasos?.[1] || ''), 'inicio extendido y fin hacia la garganta, como la imagen'],
+    ['press-de-banca-alterno-con-mancuernas', f => /una mancuerna arriba/.test(f.pasos?.[0] || '') && /alterna/.test(f.pasos?.[1] || ''), 'alterno dicho, no bilateral'],
+    ['press-inclinado-alterno-con-mancuernas', f => /una mancuerna arriba/.test(f.pasos?.[0] || '') && /alterna/.test(f.pasos?.[1] || ''), 'alterno dicho, no bilateral'],
+    ['elevaciones-frontales-alternas-con-mancuernas', f => /mancuernas abajo/.test(f.pasos?.[0] || '') && /alterna/.test(f.pasos?.[1] || ''), 'alterna dicho, no los dos brazos'],
+    ['curl-de-biceps-alterno-con-mancuernas-de-pie', f => /brazos estirados/.test(f.pasos?.[0] || '') && /alterna/.test(f.pasos?.[1] || ''), 'alterna dicho'],
+    ['curl-de-biceps-sentado-alterno-con-mancuernas', f => /Sentado/.test(f.pasos?.[0] || '') && /alterna/.test(f.pasos?.[1] || ''), 'alterna dicho'],
+    ['curl-martillo-alterno-con-mancuernas', f => /agarre martillo/.test(f.pasos?.[0] || '') && /alterna/.test(f.pasos?.[1] || ''), 'martillo y alterna dichos'],
+    ['curl-martillo-cruzado-al-pecho-con-mancuernas', f => f.tecnica?.lado === 'alternado' && /agarre martillo/.test(f.pasos?.[0] || '') && /Cruza una mancuerna al pecho contrario/.test(f.pasos?.[1] || ''), 'cruzado alternado, no bilateral'],
+    ['peso-muerto-rumano-con-mancuernas-y-pausa-bajo-la-rodilla', f => /Erguido/.test(f.pasos?.[0] || '') && /bajo la rodilla, pausa/.test(f.pasos?.[1] || ''), 'la pausa bajo la rodilla se dice'],
+    ['peso-muerto-rumano-isometrico-a-una-pierna-con-mancuerna', f => /a una pierna/.test(f.pasos?.[0] || '') && /aguanta la posición/.test(f.pasos?.[1] || ''), 'aguantar la posición, no bisagra normal'],
+    ['sujecion-de-puntillas-con-mancuerna-a-una-pierna', f => /ya de puntillas/.test(f.pasos?.[0] || '') && /Aguanta de puntillas/.test(f.pasos?.[1] || ''), 'aguantar de puntillas, no subir'],
+    ['press-con-mancuernas-juntas-en-banco-inclinado', f => /mancuernas juntas/.test(f.pasos?.[0] || '') && /manteniendo las mancuernas juntas/.test(f.pasos?.[1] || ''), 'juntas también arriba'],
+    ['press-cruzado-tumbado-a-una-mano-con-mancuerna', f => /junto al pecho/.test(f.pasos?.[0] || '') && /cruzando el brazo sobre el pecho/.test(f.pasos?.[1] || ''), 'cruza sobre el pecho'],
+    ['elevaciones-laterales-con-recorrido-parcial-con-mancuernas', f => /mancuernas a los lados/.test(f.pasos?.[0] || '') && /recorrido parcial/.test(f.pasos?.[1] || ''), 'parcial, no brazos en cruz'],
+    ['elevacion-frontal-con-pecho-apoyado-con-mancuernas', f => /Pecho apoyado/.test(f.pasos?.[0] || '') && /solo hasta la altura de los hombros/.test(f.pasos?.[1] || ''), 'hasta el hombro, no sobre la cabeza'],
+    ['press-cubano-con-mancuernas', f => /remo al cuello/.test(f.pasos?.[0] || '') && /sobre la cabeza/.test(f.pasos?.[1] || ''), 'inicio en remo al cuello, como la imagen'],
+    ['curl-inclinado-a-una-mano-con-mancuerna', f => /colgando tras el tronco/.test(f.pasos?.[0] || '') && /sin adelantar el codo/.test(f.pasos?.[1] || ''), 'brazo cuelga tras el tronco, no codos pegados'],
+    ['curl-predicador-a-una-mano-con-mancuerna', f => /almohadilla predicador/.test(f.pasos?.[0] || '') && /sin despegar el codo/.test(f.pasos?.[1] || ''), 'codo apoyado en la almohadilla'],
+    ['curl-arana-a-una-mano-con-mancuerna', f => /colgando libre/.test(f.pasos?.[0] || '') && /sin adelantar el codo/.test(f.pasos?.[1] || ''), 'brazo cuelga libre, no codos pegados'],
+    ['curl-martillo-inclinado-con-mancuernas', f => /colgando tras el tronco/.test(f.pasos?.[0] || '') && /sin adelantar los codos/.test(f.pasos?.[1] || ''), 'brazos cuelgan tras el tronco'],
+    ['curl-zottman-sentado-con-mancuernas', f => /palmas hacia delante/.test(f.pasos?.[0] || '') && /gira las muñecas/.test(f.pasos?.[1] || ''), 'giro de muñeca dicho'],
+    ['curl-zottman-a-una-mano-con-mancuerna', f => /palma hacia delante/.test(f.pasos?.[0] || '') && /gira la muñeca/.test(f.pasos?.[1] || ''), 'giro de muñeca dicho'],
+    ['curl-de-biceps-con-mancuernas-y-rotacion-de-muneca', f => /agarre neutro/.test(f.pasos?.[0] || '') && /girando las muñecas/.test(f.pasos?.[1] || ''), 'rotación de muñeca dicha'],
+    ['curl-arrastrado-con-mancuernas', f => f.guia === 'curl_arrastrado' && /pegadas a los muslos/.test(f.pasos?.[0] || '') && /codos atrás/.test(f.pasos?.[1] || ''), 'codos atrás pegadas al cuerpo, no codos pegados ni quietos'],
+    ['extension-de-triceps-sobre-la-cabeza-con-mancuerna-a-dos-manos', f => /junto a la cabeza/.test(f.pasos?.[0] || '') && /sobre la cabeza/.test(f.pasos?.[1] || ''), 'codos arriba junto a la cabeza, no junto al cuerpo'],
+    ['extension-de-triceps-tumbado-a-una-mano-cruzada-con-mancuerna', f => /junto a la cabeza/.test(f.pasos?.[0] || '') && /cruzando la mano/.test(f.pasos?.[1] || ''), 'cruzada con codos arriba'],
+    ['press-tate-con-mancuernas', f => /codos fuera/.test(f.pasos?.[0] || '') && /sin cerrar los codos/.test(f.pasos?.[1] || ''), 'codos fuera, no cerrados'],
+    ['sentadilla-sobre-la-cabeza-con-mancuerna-a-una-mano', f => /sobre la cabeza con el brazo extendido/.test(f.pasos?.[0] || '') && /sobre la cabeza/.test(f.pasos?.[1] || ''), 'mancuerna sobre la cabeza dicha'],
+    ['sentadilla-con-mancuerna-al-pecho-y-talones-elevados', f => f.guia === 'sentadilla_talones' && /talones apoyados en la cuña/.test(f.pasos?.[0] || '') && /peso en el antepié/.test(f.pasos?.[1] || ''), 'cuña y antepié, no todo el pie'],
+    ['sentadilla-dividida-con-mancuernas', f => /Ya en posición dividida/.test(f.pasos?.[0] || '') && /sin juntar los pies/.test(f.pasos?.[1] || ''), 'ya en posición dividida'],
+    ['sentadilla-dividida-con-pie-delantero-elevado-con-mancuernas', f => /pie delantero elevado/.test(f.pasos?.[0] || '') && /sin bajar el pie delantero/.test(f.pasos?.[1] || ''), 'ya dividida con pie elevado'],
+    ['sentadilla-bulgara-inclinado-adelante-con-mancuernas', f => f.guia === 'zancada_inclinada' && /posición búlgara/.test(f.pasos?.[0] || '') && /tronco inclinado adelante/.test(f.pasos?.[1] || ''), 'búlgara inclinada, no tronco vertical'],
+    ['sentadilla-dividida-inclinado-adelante-con-mancuernas', f => f.guia === 'zancada_inclinada' && /Ya en posición dividida/.test(f.pasos?.[0] || '') && /tronco inclinado adelante/.test(f.pasos?.[1] || ''), 'dividida inclinada, no tronco vertical'],
+    ['zancada-con-pie-delantero-elevado-con-mancuernas', f => /frente a la plataforma/.test(f.pasos?.[0] || '') && /sobre la plataforma/.test(f.pasos?.[1] || ''), 'plataforma dicha'],
+    ['sentadilla-a-una-pierna-con-mancuerna', f => /pierna libre extendida al frente/.test(f.pasos?.[0] || '') && /con la libre al frente/.test(f.pasos?.[1] || ''), 'pierna libre al frente ya en el inicio'],
+    ['sentadilla-con-salto-con-mancuernas', f => /Abajo en sentadilla/.test(f.pasos?.[0] || '') && /en el aire/.test(f.pasos?.[1] || ''), 'fin en el aire, como la imagen'],
+    ['buenos-dias-con-mancuernas', f => /mancuernas agarradas al pecho/.test(f.pasos?.[0] || '') && /mancuernas al pecho/.test(f.pasos?.[1] || ''), 'mancuernas al pecho dichas'],
+    ['puente-rana-con-mancuerna', f => /plantas de los pies juntas/.test(f.pasos?.[0] || '') && /plantas juntas/.test(f.pasos?.[1] || ''), 'plantas juntas dichas'],
+    ['zancada-inversa-inclinado-adelante-con-mancuernas', f => f.guia === 'zancada_inclinada' && /tronco inclinado adelante/.test(f.pasos?.[0] || '') && /tronco inclinado adelante/.test(f.pasos?.[1] || ''), 'inclinado adelante, no tronco vertical'],
+    ['zancada-caminando-inclinado-adelante-con-mancuernas', f => f.guia === 'zancada_inclinada' && /tronco inclinado adelante/.test(f.pasos?.[0] || '') && /tronco inclinado adelante/.test(f.pasos?.[1] || ''), 'inclinado adelante, no tronco vertical'],
+    ['subida-al-cajon-inclinado-adelante-con-mancuernas', f => /tronco inclinado adelante/.test(f.pasos?.[0] || '') && /inclinado adelante/.test(f.pasos?.[1] || ''), 'inclinado adelante dicho'],
+    ['zancada-lateral-inclinado-adelante-con-mancuerna', f => /a dos manos/.test(f.pasos?.[0] || '') && /Paso lateral inclinado adelante/.test(f.pasos?.[1] || ''), 'lateral inclinado dicho'],
+    ['zancada-lateral-profunda-con-mancuerna-para-aductores', f => /pies anchos/.test(f.pasos?.[0] || '') && /zancada lateral profunda/.test(f.pasos?.[1] || ''), 'zancada lateral descrita'],
+    ['elevacion-de-soleo-de-pie-con-rodillas-flexionadas-con-mancuernas', f => /rodillas flexionadas/.test(f.pasos?.[0] || '') && /sin estirar las rodillas flexionadas/.test(f.pasos?.[1] || ''), 'rodillas flexionadas dichas'],
+    ['lenador-con-mancuerna', f => /arriba a un lado/.test(f.pasos?.[0] || '') && /en diagonal/.test(f.pasos?.[1] || ''), 'diagonal del leñador dicha'],
+    ['brazo-y-pierna-contrarios-boca-arriba-con-mancuerna', f => /Boca arriba/.test(f.pasos?.[0] || '') && /pierna contraria/.test(f.pasos?.[1] || ''), 'brazo y pierna contrarios descritos'],
+    ['sujecion-lateral-con-mancuerna-de-pie', f => /como una maleta/.test(f.pasos?.[0] || '') && /sin inclinarte hacia la mancuerna/.test(f.pasos?.[1] || ''), 'sujeción lateral, no press Pallof'],
+    ['hip-thrust-a-una-pierna-con-mancuerna', f => /Espalda alta en el banco/.test(f.pasos?.[0] || '') && /a una pierna/.test(f.pasos?.[1] || '') && !/tumbado/i.test(todo(f)), 'espalda en el banco, no tumbado'],
   ];
   for (const [id, cumple, rasgo] of reglas) {
     const f = fichas[id];
@@ -1180,6 +1232,13 @@ export const REGISTRO_REGRESIONES = [
     comprobacion: 'puerta de publicación: coherencia de catálogo tandas 1-7 completa',
     estado: 'parcial',
     hueco: 'la puerta exige las comprobaciones presentes y en verde también en --rapido; que se ejecute antes de cada publicación sigue siendo el paso previo acordado',
+  },
+  {
+    clase: 'Texto genérico de biblioteca contra su medio en mancuernas: invertidos, alternos sin decir y sujeción Pallof',
+    origen: 'Auditoría tanda 7 mancuernas (115: 53 OK, 1 MAL-GRAVE, 8 MAL, 53 DUDOSO) y Daniel 2027-01-02 13:20: preparar en local sin generar imágenes',
+    comprobacion: 'tanda 7 mancuernas: texto y datos con su medio (auditoría 656)',
+    estado: 'parcial',
+    hueco: 'el detector caza texto/datos contra el medio auditado y el lint fija huellas; regenerar los medios MAL-GRAVE/MAL (103, 21, 22, 24, 23, 84) queda para 7D-2 y el móvil real lo confirma Daniel',
   },
   {
     clase: 'Botón de ajuste con letras fuera y modo automático/manual no legible',
@@ -3888,7 +3947,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 61, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 61`);
+    afirmar(REGISTRO_REGRESIONES.length === 62, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 62`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -5366,10 +5425,18 @@ _diferidaVersion COMPROBACION_MINIMA = 60 * 1000 VACIAS`;
       fichas[id] = { nombre: e.nombre, patron: e.patron, pasos: Tec.pasosDibujo(e),
         claves: g.claves, guia: Tec.guiaClave(e), tecnica: e.tecnica };
     }
-    // El detector ampliado con barra exige también esas fichas: se
-    // cargan las 28 del bloque barra del lint antes de llamarlo.
+    // El detector ampliado con barra y mancuernas exige también esas
+    // fichas: se cargan las 28 + 50 de los bloques del lint.
     const bloqueBarra = lint.slice(lint.indexOf('TANDA7_BARRA_TEXTO_DATOS'), lint.indexOf('const VARIANTE_TANDA7_BARRA'));
     for (const id of [...bloqueBarra.matchAll(/'([\w-]+)': \['[0-9a-f]{16}'/g)].map(m => m[1])) {
+      const e = Ej.EJERCICIOS.find(x => x.id === id);
+      afirmar(e && e.soloBiblioteca, `${id} fuera de la biblioteca 656`);
+      const g = Tec.guiaEjercicio(e);
+      fichas[id] = { nombre: e.nombre, patron: e.patron, pasos: Tec.pasosDibujo(e),
+        claves: g.claves, guia: Tec.guiaClave(e), tecnica: e.tecnica };
+    }
+    const bloqueManc = lint.slice(lint.indexOf('TANDA7_MANCUERNAS_TEXTO_DATOS'), lint.indexOf('const VARIANTE_TANDA7_MANCUERNAS'));
+    for (const id of [...bloqueManc.matchAll(/'([\w-]+)': \['[0-9a-f]{16}'/g)].map(m => m[1])) {
       const e = Ej.EJERCICIOS.find(x => x.id === id);
       afirmar(e && e.soloBiblioteca, `${id} fuera de la biblioteca 656`);
       const g = Tec.guiaEjercicio(e);
@@ -5461,9 +5528,17 @@ _diferidaVersion COMPROBACION_MINIMA = 60 * 1000 VACIAS`;
         claves: g.claves, guia: Tec.guiaClave(e), tecnica: e.tecnica };
     }
     // El detector es el mismo de máquinas+polea, ampliado con barra:
-    // se le pasan las 58 fichas (30 + 28) y tiene que callar.
+    // se le pasan las 108 fichas (30 + 28 + 50) y tiene que callar.
     const bloqueMaq = lint.slice(lint.indexOf('TANDA7_TEXTO_DATOS'), lint.indexOf('const VARIANTE_TANDA7'));
     for (const id of [...bloqueMaq.matchAll(/'([\w-]+)': \['[0-9a-f]{16}'/g)].map(m => m[1])) {
+      const e = Ej.EJERCICIOS.find(x => x.id === id);
+      afirmar(e && e.soloBiblioteca, `${id} fuera de la biblioteca 656`);
+      const g = Tec.guiaEjercicio(e);
+      fichas[id] = { nombre: e.nombre, patron: e.patron, pasos: Tec.pasosDibujo(e),
+        claves: g.claves, guia: Tec.guiaClave(e), tecnica: e.tecnica };
+    }
+    const bloqueManc = lint.slice(lint.indexOf('TANDA7_MANCUERNAS_TEXTO_DATOS'), lint.indexOf('const VARIANTE_TANDA7_MANCUERNAS'));
+    for (const id of [...bloqueManc.matchAll(/'([\w-]+)': \['[0-9a-f]{16}'/g)].map(m => m[1])) {
       const e = Ej.EJERCICIOS.find(x => x.id === id);
       afirmar(e && e.soloBiblioteca, `${id} fuera de la biblioteca 656`);
       const g = Tec.guiaEjercicio(e);
@@ -5524,6 +5599,113 @@ _diferidaVersion COMPROBACION_MINIMA = 60 * 1000 VACIAS`;
     const r = ejecutarScript('scripts/lint-catalogo.mjs');
     afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
     return '27 con pasos propios contra su medio (8 invertidos en el orden de la imagen + 4 pausas + 15 donde el genérico contradecía) · lado unilateral en 2 · patrón bisagra del tirón parcial · hexagonal como sentadilla · guía propia en 5 · autoprueba caza el texto/datos de la 2.138 en los 28';
+  });
+  await prueba('tanda 7 mancuernas: texto y datos con su medio (auditoría 656)', async () => {
+    const lint = leer('scripts/lint-catalogo.mjs');
+    afirmar(lint.includes('TANDA7_MANCUERNAS_TEXTO_DATOS') && lint.includes('VARIANTE_TANDA7_MANCUERNAS'),
+      'el lint no fija la tanda 7 mancuernas');
+    const bloque = lint.slice(lint.indexOf('TANDA7_MANCUERNAS_TEXTO_DATOS'), lint.indexOf('const VARIANTE_TANDA7_MANCUERNAS'));
+    const ids = [...bloque.matchAll(/'([\w-]+)': \['[0-9a-f]{16}'/g)].map(m => m[1]);
+    afirmar(ids.length === 50, `tanda 7 mancuernas con ${ids.length} ejercicios fijados, se esperaban 50`);
+    const Ej = await import(new URL('../js/ejercicios.js', import.meta.url));
+    const Tec = await import(new URL('../js/tecnica.js', import.meta.url));
+    const { MEDIOS_PROPIOS_IDS } = await import(new URL('../js/medios-propios-ids.js', import.meta.url));
+    const fichas = {};
+    for (const bloquePrevio of ['TANDA7_TEXTO_DATOS', 'TANDA7_BARRA_TEXTO_DATOS']) {
+      const fin = bloquePrevio === 'TANDA7_TEXTO_DATOS' ? 'const VARIANTE_TANDA7' : 'const VARIANTE_TANDA7_BARRA';
+      const b = lint.slice(lint.indexOf(bloquePrevio), lint.indexOf(fin));
+      for (const id of [...b.matchAll(/'([\w-]+)': \['[0-9a-f]{16}'/g)].map(m => m[1])) {
+        const e = Ej.EJERCICIOS.find(x => x.id === id);
+        afirmar(e && e.soloBiblioteca, `${id} fuera de la biblioteca 656`);
+        const g = Tec.guiaEjercicio(e);
+        fichas[id] = { nombre: e.nombre, patron: e.patron, pasos: Tec.pasosDibujo(e),
+          claves: g.claves, guia: Tec.guiaClave(e), tecnica: e.tecnica };
+      }
+    }
+    for (const id of ids) {
+      const e = Ej.EJERCICIOS.find(x => x.id === id);
+      afirmar(e && e.soloBiblioteca, `${id} fuera de la biblioteca 656`);
+      afirmar(MEDIOS_PROPIOS_IDS.has(id), `${id} sin medio propio`);
+      const g = Tec.guiaEjercicio(e);
+      fichas[id] = { nombre: e.nombre, patron: e.patron, pasos: Tec.pasosDibujo(e),
+        claves: g.claves, guia: Tec.guiaClave(e), tecnica: e.tecnica };
+    }
+    afirmarSin(detectarTextoDatosTanda7(fichas), 'texto/datos contra el medio en la tanda 7 mancuernas');
+    // Autoprueba contra el estado anterior a la 7D-1 (2.139): el texto
+    // genérico y los datos viejos tienen que saltar en los 50.
+    const antes = JSON.parse(JSON.stringify(fichas));
+    const generico = {
+      'pullover-con-mancuerna-en-banco-inclinado': ["Brazos casi rectos en el estiramiento", "Baja en arco apretando la espalda"],
+      'curl-excentrico-a-una-mano-asistido-con-mancuerna': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'press-jm-con-mancuernas': ["Codos cerrados y fijos, antebrazos flexionados", "Extiende los brazos sin abrir los codos"],
+      'press-de-banca-alterno-con-mancuernas': ["Manos a la altura del pecho, codos flexionados", "Empuja hasta extender los brazos"],
+      'press-inclinado-alterno-con-mancuernas': ["Manos a la altura del pecho, codos flexionados", "Empuja hasta extender los brazos"],
+      'elevaciones-frontales-alternas-con-mancuernas': ["Brazos abajo, peso ligero", "Brazos al frente a la altura de los hombros"],
+      'curl-de-biceps-alterno-con-mancuernas-de-pie': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'curl-de-biceps-sentado-alterno-con-mancuernas': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'curl-martillo-alterno-con-mancuernas': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'curl-martillo-cruzado-al-pecho-con-mancuernas': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'peso-muerto-rumano-con-mancuernas-y-pausa-bajo-la-rodilla': ["Erguido, peso cerca del cuerpo", "Cadera atrás, espalda recta, rodillas casi fijas"],
+      'peso-muerto-rumano-isometrico-a-una-pierna-con-mancuerna': ["Erguido, peso cerca del cuerpo", "Cadera atrás, espalda recta, rodillas casi fijas"],
+      'sujecion-de-puntillas-con-mancuerna-a-una-pierna': ["Talones abajo, estirando", "Sube de puntillas lo más alto posible y pausa"],
+      'press-con-mancuernas-juntas-en-banco-inclinado': ["Manos a la altura del pecho, codos flexionados", "Empuja hasta extender los brazos"],
+      'press-cruzado-tumbado-a-una-mano-con-mancuerna': ["Manos a la altura del pecho, codos flexionados", "Empuja hasta extender los brazos"],
+      'elevaciones-laterales-con-recorrido-parcial-con-mancuernas': ["Brazos a los lados", "Brazos en cruz a la altura de los hombros"],
+      'elevacion-frontal-con-pecho-apoyado-con-mancuernas': ["Brazos abajo, peso ligero", "Brazos al frente a la altura de los hombros"],
+      'press-cubano-con-mancuernas': ["Mancuernas junto a los hombros, palmas hacia ti", "Gira las muñecas y empuja sobre la cabeza"],
+      'curl-inclinado-a-una-mano-con-mancuerna': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'curl-predicador-a-una-mano-con-mancuerna': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'curl-arana-a-una-mano-con-mancuerna': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'curl-martillo-inclinado-con-mancuernas': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'curl-zottman-sentado-con-mancuernas': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'curl-zottman-a-una-mano-con-mancuerna': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'curl-de-biceps-con-mancuernas-y-rotacion-de-muneca': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'curl-arrastrado-con-mancuernas': ["Brazos estirados, codos pegados", "Flexiona sin mover los codos"],
+      'extension-de-triceps-sobre-la-cabeza-con-mancuerna-a-dos-manos': ["Codos fijos junto al cuerpo", "Extiende los brazos por completo"],
+      'extension-de-triceps-tumbado-a-una-mano-cruzada-con-mancuerna': ["Codos fijos junto al cuerpo", "Extiende los brazos por completo"],
+      'press-tate-con-mancuernas': ["Codos cerrados y fijos, antebrazos flexionados", "Extiende los brazos sin abrir los codos"],
+      'sentadilla-sobre-la-cabeza-con-mancuerna-a-una-mano': ["De pie, peso sobre todo el pie", "Abajo: muslos paralelos, espalda neutra"],
+      'sentadilla-con-mancuerna-al-pecho-y-talones-elevados': ["De pie, peso sobre todo el pie", "Abajo: muslos paralelos, espalda neutra"],
+      'sentadilla-dividida-con-mancuernas': ["De pie, pies a la anchura de la cadera", "Rodilla trasera cerca del suelo, tronco vertical"],
+      'sentadilla-dividida-con-pie-delantero-elevado-con-mancuernas': ["De pie, pies a la anchura de la cadera", "Rodilla trasera cerca del suelo, tronco vertical"],
+      'sentadilla-bulgara-inclinado-adelante-con-mancuernas': ["De pie, pies a la anchura de la cadera", "Rodilla trasera cerca del suelo, tronco vertical"],
+      'sentadilla-dividida-inclinado-adelante-con-mancuernas': ["De pie, pies a la anchura de la cadera", "Rodilla trasera cerca del suelo, tronco vertical"],
+      'zancada-con-pie-delantero-elevado-con-mancuernas': ["De pie, pies a la anchura de la cadera", "Rodilla trasera cerca del suelo, tronco vertical"],
+      'sentadilla-a-una-pierna-con-mancuerna': ["De pie, peso sobre la pierna que trabaja", "Baja o sube empujando solo con esa pierna"],
+      'sentadilla-con-salto-con-mancuernas': ["De pie, cadera atrás y brazos listos", "Salta y aterriza suave flexionando las rodillas"],
+      'buenos-dias-con-mancuernas': ["Erguido, peso cerca del cuerpo", "Cadera atrás, espalda recta, rodillas casi fijas"],
+      'puente-rana-con-mancuerna': ["Tumbado, rodillas flexionadas y cadera baja", "Cadera arriba: rodilla, cadera y hombro en línea"],
+      'zancada-inversa-inclinado-adelante-con-mancuernas': ["De pie, pies a la anchura de la cadera", "Rodilla trasera cerca del suelo, tronco vertical"],
+      'zancada-caminando-inclinado-adelante-con-mancuernas': ["De pie, pies a la anchura de la cadera", "Rodilla trasera cerca del suelo, tronco vertical"],
+      'subida-al-cajon-inclinado-adelante-con-mancuernas': ["De pie, peso sobre la pierna que trabaja", "Baja o sube empujando solo con esa pierna"],
+      'zancada-lateral-inclinado-adelante-con-mancuerna': ["De pie, peso sobre la pierna que trabaja", "Baja o sube empujando solo con esa pierna"],
+      'zancada-lateral-profunda-con-mancuerna-para-aductores': ["De pie, peso sobre la pierna que trabaja", "Baja o sube empujando solo con esa pierna"],
+      'elevacion-de-soleo-de-pie-con-rodillas-flexionadas-con-mancuernas': ["Talones abajo, estirando", "Sube de puntillas lo más alto posible y pausa"],
+      'lenador-con-mancuerna': ["Tronco girado hacia un lado, con control", "Gira el tronco hacia el lado contrario"],
+      'brazo-y-pierna-contrarios-boca-arriba-con-mancuerna': ["Espalda neutra, brazo y pierna listos", "Extiende brazo y pierna contrarios y alterna"],
+      'sujecion-lateral-con-mancuerna-de-pie': ["De lado a la carga, abdomen y glúteos apretados", "Extiende o aguanta sin que el tronco gire"],
+      'hip-thrust-a-una-pierna-con-mancuerna': ["Tumbado, rodillas flexionadas y cadera baja", "Cadera arriba: rodilla, cadera y hombro en línea"],
+    };
+    for (const [id, pasos] of Object.entries(generico)) antes[id].pasos = pasos;
+    antes['curl-martillo-cruzado-al-pecho-con-mancuernas'].tecnica.lado = 'bilateral';
+    antes['curl-arrastrado-con-mancuernas'].guia = 'biceps';
+    antes['curl-arrastrado-con-mancuernas'].claves = ['Codos quietos en su sitio'];
+    antes['sentadilla-con-mancuerna-al-pecho-y-talones-elevados'].guia = 'sentadilla';
+    antes['sentadilla-con-mancuerna-al-pecho-y-talones-elevados'].claves = ['Empuja el suelo con todo el pie'];
+    for (const id of ['zancada-inversa-inclinado-adelante-con-mancuernas',
+      'sentadilla-bulgara-inclinado-adelante-con-mancuernas',
+      'sentadilla-dividida-inclinado-adelante-con-mancuernas',
+      'zancada-caminando-inclinado-adelante-con-mancuernas']) {
+      antes[id].guia = 'zancada';
+      antes[id].claves = ['Baja en vertical, como un ascensor'];
+    }
+    const caza = detectarTextoDatosTanda7(antes);
+    for (const id of ids) {
+      afirmar(caza.some(h => h.startsWith(`${id}:`)), `autoprueba: el detector no caza el estado anterior de ${id}`);
+    }
+    const r = ejecutarScript('scripts/lint-catalogo.mjs');
+    afirmar(r.ok, r.salida.split('\n').slice(-6).join('\n      '));
+    return '50 con pasos propios contra su medio (3 invertidos en el orden de la imagen + alternos/pausa/sujeciones + genérico que contradecía) · lado alternado del martillo cruzado · guía propia en 6 · autoprueba caza el texto/datos de la 2.139 en los 50';
   });
   await prueba('vídeo de técnica visible también con preset casa o corporal (tanda 1)', () => {
     const app = leer('js/app.js');
@@ -5601,6 +5783,7 @@ _diferidaVersion COMPROBACION_MINIMA = 60 * 1000 VACIAS`;
       'tanda 6 vídeos: contenido verificado, otra variante fuera (auditoría 228)',
       'tanda 7 máquinas y polea: texto y datos con su medio (auditoría 656)',
       'tanda 7 barra y barra Z: texto y datos con su medio (auditoría 656)',
+      'tanda 7 mancuernas: texto y datos con su medio (auditoría 656)',
     ];
     const problemas = obligatorias.flatMap(nombre => {
       const r = resultados.find(x => x.nombre === nombre);

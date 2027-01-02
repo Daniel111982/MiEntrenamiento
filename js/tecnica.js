@@ -713,7 +713,61 @@ const PASOS_EJERCICIO = {
   'sentadilla-dividida-con-pie-delantero-elevado-con-barra': ['Ya en posición dividida, pie delantero elevado en la plataforma y barra en la espalda', 'Baja en vertical hasta la rodilla trasera cerca del suelo y sube sin bajar el pie delantero'],
   'buenos-dias-sentado-con-barra': ['Sentado en el banco, barra sobre la espalda y tronco erguido', 'Inclínate sentado llevando el tronco al frente con la espalda recta y vuelve erguido'],
   'buenos-dias-con-barra-anclada': ['De pie, extremo de la barra anclada agarrado al pecho con las dos manos', 'Cadera atrás inclinando el tronco con el extremo al pecho y vuelve erguido apretando glúteos'],
-  'hip-thrust-con-barra-anclada': ['Espalda alta en el banco, extremo de la barra anclada sobre la cadera y cadera baja', 'Extiende la cadera apretando glúteos: rodilla, cadera y hombro en línea'],
+  'hip-thrust-con-barra-anclada': ['Espalda alta en el banco, extremo de la barra anclada sobre la cadera y cadera baja', 'Extiende la cadera apretando glúteos: rodilla, cadera y hombro en línea'],  // Tanda 7 mancuernas 7D-1 (auditoría 656, 2027-01-02): pasos propios
+  // donde el genérico contradecía el medio auditado. Sin tocar medios:
+  // en los 3 invertidos el paso 1 es la imagen de inicio y el 2 la de fin;
+  // alternos, pausa y sujeciones se dicen, y la sujeción lateral ya no es
+  // press Pallof (su medio grave se regenera en 7D-2).
+  'pullover-con-mancuerna-en-banco-inclinado': ["Tumbado en banco inclinado, mancuerna a dos manos sobre el pecho con brazos casi rectos", "Baja en arco tras la cabeza hasta el estiramiento y vuelve sobre el pecho apretando la espalda"],
+  'curl-excentrico-a-una-mano-asistido-con-mancuerna': ["Codo flexionado arriba, la otra mano asiste para subir la mancuerna", "Baja despacio solo con ese brazo hasta estirarlo; la otra mano vuelve a asistir la subida"],
+  'press-jm-con-mancuernas': ["Tumbado, brazos extendidos con agarre estrecho sobre el pecho", "Baja las mancuernas hacia la garganta flexionando los codos y vuelve a extender"],
+  'press-de-banca-alterno-con-mancuernas': ["Tumbado, una mancuerna arriba con el brazo extendido y la otra junto al pecho", "Empuja la de abajo y baja la de arriba, alterna sin parar"],
+  'press-inclinado-alterno-con-mancuernas': ["En banco inclinado, una mancuerna arriba y la otra junto al pecho", "Empuja la de abajo y baja la de arriba, alterna sin parar"],
+  'elevaciones-frontales-alternas-con-mancuernas': ["De pie, mancuernas abajo junto a los muslos", "Eleva un brazo al frente hasta el hombro y alterna con el otro"],
+  'curl-de-biceps-alterno-con-mancuernas-de-pie': ["De pie, brazos estirados y codos pegados", "Flexiona un brazo y alterna con el otro sin mover los codos"],
+  'curl-de-biceps-sentado-alterno-con-mancuernas': ["Sentado, brazos estirados y codos pegados", "Flexiona un brazo y alterna con el otro sin mover los codos"],
+  'curl-martillo-alterno-con-mancuernas': ["De pie, agarre martillo con palmas enfrentadas y brazos estirados", "Flexiona un brazo en martillo y alterna con el otro"],
+  'curl-martillo-cruzado-al-pecho-con-mancuernas': ["De pie, agarre martillo con palmas enfrentadas y brazos estirados", "Cruza una mancuerna al pecho contrario y alterna con la otra"],
+  'peso-muerto-rumano-con-mancuernas-y-pausa-bajo-la-rodilla': ["Erguido, mancuernas pegadas a los muslos", "Cadera atrás hasta las mancuernas bajo la rodilla, pausa ahí y vuelve erguido"],
+  'peso-muerto-rumano-isometrico-a-una-pierna-con-mancuerna': ["De pie a una pierna, mancuerna en la mano contraria", "Inclínate en bisagra y aguanta la posición sin moverte; luego cambia de pierna"],
+  'sujecion-de-puntillas-con-mancuerna-a-una-pierna': ["De pie a una pierna con la mancuerna, ya de puntillas", "Aguanta de puntillas sin bajar el talón; luego cambia de pierna"],
+  'press-con-mancuernas-juntas-en-banco-inclinado': ["En banco inclinado, mancuernas juntas sobre el pecho", "Empuja manteniendo las mancuernas juntas arriba y baja sin separarlas"],
+  'press-cruzado-tumbado-a-una-mano-con-mancuerna': ["Tumbado, mancuerna junto al pecho del lado que trabaja", "Empuja cruzando el brazo sobre el pecho hacia el lado contrario; luego cambia de brazo"],
+  'elevaciones-laterales-con-recorrido-parcial-con-mancuernas': ["De pie, mancuernas a los lados", "Eleva solo en recorrido parcial, hasta unos 45 grados, y baja despacio"],
+  'elevacion-frontal-con-pecho-apoyado-con-mancuernas': ["Pecho apoyado en el banco inclinado, brazos colgando", "Eleva al frente solo hasta la altura de los hombros y baja despacio"],
+  'press-cubano-con-mancuernas': ["De pie, codos altos y antebrazos colgando como en remo al cuello", "Gira los antebrazos arriba y empuja sobre la cabeza; baja al revés"],
+  'curl-inclinado-a-una-mano-con-mancuerna': ["En banco inclinado, brazo colgando tras el tronco con la mancuerna", "Flexiona sin adelantar el codo que cuelga; luego cambia de brazo"],
+  'curl-predicador-a-una-mano-con-mancuerna': ["Brazo apoyado en la almohadilla predicador, codo apoyado y brazo estirado", "Flexiona sin despegar el codo de la almohadilla; luego cambia de brazo"],
+  'curl-arana-a-una-mano-con-mancuerna': ["Pecho apoyado en el banco inclinado, brazo colgando libre por delante", "Flexiona sin adelantar el codo que cuelga; luego cambia de brazo"],
+  'curl-martillo-inclinado-con-mancuernas': ["En banco inclinado, brazos colgando tras el tronco en agarre martillo", "Flexiona en martillo sin adelantar los codos que cuelgan"],
+  'curl-zottman-sentado-con-mancuernas': ["Sentado, brazos estirados con palmas hacia delante", "Sube girando a palmas arriba, gira las muñecas a palmas abajo y baja despacio"],
+  'curl-zottman-a-una-mano-con-mancuerna': ["Brazo estirado con la palma hacia delante", "Sube, gira la muñeca a palma abajo y baja despacio; luego cambia de brazo"],
+  'curl-de-biceps-con-mancuernas-y-rotacion-de-muneca': ["Brazos estirados en agarre neutro, palmas enfrentadas", "Flexiona girando las muñecas hasta palmas arriba y baja deshaciendo el giro"],
+  'curl-arrastrado-con-mancuernas': ["Brazos estirados, mancuernas pegadas a los muslos", "Arrastra las mancuernas pegadas al cuerpo llevando los codos atrás y baja despacio"],
+  'extension-de-triceps-sobre-la-cabeza-con-mancuerna-a-dos-manos': ["Mancuerna a dos manos tras la cabeza, codos flexionados arriba junto a la cabeza", "Extiende los brazos sobre la cabeza sin abrir los codos"],
+  'extension-de-triceps-tumbado-a-una-mano-cruzada-con-mancuerna': ["Tumbado, codo flexionado arriba junto a la cabeza con la mancuerna", "Extiende cruzando la mano hacia el hombro contrario; luego cambia de brazo"],
+  'press-tate-con-mancuernas': ["Tumbado, mancuernas juntas sobre el pecho con los codos fuera", "Extiende los antebrazos sin cerrar los codos y vuelve a las mancuernas juntas"],
+  'sentadilla-sobre-la-cabeza-con-mancuerna-a-una-mano': ["De pie, mancuerna sobre la cabeza con el brazo extendido", "Baja en sentadilla sin doblar el codo ni perder la mancuerna sobre la cabeza; luego cambia de brazo"],
+  'sentadilla-con-mancuerna-al-pecho-y-talones-elevados': ["De pie, mancuerna al pecho y talones apoyados en la cuña, peso en el antepié", "Abajo con el peso en el antepié y los talones en la cuña, torso erguido"],
+  'sentadilla-dividida-con-mancuernas': ["Ya en posición dividida, un pie delante y otro atrás con mancuernas a los lados", "Baja en vertical hasta la rodilla trasera cerca del suelo y sube sin juntar los pies"],
+  'sentadilla-dividida-con-pie-delantero-elevado-con-mancuernas': ["Ya en posición dividida, pie delantero elevado en la plataforma y mancuernas a los lados", "Baja en vertical hasta la rodilla trasera cerca del suelo y sube sin bajar el pie delantero"],
+  'sentadilla-bulgara-inclinado-adelante-con-mancuernas': ["Ya en posición búlgara, pie trasero elevado y tronco inclinado adelante", "Baja en vertical manteniendo el tronco inclinado adelante y sube sin juntar los pies"],
+  'sentadilla-dividida-inclinado-adelante-con-mancuernas': ["Ya en posición dividida, tronco inclinado adelante y mancuernas a los lados", "Baja en vertical manteniendo el tronco inclinado adelante y sube sin juntar los pies"],
+  'zancada-con-pie-delantero-elevado-con-mancuernas': ["De pie frente a la plataforma, mancuernas a los lados", "Paso adelante sobre la plataforma, baja hasta la rodilla trasera cerca del suelo y vuelve"],
+  'sentadilla-a-una-pierna-con-mancuerna': ["De pie a una pierna, pierna libre extendida al frente y mancuerna al pecho", "Baja a una pierna con la libre al frente y sube empujando solo con esa pierna"],
+  'sentadilla-con-salto-con-mancuernas': ["Abajo en sentadilla con las mancuernas a los lados", "Salta hasta quedar en el aire y aterriza suave flexionando las rodillas"],
+  'buenos-dias-con-mancuernas': ["Erguido, mancuernas agarradas al pecho", "Cadera atrás inclinando el tronco con las mancuernas al pecho y vuelve erguido"],
+  'puente-rana-con-mancuerna': ["Tumbado, plantas de los pies juntas y mancuerna sobre la cadera", "Sube la cadera apretando glúteos con las plantas juntas y baja despacio"],
+  'zancada-inversa-inclinado-adelante-con-mancuernas': ["De pie, tronco inclinado adelante y mancuernas a los lados", "Paso atrás manteniendo el tronco inclinado adelante, rodilla trasera cerca del suelo y vuelve"],
+  'zancada-caminando-inclinado-adelante-con-mancuernas': ["De pie, tronco inclinado adelante y mancuernas a los lados", "Avanza en zancadas manteniendo el tronco inclinado adelante, alterna piernas"],
+  'subida-al-cajon-inclinado-adelante-con-mancuernas': ["De pie frente al cajón, tronco inclinado adelante y mancuernas a los lados", "Sube al cajón inclinado adelante empujando con la pierna de arriba y baja controlando"],
+  'zancada-lateral-inclinado-adelante-con-mancuerna': ["De pie, mancuerna a dos manos y tronco listo para inclinarse adelante", "Paso lateral inclinado adelante con la otra pierna recta y vuelve al centro"],
+  'zancada-lateral-profunda-con-mancuerna-para-aductores': ["De pie con pies anchos, mancuerna a dos manos", "Baja de lado en zancada lateral profunda llevando la mancuerna hacia el suelo y vuelve"],
+  'elevacion-de-soleo-de-pie-con-rodillas-flexionadas-con-mancuernas': ["De pie con las rodillas flexionadas, mancuernas a los lados y talones abajo", "Sube de puntillas sin estirar las rodillas flexionadas y baja despacio"],
+  'lenador-con-mancuerna': ["Mancuerna arriba a un lado, tronco girado hacia ese lado", "Baja la mancuerna en diagonal hacia la cadera contraria girando el tronco y vuelve"],
+  'brazo-y-pierna-contrarios-boca-arriba-con-mancuerna': ["Boca arriba, brazo con mancuerna arriba y pierna contraria flexionada", "Baja el brazo con mancuerna tras la cabeza extendiendo la pierna contraria y alterna"],
+  'sujecion-lateral-con-mancuerna-de-pie': ["De pie, mancuerna agarrada a un lado como una maleta", "Aguanta de pie sin inclinarte hacia la mancuerna; luego cambia de mano"],
+  'hip-thrust-a-una-pierna-con-mancuerna': ["Espalda alta en el banco, un pie en el suelo, mancuerna sobre la cadera y cadera baja", "Extiende la cadera a una pierna apretando el glúteo; luego cambia de pierna"],
 };
 export const pasosDibujo = ej => {
   if (PASOS_EJERCICIO[ej?.id]) return PASOS_EJERCICIO[ej.id];
@@ -1039,6 +1093,11 @@ const GUIA = {
     errores: ['Separar la barra del cuerpo y convertirlo en un curl normal', 'Balancear el tronco para ayudarte', 'Encoger los hombros hacia las orejas'],
     claves: ['Codos atrás y barra pegada al tronco todo el recorrido', 'Sube hasta donde lleguen los codos atrás, sin adelantarlos', 'Baja despacio rozando el cuerpo'],
   },
+  zancada_inclinada: {
+    resp: 'Inspira al bajar y suelta el aire al empujar para subir.',
+    errores: ['Enderezar el tronco y perder la inclinación adelante', 'Rodilla delantera que se va hacia dentro', 'Redondear la espalda al inclinarse'],
+    claves: ['Tronco inclinado adelante desde la cadera, espalda recta', 'Empuja con el talón de la pierna delantera', 'Mantén la cadera nivelada'],
+  },
   sentadilla_talones: {
     resp: 'Coge aire y aprieta el abdomen antes de bajar; suéltalo al pasar la parte más dura de la subida.',
     errores: ['Bajar los talones de la cuña', 'Rodillas que se van hacia dentro', 'Redondear la zona lumbar abajo'],
@@ -1089,6 +1148,15 @@ const GUIA_EJERCICIO = {
   'peso-muerto-con-barra-hexagonal': 'sentadilla',
   'curl-arrastrado-con-barra': 'curl_arrastrado',
   'sentadilla-con-barra-y-talones-elevados': 'sentadilla_talones',
+  // Tanda 7 mancuernas 7D-1: guía de su movimiento, no la genérica que
+  // describía otro (codos quietos en el arrastrado, talones en el suelo
+  // con los talones en la cuña, tronco vertical en las inclinadas).
+  'curl-arrastrado-con-mancuernas': 'curl_arrastrado',
+  'sentadilla-con-mancuerna-al-pecho-y-talones-elevados': 'sentadilla_talones',
+  'zancada-inversa-inclinado-adelante-con-mancuernas': 'zancada_inclinada',
+  'sentadilla-bulgara-inclinado-adelante-con-mancuernas': 'zancada_inclinada',
+  'sentadilla-dividida-inclinado-adelante-con-mancuernas': 'zancada_inclinada',
+  'zancada-caminando-inclinado-adelante-con-mancuernas': 'zancada_inclinada',
 };
 // Clave de guía resuelta de un ejercicio (para el lint de coherencia).
 export function guiaClave(ej) {

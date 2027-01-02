@@ -786,6 +786,141 @@ for (const [id, huellas] of Object.entries(TANDA7_BARRA_TEXTO_DATOS)) {
   });
 }
 
+// Tanda 7 mancuernas 7D-1, texto/datos (auditoría 656, 2027-01-02;
+// Daniel 13:20: preparar en local sin generar imágenes). Los 115
+// auditados enseñaban su ejercicio salvo los medios MAL-GRAVE/MAL de
+// recorrido/estilo/variante (103, 21, 22, 24, 23, 84), que quedan para
+// regenerar (7D-2) y no se tocan aquí; la retracción 23 tampoco se
+// renombra sin decisión de Daniel. Lo corregido sin tocar medios:
+// pasos propios en 50 donde el genérico contradecía la imagen (3
+// invertidos en el orden de la imagen, alternos, pausa y sujeciones
+// dichas y el resto de variantes/posturas), lado alternado del curl
+// martillo cruzado y guía propia en arrastrado, talones elevados y
+// las 4 inclinadas adelante. Quedan fijados por huella y variante.
+const TANDA7_MANCUERNAS_TEXTO_DATOS = {
+  'pullover-con-mancuerna-en-banco-inclinado': ['0c47c4fb7d95d708', '91ff6876809fc9b4', '84a4064251e480f9'],
+  'curl-excentrico-a-una-mano-asistido-con-mancuerna': ['5123a359d62aff0c', '75448401f12430ff', '255dbf22328bbd27'],
+  'press-jm-con-mancuernas': ['0d6cc396f3c5f17f', '33ef6e63813a3638', '65460a2b5d074c9e'],
+  'press-de-banca-alterno-con-mancuernas': ['61f1f294ad5bc928', '827b2c7757c118fd', '045fa103b9b709da'],
+  'press-inclinado-alterno-con-mancuernas': ['bbe6e457f083c3c5', 'a14b7bdeb5f1401d', 'cde55324794cc607'],
+  'elevaciones-frontales-alternas-con-mancuernas': ['4ef74b68deb14fde', 'b21e46f009efc6d8', '2188bca02c2279de'],
+  'curl-de-biceps-alterno-con-mancuernas-de-pie': ['26364fc2bed133f5', '634ea3db0ec2ca76', '59e557194e0ff9bf'],
+  'curl-de-biceps-sentado-alterno-con-mancuernas': ['ada56221141ad223', '68a0ef2e4a67dbe5', 'cd82c9712ee9b1b6'],
+  'curl-martillo-alterno-con-mancuernas': ['c68c4827c2fca09f', 'e1626a8f83036144', 'a24b069c68cc085f'],
+  'curl-martillo-cruzado-al-pecho-con-mancuernas': ['52bb77e862825b54', 'd600e29cf5383043', '6cbc28d63e0876c6'],
+  'peso-muerto-rumano-con-mancuernas-y-pausa-bajo-la-rodilla': ['a0b1895d6165e3d5', '21503c46d79c9f72', '537e6a74417d32a8'],
+  'peso-muerto-rumano-isometrico-a-una-pierna-con-mancuerna': ['66f656cf96349c1c', 'c7f614b3f38e074d', 'd24955dc3be07b67'],
+  'sujecion-de-puntillas-con-mancuerna-a-una-pierna': ['a6664d9aacb32ced', 'f7269aee28feff69', 'ff8dbb15f46f7444'],
+  'press-con-mancuernas-juntas-en-banco-inclinado': ['243d1db3951218a1', '30a7f1bcf2faa029', '4d8b5a9e056ae578'],
+  'press-cruzado-tumbado-a-una-mano-con-mancuerna': ['63adc6da61f476d4', 'cb1ccc68d4bcd049', 'e095957b9d1e05ba'],
+  'elevaciones-laterales-con-recorrido-parcial-con-mancuernas': ['33d6723c73efa49f', '064aaa0e596e46fa', '423cecca854ef271'],
+  'elevacion-frontal-con-pecho-apoyado-con-mancuernas': ['d104adb48fe8a965', 'a54a6c2c52d00702', 'e5508699ed31e45e'],
+  'press-cubano-con-mancuernas': ['4d29ff612ecf46f6', '37397c9346a49777', '288464f72d44a10b'],
+  'curl-inclinado-a-una-mano-con-mancuerna': ['5a5dd4a794e9ce75', 'd8951747eab8f367', 'df37e5bbc63987a2'],
+  'curl-predicador-a-una-mano-con-mancuerna': ['32b22a61291244a0', '9f2c63236ba65210', '412c76c31e0ce32b'],
+  'curl-arana-a-una-mano-con-mancuerna': ['b50b23ab361c6718', '4ac5b75040e0a0af', '3ca8f21403d99258'],
+  'curl-martillo-inclinado-con-mancuernas': ['7a7765ef1363dc4d', '9d532c6cb3f75a4b', '6c40edc7c8c2fdf8'],
+  'curl-zottman-sentado-con-mancuernas': ['96de1eb26c615a63', 'c9418b63e36e0a7f', '8351af1a9340d03a'],
+  'curl-zottman-a-una-mano-con-mancuerna': ['e773f9e02ab233cf', 'd28b9ad3b3290dbd', 'aaffbbeeedf9632e'],
+  'curl-de-biceps-con-mancuernas-y-rotacion-de-muneca': ['aef931f1d035c83e', 'ab3b07ec381643a7', 'ecca6606314e8a1e'],
+  'curl-arrastrado-con-mancuernas': ['f1562b4074ffcbab', '619aa70310683441', '6aedf4f445180b8e'],
+  'extension-de-triceps-sobre-la-cabeza-con-mancuerna-a-dos-manos': ['8b56539f22fd7753', '98ade58fbfe53a4d', '75adc53d1ba60ab2'],
+  'extension-de-triceps-tumbado-a-una-mano-cruzada-con-mancuerna': ['ff06f8f50668b04e', 'cbdd6b4e10e091f9', 'ba661f33e2ca56ca'],
+  'press-tate-con-mancuernas': ['f01d49a1087b8858', '6a378b529b6ab1e8', '2472f1a88b34f8cb'],
+  'sentadilla-sobre-la-cabeza-con-mancuerna-a-una-mano': ['82ec21bb28945f87', 'efd0580f6126cbb0', '3b24f47d1735ec02'],
+  'sentadilla-con-mancuerna-al-pecho-y-talones-elevados': ['08e78540aa55d71c', '69a75b55cfea4dc1', '1c1ee6a85f3d3e12'],
+  'sentadilla-dividida-con-mancuernas': ['b5702f79801ffc89', 'a0cf4e9ce47d2e0d', 'c87a20d64d0e4c74'],
+  'sentadilla-dividida-con-pie-delantero-elevado-con-mancuernas': ['4821e1ff0aac3f6a', '608adaccf221bb55', '9dbeed4ee6cc0a45'],
+  'sentadilla-bulgara-inclinado-adelante-con-mancuernas': ['9ee53b9cc11a41b7', '684c3086751a1cea', '941773bfac35056d'],
+  'sentadilla-dividida-inclinado-adelante-con-mancuernas': ['d9cdb7d3659e6b44', '0a36e644158537dd', 'ffaf288a3f521425'],
+  'zancada-con-pie-delantero-elevado-con-mancuernas': ['445586b2194fcd4c', '7fee56c1b2200d7f', '34b049c470f547b2'],
+  'sentadilla-a-una-pierna-con-mancuerna': ['85b4235c0adb607a', '40dee180be9353ff', '5e98018f3c608a43'],
+  'sentadilla-con-salto-con-mancuernas': ['4e0745e2ce05adc3', 'eea39300f2d24842', '09fcc533b4137185'],
+  'buenos-dias-con-mancuernas': ['0fff54e13c7e0c92', '6264d49d5ef61a4c', 'f8adaafff1fd3386'],
+  'puente-rana-con-mancuerna': ['c8f6edcb3a21b7ed', '50392e149c786599', '1826ca63a7b39324'],
+  'zancada-inversa-inclinado-adelante-con-mancuernas': ['173ef1d25769cf19', '062662d12ac67a64', 'dc1a0ce6f2dc0916'],
+  'zancada-caminando-inclinado-adelante-con-mancuernas': ['58c01392c5ef5380', '901039f8cafb9465', '17c91a5d8c7afc5d'],
+  'subida-al-cajon-inclinado-adelante-con-mancuernas': ['64165e3f2d00f27a', '8d60a46ef2eec8c3', 'd042050d23668e13'],
+  'zancada-lateral-inclinado-adelante-con-mancuerna': ['92acb174cb03bb5e', '3de9709916debfc5', 'f6ee80a1f981ccb2'],
+  'zancada-lateral-profunda-con-mancuerna-para-aductores': ['19d022e7b662d426', '8f6e19eeba35c33b', 'd5bb7c442d6a886a'],
+  'elevacion-de-soleo-de-pie-con-rodillas-flexionadas-con-mancuernas': ['926af05e04579822', 'ec05dab41a92a5d2', '27d8e81116180c88'],
+  'lenador-con-mancuerna': ['2d890d4684a49dbd', 'b456cd5781bb7f73', '6b335266436b5b72'],
+  'brazo-y-pierna-contrarios-boca-arriba-con-mancuerna': ['2113f42bc11fab16', '853c72efa62be379', 'ea55325be70a2e88'],
+  'sujecion-lateral-con-mancuerna-de-pie': ['17e11b8c0a6ec992', '0cc18e08d5a68a27', '7e966e7e512c6512'],
+  'hip-thrust-a-una-pierna-con-mancuerna': ['78990af5fbadc311', '12fff23e58bbb055', '325c351bbba751de'],
+};
+const VARIANTE_TANDA7_MANCUERNAS = {
+  'pullover-con-mancuerna-en-banco-inclinado': e => /sobre el pecho/.test(pasosDibujo(e)[0]) && /tras la cabeza/.test(pasosDibujo(e)[1]),
+  'curl-excentrico-a-una-mano-asistido-con-mancuerna': e => /asiste para subir/.test(pasosDibujo(e)[0]) && /Baja despacio/.test(pasosDibujo(e)[1]),
+  'press-jm-con-mancuernas': e => /brazos extendidos/.test(pasosDibujo(e)[0]) && /hacia la garganta/.test(pasosDibujo(e)[1]),
+  'press-de-banca-alterno-con-mancuernas': e => /una mancuerna arriba/.test(pasosDibujo(e)[0]) && /alterna/.test(pasosDibujo(e)[1]),
+  'press-inclinado-alterno-con-mancuernas': e => /una mancuerna arriba/.test(pasosDibujo(e)[0]) && /alterna/.test(pasosDibujo(e)[1]),
+  'elevaciones-frontales-alternas-con-mancuernas': e => /mancuernas abajo/.test(pasosDibujo(e)[0]) && /alterna/.test(pasosDibujo(e)[1]),
+  'curl-de-biceps-alterno-con-mancuernas-de-pie': e => /brazos estirados/.test(pasosDibujo(e)[0]) && /alterna/.test(pasosDibujo(e)[1]),
+  'curl-de-biceps-sentado-alterno-con-mancuernas': e => /Sentado/.test(pasosDibujo(e)[0]) && /alterna/.test(pasosDibujo(e)[1]),
+  'curl-martillo-alterno-con-mancuernas': e => /agarre martillo/.test(pasosDibujo(e)[0]) && /alterna/.test(pasosDibujo(e)[1]),
+  'curl-martillo-cruzado-al-pecho-con-mancuernas': e => e.tecnica?.lado === 'alternado' && /agarre martillo/.test(pasosDibujo(e)[0]) && /Cruza una mancuerna al pecho contrario/.test(pasosDibujo(e)[1]),
+  'peso-muerto-rumano-con-mancuernas-y-pausa-bajo-la-rodilla': e => /Erguido/.test(pasosDibujo(e)[0]) && /bajo la rodilla, pausa/.test(pasosDibujo(e)[1]),
+  'peso-muerto-rumano-isometrico-a-una-pierna-con-mancuerna': e => /a una pierna/.test(pasosDibujo(e)[0]) && /aguanta la posición/.test(pasosDibujo(e)[1]),
+  'sujecion-de-puntillas-con-mancuerna-a-una-pierna': e => /ya de puntillas/.test(pasosDibujo(e)[0]) && /Aguanta de puntillas/.test(pasosDibujo(e)[1]),
+  'press-con-mancuernas-juntas-en-banco-inclinado': e => /mancuernas juntas/.test(pasosDibujo(e)[0]) && /manteniendo las mancuernas juntas/.test(pasosDibujo(e)[1]),
+  'press-cruzado-tumbado-a-una-mano-con-mancuerna': e => /junto al pecho/.test(pasosDibujo(e)[0]) && /cruzando el brazo sobre el pecho/.test(pasosDibujo(e)[1]),
+  'elevaciones-laterales-con-recorrido-parcial-con-mancuernas': e => /mancuernas a los lados/.test(pasosDibujo(e)[0]) && /recorrido parcial/.test(pasosDibujo(e)[1]),
+  'elevacion-frontal-con-pecho-apoyado-con-mancuernas': e => /Pecho apoyado/.test(pasosDibujo(e)[0]) && /solo hasta la altura de los hombros/.test(pasosDibujo(e)[1]),
+  'press-cubano-con-mancuernas': e => /remo al cuello/.test(pasosDibujo(e)[0]) && /sobre la cabeza/.test(pasosDibujo(e)[1]),
+  'curl-inclinado-a-una-mano-con-mancuerna': e => /colgando tras el tronco/.test(pasosDibujo(e)[0]) && /sin adelantar el codo/.test(pasosDibujo(e)[1]),
+  'curl-predicador-a-una-mano-con-mancuerna': e => /almohadilla predicador/.test(pasosDibujo(e)[0]) && /sin despegar el codo/.test(pasosDibujo(e)[1]),
+  'curl-arana-a-una-mano-con-mancuerna': e => /colgando libre/.test(pasosDibujo(e)[0]) && /sin adelantar el codo/.test(pasosDibujo(e)[1]),
+  'curl-martillo-inclinado-con-mancuernas': e => /colgando tras el tronco/.test(pasosDibujo(e)[0]) && /sin adelantar los codos/.test(pasosDibujo(e)[1]),
+  'curl-zottman-sentado-con-mancuernas': e => /palmas hacia delante/.test(pasosDibujo(e)[0]) && /gira las muñecas/.test(pasosDibujo(e)[1]),
+  'curl-zottman-a-una-mano-con-mancuerna': e => /palma hacia delante/.test(pasosDibujo(e)[0]) && /gira la muñeca/.test(pasosDibujo(e)[1]),
+  'curl-de-biceps-con-mancuernas-y-rotacion-de-muneca': e => /agarre neutro/.test(pasosDibujo(e)[0]) && /girando las muñecas/.test(pasosDibujo(e)[1]),
+  'curl-arrastrado-con-mancuernas': e => guiaClave(e) === 'curl_arrastrado' && /pegadas a los muslos/.test(pasosDibujo(e)[0]) && /codos atrás/.test(pasosDibujo(e)[1]),
+  'extension-de-triceps-sobre-la-cabeza-con-mancuerna-a-dos-manos': e => /junto a la cabeza/.test(pasosDibujo(e)[0]) && /sobre la cabeza/.test(pasosDibujo(e)[1]),
+  'extension-de-triceps-tumbado-a-una-mano-cruzada-con-mancuerna': e => /junto a la cabeza/.test(pasosDibujo(e)[0]) && /cruzando la mano/.test(pasosDibujo(e)[1]),
+  'press-tate-con-mancuernas': e => /codos fuera/.test(pasosDibujo(e)[0]) && /sin cerrar los codos/.test(pasosDibujo(e)[1]),
+  'sentadilla-sobre-la-cabeza-con-mancuerna-a-una-mano': e => /sobre la cabeza con el brazo extendido/.test(pasosDibujo(e)[0]) && /sobre la cabeza/.test(pasosDibujo(e)[1]),
+  'sentadilla-con-mancuerna-al-pecho-y-talones-elevados': e => guiaClave(e) === 'sentadilla_talones' && /talones apoyados en la cuña/.test(pasosDibujo(e)[0]) && /peso en el antepié/.test(pasosDibujo(e)[1]),
+  'sentadilla-dividida-con-mancuernas': e => /Ya en posición dividida/.test(pasosDibujo(e)[0]) && /sin juntar los pies/.test(pasosDibujo(e)[1]),
+  'sentadilla-dividida-con-pie-delantero-elevado-con-mancuernas': e => /pie delantero elevado/.test(pasosDibujo(e)[0]) && /sin bajar el pie delantero/.test(pasosDibujo(e)[1]),
+  'sentadilla-bulgara-inclinado-adelante-con-mancuernas': e => guiaClave(e) === 'zancada_inclinada' && /posición búlgara/.test(pasosDibujo(e)[0]) && /tronco inclinado adelante/.test(pasosDibujo(e)[1]),
+  'sentadilla-dividida-inclinado-adelante-con-mancuernas': e => guiaClave(e) === 'zancada_inclinada' && /Ya en posición dividida/.test(pasosDibujo(e)[0]) && /tronco inclinado adelante/.test(pasosDibujo(e)[1]),
+  'zancada-con-pie-delantero-elevado-con-mancuernas': e => /frente a la plataforma/.test(pasosDibujo(e)[0]) && /sobre la plataforma/.test(pasosDibujo(e)[1]),
+  'sentadilla-a-una-pierna-con-mancuerna': e => /pierna libre extendida al frente/.test(pasosDibujo(e)[0]) && /con la libre al frente/.test(pasosDibujo(e)[1]),
+  'sentadilla-con-salto-con-mancuernas': e => /Abajo en sentadilla/.test(pasosDibujo(e)[0]) && /en el aire/.test(pasosDibujo(e)[1]),
+  'buenos-dias-con-mancuernas': e => /mancuernas agarradas al pecho/.test(pasosDibujo(e)[0]) && /mancuernas al pecho/.test(pasosDibujo(e)[1]),
+  'puente-rana-con-mancuerna': e => /plantas de los pies juntas/.test(pasosDibujo(e)[0]) && /plantas juntas/.test(pasosDibujo(e)[1]),
+  'zancada-inversa-inclinado-adelante-con-mancuernas': e => guiaClave(e) === 'zancada_inclinada' && /tronco inclinado adelante/.test(pasosDibujo(e)[0]) && /tronco inclinado adelante/.test(pasosDibujo(e)[1]),
+  'zancada-caminando-inclinado-adelante-con-mancuernas': e => guiaClave(e) === 'zancada_inclinada' && /tronco inclinado adelante/.test(pasosDibujo(e)[0]) && /tronco inclinado adelante/.test(pasosDibujo(e)[1]),
+  'subida-al-cajon-inclinado-adelante-con-mancuernas': e => /tronco inclinado adelante/.test(pasosDibujo(e)[0]) && /inclinado adelante/.test(pasosDibujo(e)[1]),
+  'zancada-lateral-inclinado-adelante-con-mancuerna': e => /a dos manos/.test(pasosDibujo(e)[0]) && /Paso lateral inclinado adelante/.test(pasosDibujo(e)[1]),
+  'zancada-lateral-profunda-con-mancuerna-para-aductores': e => /pies anchos/.test(pasosDibujo(e)[0]) && /zancada lateral profunda/.test(pasosDibujo(e)[1]),
+  'elevacion-de-soleo-de-pie-con-rodillas-flexionadas-con-mancuernas': e => /rodillas flexionadas/.test(pasosDibujo(e)[0]) && /sin estirar las rodillas flexionadas/.test(pasosDibujo(e)[1]),
+  'lenador-con-mancuerna': e => /arriba a un lado/.test(pasosDibujo(e)[0]) && /en diagonal/.test(pasosDibujo(e)[1]),
+  'brazo-y-pierna-contrarios-boca-arriba-con-mancuerna': e => /Boca arriba/.test(pasosDibujo(e)[0]) && /pierna contraria/.test(pasosDibujo(e)[1]),
+  'sujecion-lateral-con-mancuerna-de-pie': e => /como una maleta/.test(pasosDibujo(e)[0]) && /sin inclinarte hacia la mancuerna/.test(pasosDibujo(e)[1]),
+  'hip-thrust-a-una-pierna-con-mancuerna': e => /Espalda alta en el banco/.test(pasosDibujo(e)[0]) && /a una pierna/.test(pasosDibujo(e)[1]) && !/tumbado/i.test(pasosDibujo(e).join(' ')),
+};
+for (const [id, huellas] of Object.entries(TANDA7_MANCUERNAS_TEXTO_DATOS)) {
+  const e = biblioteca.find(x => x.id === id);
+  if (!e) { errores.push(`${id}: tanda 7 mancuernas fuera de la biblioteca 656`); continue; }
+  if (!MEDIOS_PROPIOS_IDS.has(id)) errores.push(`${id}: tanda 7 mancuernas sin medio propio inicio/fin`);
+  if (!VARIANTE_TANDA7_MANCUERNAS[id](e)) {
+    errores.push(`${id}: nombre/texto/pasos/lado/guía ya no describen el medio auditado de la tanda 7 mancuernas`);
+  }
+  ['inicio', 'fin', 'mov'].forEach((sufijo, i) => {
+    let datos;
+    try { datos = readFileSync(new URL(`../assets/medios-dantal/${id}-${sufijo}.webp`, import.meta.url)); }
+    catch { errores.push(`${id}: falta medio propio ${sufijo}`); return; }
+    const huella = createHash('sha256').update(datos).digest('hex').slice(0, 16);
+    if (huella !== huellas[i]) {
+      errores.push(`${id}: medio ${sufijo} sustituido sin revisión visual (huella ${huella}, auditada ${huellas[i]})`);
+    }
+    const b64 = readFileSync(new URL(`../assets/medios-dantal/${id}-${sufijo}.webp.b64`, import.meta.url), 'utf8');
+    if (Buffer.from(b64, 'base64').compare(datos) !== 0) errores.push(`${id}: ${sufijo}.webp.b64 no coincide con el medio auditado`);
+  });
+}
+
 for (const a of avisos) console.log(`AVISO ${a}`);
 if (errores.length) {
   for (const e of errores) console.error(`ERROR ${e}`);
