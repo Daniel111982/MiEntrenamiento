@@ -7,10 +7,16 @@
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `origin`, presupuesto **0 €**, sin npm ni compilación, sin `commit`, `push` ni publicación sin autorización expresa; no duplicar módulos ni mecanismos; sin secretos en repo ni informes).
 
 
+### Buscador de ejercicios: publicado como 2.136 (2027-01-02, autorización expresa de Daniel 12:29 CET)
+
+- Publicado sobre la 2.135 (main c26433e recheck, sin versión en paralelo), commit a992828c518e0d084280283cf5864da277a24929, caché dantal-v10.114: buscador por palabra entera con orden por relevancia («declinado» 439→10, «press declinado» 72→7, «press declinado barra» 1, exacto primero), detector permanente con autoprueba contra el código de la 2.135, clase de regresión 58. Press declinado con mancuernas y con barra confirmado bien en el móvil de Daniel en la 2.135.
+- Pruebas antes de publicar: --rapido 91 pasan, 0 fallan, 1 omitida («Todo pasa»), lint de catálogo OK (228/228 + 656). Pendiente verlo en su móvil.
+
 ### Reparto de entrenamiento: publicado como 2.135 (2027-01-02, autorización expresa de Daniel 11:29 CET)
 
 - Parche `reparto-entrenamiento.patch` de Daniel (11:26 CET) aplicado con `git apply` sobre la 2.134 y publicado como 2.135, commit f10e499504217e91002f8d915f205ee8755fcb23, caché dantal-v10.113: reparto semanal del volumen por músculo, equilibrado de la semana y descansos mínimos en compuestos. `OBJETIVOS.perder.desc` queda «Trabajo de fuerza para conservar músculo y un final intenso y corto.»
 - Pruebas antes de publicar: `node scripts/probar-app.mjs` completa «Todo pasa» (141 en la preparación), --rapido 91 pasan, 0 fallan, 1 omitida, lint de catálogo OK (228/228 + 656). Programa de principiante, 3 días y 60 min, generado y enseñado a Daniel. Pendiente verlo en su móvil.
+- Regla de duración nueva con el reparto (Daniel 2027-01-02 11:40): nunca más del 10 % por encima de lo pedido; en sesiones largas puede quedar más corta que la banda ±10 % anterior (el equilibrado penaliza pasarse mucho más que quedarse corto y la prueba solo exige no pasar del +10 %, con banda en 45-60 min).
 
 ### Principiante sencillo y banco romano fuera de casa: publicada como 2.134 (2027-01-02, autorización expresa de Daniel 11:05 CET)
 
