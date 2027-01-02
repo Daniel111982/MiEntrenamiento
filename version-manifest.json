@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.134",
-  "swVersion": "dantal-v10.112",
+  "appVersion": "2.135",
+  "swVersion": "dantal-v10.113",
   "releaseDate": "2027-01-02",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.135",
+      "swVersion": "dantal-v10.113",
+      "date": "2027-01-02",
+      "type": "fix",
+      "title": "Reparto de entrenamiento equilibrado",
+      "changes": [
+        "Tu programa reparte mejor el trabajo de la semana entre músculos y sesiones, con los patrones básicos cubiertos y series ajustadas a tu nivel y al tiempo que pides."
+      ]
+    },
     {
       "version": "2.134",
       "swVersion": "dantal-v10.112",

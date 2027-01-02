@@ -8,7 +8,7 @@ export const OBJETIVOS = {
   recomp: { nombre: 'Recomposición corporal', icono: 'bascula', series: 3, reps: [6, 10], descanso: 90, desc: 'Fuerza más un final intenso y corto.', finalizador: true },
   fuerza: { nombre: 'Ganar fuerza', icono: 'pesas', series: 4, reps: [4, 6], descanso: 180, desc: 'Cargas altas y pocas repeticiones.' },
   tonificar: { nombre: 'Verse más firme', icono: 'brillo', series: 3, reps: [12, 15], descanso: 60, desc: 'Muchas repeticiones y descansos cortos para ganar firmeza.' },
-  perder: { nombre: 'Perder grasa', icono: 'fuego', series: 3, reps: [12, 15], descanso: 45, desc: 'Circuitos seguidos, con poco descanso, y un final intenso y corto.', finalizador: true },
+  perder: { nombre: 'Perder grasa', icono: 'fuego', series: 3, reps: [12, 15], descanso: 45, desc: 'Trabajo de fuerza para conservar músculo y un final intenso y corto.', finalizador: true },
 };
 
 export const METODOS = {
@@ -241,7 +241,14 @@ export function descansoRecomendado(ej, perfil = {}) {
   if (ej?.patron === 'metabolico') d = 30;
   if (perfil.nivel === 'principiante') d = Math.round(d * 0.9);
   if (perfil.nivel === 'avanzado') d = Math.round(d * 1.1);
+  // Menos de 75 s en un ejercicio compuesto resta rendimiento.
+  if (ej?.compuesto && ej.tipo !== 'tiempo' && ej.patron !== 'metabolico') d = Math.max(75, d);
   return Math.max(20, Math.round(d / 5) * 5);
+}
+
+const PATRONES_FUERZA = new Set(['sentadilla', 'bisagra', 'empuje_h', 'empuje_v', 'tiron_h', 'tiron_v']);
+function esBasicoDeFuerza(ej) {
+  return PATRONES_FUERZA.has(ej.patron) && ej.equipo.some(q => q === 'barra' || q === 'maquinas' || q === 'mancuernas');
 }
 
 // Prescripción base de un ejercicio dentro del programa.
@@ -250,6 +257,11 @@ export function prescripcion(ej, perfil, enfoque = perfil.enfoque || []) {
   let series = obj.series + (perfil.nivel === 'principiante' ? -1 : perfil.nivel === 'avanzado' ? 1 : 0);
   let [min, max] = obj.reps;
   let descanso = descansoRecomendado(ej, perfil);
+  if (perfil.objetivo === 'fuerza' && ej.compuesto) {
+    // Las series pesadas solo tienen sentido donde se puede cargar.
+    if (!esBasicoDeFuerza(ej)) { min = 8; max = 12; descanso = Math.min(descanso, 100); }
+    else if ((perfil.nivel || 'principiante') === 'principiante') { min = 6; max = 8; }
+  }
   if (!ej.compuesto) {
     min = Math.max(min, 8) + 2; max = Math.max(max, 12) + 3;
     series = Math.min(series, 3);
@@ -271,7 +283,7 @@ export function prescribir(item, semana) {
   const ej = porId[item.id];
   let { series, repsMin, repsMax, descanso } = item;
   if (item.tipo !== 'tiempo' && ej?.compuesto && item.metodo !== 'tabata') {
-    if (f.clave === 'Acumulación') { repsMin += 2; repsMax += 2; descanso = Math.max(45, descanso - 15); }
+    if (f.clave === 'Acumulación') { repsMin += 2; repsMax += 2; descanso = Math.max(60, descanso - 15); }
     if (f.clave === 'Realización') { repsMin = Math.max(3, repsMin - 2); repsMax = Math.max(4, repsMax - 2); descanso += 30; }
   }
   if (f.descarga) series = Math.max(1, series - 1);
@@ -380,6 +392,151 @@ export function preferirBasicos(lista, perfil) {
   return basicos.length ? basicos : lista;
 }
 
+// ---- Reparto semanal del volumen ----
+// Series por músculo y semana: 1 si es el principal y 0,5 si es secundario.
+// El margen es [mínimo, máximo] por nivel; el músculo prioritario sube 4.
+export const VOLUMEN_SEMANAL = {
+  principiante: { grande: [8, 12], brazo: [6, 12], pequeno: [4, 10] },
+  intermedio: { grande: [10, 16], brazo: [8, 14], pequeno: [4, 12] },
+  avanzado: { grande: [14, 20], brazo: [10, 18], pequeno: [6, 14] },
+};
+const GRUPO_MUSCULO = {
+  pecho: 'grande', espalda: 'grande', cuadriceps: 'grande', femorales: 'grande', gluteos: 'grande', hombros: 'grande',
+  biceps: 'brazo', triceps: 'brazo', gemelos: 'pequeno', abdomen: 'pequeno',
+};
+// Techo: se puede pasar del margen para cumplir el tiempo, pero no de aquí.
+const TECHO_SEMANAL = { principiante: 18, intermedio: 22, avanzado: 26 };
+const PESO_GRUPO = { grande: 3, brazo: 1, pequeno: 0.4 };
+const PATRONES_OBLIGADOS = ['sentadilla', 'bisagra', 'femoral', 'empuje_h', 'tiron_h', 'empuje_v', 'tiron_v'];
+const MAX_SERIES_MUSCULO_SESION = 11;
+
+export function volumenSemanal(sesiones) {
+  const v = {};
+  for (const s of sesiones) for (const e of s.ejercicios) {
+    if (e.metodo === 'tabata') continue;
+    (porId[e.id]?.musculos || []).forEach((m, i) => { v[m] = (v[m] || 0) + e.series * (i ? 0.5 : 1); });
+  }
+  return v;
+}
+
+function limitesSeries(e, nivel) {
+  const t = TOPES_VOLUMEN[nivel];
+  return [2, porId[e.id]?.compuesto ? t.seriesCompuesto : t.seriesAccesorio];
+}
+
+// Cuanto menor, mejor: volumen fuera de margen, patrones básicos que
+// faltan y sesiones fuera del tiempo pedido.
+function costeSemana(sesiones, perfil, obligados) {
+  const nivel = VOLUMEN_SEMANAL[perfil.nivel] ? perfil.nivel : 'principiante';
+  const enfoque = perfil.enfoque || [];
+  const pedida = Number(perfil.duracion) || 60;
+  const tope = TOPES_VOLUMEN[nivel];
+  const v = volumenSemanal(sesiones);
+  let coste = 0;
+  for (const [m, grupo] of Object.entries(GRUPO_MUSCULO)) {
+    let [min, max] = VOLUMEN_SEMANAL[nivel][grupo];
+    if (enfoque.includes(m)) { min += 4; max += 4; }
+    const x = v[m] || 0;
+    const peso = PESO_GRUPO[grupo] * (enfoque.includes(m) ? 2 : 1);
+    if (x < min) coste += peso * (min - x) ** 2;
+    if (x > max) coste += 0.15 * peso * (x - max) ** 2;
+    const techo = TECHO_SEMANAL[nivel] + (enfoque.includes(m) ? 4 : 0);
+    if (x > techo) coste += 4 * peso * (x - techo) ** 2;
+    coste += 0.02 * peso * (x - (min + max) / 2) ** 2;
+  }
+  const patrones = new Set();
+  for (const s of sesiones) {
+    const porMusculo = {};
+    let series = 0;
+    for (const e of s.ejercicios) {
+      const ej = porId[e.id];
+      patrones.add(ej.patron);
+      if (e.metodo === 'tabata') continue;
+      series += e.series;
+      if (!ej.compuesto && e.series > 3) coste += 2 * (e.series - 3);
+      porMusculo[ej.musculos[0]] = (porMusculo[ej.musculos[0]] || 0) + e.series;
+    }
+    for (const x of Object.values(porMusculo)) if (x > MAX_SERIES_MUSCULO_SESION) coste += 3 * (x - MAX_SERIES_MUSCULO_SESION) ** 2;
+    if (series > tope.seriesSesion) coste += 1000 * (series - tope.seriesSesion);
+    const d = duracionEstimada(s.ejercicios);
+    if (d > pedida * 1.1) coste += 1000 + 60 * (d - pedida * 1.1);
+    if (d < pedida * 0.9) coste += 6 * (pedida * 0.9 - d) ** 2;
+    coste += 0.01 * (d - pedida) ** 2;
+  }
+  for (const p of obligados) if (!patrones.has(p)) coste += 150;
+  return coste;
+}
+
+// Búsqueda voraz: en cada paso aplica el cambio que más mejora la semana
+// (subir o bajar una serie, añadir, quitar o sustituir un ejercicio).
+function equilibrarSemana(sesiones, claves, perfil, equipo, frescura) {
+  const nivel = VOLUMEN_SEMANAL[perfil.nivel] ? perfil.nivel : 'principiante';
+  const maxEjercicios = TOPES_VOLUMEN[nivel].ejercicios;
+  const todos = [...new Set(Object.values(SESIONES).flatMap(x => x.huecos))];
+  const permitidos = claves.map(clave => clave.startsWith('full') ? todos
+    : [...new Set([...SESIONES[clave].huecos, ...(clave === 'torso' ? ['hombro_post', 'pecho_aisl'] : []),
+      ...(clave.startsWith('pierna') ? ['core', 'gluteos_aisl', 'femoral'] : [])])]);
+  const obligados = PATRONES_OBLIGADOS.filter(p => candidatos(p, perfil, equipo).length
+    && permitidos.some(x => x.includes(p)));
+  const limitePatron = (i, p) => Math.max(2, SESIONES[claves[i]].huecos.filter(h => h === p).length);
+  const cache = new Map();
+  const opcion = (i, patron, fuera) => {
+    const usados = new Set(sesiones[i].ejercicios.filter(e => e !== fuera).map(e => e.id));
+    const k = `${i}|${patron}|${[...usados].join()}`;
+    if (!cache.has(k)) {
+      const lista = candidatos(patron, perfil, equipo).filter(e => !usados.has(e.id));
+      const contexto = sesiones.flatMap(s => s.ejercicios.map(e => porId[e.id]));
+      const ej = elegirCandidato(preferirBasicos(lista, perfil), contexto, 0, frescura);
+      cache.set(k, ej ? prescripcion(ej, perfil, perfil.enfoque || []) : null);
+    }
+    return cache.get(k);
+  };
+  let actual = costeSemana(sesiones, perfil, obligados);
+  for (let paso = 0; paso < 400; paso++) {
+    let mejor = null, mejorCoste = actual - 0.01;
+    const probar = (i, lista) => {
+      const antes = sesiones[i].ejercicios;
+      sesiones[i].ejercicios = lista;
+      const c = costeSemana(sesiones, perfil, obligados);
+      sesiones[i].ejercicios = antes;
+      if (c < mejorCoste) { mejorCoste = c; mejor = { i, lista }; }
+    };
+    sesiones.forEach((s, i) => {
+      const lista = s.ejercicios;
+      const normales = lista.filter(e => !e.final).length;
+      const cuantos = p => lista.filter(e => porId[e.id].patron === p).length;
+      lista.forEach((e, k) => {
+        if (e.final) return;
+        const [min, max] = limitesSeries(e, nivel);
+        for (const d of [1, -1]) {
+          const n = e.series + d;
+          if (n >= min && n <= max) probar(i, lista.map((x, j) => (j === k ? { ...x, series: n } : x)));
+        }
+        if (e.foco) return;
+        if (normales > 3) probar(i, lista.filter((x, j) => j !== k));
+      });
+      for (const p of permitidos[i]) {
+        if (normales < maxEjercicios - (lista.length - normales) && cuantos(p) < limitePatron(i, p)) {
+          const nuevo = opcion(i, p);
+          if (nuevo) probar(i, [...lista, nuevo]);
+        }
+        lista.forEach((e, k) => {
+          if (e.final || e.foco || porId[e.id].patron === p || cuantos(p) >= limitePatron(i, p)) return;
+          const nuevo = opcion(i, p, e);
+          if (nuevo) probar(i, lista.map((x, j) => (j === k ? nuevo : x)));
+        });
+      }
+    });
+    if (!mejor) break;
+    sesiones[mejor.i].ejercicios = mejor.lista;
+    actual = mejorCoste;
+  }
+  // Orden: prioridad, compuestos, aislamiento y el bloque final.
+  const rango = e => (e.final ? 3 : e.foco ? 0 : porId[e.id].compuesto ? 1 : 2);
+  sesiones.forEach(s => { s.ejercicios.sort((a, b) => rango(a) - rango(b)); });
+  return sesiones;
+}
+
 function construirSesion(nombre, huecos, perfil, usoPatron, equipo, contextoSemana = [], frescura = null) {
   const enfoque = perfil.enfoque || [];
   const max = perfil.nivel === 'principiante' ? 7 : 9;
@@ -414,17 +571,7 @@ function construirSesion(nombre, huecos, perfil, usoPatron, equipo, contextoSema
     if (met) { elegidos.push(met); ejercicios.push({ ...prescripcion(met, perfil, enfoque), metodo: 'tabata', final: true }); }
   }
   contextoSemana.push(...elegidos);
-  const pedida = perfil.duracion || 60;
-  const anadirEjercicio = usadosAhora => {
-    for (const h of huecos) {
-      const lista = candidatos(h, perfil, equipo).filter(e => !usadosAhora.has(e.id));
-      const ej = elegirCandidato(preferirBasicos(lista, perfil), [...contextoSemana, ...elegidos], 0, frescura);
-      if (ej) { elegidos.push(ej); contextoSemana.push(ej); return prescripcion(ej, perfil, enfoque); }
-    }
-    return null;
-  };
-  const ajustados = ajustarDuracion(ejercicios, pedida, { nivel: perfil.nivel, anadirEjercicio });
-  return { nombre, duracionPedida: pedida, ejercicios: ajustados };
+  return { nombre, duracionPedida: perfil.duracion || 60, ejercicios };
 }
 
 export function generarPrograma(perfil, { frescura = null } = {}) {
@@ -445,6 +592,8 @@ export function generarPrograma(perfil, { frescura = null } = {}) {
     }
     return construirSesion(plantilla.nombre, huecos, perfil, usoPatron, equipo, contextoSemana, frescura);
   });
+
+  equilibrarSemana(sesiones, division, perfil, equipo, frescura);
 
   const cuenta = {};
   sesiones.forEach(s => { cuenta[s.nombre] = (cuenta[s.nombre] || 0) + 1; });
