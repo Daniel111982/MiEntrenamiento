@@ -681,6 +681,39 @@ const PASOS_EJERCICIO = {
   'elevacion-tibial-anterior-en-polea-de-pie': ['De pie, un pie con el cable y el otro apoyado en el suelo, punta alejada', 'Tira de la punta hacia ti y vuelve despacio; luego cambia de pie'],
   'elevacion-frontal-en-polea-a-una-mano': ['De espaldas a la polea baja, brazo abajo junto al muslo', 'Eleva el brazo al frente hasta la altura del hombro; luego cambia de brazo'],
   'extension-de-cadera-en-polea-a-una-pierna-inclinado': ['Tronco inclinado, pierna que trabaja abajo con la tobillera', 'Empuja la pierna atrás hasta extender la cadera sin arquear la lumbar; luego cambia de pierna'],
+  // Tanda 7 barra y barra Z 7C-1 (auditoría 656, 2027-01-02): pasos
+  // propios donde el texto genérico contradecía el medio inicio/fin
+  // auditado. Sin tocar medios: en los 8 invertidos el paso 1 es la
+  // posición de la imagen de inicio y el paso 2 la de fin; las pausas
+  // se dicen donde tocan y el hexagonal se describe como la sentadilla
+  // que su patrón registra, no como bisagra de rodillas casi fijas.
+  'tiron-parcial-con-barra-desde-soportes': ['Inclinado agarrando la barra en los soportes, espalda recta', 'Tira hasta quedar de pie erguido apretando glúteos y vuelve a los soportes'],
+  'press-cerrado-con-barra-z': ['Tumbado, brazos extendidos con agarre estrecho en la barra Z sobre el pecho', 'Baja la barra Z al pecho con los codos pegados y vuelve a extender'],
+  'press-de-suelo-con-agarre-estrecho-con-barra': ['Tumbado en el suelo, brazos extendidos con agarre estrecho sobre el pecho', 'Baja la barra al pecho con los codos pegados y vuelve a extender'],
+  'press-jm-con-barra-libre': ['Tumbado, brazos extendidos con agarre estrecho sobre el pecho', 'Baja la barra hacia la garganta flexionando los codos y vuelve a extender'],
+  'peso-muerto-con-barra-hexagonal': ['Abajo entre las piernas, agarrando la barra hexagonal con rodillas y cadera flexionadas', 'Empuja el suelo extendiendo rodillas y cadera hasta quedar de pie dentro de la barra hexagonal; baja flexionando rodillas y cadera'],
+  'peso-muerto-con-barra-desde-bloques': ['Inclinado agarrando la barra sobre los bloques, espalda recta', 'Tira hasta quedar de pie erguido apretando glúteos y baja la barra a los bloques'],
+  'peso-muerto-con-barra-y-deficit': ['Abajo sobre la plataforma de déficit, agarrando la barra con la espalda recta', 'Tira hasta quedar de pie erguido apretando glúteos y baja controlando'],
+  'peso-muerto-con-barra-anclada': ['Inclinado agarrando el extremo de la barra anclada con una mano, espalda recta', 'Tira hasta quedar de pie erguido apretando glúteos y baja despacio; luego cambia de mano'],
+  'press-de-banca-con-barra-y-pausa-en-el-pecho': ['Barra apoyada en el pecho, pausa sin rebotar', 'Empuja desde la pausa hasta extender los brazos'],
+  'press-militar-con-barra-y-pausa': ['Barra a la altura de los hombros, pausa sin impulso de piernas', 'Empuja desde la pausa hasta extender los brazos sobre la cabeza'],
+  'sentadilla-con-barra-y-pausa-abajo': ['De pie, barra sobre la espalda y peso sobre todo el pie', 'Abajo con muslos paralelos, pausa abajo sin rebotar y sube empujando el suelo'],
+  'peso-muerto-rumano-con-barra-y-pausa-bajo-la-rodilla': ['Erguido, barra pegada a los muslos y cadera lista para ir atrás', 'Cadera atrás hasta la barra bajo la rodilla, pausa ahí y vuelve erguido apretando glúteos'],
+  'press-con-barra-anclada-a-dos-manos-de-pie-para-pecho': ['De pie, extremo de la barra anclada al pecho agarrado a dos manos', 'Empuja con los dos brazos hasta extenderlos al frente y vuelve al pecho'],
+  'press-con-barra-anclada-arrodillado-a-dos-manos-para-pecho': ['Arrodillado, extremo de la barra anclada al pecho agarrado a dos manos', 'Empuja con los dos brazos hasta extenderlos al frente y vuelve al pecho'],
+  'press-tras-nuca-sentado-con-barra': ['Sentado, barra tras la nuca a la altura de las orejas', 'Empuja hasta extender los brazos sobre la cabeza y baja tras la nuca controlando'],
+  'curl-de-biceps-con-barra-y-agarre-ancho': ['Brazos estirados con agarre ancho, codos fuera del cuerpo', 'Flexiona sin mover los codos de su sitio, fuera del cuerpo'],
+  'curl-arana-con-barra-z': ['Pecho apoyado en el banco inclinado, brazos colgando libres por delante del banco', 'Flexiona la barra Z hacia los hombros sin adelantar los codos que cuelgan'],
+  'curl-arrastrado-con-barra': ['Brazos estirados, barra pegada a los muslos', 'Arrastra la barra pegada al cuerpo llevando los codos atrás y baja despacio'],
+  'extension-de-triceps-sobre-la-cabeza-con-barra-z-sentado': ['Sentado, codos flexionados arriba junto a la cabeza con la barra Z tras la cabeza', 'Extiende los brazos sobre la cabeza sin abrir los codos de junto a la cabeza'],
+  'extension-de-triceps-con-peso-corporal-en-barra-baja': ['Inclinado con las manos en la barra baja, codos flexionados y cabeza bajo la barra', 'Extiende los codos empujando la barra baja hasta dejar los brazos rectos y vuelve despacio'],
+  'sentadilla-sobre-la-cabeza-con-barra': ['De pie, barra sobre la cabeza con los brazos extendidos y abdomen apretado', 'Baja en sentadilla sin doblar los codos ni perder la barra sobre la cabeza; si se va, suéltala y apártate'],
+  'sentadilla-con-barra-y-talones-elevados': ['De pie, talones apoyados en la cuña y peso en el antepié', 'Abajo con el peso en el antepié y los talones en la cuña, torso erguido'],
+  'sentadilla-dividida-con-barra': ['Ya en posición dividida, un pie delante y otro atrás con la barra en la espalda', 'Baja en vertical hasta la rodilla trasera cerca del suelo y sube sin juntar los pies'],
+  'sentadilla-dividida-con-pie-delantero-elevado-con-barra': ['Ya en posición dividida, pie delantero elevado en la plataforma y barra en la espalda', 'Baja en vertical hasta la rodilla trasera cerca del suelo y sube sin bajar el pie delantero'],
+  'buenos-dias-sentado-con-barra': ['Sentado en el banco, barra sobre la espalda y tronco erguido', 'Inclínate sentado llevando el tronco al frente con la espalda recta y vuelve erguido'],
+  'buenos-dias-con-barra-anclada': ['De pie, extremo de la barra anclada agarrado al pecho con las dos manos', 'Cadera atrás inclinando el tronco con el extremo al pecho y vuelve erguido apretando glúteos'],
+  'hip-thrust-con-barra-anclada': ['Espalda alta en el banco, extremo de la barra anclada sobre la cadera y cadera baja', 'Extiende la cadera apretando glúteos: rodilla, cadera y hombro en línea'],
 };
 export const pasosDibujo = ej => {
   if (PASOS_EJERCICIO[ej?.id]) return PASOS_EJERCICIO[ej.id];
@@ -998,6 +1031,19 @@ const GUIA = {
     errores: ['Levantar el talón de la pierna que flexiona', 'Doblar la pierna que debe quedar recta'],
     claves: ['Baja hacia un lado con la otra pierna recta y la punta arriba', 'Empuja con todo el pie para volver al centro'],
   },
+  // Tanda 7 barra 7C-1: la guía genérica listaba como error lo que la
+  // variante hace (codos quietos en el curl arrastrado, levantar los
+  // talones y peso en todo el pie con los talones en la cuña).
+  curl_arrastrado: {
+    resp: 'Suelta el aire al arrastrar la barra hacia arriba y coge aire al bajar.',
+    errores: ['Separar la barra del cuerpo y convertirlo en un curl normal', 'Balancear el tronco para ayudarte', 'Encoger los hombros hacia las orejas'],
+    claves: ['Codos atrás y barra pegada al tronco todo el recorrido', 'Sube hasta donde lleguen los codos atrás, sin adelantarlos', 'Baja despacio rozando el cuerpo'],
+  },
+  sentadilla_talones: {
+    resp: 'Coge aire y aprieta el abdomen antes de bajar; suéltalo al pasar la parte más dura de la subida.',
+    errores: ['Bajar los talones de la cuña', 'Rodillas que se van hacia dentro', 'Redondear la zona lumbar abajo'],
+    claves: ['Talones apoyados en la cuña y peso en el antepié', 'Rodillas en la dirección de las puntas de los pies', 'Pecho alto y torso erguido'],
+  },
 };
 
 const GUIA_ALIAS = {
@@ -1034,6 +1080,15 @@ const GUIA_EJERCICIO = {
   'retraccion-escapular-en-polea-sentado': 'escapular',
   'patada-lateral-de-gluteo-en-polea-baja': 'abductores',
   'rodillo-de-muneca-en-polea': 'antebrazo_giro',
+  // Tanda 7 barra 7C-1: guía de su movimiento, no la genérica que
+  // describía otro (landmine a una mano en press a dos manos, bisagra
+  // de rodillas casi fijas en la sentadilla hexagonal, codos quietos
+  // en el arrastrado, talones en el suelo con los talones en la cuña).
+  'press-con-barra-anclada-a-dos-manos-de-pie-para-pecho': 'empuje_h',
+  'press-con-barra-anclada-arrodillado-a-dos-manos-para-pecho': 'empuje_h',
+  'peso-muerto-con-barra-hexagonal': 'sentadilla',
+  'curl-arrastrado-con-barra': 'curl_arrastrado',
+  'sentadilla-con-barra-y-talones-elevados': 'sentadilla_talones',
 };
 // Clave de guía resuelta de un ejercicio (para el lint de coherencia).
 export function guiaClave(ej) {

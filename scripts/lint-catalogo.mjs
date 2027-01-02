@@ -691,6 +691,101 @@ for (const e of EJERCICIOS) {
   }
 }
 
+
+// Tanda 7 barra y barra Z 7C-1, texto/datos (auditoría 656,
+// 2027-01-02; Daniel 13:07: preparar en local sin generar imágenes).
+// Los 71 auditados (61 barra + 10 barra Z) enseñaban su ejercicio
+// salvo los medios MAL de recorrido/escena (6, 14, 54), que quedan
+// para regenerar (7C-2) y no se tocan aquí. Lo corregido sin tocar
+// medios: pasos propios en 27 donde el genérico contradecía la
+// imagen (8 invertidos en el orden de la imagen, 4 pausas dichas y
+// 15 donde el genérico contradecía la variante o la postura), lado
+// unilateral de encogimientos y peso muerto con barra anclada,
+// patrón bisagra del tirón parcial desde soportes, hexagonal como
+// sentadilla con su guía y guía propia en press anclado a dos manos,
+// curl arrastrado y talones elevados. Quedan fijados por huella y
+// variante: sustituir un medio sin revisión visual o volver al
+// texto/dato anterior rompe el lint.
+const TANDA7_BARRA_TEXTO_DATOS = {
+  'tiron-parcial-con-barra-desde-soportes': ['9fb529689513b4a9', 'efbae04863330f58', '7bf7e8f80fec7582'],
+  'press-cerrado-con-barra-z': ['b388a62d95bd58a5', '02c13696ba44d8b0', 'd32603ea273a352d'],
+  'press-de-suelo-con-agarre-estrecho-con-barra': ['4d006d91019eee20', '1b6d1a68ee082e53', 'ac3d912fbb1ebbf3'],
+  'press-jm-con-barra-libre': ['333cd45327e43901', 'c36f8b64ca24348e', '07d9bee07258146f'],
+  'peso-muerto-con-barra-hexagonal': ['0d23ca2bcb3d9d9f', 'ab6f3f7aced5bb7e', 'f35ceb032a1d1d6a'],
+  'peso-muerto-con-barra-desde-bloques': ['230f98799d1a13da', '2b3915d05c1dd148', '4bdaa8fd6d6b887e'],
+  'peso-muerto-con-barra-y-deficit': ['e72871eb44d70502', 'c98b51634af8c08c', '9cf9bd63694a44e4'],
+  'peso-muerto-con-barra-anclada': ['91705367a128216e', 'dd25e17f80d41696', 'd60f45a85a6a10e5'],
+  'encogimientos-de-hombros-con-barra-anclada': ['ea500c26a4af75d2', '96f40c215e14cc57', 'db30e3bd901bf49b'],
+  'press-de-banca-con-barra-y-pausa-en-el-pecho': ['5371c40d9875ebd8', '73c1a8c679230cd7', '15bfe6eeec351092'],
+  'press-militar-con-barra-y-pausa': ['f4b2031e30bad364', '571ee13e5895465a', '4b41787e5ccf8211'],
+  'sentadilla-con-barra-y-pausa-abajo': ['49293fbd28b4c4e1', '6e44c26aa6273963', 'e895437ec2209b38'],
+  'peso-muerto-rumano-con-barra-y-pausa-bajo-la-rodilla': ['7f8715760900e552', 'cbfce68f0f584313', 'd72f539b0a1c5f4f'],
+  'press-con-barra-anclada-a-dos-manos-de-pie-para-pecho': ['c50766c05eaa484b', 'e4663301645bf33c', 'e8c35641df8124e3'],
+  'press-con-barra-anclada-arrodillado-a-dos-manos-para-pecho': ['09985cd88ceb3a35', '872693c5a02d81db', '70205e4d532382a7'],
+  'press-tras-nuca-sentado-con-barra': ['8665fe4512a43953', '37cc0d03cf7ec679', '84b338a985530285'],
+  'curl-de-biceps-con-barra-y-agarre-ancho': ['7db28b8e40803806', '635c9201e2d061e8', 'beb9faeaa429936c'],
+  'curl-arana-con-barra-z': ['7237ef2fe77d9bcf', '985846c16dfba8f2', 'dd860d2339773119'],
+  'curl-arrastrado-con-barra': ['b2a8bdca9d19b603', '1d187a294def4dd0', '82b0c5052c57a503'],
+  'extension-de-triceps-sobre-la-cabeza-con-barra-z-sentado': ['b3f66d7ae0616c10', 'e70f99eefb1c145f', '912e7a695a40847a'],
+  'extension-de-triceps-con-peso-corporal-en-barra-baja': ['2149fd829943865e', 'e597bccdd233a3fa', '8127a158f8ed343e'],
+  'sentadilla-sobre-la-cabeza-con-barra': ['e2451c55fd4544c6', 'dd2226ae815147d9', '7b7544ad3e6bdf03'],
+  'sentadilla-con-barra-y-talones-elevados': ['5fb401526cd40031', '549ed98efa5a1be8', '53193378e762b158'],
+  'sentadilla-dividida-con-barra': ['5a76591a2fea0b28', 'e66a62b33514e4de', '854415bac9f9b914'],
+  'sentadilla-dividida-con-pie-delantero-elevado-con-barra': ['ad7c847f652750be', 'c7104305b337547a', '6d94eb2d4ef22f81'],
+  'buenos-dias-sentado-con-barra': ['5fc4401fa102d9a8', '3141a6c2c645ac8e', '06ce886543a598bd'],
+  'buenos-dias-con-barra-anclada': ['50b912e5d1d2bd0a', 'dd2b1e3c1db97e77', '11efb3880f9ff4c2'],
+  'hip-thrust-con-barra-anclada': ['5a13d71069f1e365', '7aa1b036627da689', '3b3a51e886fbe73b'],
+};
+const VARIANTE_TANDA7_BARRA = {
+  'tiron-parcial-con-barra-desde-soportes': e => e.patron === 'bisagra' && /en los soportes/.test(pasosDibujo(e)[0]) && /de pie erguido/.test(pasosDibujo(e)[1]),
+  'press-cerrado-con-barra-z': e => /brazos extendidos/.test(pasosDibujo(e)[0]) && /barra Z al pecho/.test(pasosDibujo(e)[1]),
+  'press-de-suelo-con-agarre-estrecho-con-barra': e => /en el suelo/.test(pasosDibujo(e)[0]) && /barra al pecho/.test(pasosDibujo(e)[1]),
+  'press-jm-con-barra-libre': e => /brazos extendidos/.test(pasosDibujo(e)[0]) && /hacia la garganta/.test(pasosDibujo(e)[1]),
+  'peso-muerto-con-barra-hexagonal': e => e.patron === 'sentadilla' && guiaClave(e) === 'sentadilla' && /barra hexagonal/.test(pasosDibujo(e).join(' ')) && !/rodillas casi fijas/.test(pasosDibujo(e).join(' ')),
+  'peso-muerto-con-barra-desde-bloques': e => /sobre los bloques/.test(pasosDibujo(e)[0]) && /de pie erguido/.test(pasosDibujo(e)[1]),
+  'peso-muerto-con-barra-y-deficit': e => /plataforma de déficit/.test(pasosDibujo(e)[0]) && /de pie erguido/.test(pasosDibujo(e)[1]),
+  'peso-muerto-con-barra-anclada': e => e.tecnica?.lado === 'unilateral' && /con una mano/.test(pasosDibujo(e)[0]),
+  'encogimientos-de-hombros-con-barra-anclada': e => e.tecnica?.lado === 'unilateral',
+  'press-de-banca-con-barra-y-pausa-en-el-pecho': e => /pausa/.test(pasosDibujo(e).join(' ')) && /en el pecho/.test(pasosDibujo(e)[0]),
+  'press-militar-con-barra-y-pausa': e => /pausa/.test(pasosDibujo(e)[0]),
+  'sentadilla-con-barra-y-pausa-abajo': e => /pausa abajo/.test(pasosDibujo(e)[1]),
+  'peso-muerto-rumano-con-barra-y-pausa-bajo-la-rodilla': e => /bajo la rodilla, pausa/.test(pasosDibujo(e)[1]),
+  'press-con-barra-anclada-a-dos-manos-de-pie-para-pecho': e => guiaClave(e) === 'empuje_h' && /a dos manos/.test(pasosDibujo(e)[0]) && /los dos brazos/.test(pasosDibujo(e)[1]),
+  'press-con-barra-anclada-arrodillado-a-dos-manos-para-pecho': e => guiaClave(e) === 'empuje_h' && /^Arrodillado/.test(pasosDibujo(e)[0]) && /a dos manos/.test(pasosDibujo(e)[0]),
+  'press-tras-nuca-sentado-con-barra': e => /tras la nuca/.test(pasosDibujo(e)[0]),
+  'curl-de-biceps-con-barra-y-agarre-ancho': e => /codos fuera/.test(pasosDibujo(e).join(' ')) && !/codos pegados/.test(pasosDibujo(e).join(' ')),
+  'curl-arana-con-barra-z': e => /brazos colgando libres/.test(pasosDibujo(e)[0]),
+  'curl-arrastrado-con-barra': e => guiaClave(e) === 'curl_arrastrado' && /codos atrás/.test(pasosDibujo(e)[1]) && /pegada al cuerpo/.test(pasosDibujo(e)[1]),
+  'extension-de-triceps-sobre-la-cabeza-con-barra-z-sentado': e => /junto a la cabeza/.test(pasosDibujo(e)[0]) && !/junto al cuerpo/.test(pasosDibujo(e).join(' ')),
+  'extension-de-triceps-con-peso-corporal-en-barra-baja': e => /cabeza bajo la barra/.test(pasosDibujo(e)[0]) && !/junto al cuerpo/.test(pasosDibujo(e).join(' ')),
+  'sentadilla-sobre-la-cabeza-con-barra': e => /barra sobre la cabeza con los brazos extendidos/.test(pasosDibujo(e)[0]),
+  'sentadilla-con-barra-y-talones-elevados': e => guiaClave(e) === 'sentadilla_talones' && /talones apoyados en la cuña/.test(pasosDibujo(e)[0]) && !/todo el pie/.test(pasosDibujo(e).join(' ')),
+  'sentadilla-dividida-con-barra': e => /^Ya en posición dividida/.test(pasosDibujo(e)[0]),
+  'sentadilla-dividida-con-pie-delantero-elevado-con-barra': e => /pie delantero elevado/.test(pasosDibujo(e)[0]),
+  'buenos-dias-sentado-con-barra': e => /^Sentado en el banco/.test(pasosDibujo(e)[0]) && /Inclínate sentado/.test(pasosDibujo(e)[1]),
+  'buenos-dias-con-barra-anclada': e => /extremo de la barra anclada agarrado al pecho/.test(pasosDibujo(e)[0]),
+  'hip-thrust-con-barra-anclada': e => /^Espalda alta en el banco/.test(pasosDibujo(e)[0]) && !/tumbado/i.test(pasosDibujo(e).join(' ')),
+};
+for (const [id, huellas] of Object.entries(TANDA7_BARRA_TEXTO_DATOS)) {
+  const e = biblioteca.find(x => x.id === id);
+  if (!e) { errores.push(`${id}: tanda 7 barra fuera de la biblioteca 656`); continue; }
+  if (!MEDIOS_PROPIOS_IDS.has(id)) errores.push(`${id}: tanda 7 barra sin medio propio inicio/fin`);
+  if (!VARIANTE_TANDA7_BARRA[id](e)) {
+    errores.push(`${id}: nombre/texto/pasos/lado/patrón ya no describen el medio auditado de la tanda 7 barra`);
+  }
+  ['inicio', 'fin', 'mov'].forEach((sufijo, i) => {
+    let datos;
+    try { datos = readFileSync(new URL(`../assets/medios-dantal/${id}-${sufijo}.webp`, import.meta.url)); }
+    catch { errores.push(`${id}: falta medio propio ${sufijo}`); return; }
+    const huella = createHash('sha256').update(datos).digest('hex').slice(0, 16);
+    if (huella !== huellas[i]) {
+      errores.push(`${id}: medio ${sufijo} sustituido sin revisión visual (huella ${huella}, auditada ${huellas[i]})`);
+    }
+    const b64 = readFileSync(new URL(`../assets/medios-dantal/${id}-${sufijo}.webp.b64`, import.meta.url), 'utf8');
+    if (Buffer.from(b64, 'base64').compare(datos) !== 0) errores.push(`${id}: ${sufijo}.webp.b64 no coincide con el medio auditado`);
+  });
+}
+
 for (const a of avisos) console.log(`AVISO ${a}`);
 if (errores.length) {
   for (const e of errores) console.error(`ERROR ${e}`);

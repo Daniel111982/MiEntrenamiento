@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.138",
-  "swVersion": "dantal-v10.116",
+  "appVersion": "2.139",
+  "swVersion": "dantal-v10.117",
   "releaseDate": "2027-01-02",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.139",
+      "swVersion": "dantal-v10.117",
+      "date": "2027-01-02",
+      "type": "fix",
+      "title": "Pasos de barra y barra Z que cuadran con la imagen",
+      "changes": [
+        "Revisadas las fichas de barra y barra Z de la biblioteca: los pasos ya describen la postura de la imagen (peso muerto desde abajo hasta de pie, press cerrado bajando al pecho, pausas dichas donde tocan, talones en la cuña y divididas ya en posición) y los datos de lado y patrón quedan corregidos."
+      ]
+    },
     {
       "version": "2.138",
       "swVersion": "dantal-v10.116",
