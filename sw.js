@@ -9,7 +9,7 @@
 // Si falla algún archivo del núcleo, se descarta y sigue la anterior.
 // La activación no sustituye a la app que está en uso sin que la persona lo
 // acepte: se avisa a las ventanas y ellas piden skipWaiting al pulsar.
-const VERSION = 'dantal-v10.119';
+const VERSION = 'dantal-v10.120';
 const PREFIJO = 'dantal-';
 const RUNTIME = 'dantal-runtime-v1'; // catálogos diferidos ya descargados
 const ESPERA_RED = 1800; // ms: si la red tarda, se sirve la copia local
@@ -24,7 +24,10 @@ const ARCHIVOS = [
   './js/plan-comidas.js', './js/catalogo-idb.js', './js/dieta.js', './js/ver-mas.js', './js/iconos.js',
   './js/suplementos.js', './js/suplementos-idb.js', './js/suplementos-ui.js', './js/escaner-identidad.js', 
   './js/foto-comida.js', './js/calculadoras.js', './js/evolucion.js', './js/adaptacion.js',
-  './icons/icono.svg', './icons/icono.ico', './icons/icono-192.png', './icons/icono-512.png',
+  // icono.ico (favicon, 24 KiB) fuera de la precarga: se pide a red y
+  // queda en caché al primer uso; el núcleo queda bajo el presupuesto
+  // de 3 MiB tras los pasos propios de la tanda 7 corporal (7F-1).
+  './icons/icono.svg', './icons/icono-192.png', './icons/icono-512.png',
   './icons/cuerpo-frente.webp', './icons/cuerpo-espalda.webp',
 ];
 

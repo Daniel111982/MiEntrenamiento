@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.141",
-  "swVersion": "dantal-v10.119",
+  "appVersion": "2.142",
+  "swVersion": "dantal-v10.120",
   "releaseDate": "2027-01-02",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.142",
+      "swVersion": "dantal-v10.120",
+      "date": "2027-01-02",
+      "type": "fix",
+      "title": "Pasos corporales que cuadran con la imagen",
+      "changes": [
+        "Revisadas las fichas corporales de la biblioteca: los pasos ya describen la postura de la imagen (palmada y excéntricas en el orden de la imagen, sujeciones ya en posición, una mano o una pierna en singular, sin «codos pegados» en suspensión y anillas y sujeciones colgado sin texto de cargas) y los datos de lado, patrón y equipo quedan corregidos."
+      ]
+    },
     {
       "version": "2.141",
       "swVersion": "dantal-v10.119",
