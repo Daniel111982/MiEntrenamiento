@@ -1157,6 +1157,13 @@ export const REGISTRO_REGRESIONES = [
     hueco: 'la lógica se ejecuta en Node con el código real extraído; dos pestañas/PWA reales las confirma Daniel tras publicar',
   },
   {
+    clase: 'Pestaña antigua sin aviso storage pisa disco y nube al guardar/subir; copia manipulada inyecta por foto/vídeo/enlace aunque el color ya iba saneado',
+    origen: 'Revisión honesta punto 2 (A+B auditoría v2) verificada contra la 2.136 el 2027-01-02: storage y colorAvatar ya estaban corregidos desde la 2.110, pero guardar() en pagehide/visibilitychange y subirDatosNube no comprobaban frescura (base compartida: remoto == base y subía el estado viejo), y estado.fotos/progresoFotos/videos de una copia se pintaban sin sanear ni escapar',
+    comprobacion: 'pestaña antigua e importación manipulada: guarda de frescura en guardar/subir y medios de copia saneados con CSP/modal seguros',
+    estado: 'parcial',
+    hueco: 'la guarda y el saneado se ejecutan en Node con el código real extraído y el plan de sincronización simulado; dos pestañas/PWA reales y una copia manipulada real en el móvil los confirma Daniel tras publicar',
+  },
+  {
     clase: 'Objetivo de calorías por debajo del suelo seguro y series imposibles guardadas',
     origen: 'Auditoría técnica v2, 2027-01-01: suelo saltable por objetivos guardados/ajuste de día y series sin rango',
     comprobacion: 'auditoría v2 nutrición y series: suelo max(1200,TMB) con carbs recalculados y series validadas sin guardar inválidos',
@@ -2311,6 +2318,33 @@ export function detectarAuditoriaV2({ app = '', nube = '', coachIa = '', googleH
     }
     if ((app.match(/borrarDanadoDe\(/g) || []).length < 4) {
       h.push('el :danado no se borra al eliminar cuenta, datos o usuario');
+    }
+    // 1b · Pestaña antigua sin aviso «storage» (congelada/descartada): la
+    // escucha sola no basta, guardar/subir deben adoptar la copia de disco
+    // más nueva en vez de pisarla (y subir la vieja a la nube vía base).
+    if (!/function copiaMasNuevaEnDisco/.test(app)
+      || !/function adoptarCopiaOtraPestana/.test(app)
+      || !/adoptarCopiaOtraPestana\(\)\) return false/.test(app)) {
+      h.push('guardar() de una pestaña antigua pisa en disco lo anotado en otra (pagehide/visibilitychange sin guarda de frescura)');
+    }
+    if ((app.match(/adoptarCopiaOtraPestana\(\)/g) || []).length < 4) {
+      h.push('subirDatosNube/prepararIdentidades pueden subir o persistir el estado viejo de una pestaña antigua sobre la nube');
+    }
+    if ((app.match(/\{ forzar: true \}/g) || []).length > 5) {
+      h.push('hay un «forzar» nuevo saltándose la guarda de pestaña antigua: revisar que sea una sustitución intencionada (importar/bajar de la nube/borrar todo)');
+    }
+    // 1c · Copia manipulada más allá del color: fotos/vídeos/enlaces que se
+    // pintan en src/href deben venir saneados y escapados.
+    if (!/function sanearMediosDeCopia/.test(app)
+      || (app.match(/sanearMediosDeCopia\(/g) || []).length < 5) {
+      h.push('una copia importada/de la nube puede colar fotos o vídeos sin sanear (cargar, importar y bajar de la nube deben sanear)');
+    }
+    if (/src="\$\{foto\}"/.test(app) || /src="\$\{f\.datos\}"/.test(app)
+      || /embed\/\$\{vid\}/.test(app)) {
+      h.push('foto/vídeo de la copia se pinta en un src sin escapar: una comilla inyecta atributos/HTML');
+    }
+    if ((app.match(/enlaceSeguro\(/g) || []).length < 5) {
+      h.push('enlaces de la copia/ficha sin enlaceSeguro: un javascript: puede llegar a un href');
     }
     // 2 · Suelo de calorías y series.
     if (!/const sueloKcal = Math\.max\(1200, Math\.round\(bmr\)\)/.test(app)) {
@@ -3752,7 +3786,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 58, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 58`);
+    afirmar(REGISTRO_REGRESIONES.length === 59, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 59`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -4285,6 +4319,78 @@ _diferidaVersion COMPROBACION_MINIMA = 60 * 1000 VACIAS`;
     afirmar(detectarAuditoriaV2({ app: antes }).length >= 3,
       'el detector no caza el código de antes de pestañas/importación');
     return 'storage recarga estado y difiere el repintado con diálogo/foco conservando sesión en curso · color solo índice/hex · id/nombre/avatar saneados · :danado conservado y borrado al eliminar';
+  });
+
+  await prueba('pestaña antigua e importación manipulada: guarda de frescura en guardar/subir y medios de copia saneados con CSP/modal seguros', () => {
+    const app = leer('js/app.js');
+    afirmarSin(detectarAuditoriaV2({ app }), 'guarda de pestaña antigua / medios de copia rota');
+    // A funcional con el código real: la copia de disco más nueva manda.
+    const segA = app.slice(app.indexOf('function copiaMasNuevaEnDisco'),
+      app.indexOf('// Escritura local deduplicada'));
+    const apiA = new Function(`${segA}; return { copiaMasNuevaEnDisco };`)();
+    const disco = JSON.stringify({ historial: [{ id: 's1' }], actualizado: '2027-01-02T12:05:00.000Z' });
+    const vieja = { historial: [], actualizado: '2027-01-02T12:00:00.000Z' };
+    afirmar(Boolean(apiA.copiaMasNuevaEnDisco(disco, vieja)),
+      'la copia de disco más nueva no se detecta: la pestaña vieja pisaría lo anotado en otra');
+    afirmar(apiA.copiaMasNuevaEnDisco(disco, JSON.parse(disco)) === null
+      && apiA.copiaMasNuevaEnDisco(JSON.stringify(vieja), JSON.parse(disco)) === null
+      && apiA.copiaMasNuevaEnDisco('{roto', vieja) === null,
+      'la guarda dispara con la misma copia, con disco viejo o con JSON roto');
+    // Consecuencia en la nube del código anterior, con el plan real: base
+    // compartida ya actualizada por la otra pestaña y remoto == base, el
+    // estado viejo de esta pestaña se planificaba «subir» sobre la nube.
+    const segPlan = app.slice(app.indexOf('function planificarSincronizacionSinSeguro'),
+      app.indexOf('function programarGuardadoNube'));
+    const plan = new Function('nubePendienteDe', 'estadoVacio', 'estadoCasiVacio',
+      'mismoJSON', 'fusionarDatos', 'bajarRemotoConRgpdLocal', 'nubeMarcaDe', 'esObjetoPlano',
+      `${segPlan}; return planificarSincronizacionSinSeguro;`)(
+      () => true, () => false, () => false,
+      (a, b) => JSON.stringify(a) === JSON.stringify(b),
+      () => ({ valor: null, conflictos: [] }), () => ({ accion: 'bajar' }), () => null,
+      v => v !== null && typeof v === 'object' && !Array.isArray(v));
+    const nuevo = { historial: [{ id: 's1' }], actualizado: '2027-01-02T12:05:00.000Z' };
+    const planViejo = plan('u1', vieja, { estado: 'ok', contenido: nuevo }, { contenido: nuevo });
+    afirmar(planViejo.accion === 'subir' && planViejo.contenido === vieja,
+      'la simulación ya no reproduce que el estado viejo subía sobre la nube');
+    // B funcional con el código real: foto/vídeo/enlace manipulados fuera,
+    // los legítimos de la propia app se conservan.
+    const segB = app.slice(app.indexOf('const esFotoSegura'),
+      app.indexOf('// --- Identificadores'));
+    const apiB = new Function(`${segB}; return { enlaceSeguro, sanearMediosDeCopia };`)();
+    const saneado = apiB.sanearMediosDeCopia({
+      fotos: { 'press-banca': 'x" onerror="alert(1)', ok: 'data:image/jpeg;base64,/9j/abc=' },
+      videos: { 'press-banca': '"><iframe src=https://malo.example>', ok: 'dQw4w9WgXcQ' },
+      progresoFotos: {
+        a: { fecha: '2027-01-01', angulo: 'Frente', nota: 'n', datos: 'x" onerror="alert(2)' },
+        b: { fecha: '2027-01-01', angulo: 'Frente', nota: 'n', datos: 'data:image/png;base64,iVBORw0=' },
+      },
+    });
+    afirmar(!('press-banca' in saneado.fotos) && saneado.fotos.ok.startsWith('data:image/jpeg')
+      && !('press-banca' in saneado.videos) && saneado.videos.ok === 'dQw4w9WgXcQ'
+      && !('a' in saneado.progresoFotos) && saneado.progresoFotos.b.datos.startsWith('data:image/png'),
+      'una copia manipulada cuela foto/vídeo inyectable o se pierde el medio legítimo');
+    afirmar(apiB.enlaceSeguro('javascript:alert(1)') === '#'
+      && apiB.enlaceSeguro('https://ejemplo.es/x') === 'https://ejemplo.es/x'
+      && apiB.enlaceSeguro('#hoy') === '#hoy',
+      'enlaceSeguro deja pasar javascript: o rompe https:/interno');
+    // Segunda barrera fusionada: CSP sin script en línea y modal que escapa.
+    const index = leer('index.html');
+    afirmar(/script-src 'self' 'sha256-/.test(index) && !/script-src[^;]*unsafe-inline/.test(index),
+      'la CSP ya no bloquea el script en línea que una inyección intentaría ejecutar');
+    afirmar(/<p>\$\{esc\(texto\)\}<\/p>/.test(app) && /<span>\$\{esc\(texto\)\}<\/span>/.test(app),
+      'confirmar/toast ya no escapan el texto (modal seguro)');
+    // Autoprueba: el código anterior (sin guarda ni saneado, src sin
+    // escapar) se caza.
+    const antes = app
+      .replaceAll('adoptarCopiaOtraPestana()) return false', 'void 0')
+      .replaceAll('function adoptarCopiaOtraPestana', 'function xAdoptarCopiaOtraPestana')
+      .replaceAll('function copiaMasNuevaEnDisco', 'function xCopiaMasNuevaEnDisco')
+      .replaceAll('sanearMediosDeCopia(', 'xSanearMediosDeCopia(')
+      .replace('src="${esc(foto)}"', 'src="${foto}"')
+      .replaceAll('enlaceSeguro(', 'xEnlaceSeguro(');
+    afirmar(detectarAuditoriaV2({ app: antes }).length >= 4,
+      'el detector no caza el código anterior de pestaña antigua/importación');
+    return 'disco más nuevo manda en guardar/subir (plan viejo subía el estado antiguo a la nube) · foto/vídeo/enlace manipulados descartados y legítimos conservados · CSP/modal seguros · autoprueba caza el código anterior';
   });
 
   await prueba('auditoría v2 nutrición y series: suelo max(1200,TMB) con carbs recalculados y series validadas sin guardar inválidos', () => {
@@ -5988,6 +6094,10 @@ _diferidaVersion COMPROBACION_MINIMA = 60 * 1000 VACIAS`;
       const COLORES = ['#111111']; const ICONOS_AVATAR = {};
       const nuevoId = () => 'nuevo-' + Math.random().toString(36).slice(2, 8);
       const borrarDanadoDe = () => {};
+      const sincronizarPropios = () => {};
+      const renderSeguro = () => true;
+      let ui = {};
+      ${app.slice(app.indexOf('const esFotoSegura'), app.indexOf('// --- Identificadores'))}
       ${app.slice(app.indexOf('const esColorHex'), app.indexOf('// Contenido SVG de un icono de avatar'))}
       ${app.slice(ini, fin)}
       ${app.slice(iniImport, app.indexOf('\n}', iniImport) + 2)}
@@ -6031,6 +6141,7 @@ _diferidaVersion COMPROBACION_MINIMA = 60 * 1000 VACIAS`;
       const sincronizarPropios = () => {};
       const todoMaterializado = () => true;
       const cerrarPuertaIdentidades = async () => { identidadEstado='lista'; identidadUid='u1'; return true; };
+      ${app.slice(app.indexOf('const esFotoSegura'), app.indexOf('// --- Identificadores'))}
       ${app.slice(ini, fin)}
       return { aplicarContenidoNube, get: () => ({ identidadEstado, guardado: localStorage.getItem('k:u1') }) };
     `)(ls);
@@ -6065,6 +6176,8 @@ _diferidaVersion COMPROBACION_MINIMA = 60 * 1000 VACIAS`;
       }
       const vacio = () => ({ coachChat: [], avisos: [] });
       const normalizarSesiones = d => ({ ...d });
+      const renderSeguro = () => true;
+      ${app.slice(app.indexOf('const esFotoSegura'), app.indexOf('// --- Identificadores'))}
     `;
     // 1+2) Entrada nube con cuota llena: no desbloquea y el perfil heredado
     // local NO se borra si la copia al uid nube falla.

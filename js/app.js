@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.136'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.137'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -190,6 +190,44 @@ const vacio = () => ({
   compraMarcados: {},      // lista de la compra del planificador: { idIngrediente: true }
 });
 const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// --- Medios que vienen de una copia (importada, de la nube o guardada) ---
+// Una copia manipulada no puede colar HTML ni código por los campos que
+// luego se pintan en un src/href: la foto de técnica y la de progreso solo
+// valen como imagen data: de las que la propia app guarda (jpeg/png/webp/
+// gif en base64), el vídeo guardado solo como identificador de YouTube de
+// 11 caracteres (lo que idYouTube extrae al guardarlo) y un enlace solo
+// como https: o ruta interna #. Lo que no encaja se descarta, nunca se
+// pinta tal cual. Es la misma idea que colorValido/avatarImportado para la
+// identidad, extendida al resto de campos pintables de la copia; la CSP de
+// index.html y el escape de modal/confirmar/toast son la segunda barrera.
+const esFotoSegura = v => typeof v === 'string' && v.length <= 3000000
+  && /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v);
+const esIdVideoSeguro = v => typeof v === 'string' && /^[A-Za-z0-9_-]{11}$/.test(v);
+const enlaceSeguro = u => {
+  const s = String(u ?? '').trim();
+  return /^(?:https:\/\/[^\s"'<>]+|#[A-Za-z0-9_\/-]*)$/.test(s) ? s : '#';
+};
+function sanearMediosDeCopia(datos) {
+  if (!datos || typeof datos !== 'object' || Array.isArray(datos)) return datos;
+  const mapaSeguro = (mapa, vale) => Object.fromEntries(
+    Object.entries(mapa && typeof mapa === 'object' && !Array.isArray(mapa) ? mapa : {})
+      .filter(([k, v]) => /^[A-Za-z0-9_-]{1,64}$/.test(k) && vale(v)));
+  datos.fotos = mapaSeguro(datos.fotos, esFotoSegura);
+  datos.videos = mapaSeguro(datos.videos, esIdVideoSeguro);
+  datos.progresoFotos = Object.fromEntries(
+    Object.entries(datos.progresoFotos && typeof datos.progresoFotos === 'object'
+      && !Array.isArray(datos.progresoFotos) ? datos.progresoFotos : {})
+      .filter(([k, f]) => /^[A-Za-z0-9_-]{1,64}$/.test(k)
+        && f && typeof f === 'object' && !Array.isArray(f) && esFotoSegura(f.datos))
+      .map(([k, f]) => [k, {
+        fecha: typeof f.fecha === 'string' ? f.fecha.slice(0, 10) : '',
+        angulo: typeof f.angulo === 'string' ? f.angulo.slice(0, 40) : 'Frente',
+        nota: typeof f.nota === 'string' ? f.nota.slice(0, 200) : '',
+        datos: f.datos,
+      }]));
+  return datos;
+}
 
 // --- Identificadores y marcas de las sesiones de entrenamiento -----------
 // Una sesión (en curso o guardada en el historial) conserva siempre el mismo
@@ -727,7 +765,7 @@ function cargar(id = usuarios.activo) {
       const normal = normalizarRacionesReceta(datos);
       datos.planComidas = normal.planComidas;
       datos.comidas = normal.comidas;
-      const limpios = normalizarTextosCarrera(depurarReferenciasRecetas(normalizarSesiones(normalizarDatosRaros(datos))));
+      const limpios = sanearMediosDeCopia(normalizarTextosCarrera(depurarReferenciasRecetas(normalizarSesiones(normalizarDatosRaros(datos)))));
       // 2.71: si una sesión se adelantó y quedó «hecha» en el futuro, ese
       // día quedaba consumido y la próxima saltaba el lunes que tocaba.
       // Se repara al cargar sin tocar historial ni récords.
@@ -890,8 +928,15 @@ function guardarInterno(datos, uid) {
 // el motivo en claro y un nuevo intento puede recuperarla: un fallo
 // transitorio no envenena la sesión. Sin crypto.subtle se continúa solo
 // cuando todo ya está materializado y único; nunca se inventa un hash.
-function prepararIdentidades(uid, datos) {
+function prepararIdentidades(uid, datos, { forzar = false } = {}) {
   const tarea = async () => {
+    // Pestaña antigua: si en disco ya hay una copia más nueva de este
+    // usuario (otra pestaña guardó y esta no recibió o no procesó el
+    // aviso «storage»: congelada, descartada o restaurada), no se pisa
+    // con el estado viejo de memoria. Se adopta la de disco. Solo las
+    // sustituciones intencionadas (importar, bajar de la nube) fuerzan.
+    if (!forzar && datos === estado && uid === usuarios.activo
+      && adoptarCopiaOtraPestana()) return true;
     const esActivo = uid === usuarios.activo;
     if (esActivo) { identidadEstado = 'pendiente'; identidadUid = uid; identidadMotivo = ''; }
     try {
@@ -927,12 +972,53 @@ function prepararIdentidades(uid, datos) {
 // Al cambiar de estado (otro usuario, importación, cuenta borrada) la
 // puerta se cierra y se prepara el nuevo estado: nunca se hereda el
 // 'lista' del usuario anterior.
-function cerrarPuertaIdentidades(uid, datos) {
+function cerrarPuertaIdentidades(uid, datos, opciones) {
   identidadEstado = 'pendiente';
   identidadUid = uid;
   identidadMotivo = '';
   identidadAvisado = false;
-  return prepararIdentidades(uid, datos);
+  return prepararIdentidades(uid, datos, opciones);
+}
+
+// --- Pestaña antigua: no pisar lo anotado en otra, ni en disco ni en nube ---
+// La escucha «storage» recarga esta pestaña cuando otra guarda, pero no
+// basta: una pestaña congelada/descartada/restaurada puede no recibirla y
+// al ocultarse o cerrarse su guardar() (pagehide/visibilitychange) escribía
+// el estado viejo encima del nuevo con marca de ahora; como la base común
+// de la nube vive en localStorage compartido, la subida siguiente veía
+// remoto == base y subía ese estado viejo, borrando también la nube.
+// Guarda: antes de escribir o subir, si la copia en disco de este usuario
+// es más nueva que la de memoria, manda la de disco y esta pestaña la
+// adopta (conservando su sesión/carrera en curso si no quedó ya guardada
+// en el historial de la copia nueva). Distinto del seguro 2.108, que era
+// un navegador vacío subiendo el vacío: aquí el estado viejo tiene datos.
+function copiaMasNuevaEnDisco(crudo, actual) {
+  if (!crudo) return null;
+  let guardada = null;
+  try { guardada = JSON.parse(crudo); } catch { return null; }
+  if (!guardada || typeof guardada !== 'object' || Array.isArray(guardada)) return null;
+  const tGuardada = Date.parse(guardada.actualizado || '') || 0;
+  const tActual = Date.parse(actual?.actualizado || '') || 0;
+  return tGuardada > tActual ? guardada : null;
+}
+function adoptarCopiaOtraPestana() {
+  let crudo = null;
+  try { crudo = localStorage.getItem(claveDe(usuarios.activo)); } catch { return false; }
+  const nueva = copiaMasNuevaEnDisco(crudo, estado);
+  if (!nueva) return false;
+  const enCursoAqui = estado.enCurso;
+  const carreraAqui = estado.carreraEnCurso;
+  estado = cargar(usuarios.activo);
+  const yaEnHistorial = s => Boolean(s?.id)
+    && (estado.historial || []).some(h => h?.id === s.id);
+  if (enCursoAqui && !yaEnHistorial(enCursoAqui)) estado.enCurso = enCursoAqui;
+  if (carreraAqui) estado.carreraEnCurso = carreraAqui;
+  sincronizarPropios();
+  if (!todoMaterializado(estado)) cerrarPuertaIdentidades(usuarios.activo, estado);
+  if (!ui.coachPensando) restaurarChatCoach();
+  renderSeguro();
+  toast('Se ha actualizado desde otra pestaña: se conserva lo anotado allí.', { ms: 7000 });
+  return true;
 }
 
 // Escritura local deduplicada: si el estado no ha cambiado (y nadie ha
@@ -943,7 +1029,9 @@ function cerrarPuertaIdentidades(uid, datos) {
 // 'pendiente' espera a que termine la preparación y 'bloqueada' reintenta
 // la preparación en segundo plano, para recuperarse de fallos transitorios.
 let ultimoGuardado = { clave: null, texto: null, guardado: null };
-function guardar(datos = estado, uid = usuarios.activo) {
+function guardar(datos = estado, uid = usuarios.activo, { forzar = false } = {}) {
+  if (!forzar && datos === estado && uid === usuarios.activo
+    && adoptarCopiaOtraPestana()) return false;
   // La puerta 'lista' solo vale si es del usuario activo: si es de otro
   // (ventana al cambiar de usuario), no se escribe y se prepara la suya.
   if (uid === usuarios.activo && identidadPersistiendo === 0
@@ -6409,7 +6497,7 @@ function fichaComercialHTML(a, det) {
       : `<div class="ficha-bloque"><h3>${ico('cuenco')} Ingredientes</h3>
           <p class="tenue">Sin lista de ingredientes en la ficha. Comprueba el envase.</p></div>`);
   const fuente = det?.url
-    ? `<p class="tenue ficha-fuente"><a href="${esc(det.url)}" target="_blank" rel="noopener">Ver ficha original</a> · Comprueba siempre la etiqueta del envase.</p>`
+    ? `<p class="tenue ficha-fuente"><a href="${esc(enlaceSeguro(det.url))}" target="_blank" rel="noopener">Ver ficha original</a> · Comprueba siempre la etiqueta del envase.</p>`
     : `<p class="tenue ficha-fuente">Comprueba siempre la etiqueta del envase.</p>`;
  const avisoRevision = Array.isArray(a.revisar) && a.revisar.length
  ? `<div class="ficha-revision"><b>Revisar en la etiqueta:</b> ${a.revisar.map(x => `<span>${esc(x)}</span>`).join(' ')}
@@ -8081,7 +8169,7 @@ function technogymHTML(e) {
     </div>
     ${esId ? `<div class="tg-video"><iframe src="${urlVideoTechnogym(vid)}" title="Vídeo de técnica: ${esc(info.maquina)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe></div>
  <p class="tenue centro"><a class="enlace" href="https://www.youtube.com/watch?v=${esc(vid)}" target="_blank" rel="noopener">${ico('play')} Abrir en YouTube</a></p>`
-      : esUrl ? `<p><a class="btn sec" href="${esc(vid)}" target="_blank" rel="noopener">${ico('play')} Vídeo de la máquina</a></p>` : ''}
+      : esUrl ? `<p><a class="btn sec" href="${esc(enlaceSeguro(vid))}" target="_blank" rel="noopener">${ico('play')} Vídeo de la máquina</a></p>` : ''}
     <p class="tenue centro">Ajusta la máquina a tu cuerpo antes de empezar: el recorrido correcto empieza por una buena postura.</p>
   </div>`;
 }
@@ -9716,7 +9804,7 @@ function avisoAvisos() {
 const avisoCard = a => `<div class="tarjeta ${a.leido ? '' : 'activo'}">
  <div class="fila"><b>${icoDe(a.icono || 'campana')} ${esc(a.titulo)}</b><span class="badge">${fmtCorta(a.fecha)}</span></div>
  ${a.texto ? `<p style="white-space:pre-wrap">${esc(a.texto)}</p>` : ''}
- ${a.enlace ? `<div class="botones"><a class="btn sec" href="${esc(a.enlace)}" data-a="cerrar">Ver ahora</a></div>` : ''}
+ ${a.enlace ? `<div class="botones"><a class="btn sec" href="${esc(enlaceSeguro(a.enlace))}" data-a="cerrar">Ver ahora</a></div>` : ''}
  </div>`;
 
 function ajAvisos() {
@@ -9808,7 +9896,7 @@ function enlacesContacto(item) {
 function modalResuelta(r, recargar) {
   modal(`<h2>¡Resuelto! ${ico('brillo')}</h2>
  <p>${esc(r.respuesta)}</p>
- ${r.enlace ? `<a class="btn sec" href="${esc(r.enlace)}" data-a="cerrar">Ir a la pantalla</a>` : ''}
+ ${r.enlace ? `<a class="btn sec" href="${esc(enlaceSeguro(r.enlace))}" data-a="cerrar">Ir a la pantalla</a>` : ''}
  ${recargar ? `<button class="btn" data-a="incRecargar">${ico('sincronizar')} Recargar la app</button>` : ''}
  <div class="botones"><button class="btn sec" data-a="cerrar">Cerrar</button></div>`);
 }
@@ -10338,7 +10426,7 @@ async function aplicarContenidoNube(uid, contenido, { actualizado } = {}) {
   nubeSilencio = true;
   let guardado = false;
   try {
-    estado = normalizarSesiones({ ...vacio(), ...contenido });
+    estado = sanearMediosDeCopia(normalizarSesiones({ ...vacio(), ...contenido }));
     estado.seguridad = privado.seguridad;
     estado.fotos = privado.fotos;
     estado.progresoFotos = privado.progresoFotos;
@@ -10355,8 +10443,8 @@ async function aplicarContenidoNube(uid, contenido, { actualizado } = {}) {
   // Siempre se espera la puerta, también si todo venía materializado: solo
   // se da por aplicada si las identidades quedaron preparadas y persistidas.
   const identidadesOk = uid === usuarios.activo
-    ? await cerrarPuertaIdentidades(uid, estado)
-    : await prepararIdentidades(uid, estado);
+    ? await cerrarPuertaIdentidades(uid, estado, { forzar: true })
+    : await prepararIdentidades(uid, estado, { forzar: true });
   return identidadesOk;
 }
 
@@ -10519,6 +10607,9 @@ async function subirDatosNube() {
   // sesión: si se ha cambiado de cuenta, la operación no se atribuye a la nueva.
   if (!cuentaNubeActiva(uid)) return 'otra-cuenta';
   if (nubeSubiendo.has(uid)) return nubeSubiendo.get(uid);
+  // Pestaña antigua: si otra pestaña ya guardó (y quizá subió) una copia
+  // más nueva, se adopta antes de preparar/subir nada con la vieja.
+  adoptarCopiaOtraPestana();
   // Sin identidades materializadas y persistidas no se fusiona ni se sube.
   if (!await prepararIdentidades(uid, estado)) return 'error';
   const promesa = (async () => {
@@ -10546,6 +10637,10 @@ async function subirDatosNube() {
       // sobrescribiendo.
       if (conflictoNubeDe(uid)) { marcarNubePendiente(uid, 'conflicto'); return 'conflicto'; }
 
+      // Otra pestaña pudo guardar mientras se leía la nube: con la copia
+      // de disco adoptada se relee y se planifica sobre lo nuevo, nunca
+      // se sube el estado viejo de esta pestaña sobre la nube.
+      if (adoptarCopiaOtraPestana()) continue;
       const local = datosLocales(estado);
       let base;
       try { base = await leerBaseNubeNormalizada(uid); }
@@ -12478,10 +12573,11 @@ function idYouTube(url) {
 }
 
 function videoHTML(e) {
-  const vid = (estado.videos || {})[e.id];
+  const vidCrudo = (estado.videos || {})[e.id];
+  const vid = esIdVideoSeguro(vidCrudo) ? vidCrudo : null;
   return `<div class="tarjeta">
  <h2>${ico('play')} Vídeo de la técnica</h2>
- ${vid ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${vid}?rel=0" title="Vídeo de ${esc(e.nombre)}" loading="lazy"
+ ${vid ? `<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/${esc(vid)}?rel=0" title="Vídeo de ${esc(e.nombre)}" loading="lazy"
  allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
  <div class="botones"><button class="btn sec" data-a="videoAdd" data-id="${e.id}">Cambiar vídeo</button><button class="btn sec" data-a="videoQuitar" data-id="${e.id}">Quitar</button></div>`
       : `<p class="tenue">Busca un vídeo de la técnica y guarda el que más te guste: lo verás aquí siempre que abras este ejercicio.</p>
@@ -12494,7 +12590,7 @@ function fotoHTML(e) {
   const foto = (estado.fotos || {})[e.id];
   return `<div class="tarjeta">
  <h2>${ico('camara')} Fotos</h2>
- ${foto ? `<img class="foto-ej" src="${foto}" alt="Tu foto de ${esc(e.nombre)}">` : '<p class="tenue">Mira fotos de referencia o guarda una tuya (por ejemplo, para revisar tu postura).</p>'}
+ ${foto ? `<img class="foto-ej" src="${esc(foto)}" alt="Tu foto de ${esc(e.nombre)}">` : '<p class="tenue">Mira fotos de referencia o guarda una tuya (por ejemplo, para revisar tu postura).</p>'}
  <div class="botones">
  <a class="btn sec" href="${urlBusqueda(e, 'fotos')}" target="_blank" rel="noopener">${ico('buscar')} Ver fotos de referencia</a>
  <label class="btn ${foto ? 'sec' : ''}">${foto ? 'Cambiar mi foto' : '＋ Añadir mi foto'}<input type="file" accept="image/*" data-a="foto" data-id="${e.id}" hidden></label>
@@ -13357,9 +13453,9 @@ function segFotos() {
         const v = ventanaVerMas(fotos, ui.fotosVisibles, PASO_VER_MAS.fotos);
         return `<div class="fotos-progreso">${v.mostradas.map(f => `
  <div class="tarjeta foto-progreso">
- <img class="foto-mini" src="${f.datos}" alt="Foto de progreso del ${fmtCorta(f.fecha)}" loading="lazy" decoding="async">
+ <img class="foto-mini" src="${esc(f.datos)}" alt="Foto de progreso del ${fmtCorta(f.fecha)}" loading="lazy" decoding="async">
  <div class="fila"><b>${fmtCorta(f.fecha)} · ${esc(f.angulo || 'Frente')}</b>
- <button class="icono peq con-texto" data-a="fotoProgresoQuitar" data-id="${f.id}" title="Borrar foto" aria-label="Borrar foto">${ico('papelera')} Borrar</button></div>
+ <button class="icono peq con-texto" data-a="fotoProgresoQuitar" data-id="${esc(f.id)}" title="Borrar foto" aria-label="Borrar foto">${ico('papelera')} Borrar</button></div>
  ${f.nota ? `<p class="tenue">${esc(f.nota)}</p>` : ''}
  </div>`).join('')}</div>`
         + htmlVerMas({ ...v, paso: PASO_VER_MAS.fotos, accion: 'fotosVerMas', sustantivo: ' fotos' });
@@ -13650,7 +13746,7 @@ function nutricionEscaner() {
  <div class="botones">
  <button class="btn" data-a="aniadirEscaneado">Añadir a ${COMIDAS[ui.escanerComida]?.nombre || 'mi diario'}</button>
  <button class="btn sec" data-a="editarEscaneado">${ico('lapiz')} Corregir datos</button>
- ${r.url ? `<a class="btn sec" href="${esc(r.url)}" target="_blank" rel="noopener">${ico('buscar')} Ver ficha</a>` : ''}
+ ${r.url ? `<a class="btn sec" href="${esc(enlaceSeguro(r.url))}" target="_blank" rel="noopener">${ico('buscar')} Ver ficha</a>` : ''}
  </div>
  </div>` : ''}
  ${mostrarManual ? `<div class="tarjeta">
@@ -14784,7 +14880,7 @@ document.addEventListener('click', async ev => {
             try { localStorage.removeItem(CLAVE_NUBE_RESPALDO(uidBorrar)); } catch { /* da igual */ }
           }
           borrarDanadoDe(usuarios.activo);
-          estado = vacio(); guardar(); ir('bienvenida');
+          estado = vacio(); guardar(estado, usuarios.activo, { forzar: true }); ir('bienvenida');
         });
       break;
     case 'descMas': temporizador.fin += 15000; temporizador.total += 15; tic(); break;
@@ -15080,7 +15176,7 @@ async function importar(file) {
       const originales = datos.usuarios.lista.filter(u => u && typeof u === 'object' && !Array.isArray(u));
       for (let i = 0; i < saneados.usuarios.lista.length; i++) {
         const u = saneados.usuarios.lista[i];
-        const d = normalizarSesiones({ ...vacio(), ...(datos.datos[originales[i]?.id] || vacio()) });
+        const d = sanearMediosDeCopia(normalizarSesiones({ ...vacio(), ...(datos.datos[originales[i]?.id] || vacio()) }));
         await normalizarIdsEstables(d);
         normalizados[u.id] = d;
       }
@@ -15123,7 +15219,7 @@ async function importar(file) {
         return;
       }
       estado = cargar();
-      if (!await cerrarPuertaIdentidades(usuarios.activo, estado)) { toast(identidadMotivo, { ms: 9000 }); return; }
+      if (!await cerrarPuertaIdentidades(usuarios.activo, estado, { forzar: true })) { toast(identidadMotivo, { ms: 9000 }); return; }
       restaurarChatCoach();
       ir('usuarios'); toast('Usuarios importados');
       return;
@@ -15131,8 +15227,8 @@ async function importar(file) {
     if (!datos || !Array.isArray(datos.historial)) throw new Error('formato');
     if (!await confirmar(`El archivo tiene ${datos.historial.length} sesiones. Sustituirá los datos de ${usuarioActual().nombre}.`, { titulo: '¿Importar la copia?', ok: 'Importar' })) return;
     const estadoAntes = estado;
-    estado = normalizarSesiones({ ...vacio(), ...datos });
-    if (!await cerrarPuertaIdentidades(usuarios.activo, estado)) {
+    estado = sanearMediosDeCopia(normalizarSesiones({ ...vacio(), ...datos }));
+    if (!await cerrarPuertaIdentidades(usuarios.activo, estado, { forzar: true })) {
       estado = estadoAntes;
       toast(identidadMotivo, { ms: 9000 });
       return;

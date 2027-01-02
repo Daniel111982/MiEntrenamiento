@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.136",
-  "swVersion": "dantal-v10.114",
+  "appVersion": "2.137",
+  "swVersion": "dantal-v10.115",
   "releaseDate": "2027-01-02",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.137",
+      "swVersion": "dantal-v10.115",
+      "date": "2027-01-02",
+      "type": "fix",
+      "title": "Tu progreso, a salvo entre pestañas",
+      "changes": [
+        "Si tienes DanTal abierto en dos pestañas o ventanas, la antigua ya no pisa lo que anotaste en la otra ni lo sube a la nube: adopta la copia más nueva. Y una copia de seguridad manipulada ya no puede colar fotos, vídeos ni enlaces peligrosos al importarla."
+      ]
+    },
     {
       "version": "2.136",
       "swVersion": "dantal-v10.114",
