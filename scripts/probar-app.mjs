@@ -1231,6 +1231,13 @@ export const REGISTRO_REGRESIONES = [
     estado: 'parcial',
     hueco: 'el lint caza añadir o cambiar un vídeo sin revisión; que un vídeo nuevo enseñe la variante exacta lo confirma ver su contenido antes de fijarlo, y YouTube puede retirar o cambiar un vídeo ajeno',
   },
+  {
+    clase: 'Buscador de ejercicios que devuelve casi todo: la tolerancia aceptaba palabras cortas contenidas en lo buscado y lo buscado quedaba enterrado sin orden',
+    origen: 'Daniel el 2027-01-02 a las 12:24 CET en la 2.135, tras revisar el press declinado con mancuernas y con barra ya bien en su móvil: «Pero la barra de búsqueda no funciona bien. Hay que revisar y arreglar». Medido contra el catálogo de 884: «declinado» devolvía 439 ejercicios y «press declinado» 72, porque «declinado» contiene «de» y «a» y la coincidencia aceptaba cualquier palabra del destino contenida en la consulta',
+    comprobacion: 'buscador por palabra entera con orden por relevancia y autoprueba contra el código de la 2.135',
+    estado: 'parcial',
+    hueco: 'el detector ejecuta la coincidencia y el orden reales con los casos de Daniel; que el teclado y el foco se comporten en su móvil lo confirma él tras publicar',
+  },
 ];
 
 const textoVisibleDe = html => html
@@ -1883,24 +1890,51 @@ export function detectarBuscadorEjercicios(app='') {
  const fallos=[];
  if (!app.includes('function coincideBusqueda')) fallos.push('sin busqueda tolerante');
  if (app.includes('e.nombre.toLowerCase().includes(q)')) fallos.push('busqueda por frase exacta');
- if (!app.includes("vacias")) fallos.push('no ignora palabras vacias/repetidas');
+ if (!app.includes("VACIAS")) fallos.push('no ignora palabras vacias/repetidas');
  // Funcional, no solo texto: se ejecuta la función real extraída con
- // el caso de la captura de Daniel (2027-01-01 «Pres de de pecho»).
- // El detector anterior daba verde sin buscar nada.
- const m = app.match(/const sinAcentos =[\s\S]*?\nfunction coincideBusqueda[\s\S]*?\n\}\nfunction ejercicios\(\)/);
+ // el caso de la captura de Daniel (2027-01-01 «Pres de de pecho») y
+ // con el de 2027-01-02 («la barra de búsqueda no funciona bien»,
+ // 2.135): la tolerancia anterior aceptaba palabras cortas contenidas
+ // en lo buscado («declinado» contiene «de» y «a») y devolvía 439 de
+ // 884 ejercicios para «declinado» y 72 para «press declinado».
+ // Comprobación de la clase: buscador por palabra entera con orden
+ // por relevancia y autoprueba contra el código de la 2.135.
+ const m = app.match(/const sinAcentos =[\s\S]*?\nfunction ejercicios\(\)/);
  if (!m) fallos.push('no se puede ejecutar coincideBusqueda real');
  else {
   try {
-   const coincide = new Function(`${m[0].replace(/\nfunction ejercicios\(\)$/, '')}; return coincideBusqueda;`)();
+   const { coincide, puntuar } = new Function(`${m[0].replace(/\nfunction ejercicios\(\)$/, '')}; return { coincide: coincideBusqueda, puntuar: puntuarBusqueda };`)();
    const casos = [
     ['Press de pecho en máquina Pecho Tríceps', 'Pres de de pecho', true],
     ['Press de pecho con banda Pecho', 'pres pecho', true],
     ['Press banca Pecho', 'Pres de de pecho', true],
     ['Sentadilla Pierna', 'Pres de de pecho', false],
     ['Jalón al pecho Espalda', 'jalon pecho', true],
+    // Lo que fallaba en la 2.135: ninguna palabra vacía contenida en
+    // lo buscado puede hacer casar un ejercicio que no es.
+    ['Press de banca Pecho', 'declinado', false],
+    ['Prensa de piernas Pierna', 'declinado', false],
+    ['Press de pecho en máquina Pecho', 'press declinado', false],
+    ['Press declinado con barra Pecho Barra y discos', 'press declinado barra', true],
+    ['Press declinado con mancuernas Pecho Mancuernas', 'press declinado barra', false],
+    ['Press declinado en máquina Pecho Máquinas guiadas', 'press declinado maquina', true],
+    ['Aperturas declinadas con mancuernas Pecho', 'declinado', true],
+    ['Sentadilla con barra Pierna', 'sentadila', true],
+    ['Crunch Abdomen', 'abdominales', true],
+    ['Press en multipower Pecho', 'smith', true],
    ];
    for (const [nombre, q, esperado] of casos) {
     if (coincide(nombre, q) !== esperado) fallos.push(`busqueda real falla: «${q}» en «${nombre}»`);
+   }
+   // Y lo buscado sale primero, no enterrado en el orden del catálogo.
+   const orden = [
+    ['Press declinado con mancuernas', 'Press declinado a una mano con mancuerna', 'press declinado mancuernas'],
+    ['Press de pecho en máquina', 'Press de banca', 'pres de pecho'],
+    ['Press declinado con barra', 'Press declinado con mancuernas', 'press declinado barra'],
+   ];
+   for (const [primero, segundo, q] of orden) {
+    if (!(puntuar(primero, primero, q) > puntuar(segundo, segundo, q)))
+     fallos.push(`busqueda sin orden por relevancia: «${q}» no pone «${primero}» antes que «${segundo}»`);
    }
   } catch { fallos.push('coincideBusqueda real no ejecutable'); }
  }
@@ -3718,7 +3752,7 @@ async function principal() {
   });
   await prueba('registro de regresiones por clase, con origen y comprobación real (2.74)', () => {
     const herramienta = leer('scripts/probar-app.mjs');
-    afirmar(REGISTRO_REGRESIONES.length === 57, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 57`);
+    afirmar(REGISTRO_REGRESIONES.length === 58, `registro con ${REGISTRO_REGRESIONES.length} clases, se esperaban 58`);
     for (const r of REGISTRO_REGRESIONES) {
       afirmar(r.clase && r.origen, `entrada sin clase u origen: ${JSON.stringify(r)}`);
       if (r.estado === 'hueco') {
@@ -3915,6 +3949,20 @@ async function principal() {
     afirmarSin(detectarMedioPropioPressBanca(leer('js/gifs.js'), leer('js/verificacion-medios.js')), 'press-banca no usa medio propio DanTal');
     afirmar(detectarMedioPropioPressBanca('', '').length >= 4, 'detector medio propio no caza código anterior');
     afirmar(detectarBuscadorEjercicios('e.nombre.toLowerCase().includes(q)').length>=2, 'detector buscador no caza captura Pres de de pecho');
+    const buscador2135 = `const sinAcentos = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function coincideBusqueda(nombre, consulta) {
+ const vacias = new Set(['de','del','la','el','los','las','un','una','y','en']);
+ const palabras = [...new Set(sinAcentos(consulta).split(/[^a-z0-9]+/).filter(w => w && !vacias.has(w)))];
+ if (!palabras.length) return true;
+ const destino = sinAcentos(nombre).split(/[^a-z0-9]+/).filter(Boolean);
+ const cerca = (a,b) => b.includes(a) || a.includes(b);
+ return palabras.every(w => destino.some(d => cerca(w,d)));
+}
+function puntuarBusqueda() { return 0; }
+function ejercicios() {}
+_diferidaVersion COMPROBACION_MINIMA = 60 * 1000 VACIAS`;
+    afirmar(detectarBuscadorEjercicios(buscador2135).length >= 3,
+      'detector buscador no caza el código de la 2.135 que devolvía 439 ejercicios para «declinado»');
     afirmar(detectarBarraEjercicios('<details class="grupo grupo-ej"><button data-a="soloTG">Technogym', '').length >= 5, 'detector barra Ejercicios no caza captura anterior');
     const antes = css.replace(/\.barra\.con-nav h1 \{[^}]*\}/,
       '.barra.con-nav h1 { font-size: 1.35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }')

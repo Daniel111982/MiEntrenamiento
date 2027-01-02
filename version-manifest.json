@@ -1,9 +1,19 @@
 {
-  "appVersion": "2.135",
-  "swVersion": "dantal-v10.113",
+  "appVersion": "2.136",
+  "swVersion": "dantal-v10.114",
   "releaseDate": "2027-01-02",
   "mandatoryFrom": null,
   "changelog": [
+    {
+      "version": "2.136",
+      "swVersion": "dantal-v10.114",
+      "date": "2027-01-02",
+      "type": "fix",
+      "title": "Buscador de ejercicios que encuentra lo que buscas",
+      "changes": [
+        "Buscar «declinado» ya no devuelve cientos de ejercicios: cada palabra debe casar entera y los resultados van ordenados por relevancia, con el exacto primero."
+      ]
+    },
     {
       "version": "2.135",
       "swVersion": "dantal-v10.113",

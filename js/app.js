@@ -93,7 +93,7 @@ import {
 // =====================================================================
 // Cada usuario guarda sus datos por separado: 'mientrenamiento:u:<id>'.
 // La lista de usuarios y cuál está activo van en 'mientrenamiento:usuarios'.
-const APP_VERSION = '2.135'; // versión de la app (historial en version-manifest.json)
+const APP_VERSION = '2.136'; // versión de la app (historial en version-manifest.json)
 const CLAVE = 'mientrenamiento:v2'; // formato anterior, de un solo usuario
 const CLAVE_USUARIOS = 'mientrenamiento:usuarios';
 const claveDe = id => `mientrenamiento:u:${id}`;
@@ -7936,26 +7936,82 @@ function itemEjercicio(e) {
 }
 
 const sinAcentos = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// Buscador de ejercicios (Daniel, 2027-01-02, 2.135: «la barra de
+// búsqueda no funciona bien»). La versión tolerante anterior aceptaba
+// cualquier palabra del destino contenida en lo buscado: «declinado»
+// contiene «de» y «a», así que casaba con 439 de 884 ejercicios y
+// «press declinado» devolvía 72 con el bueno enterrado. Ahora cada
+// palabra buscada debe casar con una palabra entera del destino:
+// exacta, en singular/plural, como principio de palabra al teclear o
+// con una letra de diferencia si es larga. Las palabras vacías se
+// quitan de los dos lados y nunca casan por estar contenidas.
+const PALABRAS_VACIAS_BUSQUEDA = new Set(['de','del','la','el','los','las','un','una','unos','unas','y','en','con','a','al','por','para']);
+const ALIAS_BUSQUEDA = { abdominal: 'abdomen', abdominales: 'abdomen', abs: 'abdomen', smith: 'multipower' };
+const palabrasBusqueda = t => [...new Set(sinAcentos(t).split(/[^a-z0-9]+/)
+ .filter(w => w && !PALABRAS_VACIAS_BUSQUEDA.has(w))
+ .map(w => ALIAS_BUSQUEDA[w] || w))];
+const raizBusqueda = w => {
+ if (w.length >= 5 && w.endsWith('es') && !/[aeiou]/.test(w[w.length - 3])) return w.slice(0, -2);
+ if (w.length >= 4 && w.endsWith('s')) return w.slice(0, -1);
+ return w;
+};
+// Cuánto casa una palabra buscada con una del destino: 0 no casa.
+function nivelPalabraBusqueda(buscada, destino) {
+ const a = raizBusqueda(buscada), b = raizBusqueda(destino);
+ if (a === b) return 4;
+ // Al teclear: «decli» o «mancuer» ya enseñan lo suyo, y solo lo suyo.
+ if (a.length >= 3 && b.startsWith(a)) return 3;
+ // Solo en palabras largas: en cortas, una letra es otra palabra
+ // («banca» no es «banda» ni «banco»).
+ if (Math.min(a.length, b.length) < 6 || Math.abs(a.length - b.length) > 1) return 0;
+ // Una letra de diferencia (o dos cruzadas): «sentadila», «declnado».
+ let i = 0, j = 0, d = 0;
+ while (i < a.length && j < b.length) {
+  if (a[i] === b[j]) { i++; j++; }
+  else if (a[i + 1] === b[j] && a[i] === b[j + 1]) { d++; i += 2; j += 2; }
+  else { d++; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } }
+  if (d > 1) return 0;
+ }
+ return d + (a.length - i) + (b.length - j) <= 1 ? 2 : 0;
+}
 function coincideBusqueda(nombre, consulta) {
- const vacias = new Set(['de','del','la','el','los','las','un','una','y','en']);
- const palabras = [...new Set(sinAcentos(consulta).split(/[^a-z0-9]+/).filter(w => w && !vacias.has(w)))];
+ const palabras = palabrasBusqueda(consulta);
  if (!palabras.length) return true;
- const destino = sinAcentos(nombre).split(/[^a-z0-9]+/).filter(Boolean);
- const cerca = (a,b) => {
-  if (b.includes(a) || a.includes(b)) return true;
-  if (Math.abs(a.length-b.length)>1 || a.length<4) return false;
-  let i=0,j=0,d=0;
-  while(i<a.length && j<b.length){ if(a[i]===b[j]){i++;j++;} else { d++; if(d>1) return false; if(a.length>b.length) i++; else if(b.length>a.length) j++; else {i++;j++;} } }
-  return d + (a.length-i) + (b.length-j) <= 1;
- };
- return palabras.every(w => destino.some(d => cerca(w,d)));
+ const destino = palabrasBusqueda(nombre);
+ return palabras.every(w => destino.some(d => nivelPalabraBusqueda(w, d) > 0));
+}
+// Orden al buscar: primero lo que casa en el nombre (la frase entera,
+// después palabra a palabra) y solo después lo que casa por músculo o
+// material; a igualdad, el orden del catálogo.
+function puntuarBusqueda(nombre, destino, consulta) {
+ const palabras = palabrasBusqueda(consulta);
+ if (!palabras.length) return 0;
+ const enNombre = palabrasBusqueda(nombre);
+ const enDestino = palabrasBusqueda(destino);
+ let puntos = 0;
+ const frase = palabras.join(' ');
+ if (sinAcentos(nombre).includes(frase)) puntos += 100;
+ for (const w of palabras) {
+  const nivelNombre = Math.max(0, ...enNombre.map(d => nivelPalabraBusqueda(w, d)));
+  const nivelDestino = Math.max(0, ...enDestino.map(d => nivelPalabraBusqueda(w, d)));
+  puntos += nivelNombre * 10 + nivelDestino;
+ }
+ // Nombre más corto = variante más directa («Press declinado con
+ // barra» antes que «...con barra y agarre ancho y pausa»).
+ return puntos - enNombre.length / 100;
 }
 function ejercicios() {
  const q = ui.q.trim();
+ // El material «banco» no entra: casaría por una letra con «banca» y
+ // enterraría el press de banca entre todo lo que usa un banco.
+ const destinoBusqueda = e => e.nombre + ' ' + e.musculos.map(m=>MUSCULOS[m]||m).join(' ')
+  + ' ' + (e.equipo || []).filter(q => q !== 'banco').map(q => EQUIPOS[q] || q).join(' ');
  const lista = EJERCICIOS.filter(e =>
  (!ui.filtro || e.musculos.includes(ui.filtro)) &&
  (!ui.soloPropios || e.propio) &&
- (!q || coincideBusqueda(e.nombre + ' ' + e.musculos.map(m=>MUSCULOS[m]||m).join(' '), q)));
+ (!q || coincideBusqueda(destinoBusqueda(e), q)));
+ if (q) lista.sort((x, y) =>
+  puntuarBusqueda(y.nombre, destinoBusqueda(y), q) - puntuarBusqueda(x.nombre, destinoBusqueda(x), q));
  let cuerpo;
  if (!lista.length) cuerpo = vacioMsg('⌕', 'Sin resultados', 'Prueba con otra palabra o quita el filtro.');
  // Al buscar o filtrar se ven todos los resultados (lista plana); sin
