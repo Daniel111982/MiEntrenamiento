@@ -7,6 +7,11 @@
 - **Reglas permanentes y Git:** Ver `AGENTS.md` (remoto `daniel`, sin `origin`, presupuesto **0 €**, sin npm ni compilación, sin `commit`, `push` ni publicación sin autorización expresa; no duplicar módulos ni mecanismos; sin secretos en repo ni informes).
 
 
+### Reparto de entrenamiento: publicado como 2.135 (2027-01-02, autorización expresa de Daniel 11:29 CET)
+
+- Parche `reparto-entrenamiento.patch` de Daniel (11:26 CET) aplicado con `git apply` sobre la 2.134 y publicado como 2.135, commit f10e499504217e91002f8d915f205ee8755fcb23, caché dantal-v10.113: reparto semanal del volumen por músculo, equilibrado de la semana y descansos mínimos en compuestos. `OBJETIVOS.perder.desc` queda «Trabajo de fuerza para conservar músculo y un final intenso y corto.»
+- Pruebas antes de publicar: `node scripts/probar-app.mjs` completa «Todo pasa» (141 en la preparación), --rapido 91 pasan, 0 fallan, 1 omitida, lint de catálogo OK (228/228 + 656). Programa de principiante, 3 días y 60 min, generado y enseñado a Daniel. Pendiente verlo en su móvil.
+
 ### Principiante sencillo y banco romano fuera de casa: publicada como 2.134 (2027-01-02, autorización expresa de Daniel 11:05 CET)
 
 - Publicada sobre la 2.133, commit d51f3bcc5e5cbde84ad3980ffb89a4c998834101, caché dantal-v10.112: el generador prefiere ejercicios básicos para principiante, con máximo 7 por sesión, y la extensión lumbar en banco romano queda excluida de los presets casa y peso corporal (implemento `banco-romano`), disponible en gimnasio.
